@@ -1,0 +1,25 @@
+export async function apiFetch(url, options) {
+  const r = await fetch(url, options);
+  if (r.status === 401) {
+    const d = await r
+      .clone()
+      .json()
+      .catch(() => ({}));
+    if (d.code === "SITE_LOCKED")
+      window.dispatchEvent(new Event("ct-access-expired"));
+  }
+  return r;
+}
+export async function roomTicket() {
+  const r = await apiFetch("/api/access", { cache: "no-store" });
+  const a = await r.json();
+  if (!a.allowed) throw Error("Enter the site password first.");
+  const response = await apiFetch("/api/rooms/ticket", {
+    method: "POST",
+    headers: { "X-CSRF-Token": a.csrf },
+  });
+  const d = await response.json();
+  if (!response.ok)
+    throw Error(d.error || "Could not open the room connection.");
+  return d.ticket;
+}

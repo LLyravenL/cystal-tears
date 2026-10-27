@@ -1,0 +1,739 @@
+import "dotenv/config";
+import express from "express";
+import session from "express-session";
+import rateLimit from "express-rate-limit";
+import { Server } from "socket.io";
+import { createServer } from "node:http";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import Parser from "rss-parser";
+import { episodeArt } from "./episode-art.mjs";
+import { episodeImage } from "./episode-images.mjs";
+import { installAccess } from "./access.mjs";
+
+const app = express();
+const http = createServer(app);
+const production = process.env.NODE_ENV === "production";
+const publicOrigin = (
+  process.env.PUBLIC_ORIGIN || "http://localhost:5173"
+).replace(/\/$/, "");
+const redirectUri = publicOrigin + "/api/auth/callback";
+const configured = !!(
+  process.env.ANILIST_CLIENT_ID &&
+  process.env.ANILIST_CLIENT_SECRET &&
+  process.env.PUBLIC_ORIGIN
+);
+if (production && !process.env.PUBLIC_ORIGIN)
+  throw new Error("Set PUBLIC_ORIGIN to your Netlify HTTPS origin.");
+if (production && !process.env.SESSION_SECRET)
+  throw new Error("Set SESSION_SECRET before starting production.");
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(express.json({ limit: "24kb" }));
+app.use(
+  "/api",
+  rateLimit({
+    windowMs: 60000,
+    limit: 360,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+  }),
+);
+const sessionStore = new session.MemoryStore();
+const sessionMiddleware = session({
+  store: sessionStore,
+  name: "ct.sid",
+  secret: process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: production && publicOrigin.startsWith("https:"),
+    maxAge: 7 * 86400000,
+  },
+});
+app.use(sessionMiddleware);
+app.use("/api", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+const asyncRoute = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
+const safeEqual = (a, b) => {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+function csrf(req, res, next) {
+  if (!safeEqual(req.get("X-CSRF-Token"), req.session.csrf))
+    return res
+      .status(403)
+      .json({ error: "Security check expired. Reload the page." });
+  next();
+}
+const siteAccess = installAccess(app, {
+  csrf,
+  sessionStore,
+  publicOrigin,
+  production,
+});
+function authenticated(req, res, next) {
+  if (
+    !req.session.token ||
+    !req.session.viewer ||
+    Date.now() > req.session.tokenExpires
+  )
+    return res
+      .status(401)
+      .json({ error: "Please sign in with AniList again." });
+  next();
+}
+const smallText = (x, max = 500) =>
+  String(x || "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .trim()
+    .slice(0, max);
+const safeURL = (value) => {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
+  } catch {
+    return "";
+  }
+};
+async function anilist(query, variables = {}, token) {
+  const r = await fetch("https://graphql.anilist.co", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const d = await r.json();
+  if (!r.ok || d.errors)
+    throw new Error(
+      r.status === 429
+        ? "AniList rate limit reached. Please try again in a minute."
+        : d.errors?.[0]?.message || "AniList is temporarily unavailable.",
+    );
+  return d.data;
+}
+const stored = new Map(),
+  pending = new Map();
+async function cached(key, ttl, loader) {
+  const c = stored.get(key);
+  if (c && c.expires > Date.now()) return c.value;
+  if (pending.has(key)) return pending.get(key);
+  const promise = loader()
+    .then((value) => {
+      if (stored.size > 100) stored.clear();
+      stored.set(key, { value, expires: Date.now() + ttl });
+      return value;
+    })
+    .finally(() => pending.delete(key));
+  pending.set(key, promise);
+  return promise;
+}
+// Public catalogue queries never use an OAuth token. Same route in dev and production.
+app.post(
+  "/api/anilist",
+  asyncRoute(async (req, res) => {
+    const { query, variables = {} } = req.body || {};
+    if (
+      typeof query !== "string" ||
+      query.length > 16000 ||
+      /\b(mutation|subscription)\b/i.test(query) ||
+      !/^\s*(query\b|\{)/.test(query)
+    )
+      return res
+        .status(400)
+        .json({ error: "Only catalogue queries are supported." });
+    const data = await cached(
+      "public-" + JSON.stringify({ query, variables }),
+      60000,
+      () => anilist(query, variables),
+    );
+    res.json({ data });
+  }),
+);
+const getEpisodeArt = (id) =>
+  cached("episode-art-" + id, 3600000, () => episodeArt(id, anilist));
+app.get(
+  "/api/episodes/:id",
+  asyncRoute(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1 || id > 1000000)
+      return res.status(400).json({ error: "Invalid anime ID" });
+    const d = await getEpisodeArt(id);
+    res.json({
+      ...d,
+      items: d.items.map((e) => ({
+        ...e,
+        imageUrl: `/api/episode-image/${id}/${e.number}`,
+      })),
+    });
+  }),
+);
+app.get(
+  "/api/episode-image/:id/:episode",
+  asyncRoute(async (req, res) => {
+    const id = Number(req.params.id),
+      ep = Number(req.params.episode);
+    if (
+      !Number.isInteger(id) ||
+      id < 1 ||
+      id > 1000000 ||
+      !Number.isInteger(ep) ||
+      ep < 1 ||
+      ep > 100000
+    )
+      return res.status(400).end();
+    const d = await getEpisodeArt(id),
+      e = d.items.find((e) => e.number === ep);
+    if (!e)
+      return res
+        .status(404)
+        .json({ error: "No image supplied for this episode." });
+    try {
+      const image = await episodeImage(e.thumbnail);
+      res
+        .set("Content-Type", image.type)
+        .set("X-Content-Type-Options", "nosniff")
+        .send(image.body);
+    } catch {
+      res.status(502).json({
+        error: "The source could not deliver this episode image. Please retry.",
+      });
+    }
+  }),
+);
+app.get("/api/health", (_req, res) =>
+  res.json({ ok: true, rooms: "ephemeral", oauthConfigured: configured }),
+);
+app.get("/api/auth/me", (req, res) => {
+  req.session.csrf ||= randomBytes(24).toString("hex");
+  if (req.session.tokenExpires && Date.now() > req.session.tokenExpires) {
+    delete req.session.viewer;
+    delete req.session.token;
+    req.session.importEnabled = false;
+  }
+  res.json({
+    user: req.session.viewer || null,
+    importsEnabled: !!req.session.importEnabled,
+    csrf: req.session.csrf,
+    configured,
+    redirectUri,
+  });
+});
+app.get("/api/auth/login", (req, res) => {
+  if (!configured)
+    return res
+      .status(503)
+      .json({ error: "AniList OAuth is not configured. Follow SETUP.md." });
+  const state = randomBytes(32).toString("hex");
+  req.session.oauth = { state, created: Date.now() };
+  req.session.save((err) => {
+    if (err) return res.status(500).send("Could not begin login.");
+    const url = new URL("https://anilist.co/api/v2/oauth/authorize");
+    url.search = new URLSearchParams({
+      client_id: process.env.ANILIST_CLIENT_ID,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      state,
+    }).toString();
+    res.redirect(url.href);
+  });
+});
+app.get(
+  "/api/auth/callback",
+  asyncRoute(async (req, res) => {
+    const attempt = req.session.oauth;
+    delete req.session.oauth;
+    if (req.query.error) return res.redirect(publicOrigin + "/?auth=cancelled");
+    if (
+      !attempt ||
+      Date.now() - attempt.created > 600000 ||
+      !safeEqual(String(req.query.state || ""), attempt.state) ||
+      typeof req.query.code !== "string"
+    )
+      return res
+        .status(400)
+        .send(
+          "Invalid or expired login attempt. Return to Crystal Tears and try again.",
+        );
+    const response = await fetch("https://anilist.co/api/v2/oauth/token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        grant_type: "authorization_code",
+        client_id: process.env.ANILIST_CLIENT_ID,
+        client_secret: process.env.ANILIST_CLIENT_SECRET,
+        redirect_uri: redirectUri,
+        code: req.query.code,
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.access_token)
+      return res.redirect(publicOrigin + "/?auth=failed");
+    const { Viewer } = await anilist(
+      "{Viewer{id name avatar{large medium} bannerImage siteUrl statistics{anime{count minutesWatched episodesWatched meanScore}}}}",
+      {},
+      result.access_token,
+    );
+    const enteredSite = req.session.siteAccess;
+    await new Promise((resolve, reject) =>
+      req.session.regenerate((e) => (e ? reject(e) : resolve())),
+    );
+    req.session.siteAccess = enteredSite;
+    req.session.token = result.access_token;
+    req.session.tokenExpires =
+      Date.now() +
+      Math.min(Number(result.expires_in) || 31536000, 31536000) * 1000;
+    req.session.viewer = Viewer;
+    req.session.importEnabled = false;
+    req.session.csrf = randomBytes(24).toString("hex");
+    await new Promise((resolve, reject) =>
+      req.session.save((e) => (e ? reject(e) : resolve())),
+    );
+    res.redirect(publicOrigin + "/?auth=success");
+  }),
+);
+app.post("/api/auth/imports", csrf, authenticated, (req, res) => {
+  req.session.importEnabled = req.body.enabled === true;
+  delete req.session.library;
+  res.json({ enabled: req.session.importEnabled });
+});
+app.post("/api/auth/logout", csrf, (req, res, next) => {
+  const entered = req.session.siteAccess;
+  req.session.regenerate((e) => {
+    if (e) return next(e);
+    req.session.siteAccess = entered;
+    req.session.csrf = randomBytes(24).toString("hex");
+    req.session.save((e) => (e ? next(e) : res.json({ ok: true })));
+  });
+});
+app.get(
+  "/api/library",
+  authenticated,
+  asyncRoute(async (req, res) => {
+    if (!req.session.importEnabled)
+      return res.status(403).json({
+        error:
+          "Imports are disabled. Enable them in your profile to read your AniList library.",
+      });
+    if (req.session.library && req.session.library.at > Date.now() - 180000)
+      return res.json(req.session.library.data);
+    const query = `query($id:Int){MediaListCollection(userId:$id,type:ANIME){lists{name status isCustomList entries{id status score(format:POINT_10_DECIMAL) progress repeat updatedAt media{id title{english romaji} coverImage{large medium} bannerImage episodes format seasonYear averageScore genres status}}}}}`;
+    const d = await anilist(
+      query,
+      { id: req.session.viewer.id },
+      req.session.token,
+    );
+    const map = new Map();
+    for (const list of d.MediaListCollection?.lists || [])
+      for (const entry of list.entries || [])
+        if (entry.media) map.set(entry.id, entry);
+    const data = { entries: [...map.values()], updatedAt: Date.now() };
+    // Recheck consent against the current session store before retaining a response.
+    await new Promise((resolve, reject) =>
+      req.session.reload((e) => (e ? reject(e) : resolve())),
+    );
+    if (!req.session.importEnabled)
+      return res.status(403).json({ error: "Imports were disabled." });
+    req.session.library = { at: Date.now(), data };
+    res.json(data);
+  }),
+);
+app.get(
+  "/api/news",
+  asyncRoute(async (_req, res) => {
+    const data = await cached("editorial-news", 600000, async () => {
+      const r = await fetch(
+        "https://cr-news-api-service.prd.crunchyrollsvc.com/v1/en-US/rss",
+        {
+          signal: AbortSignal.timeout(15000),
+          headers: { "User-Agent": "CrystalTears/0.3 RSS Reader" },
+        },
+      );
+      if (!r.ok)
+        throw new Error("The editorial news feed is temporarily unavailable.");
+      const xml = await r.text();
+      const parser = new Parser({
+        customFields: { item: [["media:thumbnail", "thumbnail"]] },
+      });
+      const feed = await parser.parseString(xml);
+      return {
+        source: "Crunchyroll News",
+        sourceUrl: "https://www.crunchyroll.com/news",
+        fetchedAt: Date.now(),
+        articles: (feed.items || [])
+          .slice(0, 30)
+          .map((item) => ({
+            title: smallText(item.title, 240),
+            summary: smallText(
+              item.contentSnippet || item.description || item.content,
+              240,
+            ),
+            url: safeURL(item.link),
+            date: item.isoDate || item.pubDate,
+            image: safeURL(item.thumbnail?.$?.url),
+            author: smallText(item.creator || item.author, 80),
+          }))
+          .filter((x) => x.url),
+      };
+    });
+    res.json(data);
+  }),
+);
+app.get(
+  "/api/schedule",
+  asyncRoute(async (req, res) => {
+    const from = Number(req.query.from),
+      to = Number(req.query.to);
+    if (
+      !Number.isInteger(from) ||
+      !Number.isInteger(to) ||
+      to <= from ||
+      to - from > 8 * 86400 ||
+      Math.abs(from - Math.floor(Date.now() / 1000)) > 190 * 86400
+    )
+      return res
+        .status(400)
+        .json({ error: "Choose a date range of no more than eight days." });
+    const result = await cached(`schedule-${from}-${to}`, 300000, async () => {
+      let page = 1,
+        items = [],
+        more = true;
+      while (more && page <= 10) {
+        const d = await anilist(
+          `query($from:Int,$to:Int,$page:Int){Page(page:$page,perPage:50){pageInfo{hasNextPage}airingSchedules(airingAt_greater:$from,airingAt_lesser:$to,sort:TIME){id airingAt episode media{id title{english romaji} coverImage{large medium} bannerImage format episodes seasonYear isAdult}}}}`,
+          { from: from - 1, to, page },
+        );
+        items.push(
+          ...(d.Page.airingSchedules || []).filter(
+            (x) => x.media && !x.media.isAdult,
+          ),
+        );
+        more = d.Page.pageInfo.hasNextPage;
+        page++;
+      }
+      return { items, truncated: more, fetchedAt: Date.now() };
+    });
+    res.json(result);
+  }),
+);
+
+// Realtime rooms. Media IDs and playback commands only; no user-supplied iframe URLs.
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return !production;
+  if (origin === publicOrigin) return true;
+  if (production) return false;
+  try {
+    return (
+      new URL(origin).host ===
+      String(req.headers["x-forwarded-host"] || req.headers.host)
+        .split(",")[0]
+        .trim()
+    );
+  } catch {
+    return false;
+  }
+}
+const io = new Server(http, {
+  maxHttpBufferSize: 32 * 1024,
+  cors: { origin: publicOrigin, credentials: false },
+  allowRequest: (req, done) => done(null, sameOrigin(req)),
+});
+siteAccess.attach(io);
+const rooms = new Map();
+const allowedProviders = new Set([
+  "mclaren",
+  "koenigsegg",
+  "bugatti",
+  "astonmartin",
+  "pagani",
+  "hennessey",
+  "porsche",
+]);
+const roomId = () => randomBytes(5).toString("hex").toUpperCase();
+function member(socket, name) {
+  const user = socket.request.session?.viewer;
+  return {
+    id: socket.id,
+    name: user?.name || smallText(name, 28) || "Guest",
+    avatar: user?.avatar?.medium || "",
+    authenticated: !!user,
+  };
+}
+function stateFor(room) {
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    members: [...room.members.values()],
+    selection: room.selection,
+    playback: room.playback,
+    messages: room.messages,
+    telemetry: room.telemetry || null,
+    serverTime: Date.now(),
+  };
+}
+function broadcast(room) {
+  io.to(room.code).emit("room:state", stateFor(room));
+}
+function normalizeSelection(value) {
+  if (value?.type === "youtube") {
+    const id = String(value.videoId || "");
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(id))
+      throw new Error("Use a valid YouTube video URL or ID.");
+    return { type: "youtube", videoId: id, title: "YouTube watch party" };
+  }
+  const id = Number(value?.animeId),
+    ep = Number(value?.episode);
+  if (
+    !Number.isInteger(id) ||
+    id < 1 ||
+    id > 1000000 ||
+    !Number.isInteger(ep) ||
+    ep < 1 ||
+    ep > 100000
+  )
+    throw new Error("Choose a valid anime and episode.");
+  const provider = allowedProviders.has(value.provider)
+    ? value.provider
+    : "mclaren";
+  return {
+    type: "anime",
+    animeId: id,
+    episode: ep,
+    episodes:
+      Number.isInteger(value.episodes) &&
+      value.episodes > 0 &&
+      value.episodes <= 100000
+        ? value.episodes
+        : null,
+    variant: value.variant === "dub" ? "dub" : "sub",
+    provider,
+    title: smallText(value.title, 180) || "Shared anime",
+    cover: safeURL(value.cover),
+  };
+}
+function depart(socket) {
+  const code = socket.data.room;
+  const room = rooms.get(code);
+  if (!room) return;
+  room.members.delete(socket.id);
+  socket.leave(code);
+  delete socket.data.room;
+  if (room.hostId === socket.id) {
+    room.hostId = room.members.keys().next().value || null;
+    room.telemetry = null;
+  }
+  if (!room.members.size) {
+    room.emptyAt = Date.now();
+  } else broadcast(room);
+}
+io.on("connection", (socket) => {
+  socket.data.events = [];
+  const event = (name, fn) =>
+    socket.on(name, (data = {}, ack = () => {}) => {
+      try {
+        const now = Date.now();
+        if (now > socket.data.accessExpiry) {
+          socket.emit("access:expired");
+          socket.disconnect(true);
+          return;
+        }
+        socket.data.events = socket.data.events.filter((t) => t > now - 10000);
+        if (socket.data.events.length >= 60)
+          throw new Error("Please slow down.");
+        socket.data.events.push(now);
+        fn(data, (result) => {
+          if (typeof ack === "function") ack(result);
+        });
+      } catch (e) {
+        if (typeof ack === "function") ack({ error: e.message });
+      }
+    });
+  event("room:create", (data, ack) => {
+    if (rooms.size >= 200) throw new Error("Rooms are full. Try again later.");
+    depart(socket);
+    const code = roomId();
+    const room = {
+      code,
+      hostId: socket.id,
+      members: new Map([[socket.id, member(socket, data.name)]]),
+      selection: null,
+      playback: { playing: false, time: 0, updatedAt: Date.now() },
+      messages: [],
+      createdAt: Date.now(),
+    };
+    rooms.set(code, room);
+    socket.join(code);
+    socket.data.room = code;
+    ack({ room: stateFor(room) });
+    broadcast(room);
+  });
+  event("room:join", (data, ack) => {
+    const code = String(data.code || "")
+      .toUpperCase()
+      .trim();
+    const room = rooms.get(code);
+    if (!room)
+      throw new Error(
+        "Room not found or expired. Ask your friend for a new link.",
+      );
+    if (room.members.size >= 12 && !room.members.has(socket.id))
+      throw new Error("This room is full (12 people maximum).");
+    depart(socket);
+    room.members.set(socket.id, member(socket, data.name));
+    room.hostId ||= socket.id;
+    delete room.emptyAt;
+    socket.join(code);
+    socket.data.room = code;
+    ack({ room: stateFor(room) });
+    broadcast(room);
+  });
+  event("room:leave", (_data, ack) => {
+    depart(socket);
+    ack({ ok: true });
+  });
+  event("room:select", (data, ack) => {
+    const room = rooms.get(socket.data.room);
+    if (!room || room.hostId !== socket.id)
+      throw new Error("Only the room host can choose what to watch.");
+    room.selection = normalizeSelection(data);
+    room.telemetry = null;
+    room.playback = { playing: false, time: 0, updatedAt: Date.now() };
+    broadcast(room);
+    ack({ ok: true });
+  });
+  event("room:playback", (data, ack) => {
+    const room = rooms.get(socket.data.room);
+    if (
+      !room ||
+      room.hostId !== socket.id ||
+      room.selection?.type !== "youtube"
+    )
+      throw new Error("Only the host can synchronize YouTube playback.");
+    const time = Number(data.time);
+    if (!Number.isFinite(time) || time < 0 || time > 86400)
+      throw new Error("Invalid playback time.");
+    room.playback = {
+      playing: data.playing === true,
+      time,
+      updatedAt: Date.now(),
+    };
+    io.to(room.code).emit("room:playback", {
+      ...room.playback,
+      serverTime: Date.now(),
+    });
+    ack({ ok: true });
+  });
+  event("room:telemetry", (data, ack) => {
+    const room = rooms.get(socket.data.room),
+      sel = room?.selection;
+    if (
+      !room ||
+      room.hostId !== socket.id ||
+      sel?.type !== "anime" ||
+      sel.provider !== "mclaren"
+    )
+      throw Error("Only an AniLink room host can publish progress.");
+    if (
+      data.animeId !== sel.animeId ||
+      data.episode !== sel.episode ||
+      data.variant !== sel.variant
+    )
+      throw Error("Progress does not match the room selection.");
+    if (
+      typeof data.time !== "number" ||
+      !Number.isFinite(data.time) ||
+      data.time < 0 ||
+      data.time > 86400
+    )
+      throw Error("Invalid position.");
+    if (room.telemetry && Date.now() - room.telemetry.updatedAt < 400)
+      return ack({ ok: true });
+    room.telemetry = {
+      time: data.time,
+      playing: typeof data.playing === "boolean" ? data.playing : null,
+      updatedAt: Date.now(),
+      serverTime: Date.now(),
+    };
+    io.to(room.code).emit("room:telemetry", room.telemetry);
+    ack({ ok: true });
+  });
+  event("room:chat", (data, ack) => {
+    const room = rooms.get(socket.data.room);
+    if (!room) throw new Error("Join a room first.");
+    const text = smallText(data.text, 500);
+    if (!text) return ack({ ok: true });
+    if (Date.now() - (socket.data.lastChat || 0) < 600)
+      throw new Error("Please wait before sending another message.");
+    socket.data.lastChat = Date.now();
+    const who = room.members.get(socket.id);
+    const message = {
+      id: randomBytes(8).toString("hex"),
+      name: who.name,
+      text,
+      at: Date.now(),
+      system: false,
+    };
+    room.messages.push(message);
+    room.messages = room.messages.slice(-80);
+    io.to(room.code).emit("room:chat", message);
+    ack({ ok: true });
+  });
+  socket.on("disconnect", () => depart(socket));
+});
+setInterval(() => {
+  for (const [code, room] of rooms) {
+    if (
+      (room.emptyAt && Date.now() - room.emptyAt > 60000) ||
+      Date.now() - room.createdAt > 12 * 3600000
+    ) {
+      io.to(code).emit("room:expired");
+      io.in(code).socketsLeave(code);
+      rooms.delete(code);
+    }
+  }
+}, 30000).unref();
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+if (production && process.env.SERVE_FRONTEND !== "false") {
+  app.use(express.static(path.join(root, "dist")));
+  app.get("/{*path}", (req, res) => {
+    if (req.path.startsWith("/api/"))
+      return res.status(404).json({ error: "Not found" });
+    res.sendFile(path.join(root, "dist/index.html"));
+  });
+}
+app.use((error, _req, res, _next) => {
+  console.error("Request failed:", error.message);
+  res.status(502).json({
+    error: "The connected service is unavailable. Please try again shortly.",
+  });
+});
+const port = Number(process.env.PORT || process.env.API_PORT || 3001);
+http.listen(
+  port,
+  process.env.HOST || (production ? "0.0.0.0" : "127.0.0.1"),
+  () =>
+    console.log(
+      `Crystal Tears API on ${port}; OAuth ${configured ? "configured" : "not configured"}; rooms and sessions are in-memory.`,
+    ),
+);
