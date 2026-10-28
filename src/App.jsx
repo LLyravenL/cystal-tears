@@ -216,7 +216,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           if (a && !a.isAdult && !watchlist[a.id]) { const prev = map.get(a.id); map.set(a.id, { ...a, weight: (prev?.weight || 0) + 1 }); }
         }));
         if (!cancel) {
-          // Sort by weight, then shuffle for variety
           const sorted = [...map.values()].sort((a, b) => b.weight - a.weight);
           setRecommendations(shuffle(sorted).slice(0, 24));
         }
@@ -342,7 +341,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           <div className="nav-divider" />
           <div className="nav-label">SETTINGS</div>
           
-          {/* PREMIUM GLASS STATUS PILL (NO TOGGLE KNOB) */}
           <button 
             className={`nav-item ${musicEnabled ? "active" : ""}`} 
             onClick={() => setMusicEnabled(!musicEnabled)}
@@ -370,7 +368,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               </span>
             </div>
             
-            {/* Elegant mini equalizer or OFF text */}
             <div style={{ display: 'flex', alignItems: 'center', height: '16px' }}>
               {musicEnabled ? (
                 <div style={{ display: 'flex', gap: '2.5px', alignItems: 'flex-end' }}>
@@ -454,7 +451,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           {view === "creator" && <CreatorPage />}
           {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await gql(`query($search:String){Page(perPage:8){media(search:$search,type:ANIME,isAdult:false,sort:POPULARITY_DESC){${FIELDS}}}}`, { search: term }); return d.Page.media; }} />}
           {view === "title" && selected && <TitlePage key={selected.id} anime={selected} account={account} accountControl={accountControl} menuControl={<button className="icon-button mobile-menu" aria-label="Toggle navigation" onClick={() => setMenu(!menu)}><Menu size={21}/></button>} initialEpisode={episode} variant={variant} fields={FIELDS} load={gql} saved={!!watchlist[selected.id]} onWatch={watch} onOpen={openTitle} onSave={toggleSave} onBack={() => nav("home")} />}
-          {view === "watch" && selected && <WatchPage account={account} watchedProgress={account.auth.user && account.auth.importsEnabled ? Number(account.entries.find(e => e.media?.id === selected.id)?.progress) || 0 : 0} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!watchlist[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(a); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
+          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!watchlist[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(a); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
           
           <footer className="footer">
             <span className="footer-mark"><Leaf size={15} />Crystal Tears</span>
@@ -823,7 +820,7 @@ function episodeTitle(value, number) {
   return text || `Episode ${number}`;
 }
 
-function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty, account, watchedProgress = 0 }) {
+function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
   const [detail, setDetail] = useState(anime);
   const extraArt = useEpisodeImages(anime.id);
   const [error, setError] = useState("");
@@ -922,10 +919,9 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 <select aria-label="Episode range" value={episodePage} onChange={(e) => setEpisodePage(Number(e.target.value))}>{Array.from({ length: pageCount }, (_, i) => <option value={i} key={i}>{i * 24 + 1}–{Math.min((i + 1) * 24, episodeCount)}</option>)}</select>
                 <button className="soft-button" disabled={!!total && episodePage >= pageCount - 1} aria-label="Next episode group" onClick={() => setEpisodePage((p) => p + 1)}><ChevronRight size={15} /></button>
               </div>
-              {account?.auth.user && account.auth.importsEnabled && <div className="progress-tools"><button className="soft-button" onClick={account.reloadList}>Refresh progress</button><p>AniList reports a sequential watched count, not playback timestamps. Imported progress may be cached for up to three minutes.</p>{account.listError && <p role="alert">{account.listError}</p>}</div>}
               <div className="episode-art-list">
                 {visibleEpisodes.map((number) => (
-                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${number <= watchedProgress ? " watched" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}`} aria-pressed={episode === number}>
+                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}`} aria-pressed={episode === number}>
                     <span className="episode-cover">
                       <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
@@ -934,7 +930,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                     <span className="episode-art-info">
                       <strong>{special?.groups?.[number - 1] || episodeTitle(episodeArtwork.get(number)?.title, number)}</strong>
                       <small>{episode === number ? "Selected episode" : `Episode ${number}`}</small>
-                      {number <= watchedProgress && <span className="watched-badge">✓ Watched · AniList</span>}
                     </span>
                     {episode === number && <Check className="episode-selected-check" size={15} />}
                   </button>

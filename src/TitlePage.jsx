@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Sparkles } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check } from "lucide-react";
 import "./revision.css";
-import ListEditor from "./ListEditor.jsx";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
@@ -105,7 +104,6 @@ export default function TitlePage({
     >
       <div className="simple-title-backdrop" aria-hidden="true" />
       
-      {/* PREMIUM MIDNIGHT-BLUE GLASS BACK BUTTON */}
       <div className="title-toolbar">
         {menuControl}
         <button 
@@ -119,12 +117,12 @@ export default function TitlePage({
             gap: '8px',
             fontSize: '13px',
             fontWeight: '600',
-            color: '#a7e5ed', // Soft light cyan text
+            color: '#a7e5ed',
             margin: 0,
-            background: 'rgba(6, 45, 67, 0.45)', // Deep teal/blue glass
+            background: 'rgba(6, 45, 67, 0.45)',
             backdropFilter: 'blur(10px)',
             WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(167, 229, 237, 0.3)', // Subtle cyan border
+            border: '1px solid rgba(167, 229, 237, 0.3)',
             boxShadow: '0 4px 15px rgba(0, 0, 0, 0.2)', 
             cursor: 'pointer',
             transition: 'all 0.2s ease'
@@ -228,42 +226,6 @@ export default function TitlePage({
               )}
             </div>
           </section>
-
-          {/* PREMIUM MINIMAL ANILIST SYNC */}
-          {account?.auth?.user ? (
-            <ListEditor mediaId={anime.id} account={account} />
-          ) : (
-            <div style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'space-between', 
-              padding: '16px 0', 
-              borderBottom: '1px solid rgba(255,255,255,0.4)',
-              marginBottom: '20px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Sparkles size={14} style={{ color: '#00a8ce' }} />
-                <span style={{ fontSize: '13px', fontWeight: '600', color: '#164858' }}>AniList Sync</span>
-                <span style={{ fontSize: '11px', color: '#5a7d86', opacity: 0.8 }}>· Optional</span>
-              </div>
-              <button 
-                onClick={() => window.location.href = '/api/auth/login'} 
-                style={{ 
-                  background: 'transparent', 
-                  border: 'none', 
-                  color: '#00a8ce', 
-                  fontSize: '11px', 
-                  fontWeight: '650', 
-                  cursor: 'pointer', 
-                  padding: 0,
-                  letterSpacing: '0.3px'
-                }}
-              >
-                Connect account →
-              </button>
-            </div>
-          )}
-          {/* ─────────────────────────────────── */}
 
           <nav className="simple-title-tabs" aria-label="Anime information">
             {["Overview", "Related", "Recommendations"].map((t) => (
