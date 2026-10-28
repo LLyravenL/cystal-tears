@@ -1,0 +1,2 @@
+.save-heart { padding:0 !important; display:flex; align-items:center; justify-content:center; }
+.save-heart svg { display:block; flex-shrink:0; margin:0; }

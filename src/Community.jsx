@@ -264,7 +264,8 @@ export function AccountPage({ account, onWatch }) {
             </h2>
             <p>
               Use your existing AniList account. No new password. Your name and
-              avatar come with you; library imports start off.
+              avatar come with you; library imports start off. Enabling imports
+              also includes ratings 7–10 in My List and For You.
             </p>
             <div className="login-perks">
               <span>
@@ -277,7 +278,7 @@ export function AccountPage({ account, onWatch }) {
               </span>
               <span>
                 <Heart size={17} />
-                Your local saved list stays separate
+                Manual saves are kept when imports are disabled
               </span>
             </div>
             {auth.configured ? (
@@ -396,7 +397,7 @@ export function AccountPage({ account, onWatch }) {
               target="_blank"
               rel="noreferrer"
             >
-              View AniList profile <ArrowUpRight size={13} />
+              View AniList profile
             </a>
           </div>
         </div>
@@ -427,8 +428,8 @@ export function AccountPage({ account, onWatch }) {
           <h2>AniList library imports</h2>
           <p>
             {auth.importsEnabled
-              ? "Read-only imports are on. Your AniList account is never modified."
-              : "Imports are off. Your AniList lists have not been requested."}
+              ? "Read-only imports are on. Ratings 7–10 join My List and help personalize For You. Your AniList account is never modified."
+              : "Imports are off. Enable them to show your library and use ratings 7–10 in My List and For You."}
           </p>
         </div>
         <button
@@ -554,7 +555,7 @@ export function AccountPage({ account, onWatch }) {
             <div className="profile-no-import glass">
               <BookIcon />
               <h3>No titles in this list yet.</h3>
-              <p>Your imported list is read-only. Manage it on AniList.</p>
+              <p>Imports are read-only. Open an anime’s details to review and confirm an AniList update.</p>
             </div>
           )}
           {listUpdated && (
@@ -1464,9 +1465,9 @@ export function WatchTogetherPage({
                 <h3>Other servers · shared selection</h3>
                 <p>
                   Share the anime, episode and server. Third-party iframes play
-                  independently. AniLink also shares the host’s reported
-                  position with manual catch-up; remote play/pause is not
-                  supported.
+                  independently. The first server also shares the host’s
+                  reported position with manual catch-up; remote play/pause is
+                  not supported.
                 </p>
               </span>
             </div>
@@ -1574,7 +1575,7 @@ export function WatchTogetherPage({
                       </span>
                       {selection.provider === "mclaren" &&
                       !special[selection.animeId]
-                        ? "AniLink shares host progress with manual catch-up; it cannot remotely play/pause guests."
+                        ? "This server shares host progress with manual catch-up; guest play/pause remains manual."
                         : "Only the anime, episode and server selection is shared."}
                     </>
                   ) : (

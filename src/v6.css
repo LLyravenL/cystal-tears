@@ -1,0 +1,419 @@
+/* v6: larger artwork, aligned columns, independent scrolling and quieter chrome. */
+.workspace {
+  position: relative;
+}
+.hero.spotlight {
+  margin-top: 0 !important;
+  min-height: 540px;
+}
+.spotlight .hero-copy {
+  padding-top: 75px;
+}
+.spotlight-image picture {
+  display: none;
+}
+.home-tools {
+  margin: 0 0 12px;
+}
+.home-tools .topbar {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0 3px;
+  height: 52px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.home-tools .search {
+  max-width: 510px;
+  background: #f5fffbbd;
+  border-color: #f8ffff;
+}
+.home-tools .header-tools {
+  margin-left: auto;
+}
+.home-tools .account-button {
+  background: #f1ffedbd;
+}
+.imported-list-note {
+  font-size: 11px;
+  line-height: 1.8;
+  color: #4e7d89;
+  margin: 0 0 20px;
+  max-width: 750px;
+}
+.import-rating {
+  display: block;
+  font-size: 9px;
+  color: #267c8d;
+  margin: 6px 0 3px;
+}
+/* A dash fills over each eleven-second slide. Pauses also pause the indicator. */
+.hero-dots button {
+  position: relative;
+  overflow: hidden;
+  transition:
+    width 0.28s ease,
+    background 0.28s ease;
+}
+.hero-dots button.active {
+  width: 39px !important;
+  background: #b7dce275 !important;
+}
+.feature-dot-progress {
+  display: none;
+}
+.hero-dots button.active .feature-dot-progress {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #e9ffff;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: featureProgress 11s linear forwards;
+}
+.feature-paused .feature-dot-progress {
+  animation-play-state: paused !important;
+}
+@keyframes featureProgress {
+  to {
+    transform: scaleX(1);
+  }
+}
+.watch-main::before {
+  opacity: 0.72;
+  filter: blur(8px);
+}
+.watch-main::after {
+  background: linear-gradient(180deg, #effcfc22, #edf8f0b8 80%);
+}
+@media (min-width: 761px) {
+  body:has(.aero-app) {
+    overflow: hidden;
+  }
+  .aero-app {
+    height: 100dvh;
+    padding-bottom:24px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-frame {
+    height: 100%;
+    align-items: start;
+  }
+  .sidebar {
+    position: relative;
+    top: 0;
+    height: 100%;
+    min-height: 0 !important;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #73b9c5 transparent;
+  }
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+  .workspace {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #76b6c2 transparent;
+    padding-right: 9px;
+  }
+  .watch-brand {
+    display: none !important;
+  }
+  .topbar {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    justify-content: flex-end;
+    padding: 9px 12px;
+    height: 50px;
+  }
+  .topbar .header-tools {
+    margin-left: auto;
+  }
+  .view-title > .topbar {
+    position: absolute;
+    top: 112px;
+    right: 22px;
+    z-index: 4;
+    width: auto;
+    height: auto;
+    padding: 0;
+  }
+  .view-title .account-button {
+    background: #edfdf4c9;
+  }
+  .view-title .simple-title {
+    padding-top: 20px;
+  }
+  .view-home .hero.spotlight {
+    margin-bottom: 12px !important;
+  }
+}
+@media (max-width: 1100px) {
+  .hero.spotlight {
+    min-height: 0 !important;
+  }
+  .spotlight-artwork {
+    height: clamp(330px, 44vh, 420px) !important;
+    overflow: hidden;
+  }
+  .spotlight-image.active {
+    height: 100%;
+    isolation: isolate;
+  }
+  .spotlight-image.active::before {
+    content: "";
+    position: absolute;
+    inset: -14px;
+    z-index: -1;
+    background-image: var(--feature-backdrop);
+    background-position: center;
+    background-size: cover;
+    filter: blur(10px);
+    opacity: 0.4;
+  }
+  .spotlight-image picture {
+    display: block;
+    position: relative;
+    height: 100%;
+    padding: 14px 0;
+  }
+  .spotlight-image picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+    background: transparent;
+  }
+  .spotlight .hero-copy {
+    padding: 22px 25px 10px !important;
+  }
+  .hero-dots button.active .feature-dot-progress {
+    background: #338a9d;
+  }
+}
+@media (max-width: 760px) {
+  .aero-app {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .workspace {
+    height: auto;
+    overflow: visible;
+    padding-right: 0;
+  }
+  .sidebar {
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .spotlight-artwork {
+    height: clamp(310px, 44svh, 380px) !important;
+  }
+  .spotlight-image picture {
+    padding: 12px 0;
+  }
+  .spotlight .hero-copy {
+    padding: 23px 24px 10px !important;
+  }
+  .spotlight-controls {
+    margin-left: 24px;
+    margin-right: 24px;
+  }
+  .view-home .home-tools .mobile-menu {
+    position: fixed;
+    left: 20px;
+    top: 20px;
+    z-index: 45;
+    width: 37px;
+    height: 37px;
+    border: 1px solid #fff;
+    background: #efffffc9;
+    border-radius: 50%;
+    box-shadow: 0 2px 9px #28576918;
+  }
+  .home-tools .topbar {
+    gap: 9px;
+    padding: 0;
+  }
+  .home-tools .search {
+    flex: 1;
+  }
+  .simple-title {
+    padding: 20px 18px 25px !important;
+    border-radius: 12px;
+  }
+  .simple-title-backdrop {
+    left: 0 !important;
+    right: 0 !important;
+    border-radius: 12px;
+  }
+  .simple-title > .back-link {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .simple-title-layout {
+    gap: 24px;
+  }
+  .simple-title-aside {
+    grid-template-columns: 95px minmax(0, 1fr);
+    gap: 13px;
+  }
+  .simple-title-poster {
+    width: 95px;
+  }
+  .simple-title-aside dl {
+    padding: 9px 11px;
+  }
+  .simple-title-summary {
+    padding: 0 0 22px;
+  }
+  .simple-title-summary h1 {
+    line-height: 1.35;
+    margin-bottom: 16px;
+  }
+  .simple-title-synopsis {
+    font-size: 12px;
+    line-height: 1.95;
+  }
+  .simple-title-panel {
+    padding: 23px 4px 14px !important;
+  }
+  .simple-title-panel > p {
+    line-height: 1.95;
+  }
+  .simple-title-tabs button {
+    padding: 14px 5px;
+  }
+  .simple-title-actions {
+    gap: 10px;
+  }
+  .minimal-database-links {
+    padding: 6px 0;
+    gap: 14px;
+  }
+  .simple-related-grid {
+    gap: 18px 11px;
+  }
+  .imported-list-note {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-dots button {
+    transition: none;
+  }
+  .hero-dots button.active .feature-dot-progress {
+    animation: none;
+    transform: scaleX(1);
+  }
+}
+
+/* Art-first Aero: fine glass frame, full artwork, compact caption rail. */
+.hero.spotlight {
+  display:flex!important;flex-direction:column;align-items:stretch;
+  min-height:0!important;padding:8px!important;gap:0;
+  border:1px solid #ffffffd9!important;border-radius:20px!important;
+  background:linear-gradient(135deg,#f5ffffac,#daf7f2b0)!important;
+  box-shadow:inset 0 1px 0 #fff,0 14px 35px #144f6720!important;
+  overflow:hidden!important;
+}
+.spotlight .spotlight-artwork {
+  position:relative!important;inset:auto!important;width:100%;height:auto!important;
+  border-radius:13px;overflow:hidden;mask-image:none!important;-webkit-mask-image:none!important;
+  z-index:auto;background:#e3f2f0;
+}
+.spotlight .spotlight-image {
+  display:none!important;position:relative!important;inset:auto!important;
+  background-image:none!important;opacity:1!important;filter:none!important;
+}
+.spotlight .spotlight-image.active {display:block!important;height:auto;}
+.spotlight .spotlight-image::before,.spotlight .spotlight-soften {display:none!important;}
+.spotlight .spotlight-image picture {display:block;height:auto;padding:0;}
+.spotlight .spotlight-image picture img {display:block;width:100%;height:auto;max-height:500px;object-fit:contain;background:transparent;}
+.spotlight .hero-copy {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;row-gap:7px;
+  position:relative;width:100%;max-width:none!important;padding:21px 19px 14px!important;
+  color:#245c6b;text-shadow:none;
+}
+.spotlight .hero-copy h2 {
+  grid-column:1;grid-row:1;margin:0!important;font-size:clamp(24px,2.7vw,38px)!important;
+  line-height:1.15;letter-spacing:-1px!important;color:#174f60!important;text-shadow:none!important;
+}
+.spotlight .hero-copy>p {display:none;}
+.spotlight .hero-meta {grid-column:1;grid-row:2;margin:0!important;font-size:10px;color:#56818a!important;}
+.spotlight .hero-actions {grid-column:2;grid-row:1/3;align-self:center;margin:0;gap:8px;}
+.spotlight .hero-actions button {min-height:38px;padding:10px 14px;font-size:11px;border-radius:10px;}
+.spotlight .hero-save {color:#326b79!important;border:1px solid #7eb1bb8c!important;background:#f5ffff66;}
+.spotlight .spotlight-controls {
+  position:relative!important;inset:auto!important;align-self:stretch;justify-content:center;
+  margin:0 19px!important;padding:11px 0 5px;gap:13px;
+  border-top:1px solid #80afba30;color:#4c7f8b!important;
+}
+.spotlight .spotlight-step,.spotlight .spotlight-pause {width:27px;height:27px;background:#f6ffff70!important;border:1px solid #ffffffa3;color:#34768a!important;}
+.spotlight .spotlight-step svg {width:17px;}
+.spotlight .spotlight-count {font-size:9px;}
+.spotlight .hero-dots button {background:#8fbdc780!important;}
+.spotlight .hero-dots button.active {background:#96c2cc60!important;}
+.spotlight .hero-dots button.active .feature-dot-progress {background:#3c93a6;}
+@media(max-width:1100px){
+ .spotlight .spotlight-image picture img {height:490px;max-height:none;}
+ .spotlight .hero-copy {column-gap:12px;padding:18px 13px 14px!important;}
+ .spotlight .hero-actions button {padding:10px;}
+}
+@media(max-width:600px){
+ .hero.spotlight {padding:6px!important;border-radius:17px!important;}
+ .spotlight .spotlight-artwork {border-radius:11px;}
+ .spotlight .spotlight-image picture img {height:auto;aspect-ratio:0.707;max-height:none;}
+ .spotlight .hero-copy {grid-template-columns:1fr;padding:18px 14px 14px!important;row-gap:9px;}
+ .spotlight .hero-copy h2 {font-size:27px!important;letter-spacing:-.7px!important;}
+ .spotlight .hero-actions {grid-column:1;grid-row:3;justify-self:stretch;margin-top:5px;}
+ .spotlight .hero-actions .primary {flex:1;justify-content:center;}
+ .spotlight .hero-actions button {min-height:38px;padding:10px 15px;}
+ .spotlight .spotlight-controls {margin:0 14px!important;padding-top:10px;padding-bottom:5px;gap:12px;}
+}
+
+/* A second, heart-shaped green ribbon. The original blue tie stays intact. */
+.shelf,.home-history {position:relative;isolation:isolate;}
+.heart-ribbon-controls {position:relative;display:flex;flex:0 0 84px;width:84px;height:62px;align-items:flex-start;justify-content:center;gap:5px;padding-top:13px;margin-left:4px;}
+.heart-ribbon-shape {position:absolute;inset:0;width:84px;height:62px;pointer-events:none;filter:none;}
+.heart-ribbon-tails {position:absolute;left:0;top:0;width:84px;height:180px;pointer-events:none;z-index:-1;}
+.heart-ribbon-controls>.shelf-arrow {position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:29px!important;height:29px!important;min-width:0;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;box-shadow:none!important;color:#215b48!important;transition:background .18s,transform .18s;}
+.heart-ribbon-controls>.shelf-arrow:hover {background:#f4ffe880!important;transform:translateY(-1px);}
+.heart-ribbon-controls>.shelf-arrow:focus-visible {outline:2px solid #195c46;outline-offset:1px;background:#f4ffe8!important;}
+.shelf>.section-heading,.home-history>.section-heading {overflow:visible;}
+@media(max-width:600px){
+ .shelf>.section-heading,.home-history>.section-heading{gap:6px;}
+ .heart-ribbon-controls {margin-left:0;}
+ .shelf-actions {padding-left:12px!important;}
+ .shelf-actions>.ribbon-knot {left:-17px;}
+ .shelf-actions>.shelf-total {display:none;}
+}
+
+/* Desktop/tablet layout keeps the original wide banner. */
+@media(min-width:761px) and (max-width:1100px){.spotlight .spotlight-image picture img{height:auto;max-height:500px;}}
+
+/* Fine tilted strand: open center, level controls, no badge fill. */
+.heart-ribbon-shape{overflow:visible;}
+.heart-ribbon-tails{opacity:.85;}
+
+/* Keep featured art free of softening and avoid enlarging beyond source pixels. */
+.spotlight .spotlight-artwork,.spotlight .spotlight-image,.spotlight .spotlight-image picture,.spotlight .spotlight-image picture img {filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;}
+.spotlight .spotlight-image picture img {max-width:var(--banner-native-width);margin-inline:auto;image-rendering:auto;}
+@media(max-width:760px){.spotlight .spotlight-image picture img{max-width:var(--cover-native-width);height:auto;}}

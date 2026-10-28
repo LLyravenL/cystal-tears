@@ -10,14 +10,13 @@ import { fileURLToPath } from "node:url";
 import Parser from "rss-parser";
 import { episodeArt } from "./episode-art.mjs";
 import { episodeImage } from "./episode-images.mjs";
+import { installListEditor } from "./list-editor.mjs";
 import { installAccess } from "./access.mjs";
 
 const app = express();
 const http = createServer(app);
 const production = process.env.NODE_ENV === "production";
-const publicOrigin = (
-  process.env.PUBLIC_ORIGIN || "http://localhost:5173"
-).replace(/\/$/, "");
+const publicOrigin = (process.env.PUBLIC_ORIGIN || "http://localhost:5173").replace(/\/$/, "");
 const redirectUri = publicOrigin + "/api/auth/callback";
 const configured = !!(
   process.env.ANILIST_CLIENT_ID &&
@@ -36,6 +35,7 @@ app.use(
   rateLimit({
     windowMs: 60000,
     limit: 360,
+    message: { error: "Too many requests. Please wait a minute before retrying." },
     standardHeaders: "draft-7",
     legacyHeaders: false,
   }),
@@ -84,7 +84,7 @@ function authenticated(req, res, next) {
   if (
     !req.session.token ||
     !req.session.viewer ||
-    Date.now() > req.session.tokenExpires
+    !Number.isFinite(req.session.tokenExpires) || Date.now() > req.session.tokenExpires
   )
     return res
       .status(401)
@@ -97,7 +97,7 @@ const smallText = (x, max = 500) =>
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#039;/g, "'")
-    .replace(/&nbsp;/g, " ")
+    .replace(/ /g, " ")
     .trim()
     .slice(0, max);
 const safeURL = (value) => {
@@ -120,6 +120,7 @@ async function anilist(query, variables = {}, token) {
     signal: AbortSignal.timeout(20000),
   });
   const d = await r.json();
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error("AniList declined this session. Sign in again and reload the entry before saving."), {status:401});
   if (!r.ok || d.errors)
     throw new Error(
       r.status === 429
@@ -166,6 +167,23 @@ app.post(
     res.json({ data });
   }),
 );
+installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
+app.get("/api/discover/studio/:id", rateLimit({windowMs:60000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many studio requests. Please wait a minute before retrying."}}), asyncRoute(async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1||id>1000000)return res.status(400).json({error:"Invalid studio ID."});
+  const ids=await cached("studio-all-"+id,1800000,async()=>{
+    const result=new Set();let page=1;
+    while(page<=40){
+      const d=await anilist("query($id:Int,$page:Int){Studio(id:$id){id isAnimationStudio media(isMain:true,page:$page,perPage:50,sort:ID){pageInfo{hasNextPage}nodes{id type isAdult}}}}",{id,page});
+      if(!d.Studio?.isAnimationStudio)throw Error("Choose an animation studio from search results.");
+      for(const m of d.Studio.media.nodes||[])if(m.type==="ANIME"&&!m.isAdult)result.add(m.id);
+      if(!d.Studio.media.pageInfo.hasNextPage)return [...result];
+      page++;
+    }
+    throw Error("This studio exceeds the 2,000-credit safety limit. No partial catalogue was used. Try another studio or clear the studio filter.");
+  });
+  res.json({ids,complete:true});
+}));
 const getEpisodeArt = (id) =>
   cached("episode-art-" + id, 3600000, () => episodeArt(id, anilist));
 app.get(
@@ -200,7 +218,7 @@ app.get(
       return res.status(400).end();
     const d = await getEpisodeArt(id),
       e = d.items.find((e) => e.number === ep);
-    if (!e)
+    if (!e?.thumbnail)
       return res
         .status(404)
         .json({ error: "No image supplied for this episode." });
@@ -211,7 +229,7 @@ app.get(
         .set("X-Content-Type-Options", "nosniff")
         .send(image.body);
     } catch {
-      res.status(502).json({
+      res.status(error.status || 502).json({
         error: "The source could not deliver this episode image. Please retry.",
       });
     }
@@ -337,7 +355,8 @@ app.get(
       });
     if (req.session.library && req.session.library.at > Date.now() - 180000)
       return res.json(req.session.library.data);
-    const query = `query($id:Int){MediaListCollection(userId:$id,type:ANIME){lists{name status isCustomList entries{id status score(format:POINT_10_DECIMAL) progress repeat updatedAt media{id title{english romaji} coverImage{large medium} bannerImage episodes format seasonYear averageScore genres status}}}}}`;
+    const libraryRevision = req.session.libraryRevision;
+    const query = `query($id:Int){MediaListCollection(userId:$id,type:ANIME){lists{name status isCustomList entries{id status score(format:POINT_10_DECIMAL) progress repeat updatedAt media{id title{english romaji} coverImage{large medium} bannerImage episodes format seasonYear averageScore genres status isAdult}}}}}`;
     const d = await anilist(
       query,
       { id: req.session.viewer.id },
@@ -354,6 +373,7 @@ app.get(
     );
     if (!req.session.importEnabled)
       return res.status(403).json({ error: "Imports were disabled." });
+    if (req.session.libraryRevision !== libraryRevision) return res.status(409).json({ error: "Library changed. Refresh progress again." });
     req.session.library = { at: Date.now(), data };
     res.json(data);
   }),
@@ -653,7 +673,7 @@ io.on("connection", (socket) => {
       sel?.type !== "anime" ||
       sel.provider !== "mclaren"
     )
-      throw Error("Only an AniLink room host can publish progress.");
+      throw Error("Only this provider’s room host can publish progress.");
     if (
       data.animeId !== sel.animeId ||
       data.episode !== sel.episode ||
@@ -724,8 +744,8 @@ if (production && process.env.SERVE_FRONTEND !== "false") {
 }
 app.use((error, _req, res, _next) => {
   console.error("Request failed:", error.message);
-  res.status(502).json({
-    error: "The connected service is unavailable. Please try again shortly.",
+  res.status(error.status || 502).json({
+    error: error.status === 401 || error.message?.includes("studio") || error.message?.includes("Studio") || error.message?.includes("rate limit") ? error.message : "The connected service is unavailable. Please try again shortly.",
   });
 });
 const port = Number(process.env.PORT || process.env.API_PORT || 3001);

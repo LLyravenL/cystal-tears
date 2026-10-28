@@ -3504,3 +3504,86 @@ svg {
     display: none;
   }
 }
+/* Hide the floating music settings button since we moved it to the sidebar */
+[class*="music-settings"], 
+[class*="audio-settings"], 
+[class*="floating-settings"] {
+  display: none !important;
+}
+/* Ensure the Background Music button takes up the full width without squishing */
+.sidebar nav button.nav-item[aria-pressed] {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-right: 12px;
+}
+
+/* ── FORCE SPOTLIGHT DOT FILL ANIMATION ── */
+.spotlight-controls .hero-dots button {
+  position: relative !important;
+  overflow: hidden !important;
+  background: rgba(255, 255, 255, 0.25) !important;
+  border-radius: 9px !important;
+  transition: width 0.3s ease !important;
+}
+
+.spotlight-controls .hero-dots button.active {
+  width: 28px !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+}
+
+.feature-dot-progress {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  height: 100% !important;
+  width: 100% !important;
+  background: #00e5ff !important; /* BRIGHT CYAN */
+  transform-origin: left center;
+  transform: scaleX(0); /* NO !important HERE, OTHERWISE IT BLOCKS THE ANIMATION */
+  z-index: 2 !important;
+  border-radius: 9px !important;
+}
+
+.spotlight-controls .hero-dots button.active .feature-dot-progress {
+  animation: featureFill 11s linear forwards !important;
+}
+
+.spotlight.feature-paused .hero-dots button.active .feature-dot-progress {
+  animation-play-state: paused !important;
+}
+
+@keyframes featureFill {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+/* ── FORCE TRIBUTE DOT FILL ANIMATION ── */
+.bt-dot {
+  position: relative !important;
+  overflow: hidden !important;
+  background: rgba(255, 255, 255, 0.3) !important;
+  border-radius: 999px !important;
+}
+
+.bt-dot.active {
+  width: 26px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+.bt-dot.active:after {
+  content: '' !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: 999px !important;
+  background: #ffffff !important; /* BRIGHT WHITE */
+  transform-origin: left center;
+  transform: scaleX(0); /* NO !important HERE */
+  animation: btFill 11s linear forwards !important;
+}
+
+@keyframes btFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

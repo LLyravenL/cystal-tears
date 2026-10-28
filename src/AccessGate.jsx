@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, LockKeyhole, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { announceScene } from "./BackgroundMusic.jsx";
 export async function lockSite() {
   const a = await fetch("/api/access").then((r) => r.json());
   const r = await fetch("/api/access/lock", {
@@ -14,6 +15,7 @@ export default function AccessGate({ children }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [show, setShow] = useState(false);
+  useEffect(() => { if (!access?.allowed) announceScene("entrance"); }, [access?.allowed]);
   async function check() {
     setError("");
     try {

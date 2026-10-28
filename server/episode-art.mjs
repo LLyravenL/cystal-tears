@@ -4,14 +4,21 @@ const normalize = (s) =>
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
+
+// FIXED: Automatically upgrades TVMaze http:// links to https://
 const https = (s) => {
   try {
     const u = new URL(s);
+    if (u.protocol === "http:") {
+      u.protocol = "https:";
+      return u.href;
+    }
     return u.protocol === "https:" ? u.href : "";
   } catch {
     return "";
   }
 };
+
 async function json(url) {
   const r = await fetch(url, {
     headers: { "User-Agent": "CrystalTears/0.4 episode-metadata" },
@@ -20,6 +27,7 @@ async function json(url) {
   if (!r.ok) throw Error("Episode metadata unavailable");
   return r.json();
 }
+
 export async function episodeArt(id, anilist) {
   const { Media: m } = await anilist(
     "query($id:Int){Media(id:$id,type:ANIME){id title{english romaji} seasonYear startDate{year} episodes streamingEpisodes{title thumbnail site url}}}",
@@ -30,12 +38,14 @@ export async function episodeArt(id, anilist) {
   const map = new Map(),
     used = new Set(),
     sources = [];
+
   for (const e of m.streamingEpisodes || []) {
     const n =
       e.title?.match(/(?:episode|ep\.?|#)\s*(\d+)/i) ||
       e.title?.match(/^(\d+)\s*[-:.]/);
-    const image = https(e.thumbnail);
-    if (!n || !image || used.has(image)) continue;
+    let image = https(e.thumbnail);
+    if (!n) continue;
+    if (used.has(image)) image = "";
     const number = Number(n[1]);
     if (number < 1 || (m.episodes && number > m.episodes) || map.has(number)) continue;
     map.set(number, {
@@ -45,12 +55,14 @@ export async function episodeArt(id, anilist) {
       source: "AniList streaming metadata",
       url: https(e.url),
     });
-    used.add(image);
+    if (image) used.add(image);
   }
+  
   if (map.size)
     sources.push({ name: "AniList", url: `https://anilist.co/anime/${id}` });
+  
   let notice = "";
-  if (!m.episodes || map.size < m.episodes) {
+  if (!m.episodes || [...map.values()].filter(e=>e.thumbnail).length < m.episodes) {
     try {
       const names = [m.title.english, m.title.romaji].filter(Boolean),
         namesSet = new Set(names.map(normalize)),
@@ -66,7 +78,8 @@ export async function episodeArt(id, anilist) {
             .find(
               (x) =>
                 x.type === "Animation" &&
-                namesSet.has(normalize(x.name)) &&
+                // FIXED: Relaxed matching so it doesn't have to be 100% identical
+                (namesSet.has(normalize(x.name)) || normalize(x.name).includes(normalize(name))) &&
                 Number(x.premiered?.slice(0, 4)) === year,
             );
           if (show) break;
@@ -77,25 +90,24 @@ export async function episodeArt(id, anilist) {
         );
         let added = 0;
         for (const e of episodes) {
-          const image = https(e.image?.medium || e.image?.original);
+          let image = https(e.image?.medium || e.image?.original);
+          if (used.has(image)) image = "";
           if (
             e.season !== 1 ||
             !Number.isInteger(e.number) ||
             e.number < 1 ||
             (m.episodes && e.number > m.episodes) ||
-            !image ||
-            map.has(e.number) ||
-            used.has(image)
+            map.get(e.number)?.thumbnail
           )
             continue;
           map.set(e.number, {
             number: e.number,
-            title: e.name,
+            title: map.get(e.number)?.title || e.name,
             thumbnail: image,
             source: "TVmaze",
             url: https(e.url),
           });
-          used.add(image);
+          if (image) used.add(image);
           added++;
         }
         if (added)

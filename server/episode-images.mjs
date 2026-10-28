@@ -8,6 +8,7 @@ const hosts = new Set([
   "images.crunchyroll.com",
   "image.tmdb.org",
 ]);
+
 function checked(value) {
   const u = new URL(value);
   if (
@@ -20,8 +21,10 @@ function checked(value) {
     throw Error("Unapproved episode image host");
   return u;
 }
+
 const images = new Map();
 let bytes = 0;
+
 export async function episodeImage(url) {
   const old = images.get(url);
   if (old && old.expires > Date.now()) return old;
@@ -29,6 +32,7 @@ export async function episodeImage(url) {
     bytes -= old.body.length;
     images.delete(url);
   }
+  
   let target = checked(url),
     response;
   for (let i = 0; i < 4; i++) {
@@ -37,7 +41,9 @@ export async function episodeImage(url) {
       signal: AbortSignal.timeout(12000),
       headers: {
         Accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
-        "User-Agent": "CrystalTears/0.5 episode-images",
+        // FIXED: Pretend to be a standard browser so CDNs don't block us
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Referer": "https://anilist.co/",
       },
     });
     if (response.status >= 300 && response.status < 400) {

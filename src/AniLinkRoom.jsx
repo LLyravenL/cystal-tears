@@ -56,7 +56,7 @@ export default function AniLinkRoom({
       }
       if (e.type === "anilink-player:error") {
         setError(
-          "AniLink reported a playback error. Try its server menu or choose another room provider.",
+          "The player reported a playback error. Try its server menu or choose another room provider.",
         );
         return;
       }
@@ -115,7 +115,7 @@ export default function AniLinkRoom({
           key={resume.key}
           ref={frame}
           src={src}
-          title={`${selection.title} — AniLink room player`}
+          title={`${selection.title} — room player`}
           allow="autoplay; fullscreen; picture-in-picture; presentation"
           allowFullScreen
           referrerPolicy="origin"

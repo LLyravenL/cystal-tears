@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Play, Heart, Check } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check, Sparkles } from "lucide-react";
 import "./revision.css";
+import ListEditor from "./ListEditor.jsx";
+
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
   String(s || "")
@@ -15,6 +17,7 @@ const nice = (s) =>
         .toLowerCase()
         .replace(/^./, (c) => c.toUpperCase())
     : "—";
+
 function Poster({ anime }) {
   return (
     <img
@@ -28,8 +31,12 @@ function Poster({ anime }) {
     />
   );
 }
+
 export default function TitlePage({
   anime,
+  account,
+  accountControl,
+  menuControl,
   fields,
   load,
   onWatch,
@@ -45,6 +52,7 @@ export default function TitlePage({
     [loading, setLoading] = useState(true),
     [expanded, setExpanded] = useState(false),
     [tab, setTab] = useState("Overview");
+
   useEffect(() => {
     let cancel = false;
     load(
@@ -64,6 +72,7 @@ export default function TitlePage({
       cancel = true;
     };
   }, [anime.id]);
+
   const d = detail,
     description = clean(d.description),
     related =
@@ -74,6 +83,7 @@ export default function TitlePage({
       d.recommendations?.nodes
         ?.map((x) => x.mediaRecommendation)
         .filter((x) => x && !x.isAdult) || [];
+
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
     ["Episodes", d.episodes || "TBA"],
@@ -85,6 +95,7 @@ export default function TitlePage({
     ["Score", d.averageScore ? `${d.averageScore / 10} / 10` : "Not rated"],
     ["Native title", d.title?.native || "—"],
   ];
+
   return (
     <article
       className="simple-title"
@@ -93,10 +104,48 @@ export default function TitlePage({
       }}
     >
       <div className="simple-title-backdrop" aria-hidden="true" />
-      <button className="back-link" onClick={onBack}>
-        <ArrowLeft size={15} />
-        Back
-      </button>
+      
+      {/* PREMIUM MIDNIGHT-BLUE GLASS BACK BUTTON */}
+      <div className="title-toolbar">
+        {menuControl}
+        <button 
+          className="back-link" 
+          onClick={onBack}
+          style={{
+            padding: '9px 18px',
+            borderRadius: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '13px',
+            fontWeight: '600',
+            color: '#a7e5ed', // Soft light cyan text
+            margin: 0,
+            background: 'rgba(6, 45, 67, 0.45)', // Deep teal/blue glass
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(167, 229, 237, 0.3)', // Subtle cyan border
+            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.2)', 
+            cursor: 'pointer',
+            transition: 'all 0.2s ease'
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.background = 'rgba(6, 45, 67, 0.65)';
+            e.currentTarget.style.borderColor = 'rgba(167, 229, 237, 0.6)';
+            e.currentTarget.style.transform = 'translateY(-1px)';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.background = 'rgba(6, 45, 67, 0.45)';
+            e.currentTarget.style.borderColor = 'rgba(167, 229, 237, 0.3)';
+            e.currentTarget.style.transform = 'translateY(0)';
+          }}
+        >
+          <ArrowLeft size={16} strokeWidth={2.5} />
+          Back
+        </button>
+        {accountControl}
+      </div>
+
       <div className="simple-title-layout">
         <aside className="simple-title-aside">
           <div className="simple-title-poster">
@@ -179,6 +228,43 @@ export default function TitlePage({
               )}
             </div>
           </section>
+
+          {/* PREMIUM MINIMAL ANILIST SYNC */}
+          {account?.auth?.user ? (
+            <ListEditor mediaId={anime.id} account={account} />
+          ) : (
+            <div style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'space-between', 
+              padding: '16px 0', 
+              borderBottom: '1px solid rgba(255,255,255,0.4)',
+              marginBottom: '20px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Sparkles size={14} style={{ color: '#00a8ce' }} />
+                <span style={{ fontSize: '13px', fontWeight: '600', color: '#164858' }}>AniList Sync</span>
+                <span style={{ fontSize: '11px', color: '#5a7d86', opacity: 0.8 }}>· Optional</span>
+              </div>
+              <button 
+                onClick={() => window.location.href = '/api/auth/login'} 
+                style={{ 
+                  background: 'transparent', 
+                  border: 'none', 
+                  color: '#00a8ce', 
+                  fontSize: '11px', 
+                  fontWeight: '650', 
+                  cursor: 'pointer', 
+                  padding: 0,
+                  letterSpacing: '0.3px'
+                }}
+              >
+                Connect account →
+              </button>
+            </div>
+          )}
+          {/* ─────────────────────────────────── */}
+
           <nav className="simple-title-tabs" aria-label="Anime information">
             {["Overview", "Related", "Recommendations"].map((t) => (
               <button
