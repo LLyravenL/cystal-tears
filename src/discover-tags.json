@@ -1,0 +1,1777 @@
+[
+  {
+    "name": "4-koma",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Achromatic",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Achronological Order",
+    "isAdult": false,
+    "category": "Setting-Time"
+  },
+  {
+    "name": "Acrobatics",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Acting",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Adoption",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Advertisement",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Afterlife",
+    "isAdult": false,
+    "category": "Setting-Universe"
+  },
+  {
+    "name": "Age Regression",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Agender",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Agriculture",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Airsoft",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Alchemy",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Aliens",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Alternate Universe",
+    "isAdult": false,
+    "category": "Setting-Universe"
+  },
+  {
+    "name": "American Football",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Amnesia",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Anachronism",
+    "isAdult": false,
+    "category": "Setting-Time"
+  },
+  {
+    "name": "Ancient China",
+    "isAdult": false,
+    "category": "Setting-Time"
+  },
+  {
+    "name": "Angels",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Animals",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Anthology",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Anthropomorphism",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Anti-Hero",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Archery",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Aromantic",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Arranged Marriage",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Artificial Intelligence",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Assassins",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Astronomy",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Athletics",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Augmented Reality",
+    "isAdult": false,
+    "category": "Setting-Universe"
+  },
+  {
+    "name": "Autobiographical",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Aviation",
+    "isAdult": false,
+    "category": "Theme-Other-Vehicle"
+  },
+  {
+    "name": "Badminton",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Ballet",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Band",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Bar",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Baseball",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Basketball",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Battle Royale",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Biographical",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Blackmail",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Board Game",
+    "isAdult": false,
+    "category": "Theme-Game"
+  },
+  {
+    "name": "Boarding School",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Body Horror",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Body Image",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Body Swapping",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Bowling",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Boxing",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Boys' Love",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Brainwashing",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Bullying",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Butler",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Calligraphy",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Camping",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Cannibalism",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Card Battle",
+    "isAdult": false,
+    "category": "Theme-Game-Card & Board Game"
+  },
+  {
+    "name": "Cars",
+    "isAdult": false,
+    "category": "Theme-Other-Vehicle"
+  },
+  {
+    "name": "Centaur",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "CGI",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Cheating",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Cheerleading",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Chibi",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Chimera",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Chuunibyou",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Circus",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Class Struggle",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Classic Literature",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Classical Music",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Clone",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Coastal",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Cohabitation",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "College",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Coming of Age",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Conspiracy",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Cosmic Horror",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Cosplay",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Cowboys",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Crafts",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Creature Taming",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Crime",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Criminal Organization",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Crossdressing",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Crossover",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Cult",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Cultivation",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Curses",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Cute Boys Doing Cute Things",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Cute Girls Doing Cute Things",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Cyberpunk",
+    "isAdult": false,
+    "category": "Theme-Sci-Fi"
+  },
+  {
+    "name": "Cyborg",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Cycling",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Dancing",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Death Game",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Delinquents",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Demons",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Denpa",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Desert",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Detective",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Dinosaurs",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Disability",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Dissociative Identities",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Dragons",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Drawing",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Drugs",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Dullahan",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Dungeon",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Dystopian",
+    "isAdult": false,
+    "category": "Setting-Time"
+  },
+  {
+    "name": "E-Sports",
+    "isAdult": false,
+    "category": "Theme-Game"
+  },
+  {
+    "name": "Eco-Horror",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Economics",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Educational",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Elderly Protagonist",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Elf",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Ensemble Cast",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Environmental",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Episodic",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Ero Guro",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Espionage",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Estranged Family",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Exiled",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Exorcism",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Fairy",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Fairy Tale",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Fake Relationship",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Family Life",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Fashion",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Female Harem",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Female Protagonist",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Femboy",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Fencing",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Filmmaking",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Firefighters",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Fishing",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Fitness",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Flash",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Food",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Football",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Foreign",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Found Family",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Fugitive",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Full CGI",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Full Color",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Gambling",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Gangs",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Gekiga",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Gender Bending",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Ghost",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Go",
+    "isAdult": false,
+    "category": "Theme-Game-Card & Board Game"
+  },
+  {
+    "name": "Goblin",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Gods",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Golf",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Gore",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Graduation Project",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Guns",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Gyaru",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Handball",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Henshin",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Hikikomori",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Hip-hop Music",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Historical",
+    "isAdult": false,
+    "category": "Setting-Time"
+  },
+  {
+    "name": "Homeless",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Horticulture",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Human Experimentation",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Ice Sports",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Idol",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Indigenous Cultures",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Inn",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Inseki",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Interspecies",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Isekai",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Iyashikei",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Jazz Music",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Josei",
+    "isAdult": false,
+    "category": "Demographic"
+  },
+  {
+    "name": "Judo",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Kabuki",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Kaiju",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Karuta",
+    "isAdult": false,
+    "category": "Theme-Game-Card & Board Game"
+  },
+  {
+    "name": "Kemonomimi",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Kids",
+    "isAdult": false,
+    "category": "Demographic"
+  },
+  {
+    "name": "Kingdom Management",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Konbini",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Kuudere",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Lacrosse",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Language Barrier",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "LGBTQ+ Themes",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Long Strip",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Lost Civilization",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Love Triangle",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Mafia",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Magic",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Mahjong",
+    "isAdult": false,
+    "category": "Theme-Game-Card & Board Game"
+  },
+  {
+    "name": "Maids",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Makeup",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Male Harem",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Male Protagonist",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Manzai",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Marriage",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Martial Arts",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Matchmaking",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Matriarchy",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Medicine",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Medieval",
+    "isAdult": false,
+    "category": "Setting-Time"
+  },
+  {
+    "name": "Memory Manipulation",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Mermaid",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Meta",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Metal Music",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Middle East",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Military",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Mixed Gender Harem",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Mixed Media",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Modeling",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Monster Boy",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Monster Girl",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Mopeds",
+    "isAdult": false,
+    "category": "Theme-Other-Vehicle"
+  },
+  {
+    "name": "Motorcycles",
+    "isAdult": false,
+    "category": "Theme-Other-Vehicle"
+  },
+  {
+    "name": "Mountaineering",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Musical Theater",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Mythology",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Natural Disaster",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Necromancy",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Nekomimi",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Ninja",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "No Dialogue",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Noir",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Non-fiction",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Nun",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Office",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Office Lady",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Oiran",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Ojou-sama",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Orphan",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Otaku Culture",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Outdoor Activities",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Pandemic",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Parenthood",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Parkour",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Parody",
+    "isAdult": false,
+    "category": "Theme-Comedy"
+  },
+  {
+    "name": "Philosophy",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Photography",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Pirates",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Poker",
+    "isAdult": false,
+    "category": "Theme-Game-Card & Board Game"
+  },
+  {
+    "name": "Police",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Politics",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Polyamorous",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Post-Apocalyptic",
+    "isAdult": false,
+    "category": "Setting-Universe"
+  },
+  {
+    "name": "POV",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Poverty",
+    "isAdult": false,
+    "category": "Theme-Slice of Life"
+  },
+  {
+    "name": "Pregnancy",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Primarily Adult Cast",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Primarily Animal Cast",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Primarily Child Cast",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Primarily Female Cast",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Primarily Male Cast",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Primarily Teen Cast",
+    "isAdult": false,
+    "category": "Cast-Main Cast"
+  },
+  {
+    "name": "Prison",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Prophecy",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Proxy Battle",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Puppetry",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Rakugo",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Real Robot",
+    "isAdult": false,
+    "category": "Theme-Sci-Fi-Mecha"
+  },
+  {
+    "name": "Rehabilitation",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Reincarnation",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Religion",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Rescue",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Restaurant",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Revenge",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Reverse Isekai",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Robots",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Rock Music",
+    "isAdult": false,
+    "category": "Theme-Arts-Music"
+  },
+  {
+    "name": "Rotoscoping",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Royal Affairs",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Rugby",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Rural",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Samurai",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Satire",
+    "isAdult": false,
+    "category": "Theme-Comedy"
+  },
+  {
+    "name": "School",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "School Club",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Scuba Diving",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Seinen",
+    "isAdult": false,
+    "category": "Demographic"
+  },
+  {
+    "name": "Shapeshifting",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Ships",
+    "isAdult": false,
+    "category": "Theme-Other-Vehicle"
+  },
+  {
+    "name": "Shogi",
+    "isAdult": false,
+    "category": "Theme-Game-Card & Board Game"
+  },
+  {
+    "name": "Short-Form Chapter",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Shoujo",
+    "isAdult": false,
+    "category": "Demographic"
+  },
+  {
+    "name": "Shounen",
+    "isAdult": false,
+    "category": "Demographic"
+  },
+  {
+    "name": "Shrine Maiden",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Skateboarding",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Skeleton",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Slapstick",
+    "isAdult": false,
+    "category": "Theme-Comedy"
+  },
+  {
+    "name": "Slavery",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Snowscape",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Software Development",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Space",
+    "isAdult": false,
+    "category": "Setting-Universe"
+  },
+  {
+    "name": "Space Opera",
+    "isAdult": false,
+    "category": "Theme-Sci-Fi"
+  },
+  {
+    "name": "Spearplay",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Steampunk",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Stop Motion",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Succubus",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Suicide",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Sumo",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Super Power",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Super Robot",
+    "isAdult": false,
+    "category": "Theme-Sci-Fi-Mecha"
+  },
+  {
+    "name": "Superhero",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Surfing",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Surreal Comedy",
+    "isAdult": false,
+    "category": "Theme-Comedy"
+  },
+  {
+    "name": "Survival",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Swimming",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Swordplay",
+    "isAdult": false,
+    "category": "Theme-Action"
+  },
+  {
+    "name": "Table Tennis",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Tanks",
+    "isAdult": false,
+    "category": "Theme-Other-Vehicle"
+  },
+  {
+    "name": "Tanned Skin",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Teens' Love",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Tennis",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Terrorism",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Time Loop",
+    "isAdult": false,
+    "category": "Theme-Sci-Fi"
+  },
+  {
+    "name": "Time Manipulation",
+    "isAdult": false,
+    "category": "Theme-Sci-Fi"
+  },
+  {
+    "name": "Time Skip",
+    "isAdult": false,
+    "category": "Setting-Time"
+  },
+  {
+    "name": "Tokusatsu",
+    "isAdult": false,
+    "category": "Theme-Sci-Fi"
+  },
+  {
+    "name": "Tomboy",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Torture",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Tragedy",
+    "isAdult": false,
+    "category": "Theme-Drama"
+  },
+  {
+    "name": "Trains",
+    "isAdult": false,
+    "category": "Theme-Other-Vehicle"
+  },
+  {
+    "name": "Transgender",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Travel",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Triads",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Tsundere",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Twins",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Unrequited Love",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Urban",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Urban Fantasy",
+    "isAdult": false,
+    "category": "Setting-Universe"
+  },
+  {
+    "name": "Vampire",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Vertical Video",
+    "isAdult": false,
+    "category": "Technical"
+  },
+  {
+    "name": "Veterinarian",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Video Games",
+    "isAdult": false,
+    "category": "Theme-Game"
+  },
+  {
+    "name": "Vikings",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Villainess",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Virtual World",
+    "isAdult": false,
+    "category": "Setting-Universe"
+  },
+  {
+    "name": "Vocal Synth",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Volleyball",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "VTuber",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "War",
+    "isAdult": false,
+    "category": "Theme-Other"
+  },
+  {
+    "name": "Werewolf",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Wilderness",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Witch",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Work",
+    "isAdult": false,
+    "category": "Setting-Scene"
+  },
+  {
+    "name": "Wrestling",
+    "isAdult": false,
+    "category": "Theme-Game-Sport"
+  },
+  {
+    "name": "Writing",
+    "isAdult": false,
+    "category": "Theme-Arts"
+  },
+  {
+    "name": "Wuxia",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Yakuza",
+    "isAdult": false,
+    "category": "Theme-Other-Organisations"
+  },
+  {
+    "name": "Yandere",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  },
+  {
+    "name": "Youkai",
+    "isAdult": false,
+    "category": "Theme-Fantasy"
+  },
+  {
+    "name": "Yuri",
+    "isAdult": false,
+    "category": "Theme-Romance"
+  },
+  {
+    "name": "Zombie",
+    "isAdult": false,
+    "category": "Cast-Traits"
+  }
+]

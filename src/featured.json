@@ -1,0 +1,171 @@
+[
+  {
+    "id": 101,
+    "idMal": 101,
+    "title": {
+      "english": "Air",
+      "romaji": "AIR"
+    },
+    "coverImage": {
+      "large": "/featured/crisp/101-cover.webp",
+      "medium": "/featured/crisp/101-cover.webp"
+    },
+    "bannerImage": "/featured/crisp/101-banner.webp",
+    "description": "Yukito Kunisaki is on a journey in search of the Winged Maiden who was bound to the sky centuries ago, after hearing an old childhood tale from his mother. As Yukito shows his puppet show to people in an attempt to make some money, he finds himself in a small town in which he did not expect to stay very long. However, when he meets an unusual girl named Misuzu, things take a drastic turn as he is invited to stay with her.<br><br>\nBy staying in the quaint town, Yukito soon becomes friends with the locals. As he gets to know them better, he learns of their problems and decides to help, putting his search for the Winged Maiden on hold. With his search on hold, and his growing attachment to Misuzu and the small town, will Yukito ever find the Winged Maiden, or is she closer than he thought?\n<br><br>\n(Source: MAL Rewrite)<br><br>\n<i>Note: Includes episode 13, Soushuuhen (Summary).</i>",
+    "episodes": 13,
+    "duration": 24,
+    "format": "TV",
+    "seasonYear": 2005,
+    "averageScore": 69,
+    "genres": [
+      "Drama",
+      "Romance",
+      "Slice of Life",
+      "Supernatural"
+    ],
+    "status": "FINISHED",
+    "studios": {
+      "nodes": [
+        {
+          "name": "Kyoto Animation"
+        }
+      ]
+    },
+    "coverNativeWidth": 460,
+    "bannerNativeWidth": 1900
+  },
+  {
+    "id": 5680,
+    "idMal": 5680,
+    "title": {
+      "english": "K-ON!",
+      "romaji": "K-ON!"
+    },
+    "coverImage": {
+      "large": "/featured/crisp/5680-cover.webp",
+      "medium": "/featured/crisp/5680-cover.webp"
+    },
+    "bannerImage": "/featured/crisp/5680-banner.webp",
+    "description": "Hirasawa Yui, a young, carefree girl entering high school, has her imagination instantly captured when she sees a poster advertising the ‘Light Music Club’. Being the carefree girl that she is, she quickly signs up. However, Yui has a problem, she is unable to play an instrument.<br><br>\nWhen Yui goes to the clubroom to explain, she's greeted by the other members: Ritsu, Mio and Tsumugi. Although disheartened at Yui’s lack of musical know-how, they still try to convince her to stay to prevent the club’s disbandment. After playing Yui a short piece which re-ignites her imagination, they succeed in keeping their new member and guitarist.<br><br>\nAlong with the tasks of school and homework, Yui begins to learn the guitar with the help of the other band members, experiencing many mishaps along the way. However, with the school-festival drawing near and Yui getting stuck with her practice, will the Light Music Club be ready in time for their debut?<br><br>\n(Source: MAL Rewrite)",
+    "episodes": 13,
+    "duration": 24,
+    "format": "TV",
+    "seasonYear": 2009,
+    "averageScore": 78,
+    "genres": [
+      "Comedy",
+      "Music",
+      "Slice of Life"
+    ],
+    "status": "FINISHED",
+    "studios": {
+      "nodes": [
+        {
+          "name": "Kyoto Animation"
+        }
+      ]
+    },
+    "coverNativeWidth": 460,
+    "bannerNativeWidth": 1900
+  },
+  {
+    "id": 66,
+    "idMal": 66,
+    "title": {
+      "english": "Azumanga Daioh",
+      "romaji": "Azumanga Daiou THE ANIMATION",
+      "native": "あずまんが大王 THE ANIMATION"
+    },
+    "coverImage": {
+      "large": "/featured/crisp/66-cover.webp",
+      "medium": "/featured/crisp/66-cover.webp"
+    },
+    "bannerImage": "/featured/crisp/66-banner.webp",
+    "description": "Ten year old child prodigy, Chiyo Mihama, is finding it tough fitting in at high school with the girls five years her elder: Osaka (dimwitted with a weird take on the world), Tomo (a powder keg that goes off at a moment’s notice), Kagura (the competitive athlete of the bunch), Yomi (the hothead), and Sakaki (timid and obsessed with a love of animals that isn’t reciprocated). Together with their teacher, they navigate the rough waters and fun times of high school.<br>\n<br>\n(Source: Sentai Filmworks)",
+    "episodes": 26,
+    "duration": 24,
+    "format": "TV",
+    "seasonYear": 2002,
+    "averageScore": 79,
+    "genres": [
+      "Comedy",
+      "Slice of Life"
+    ],
+    "status": "FINISHED",
+    "studios": {
+      "nodes": [
+        {
+          "name": "J.C.STAFF"
+        }
+      ]
+    },
+    "coverNativeWidth": 460,
+    "bannerNativeWidth": 1900
+  },
+  {
+    "id": 180425,
+    "idMal": 59619,
+    "title": {
+      "english": "With You and the Rain",
+      "romaji": "Ame to Kimi to"
+    },
+    "coverImage": {
+      "large": "/featured/crisp/180425-cover.webp",
+      "medium": "/featured/crisp/180425-cover.webp"
+    },
+    "bannerImage": "/featured/crisp/180425-banner.webp",
+    "description": "On a rainy day, Fuji meets a cute critter posing as a dog and offering an umbrella and a cue card that says, “Please take me home” and she can’t resist. With this dog-poster’s quirky charm and mysterious ways, life together becomes a heartwarming adventure of friendship and shared seasons.\n<br><br>\n(Source: Crunchyroll)",
+    "episodes": 12,
+    "duration": 23,
+    "format": "TV",
+    "seasonYear": 2025,
+    "averageScore": 74,
+    "genres": [
+      "Comedy",
+      "Slice of Life"
+    ],
+    "status": "FINISHED",
+    "studios": {
+      "nodes": [
+        {
+          "name": "Lesprit"
+        }
+      ]
+    },
+    "coverNativeWidth": 460,
+    "bannerNativeWidth": 1900
+  },
+  {
+    "id": 16742,
+    "idMal": 16742,
+    "title": {
+      "english": "WataMote: No Matter How I Look At It, It's You Guys' Fault I'm Not Popular!",
+      "romaji": "Watashi ga Motenai no wa Dou Kangaetemo Omaera ga Warui!"
+    },
+    "coverImage": {
+      "large": "/featured/crisp/16742-cover.webp",
+      "medium": "/featured/crisp/16742-cover.webp"
+    },
+    "bannerImage": "/featured/crisp/16742-banner.webp",
+    "description": "At the tender age of 15, Tomoko Kuroki has already dated hundreds of boys — or at least in dating games she has. The sad truth is that she gets tongue-tied just talking to people, which makes her entrance into the social pressure cooker of high school especially odious and riddled with anxiety. Can Tomoko overcome her crippling social anxiety and finally have the popular high school life she’s always dreamed of? Or will she merely get caught in the downward spiral that is her awkward life?<br>\n<br>\n(Source: HIDIVE)",
+    "episodes": 12,
+    "duration": 24,
+    "format": "TV",
+    "seasonYear": 2013,
+    "averageScore": 67,
+    "genres": [
+      "Comedy",
+      "Slice of Life"
+    ],
+    "status": "FINISHED",
+    "studios": {
+      "nodes": [
+        {
+          "name": "SILVER LINK."
+        }
+      ]
+    },
+    "coverNativeWidth": 460,
+    "bannerNativeWidth": 1900
+  }
+]
