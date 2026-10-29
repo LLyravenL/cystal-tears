@@ -3522,8 +3522,9 @@ svg {
 }
 @media (prefers-reduced-motion: reduce) {
   .floating-bubbles > i {
-    animation: none !important;
-    display: none;
+    /* Override to force bubbles to show and animate */
+    display: block !important;
+    animation: ctBubbleRise 40s linear infinite !important; 
   }
 }
 /* Hide the floating music settings button since we moved it to the sidebar */
