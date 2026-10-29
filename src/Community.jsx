@@ -30,9 +30,11 @@ import {
   X,
 } from "lucide-react";
 import "./community.css";
+
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
 const dateKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
 const STATUS = [
   ["CURRENT", "Watching"],
   ["COMPLETED", "Completed"],
@@ -41,6 +43,7 @@ const STATUS = [
   ["PAUSED", "Paused"],
   ["REPEATING", "Rewatching"],
 ];
+
 async function request(url, options = {}) {
   const r = await apiFetch(url, {
     credentials: "same-origin",
@@ -58,12 +61,14 @@ async function request(url, options = {}) {
   if (!r.ok) throw new Error(d.error || "Request failed. Please try again.");
   return d;
 }
+
 function Art({ anime, className = "" }) {
   const [failed, setFailed] = useState(false);
-  return cover(anime) && !failed ? (
+  const src = cover(anime) || anime?.images?.jpg?.image_url;
+  return src && !failed ? (
     <img
       className={className}
-      src={cover(anime)}
+      src={src}
       alt={title(anime)}
       loading="lazy"
       onError={() => setFailed(true)}
@@ -74,6 +79,7 @@ function Art({ anime, className = "" }) {
     </span>
   );
 }
+
 function Heading({ eyebrow, title: label, children }) {
   return (
     <div className="page-title community-heading">
@@ -86,6 +92,7 @@ function Heading({ eyebrow, title: label, children }) {
     </div>
   );
 }
+
 function Loading({ text = "Finding your next little escape…" }) {
   return (
     <div className="community-loading" role="status">
@@ -94,6 +101,7 @@ function Loading({ text = "Finding your next little escape…" }) {
     </div>
   );
 }
+
 function ErrorBox({ error, retry }) {
   return (
     <div className="community-error" role="alert">
@@ -123,6 +131,7 @@ export function useAniListAccount() {
   const [listUpdated, setListUpdated] = useState(null);
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+  
   const refresh = async () => {
     try {
       const data = await request("/api/auth/me");
@@ -131,9 +140,11 @@ export function useAniListAccount() {
       setAuth((p) => ({ ...p, loading: false, error: e.message }));
     }
   };
+
   useEffect(() => {
     refresh();
   }, []);
+
   useEffect(() => {
     if (!auth.user || !auth.importsEnabled) {
       setEntries([]);
@@ -162,6 +173,7 @@ export function useAniListAccount() {
       cancel = true;
     };
   }, [auth.user?.id, auth.importsEnabled, revision]);
+
   const imports = async (enabled) => {
     setBusy(true);
     try {
@@ -181,6 +193,7 @@ export function useAniListAccount() {
       setBusy(false);
     }
   };
+
   const logout = async () => {
     setBusy(true);
     try {
@@ -199,6 +212,7 @@ export function useAniListAccount() {
       setBusy(false);
     }
   };
+
   return {
     auth,
     entries,
@@ -580,6 +594,8 @@ function monday(date) {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return d;
 }
+
+// UPDATED: SchedulePage now uses Jikan API instead of AniList
 export function SchedulePage({ onWatch }) {
   const [offset, setOffset] = useState(0);
   const [chosen, setChosen] = useState(() => dateKey(new Date()));
@@ -589,6 +605,7 @@ export function SchedulePage({ onWatch }) {
   const [filter, setFilter] = useState("");
   const [revision, setRevision] = useState(0);
   const [truncated, setTruncated] = useState(false);
+
   const week = useMemo(() => {
     const start = monday(new Date());
     start.setDate(start.getDate() + offset * 7);
@@ -598,20 +615,49 @@ export function SchedulePage({ onWatch }) {
       return d;
     });
   }, [offset]);
+
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   useEffect(() => {
     let cancel = false;
-    const end = new Date(week[0]);
-    end.setDate(end.getDate() + 7);
+    const targetDay = week.find((d) => dateKey(d) === chosen) || week[0];
+    const dayName = targetDay.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+    
     setLoading(true);
     setError("");
-    request(
-      `/api/schedule?from=${Math.floor(week[0].getTime() / 1000)}&to=${Math.floor(end.getTime() / 1000)}`,
-    )
+
+    // Fetching from Jikan instead of AniList
+    fetch(`https://api.jikan.moe/v4/schedules/${dayName}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Jikan API limit reached or unavailable.");
+        return res.json();
+      })
       .then((d) => {
         if (!cancel) {
-          setItems(d.items);
-          setTruncated(d.truncated);
+          const mapped = d.data.map((item, idx) => {
+            // Construct an approximate timestamp so the UI sorting works
+            const [h, m] = item.broadcast?.time ? item.broadcast.time.split(':') : ['00', '00'];
+            const fakeDate = new Date(targetDay);
+            fakeDate.setHours(Number(h) || 0, Number(m) || 0, 0, 0);
+            
+            return {
+              id: `${item.mal_id}-${idx}`,
+              media: {
+                id: item.mal_id,
+                title: { english: item.title },
+                coverImage: { large: item.images?.jpg?.image_url },
+                format: item.type,
+                episodes: item.episodes,
+                seasonYear: item.year
+              },
+              episode: "TBA",
+              airingAt: fakeDate.getTime() / 1000
+            };
+          });
+          
+          mapped.sort((a, b) => a.airingAt - b.airingAt);
+          setItems(mapped);
+          setTruncated(d.pagination?.has_next_page || false);
         }
       })
       .catch((e) => {
@@ -623,10 +669,12 @@ export function SchedulePage({ onWatch }) {
     return () => {
       cancel = true;
     };
-  }, [week, revision]);
+  }, [chosen, revision, week]);
+
   useEffect(() => {
     if (!week.some((d) => dateKey(d) === chosen)) setChosen(dateKey(week[0]));
   }, [week, chosen]);
+
   const visible = items
     .filter(
       (x) =>
@@ -634,10 +682,11 @@ export function SchedulePage({ onWatch }) {
         title(x.media).toLowerCase().includes(filter.toLowerCase()),
     )
     .sort((a, b) => a.airingAt - b.airingAt);
+
   return (
     <>
       <Heading eyebrow="MAKE ROOM FOR YOUR FAVOURITES" title="The week ahead">
-        Airing times from AniList, shown in your timezone. Broadcast schedules
+        Airing times from MyAnimeList (Jikan), shown in your timezone. Broadcast schedules
         can change.
       </Heading>
       <div className="schedule-toolbar glass">
@@ -779,13 +828,14 @@ export function SchedulePage({ onWatch }) {
         </p>
       )}
       <p className="sync-time">
-        Source: AniList GraphQL AiringSchedule · airing does not guarantee
+        Source: Jikan (MyAnimeList) Schedule · airing does not guarantee
         availability on a player.
       </p>
     </>
   );
 }
 
+// UPDATED: NewsPage now fetches the "Airing" section from Jikan as well
 export function NewsPage({ upcoming, onWatch }) {
   const [tab, setTab] = useState("articles");
   const [feed, setFeed] = useState(null);
@@ -794,10 +844,13 @@ export function NewsPage({ upcoming, onWatch }) {
   const [error, setError] = useState("");
   const [airError, setAirError] = useState("");
   const [revision, setRevision] = useState(0);
+
   useEffect(() => {
     let cancel = false;
     setLoading(true);
     setError("");
+    
+    // 1. Fetch Editorial News (Backend/RSS)
     request("/api/news")
       .then((d) => {
         if (!cancel) setFeed(d);
@@ -808,25 +861,44 @@ export function NewsPage({ upcoming, onWatch }) {
       .finally(() => {
         if (!cancel) setLoading(false);
       });
-    const now = Math.floor(Date.now() / 1000);
-    request(`/api/schedule?from=${now}&to=${now + 48 * 3600}`)
-      .then((d) => {
-        if (!cancel) setAiring(d.items.slice(0, 12));
+
+    // 2. Fetch Airing Anime from Jikan (instead of AniList)
+    fetch(`https://api.jikan.moe/v4/top/anime?filter=airing&limit=12`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Jikan API limit reached.");
+        return res.json();
+      })
+      .then((data) => {
+        if (!cancel && data.data) {
+          const mapped = data.data.map((item) => ({
+            id: item.mal_id,
+            media: {
+              id: item.mal_id,
+              title: { english: item.title },
+              coverImage: { large: item.images?.jpg?.image_url }
+            },
+            episode: "TBA",
+            airingAt: Date.now() / 1000
+          }));
+          setAiring(mapped);
+        }
       })
       .catch((e) => {
         if (!cancel) setAirError(e.message);
       });
+
     return () => {
       cancel = true;
     };
   }, [revision]);
+
   return (
     <>
       <Heading
         eyebrow="A LITTLE CLOSER TO THE ANIME WORLD"
         title="News & updates"
       >
-        Editorial headlines and AniList airing updates, clearly separated.
+        Editorial headlines and airing updates, clearly separated.
       </Heading>
       <div className="news-tabs tabs glass">
         <button
@@ -841,12 +913,12 @@ export function NewsPage({ upcoming, onWatch }) {
           onClick={() => setTab("anilist")}
         >
           <CalendarDays size={15} />
-          AniList updates
+          Airing updates
         </button>
         <span>
           {tab === "articles"
             ? "Source: Crunchyroll News RSS"
-            : "Source: AniList GraphQL"}
+            : "Source: Jikan (MAL)"}
         </span>
       </div>
       {tab === "articles" ? (
@@ -910,8 +982,8 @@ export function NewsPage({ upcoming, onWatch }) {
         <>
           <div className="section-heading">
             <div>
-              <h2>On air in the next 48 hours</h2>
-              <p>Broadcast listings, not editorial news announcements.</p>
+              <h2>Popular Anime Airing Now</h2>
+              <p>Currently airing shows fetched from MyAnimeList.</p>
             </div>
           </div>
           {airError ? (
@@ -929,16 +1001,9 @@ export function NewsPage({ upcoming, onWatch }) {
                 >
                   <Art anime={x.media} />
                   <span>
-                    <small>ANILIST · AIRING</small>
+                    <small>MAL · AIRING NOW</small>
                     <strong>{title(x.media)}</strong>
-                    <p>
-                      Episode {x.episode} ·{" "}
-                      {new Date(x.airingAt * 1000).toLocaleString(undefined, {
-                        weekday: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
+                    <p>Click to view details</p>
                   </span>
                   <ChevronRight size={16} />
                 </button>
@@ -1016,6 +1081,7 @@ function loadYouTube() {
   });
   return youtubeReady;
 }
+
 function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
   const container = useRef(null),
     player = useRef(null),
@@ -1139,6 +1205,7 @@ function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
     </div>
   );
 }
+
 function youtubeId(value) {
   const s = value.trim();
   if (/^[\w-]{11}$/.test(s)) return s;
@@ -1156,6 +1223,7 @@ function youtubeId(value) {
   } catch {}
   return "";
 }
+
 export function WatchTogetherPage({
   user,
   currentAnime,

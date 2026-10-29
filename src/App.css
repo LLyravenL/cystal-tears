@@ -2400,25 +2400,37 @@ svg {
   color: white;
   z-index: 1;
 }
+/* Premium visible remove button */
 .resume-art .resume-remove {
   position: absolute;
   right: 8px;
   top: 8px;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   border-radius: 50%;
   padding: 0;
-  background: #041b415c;
+  background: rgba(6, 45, 67, 0.6); /* Frosted deep teal */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   color: white;
-  opacity: 0;
-  transition: opacity 0.2s;
+  opacity: 0.8; /* Always visible by default now */
+  transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
   z-index: 2;
+  cursor: pointer;
 }
+
+/* Turn red and scale up on hover */
 .resume-card:hover .resume-remove,
+.resume-remove:hover,
 .resume-remove:focus-visible {
   opacity: 1;
+  background: #e63946; /* Premium red */
+  border-color: #ffffff;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(230, 57, 70, 0.4);
 }
 .resume-title {
   background: none;
@@ -3681,4 +3693,50 @@ svg {
     mask-image: linear-gradient(to bottom, black 40%, transparent 100%) !important;
     -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 100%) !important;
   }
+}
+/* ── CLEAN PREMIUM LAYOUT (No Box) ── */
+@media (min-width: 761px) {
+  .simple-title-layout {
+    /* Pushes the layout down so the top of the banner is fully visible */
+    padding-top: 200px !important; 
+    margin-top: 0 !important;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 40px;
+  }
+  
+  /* Removes the ugly glass box entirely */
+  .simple-title-summary {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-bottom: 30px !important;
+  }
+  
+  /* Pulls the poster up so it aligns nicely with the text */
+  .simple-title-aside {
+    margin-top: -20px !important; 
+  }
+
+  /* Makes the banner fade out perfectly before it hits the text */
+  .simple-title-backdrop {
+    height: 75vh !important;
+    mask-image: linear-gradient(to bottom, black 30%, transparent 90%) !important;
+    -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 90%) !important;
+  }
+}
+
+/* Ensure text is readable over the background */
+.simple-title-summary h1 {
+  color: #164858;
+  text-shadow: 0 2px 10px rgba(255, 255, 255, 0.8);
+}
+
+.simple-title-synopsis {
+  color: #2b5f6d;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.9);
+  line-height: 1.8;
 }
