@@ -202,47 +202,29 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [reload]);
   
-  // NEW: Debounced Recommendations to prevent API spam
   useEffect(() => {
     let cancel = false;
     const ids = recommendationSeeds(watchlist);
     setRecError("");
-    
-    if (!ids.length) { 
-      setRecommendations([]); 
-      setRecLoading(false); 
-      return; 
-    }
-
-    // Wait 800ms before fetching in case the user is clicking multiple hearts
-    const debounceTimer = setTimeout(() => {
-      setRecLoading(true);
-      const q = `query{${ids.map((id, i) => `seed${i}:Media(id:${Number(id)},type:ANIME){recommendations(sort:RATING_DESC,perPage:18){nodes{mediaRecommendation{${FIELDS} isAdult}}}}`).join(" ")}}`;
-      
-      gql(q, {}, { persist: !account.auth.importsEnabled })
-        .then((data) => {
-          const map = new Map();
-          Object.values(data).forEach((m) => m?.recommendations?.nodes?.forEach((n) => {
-            const a = n.mediaRecommendation;
-            if (a && !a.isAdult && !watchlist[a.id]) { 
-              const prev = map.get(a.id); 
-              map.set(a.id, { ...a, weight: (prev?.weight || 0) + 1 }); 
-            }
-          }));
-          if (!cancel) {
-            const sorted = [...map.values()].sort((a, b) => b.weight - a.weight);
-            setRecommendations(shuffle(sorted).slice(0, 24));
-          }
-        })
-        .catch((e) => { if (!cancel) setRecError(e.message); })
-        .finally(() => { if (!cancel) setRecLoading(false); });
-    }, 800);
-
-    return () => {
-      cancel = true;
-      clearTimeout(debounceTimer);
-    };
-  }, [watchlist, account.auth.importsEnabled]);
+    if (!ids.length) { setRecommendations([]); setRecLoading(false); return; }
+    setRecLoading(true);
+    const q = `query{${ids.map((id, i) => `seed${i}:Media(id:${Number(id)},type:ANIME){recommendations(sort:RATING_DESC,perPage:18){nodes{mediaRecommendation{${FIELDS} isAdult}}}}`).join(" ")}}`;
+    gql(q, {}, { persist: !account.auth.importsEnabled })
+      .then((data) => {
+        const map = new Map();
+        Object.values(data).forEach((m) => m?.recommendations?.nodes?.forEach((n) => {
+          const a = n.mediaRecommendation;
+          if (a && !a.isAdult && !watchlist[a.id]) { const prev = map.get(a.id); map.set(a.id, { ...a, weight: (prev?.weight || 0) + 1 }); }
+        }));
+        if (!cancel) {
+          const sorted = [...map.values()].sort((a, b) => b.weight - a.weight);
+          setRecommendations(shuffle(sorted).slice(0, 24));
+        }
+      })
+      .catch((e) => { if (!cancel) setRecError(e.message); })
+      .finally(() => { if (!cancel) setRecLoading(false); });
+    return () => { cancel = true; };
+  }, [watchlist]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
@@ -330,9 +312,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   return (
     <div className="aero-app theme-light">
       <div className="world-backdrop" aria-hidden="true" />
-      
       <CreatorMusic active={view === "creator"} />
-      
       {view !== "watch" && view !== "together" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
@@ -532,7 +512,7 @@ function CreatorMusic({ active }) {
       }, 100);
     } else {
       let currentVol = audio.volume;
-      if (currentVol === 0 && audio.paused) return; 
+      if (currentVol === 0 && audio.paused) return;
 
       fadeTimer.current = setInterval(() => {
         if (currentVol > 0) {
@@ -541,7 +521,7 @@ function CreatorMusic({ active }) {
         } else {
           clearInterval(fadeTimer.current);
           audio.pause();
-          audio.currentTime = 0; 
+          audio.currentTime = 0;
         }
       }, 100);
     }
@@ -715,7 +695,16 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
                   <span className="resume-play"><Play size={21} fill="currentColor" /></span>
                   <span className="resume-episode">EP {String(anime.episode).padStart(2, "0")}</span>
                 </button>
-                <button className="resume-remove" aria-label={`Remove ${titleOf(anime)} from history`} onClick={() => onRemove(anime.id)}><X size={14} /></button>
+                <button
+                  className="resume-remove"
+                  aria-label={`Remove ${titleOf(anime)} from history`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemove(anime.id);
+                  }}
+                >
+                  <X size={14} strokeWidth={2.5} />
+                </button>
               </div>
               <button className="resume-title" onClick={() => onWatch(anime, anime.episode, anime.variant)}>{titleOf(anime)}</button>
               <p>Episode {anime.episode} <span>·</span> {(anime.variant || "sub").toUpperCase()} <span>·</span> Resume selection</p>

@@ -5,7 +5,7 @@ import "./revision.css";
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
   String(s || "")
-    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<[^>]*>/g, "")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"');
@@ -46,16 +46,17 @@ export default function TitlePage({
   initialEpisode = 1,
   variant = "sub",
 }) {
-  const [detail, setDetail] = useState(anime),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true),
-    [expanded, setExpanded] = useState(false),
-    [tab, setTab] = useState("Overview");
+  const [detail, setDetail] = useState(anime);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [tab, setTab] = useState("Characters");
 
+  // Fetch Core AniList Data (Includes characters)
   useEffect(() => {
     let cancel = false;
     load(
-      `query($id:Int){Media(id:$id,type:ANIME){${fields} season source countryOfOrigin startDate{year month day} endDate{year month day} popularity favourites synonyms title{native} nextAiringEpisode{episode airingAt} relations{edges{relationType node{id type isAdult title{english romaji} coverImage{large} bannerImage format seasonYear status}}} recommendations(perPage:18,sort:RATING_DESC){nodes{mediaRecommendation{${fields} isAdult}}}}}`,
+      `query($id:Int){Media(id:$id,type:ANIME){${fields} season source countryOfOrigin startDate{year month day} endDate{year month day} popularity favourites synonyms title{native} nextAiringEpisode{episode airingAt} characters(perPage:24,sort:[ROLE,RELEVANCE]){edges{role node{id name{full} image{large}}}} relations{edges{relationType node{id type isAdult title{english romaji} coverImage{large} bannerImage format seasonYear status}}} recommendations(perPage:18,sort:RATING_DESC){nodes{mediaRecommendation{${fields} isAdult}}}}}`,
       { id: anime.id },
     )
       .then((d) => {
@@ -72,16 +73,11 @@ export default function TitlePage({
     };
   }, [anime.id]);
 
-  const d = detail,
-    description = clean(d.description),
-    related =
-      d.relations?.edges?.filter(
-        (e) => e.node?.type === "ANIME" && !e.node.isAdult,
-      ) || [],
-    recommended =
-      d.recommendations?.nodes
-        ?.map((x) => x.mediaRecommendation)
-        .filter((x) => x && !x.isAdult) || [];
+  const d = detail;
+  const description = clean(d.description);
+  const related = d.relations?.edges?.filter((e) => e.node?.type === "ANIME" && !e.node.isAdult) || [];
+  const recommended = d.recommendations?.nodes?.map((x) => x.mediaRecommendation).filter((x) => x && !x.isAdult) || [];
+  const characters = d.characters?.edges || [];
 
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
@@ -110,32 +106,11 @@ export default function TitlePage({
           className="back-link" 
           onClick={onBack}
           style={{
-            padding: '9px 18px',
-            borderRadius: '24px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '13px',
-            fontWeight: '600',
-            color: '#a7e5ed',
-            margin: 0,
-            background: 'rgba(6, 45, 67, 0.45)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(167, 229, 237, 0.3)',
-            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.2)', 
-            cursor: 'pointer',
-            transition: 'all 0.2s ease'
-          }}
-          onMouseOver={(e) => {
-            e.currentTarget.style.background = 'rgba(6, 45, 67, 0.65)';
-            e.currentTarget.style.borderColor = 'rgba(167, 229, 237, 0.6)';
-            e.currentTarget.style.transform = 'translateY(-1px)';
-          }}
-          onMouseOut={(e) => {
-            e.currentTarget.style.background = 'rgba(6, 45, 67, 0.45)';
-            e.currentTarget.style.borderColor = 'rgba(167, 229, 237, 0.3)';
-            e.currentTarget.style.transform = 'translateY(0)';
+            padding: '9px 18px', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '8px',
+            fontSize: '13px', fontWeight: '600', color: '#a7e5ed', margin: 0,
+            background: 'rgba(6, 45, 67, 0.45)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(167, 229, 237, 0.3)', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.2)', 
+            cursor: 'pointer', transition: 'all 0.2s ease'
           }}
         >
           <ArrowLeft size={16} strokeWidth={2.5} />
@@ -158,19 +133,15 @@ export default function TitlePage({
             ))}
           </dl>
         </aside>
+        
         <div className="simple-title-main">
           <section className="simple-title-summary">
             <h1>{title(d)}</h1>
-            <p
-              className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}
-            >
+            <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
               {description || "No synopsis has been supplied yet."}
             </p>
             {description.length > 300 && (
-              <button
-                className="read-more"
-                onClick={() => setExpanded(!expanded)}
-              >
+              <button className="read-more" onClick={() => setExpanded(!expanded)}>
                 {expanded ? "Read less" : "Read more"}
               </button>
             )}
@@ -197,19 +168,11 @@ export default function TitlePage({
                 {saved ? "In My List" : "Add to list"}
               </button>
               <div className="minimal-database-links">
-                <a
-                  href={`https://anilist.co/anime/${d.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <a href={`https://anilist.co/anime/${d.id}`} target="_blank" rel="noreferrer">
                   AniList
                 </a>
                 {d.idMal && (
-                  <a
-                    href={`https://myanimelist.net/anime/${d.idMal}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a href={`https://myanimelist.net/anime/${d.idMal}`} target="_blank" rel="noreferrer">
                     MyAnimeList
                   </a>
                 )}
@@ -228,7 +191,7 @@ export default function TitlePage({
           </section>
 
           <nav className="simple-title-tabs" aria-label="Anime information">
-            {["Overview", "Related", "Recommendations"].map((t) => (
+            {["Characters", "Related", "Recommendations"].map((t) => (
               <button
                 key={t}
                 aria-pressed={tab === t}
@@ -239,69 +202,117 @@ export default function TitlePage({
               </button>
             ))}
           </nav>
+          
           <section className="simple-title-panel">
-            {loading && (
-              <p role="status" className="muted">
-                Loading anime information…
-              </p>
-            )}
+            {loading && <p role="status" className="muted">Loading anime information…</p>}
             {error && <p role="alert">{error}</p>}
-            {tab === "Overview" ? (
+            
+            {/* COMPACT PREMIUM CHARACTER GRID */}
+            {tab === "Characters" && (
               <>
-                <h2>Overview</h2>
-                <p>{description || "No synopsis available."}</p>
-                {d.nextAiringEpisode && (
-                  <p className="simple-airing">
-                    Episode {d.nextAiringEpisode.episode} airs{" "}
-                    {new Date(
-                      d.nextAiringEpisode.airingAt * 1000,
-                    ).toLocaleString()}
-                  </p>
-                )}
-                {d.synonyms?.length > 0 && (
-                  <details>
-                    <summary>Other names</summary>
-                    <p>{d.synonyms.join(" · ")}</p>
-                  </details>
+                {characters.length === 0 ? (
+                  <p className="muted">No characters listed on AniList yet.</p>
+                ) : (
+                  <div style={{ 
+                    display: 'grid', 
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(85px, 1fr))', // Smaller columns
+                    gap: '10px', // Tighter gap
+                    marginTop: '10px' 
+                  }}>
+                    {characters.map((edge) => (
+                      <div key={edge.node.id} style={{ 
+                        background: 'rgba(255, 255, 255, 0.4)', 
+                        backdropFilter: 'blur(10px)',
+                        WebkitBackdropFilter: 'blur(10px)',
+                        borderRadius: '12px', 
+                        padding: '10px 5px', // Tighter padding
+                        border: '1px solid rgba(255, 255, 255, 0.7)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03)'
+                      }}>
+                        <img 
+                          src={edge.node.image?.large || "/site-icon.jpg"} 
+                          alt={edge.node.name.full} 
+                          style={{ 
+                            width: '45px', // Smaller avatar
+                            height: '45px', 
+                            borderRadius: '50%', 
+                            objectFit: 'cover',
+                            border: '2px solid white',
+                            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
+                            marginBottom: '8px'
+                          }} 
+                        />
+                        <strong style={{ 
+                          fontSize: '10px', // Smaller text
+                          color: '#164858', 
+                          lineHeight: '1.2',
+                          fontFamily: '"Manrope", sans-serif',
+                          marginBottom: '4px',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden'
+                        }}>
+                          {edge.node.name.full}
+                        </strong>
+                        <span style={{ 
+                          fontSize: '7px', // Tiny role pill
+                          color: '#00a8ce', 
+                          fontWeight: '700', 
+                          textTransform: 'uppercase', 
+                          letterSpacing: '0.5px',
+                          background: 'rgba(0, 168, 206, 0.1)',
+                          padding: '2px 5px',
+                          borderRadius: '8px'
+                        }}>
+                          {edge.role}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </>
-            ) : (
+            )}
+
+            {tab === "Related" && (
               <>
-                <h2>{tab}</h2>
                 <div className="simple-related-grid">
-                  {(tab === "Related"
-                    ? related.map((e) => ({
-                        anime: e.node,
-                        label: nice(e.relationType),
-                      }))
-                    : recommended.map((a) => ({
-                        anime: a,
-                        label: a.seasonYear || a.format,
-                      }))
-                  ).map(({ anime: a, label }) => (
-                    <button
-                      className="simple-related-card"
-                      key={a.id}
-                      onClick={() => onOpen(a)}
-                    >
-                      <Poster anime={a} />
-                      <strong>{title(a)}</strong>
-                      <small>{label}</small>
+                  {related.map((e) => (
+                    <button className="simple-related-card" key={e.node.id} onClick={() => onOpen(e.node)}>
+                      <Poster anime={e.node} />
+                      <strong>{title(e.node)}</strong>
+                      <small>{nice(e.relationType)}</small>
                     </button>
                   ))}
                 </div>
-                {!loading &&
-                  !(tab === "Related" ? related : recommended).length && (
-                    <p className="muted">
-                      No {tab.toLowerCase()} listed on AniList yet.
-                    </p>
-                  )}
+                {!loading && !related.length && (
+                  <p className="muted">No related anime listed on AniList yet.</p>
+                )}
+              </>
+            )}
+
+            {tab === "Recommendations" && (
+              <>
+                <div className="simple-related-grid">
+                  {recommended.map((a) => (
+                    <button className="simple-related-card" key={a.id} onClick={() => onOpen(a)}>
+                      <Poster anime={a} />
+                      <strong>{title(a)}</strong>
+                      <small>{a.seasonYear || a.format}</small>
+                    </button>
+                  ))}
+                </div>
+                {!loading && !recommended.length && (
+                  <p className="muted">No recommendations listed on AniList yet.</p>
+                )}
               </>
             )}
           </section>
-          <p className="simple-title-source">
-            Information & artwork from AniList.
-          </p>
+          <p className="simple-title-source">Information & artwork from AniList.</p>
         </div>
       </div>
     </article>
