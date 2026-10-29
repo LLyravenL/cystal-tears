@@ -3610,3 +3610,75 @@ svg {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+/* ── MOBILE TITLE PAGE FIX (Option 2) ── */
+@media (max-width: 760px) {
+  .simple-title-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 15px !important;
+    gap: 20px !important;
+    margin-top: 10px !important;
+  }
+  
+  .simple-title-aside {
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    background: transparent !important; /* Removes the block covering the banner */
+    padding: 0 !important;
+  }
+  
+  .simple-title-poster {
+    width: 180px !important;
+    margin-bottom: 20px !important;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3) !important;
+  }
+  
+  /* Facts (Type, Episodes, etc) in a 2-column glass grid */
+  .simple-title-aside dl {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+    background: rgba(255, 255, 255, 0.6) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    padding: 15px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  }
+
+  .simple-title-aside dl > div {
+    border-bottom: none !important; /* Remove old separators */
+    padding: 5px !important;
+  }
+  
+  .simple-title-aside dl > div dt {
+    font-size: 9px !important;
+    opacity: 0.7 !important;
+  }
+
+  .simple-title-aside dl > div dd {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+  }
+
+  /* Make the main text area glassy so the banner shows behind it */
+  .simple-title-main {
+    width: 100% !important;
+    background: rgba(255, 255, 255, 0.75) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    padding: 20px !important;
+    border-radius: 20px !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  }
+
+  /* Fade the banner image out towards the bottom */
+  .simple-title-backdrop {
+    height: 60vh !important; 
+    mask-image: linear-gradient(to bottom, black 40%, transparent 100%) !important;
+    -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 100%) !important;
+  }
+}
