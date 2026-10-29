@@ -116,6 +116,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const params = new URLSearchParams(location.search);
     return params.has("room") ? "together" : params.has("auth") ? "profile" : "home";
   });
+  
+  const [returnView, setReturnView] = useState("home");
+  
   useEffect(() => { announceScene(view); }, [view]);
   
   const account = useAniListAccount();
@@ -136,7 +139,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   useEffect(() => {
     if (!menu || !compact) return;
-    // REMOVED THE BODY OVERFLOW LOCK HERE
     sidebarRef.current?.querySelector("button")?.focus({ preventScroll: true });
     const handleKey = (event) => {
       if (event.key === "Escape") setMenu(false);
@@ -149,10 +151,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       }
     };
     document.addEventListener("keydown", handleKey);
-    return () => { 
-      document.removeEventListener("keydown", handleKey); 
-      menuButton.current?.focus({ preventScroll: true }); 
-    };
+    return () => { document.removeEventListener("keydown", handleKey); menuButton.current?.focus({ preventScroll: true }); };
   }, [menu, compact]);
 
   const [manualList, setWatchlist] = useState(() => { const x = read("watchlist", {}); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; });
@@ -267,7 +266,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     setHistory((prev) => [{ id: anime.id, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
   }
   
-  function openTitle(anime, ep = 1, v = "sub") { setSelected(anime); setEpisode(ep); setVariant(v); nav("title"); }
+  function openTitle(anime, ep = 1, v = "sub") { 
+    if (view !== "title") setReturnView(view);
+    setSelected(anime); setEpisode(ep); setVariant(v); nav("title"); 
+  }
+  
   function hostParty() {
     const sp = SPECIAL[selected.id];
     const selection = sp?.type === "youtube" || sp?.type === "list" ? { type: "youtube", videoId: sp.id || sp.ids[0] } : { type: "anime", animeId: selected.id, title: titleOf(selected), cover: coverOf(selected), episode, episodes: selected.episodes || null, provider, variant };
@@ -309,6 +312,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   return (
     <div className="aero-app theme-light">
       <div className="world-backdrop" aria-hidden="true" />
+      
+      {/* NEW: Creator Music stays alive at the root level so it can fade out properly */}
+      <CreatorMusic active={view === "creator"} />
+      
       {view !== "watch" && view !== "together" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
@@ -347,29 +354,20 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             className={`nav-item ${musicEnabled ? "active" : ""}`} 
             onClick={() => setMusicEnabled(!musicEnabled)}
             style={{ 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              alignItems: 'center', 
-              padding: '12px 14px',
-              borderRadius: '14px',
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '14px',
               background: musicEnabled ? 'linear-gradient(135deg, rgba(91,234,255,0.95), rgba(12,181,220,0.95))' : 'rgba(255,255,255,0.15)',
               border: musicEnabled ? '1px solid #fff' : '1px solid rgba(255,255,255,0.3)',
               color: musicEnabled ? '#fff' : 'var(--muted)',
               boxShadow: musicEnabled ? '0 6px 20px rgba(0, 149, 181, 0.4), inset 0 1px 2px rgba(255,255,255,0.8)' : 'none',
-              transition: 'all 0.4s cubic-bezier(0.25, 1, 0.5, 1)',
-              cursor: 'pointer',
-              marginTop: '5px'
+              transition: 'all 0.4s cubic-bezier(0.25, 1, 0.5, 1)', cursor: 'pointer', marginTop: '5px'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span className="nav-icon" style={{ color: musicEnabled ? '#fff' : '#357a8b' }}>
                 {musicEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
               </span>
-              <span style={{ fontWeight: musicEnabled ? '650' : '550', letterSpacing: '0.2px' }}>
-                Background Music
-              </span>
+              <span style={{ fontWeight: musicEnabled ? '650' : '550', letterSpacing: '0.2px' }}>Background Music</span>
             </div>
-            
             <div style={{ display: 'flex', alignItems: 'center', height: '16px' }}>
               {musicEnabled ? (
                 <div style={{ display: 'flex', gap: '2.5px', alignItems: 'flex-end' }}>
@@ -399,6 +397,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         
         <main className={`workspace view-${view}`}>
           {view !== "home" && view !== "title" && pageHeader}
+          
           {view === "home" && (
             <>
               <Spotlight heroes={heroes} saved={watchlist} onWatch={openTitle} onSave={toggleSave} />
@@ -433,7 +432,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               </div>
             </>
           )}
-          {view === "discover" && <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={watchlist} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />}
+
+          <div style={{ display: view === "discover" ? "block" : "none" }}>
+            <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={watchlist} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
+          </div>
+
           {view === "search" && (
             <>
               <PageTitle eyebrow="A STORY IS WAITING" title={`Results for “${query}”`} subtitle="A little curiosity goes a long way." />
@@ -450,9 +453,30 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
           {view === "profile" && <AccountPage account={account} onWatch={openTitle} />}
+          
           {view === "creator" && <CreatorPage />}
+          
           {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await gql(`query($search:String){Page(perPage:8){media(search:$search,type:ANIME,isAdult:false,sort:POPULARITY_DESC){${FIELDS}}}}`, { search: term }); return d.Page.media; }} />}
-          {view === "title" && selected && <TitlePage key={selected.id} anime={selected} account={account} accountControl={accountControl} menuControl={<button className="icon-button mobile-menu" aria-label="Toggle navigation" onClick={() => setMenu(!menu)}><Menu size={21}/></button>} initialEpisode={episode} variant={variant} fields={FIELDS} load={gql} saved={!!watchlist[selected.id]} onWatch={watch} onOpen={openTitle} onSave={toggleSave} onBack={() => nav("home")} />}
+          
+          {view === "title" && selected && (
+            <TitlePage 
+              key={selected.id} 
+              anime={selected} 
+              account={account} 
+              accountControl={accountControl} 
+              menuControl={<button className="icon-button mobile-menu" aria-label="Toggle navigation" onClick={() => setMenu(!menu)}><Menu size={21}/></button>} 
+              initialEpisode={episode} 
+              variant={variant} 
+              fields={FIELDS} 
+              load={gql} 
+              saved={!!watchlist[selected.id]} 
+              onWatch={watch} 
+              onOpen={openTitle} 
+              onSave={toggleSave} 
+              onBack={() => nav(returnView)}
+            />
+          )}
+          
           {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!watchlist[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(a); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
           
           <footer className="footer">
@@ -468,6 +492,55 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   );
 }
 
+// ── NEW: Creator Music Component (Lives at root level for perfect fading) ──
+function CreatorMusic({ active }) {
+  const audioRef = useRef(null);
+  const fadeTimer = useRef(null);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    clearInterval(fadeTimer.current);
+
+    if (active) {
+      // Entering Creator Page
+      audio.volume = 0;
+      audio.play().catch((e) => console.log("Creator audio autoplay blocked", e));
+      
+      // Fade in to 50% volume over 2 seconds
+      fadeTimer.current = setInterval(() => {
+        if (audio.volume < 0.5) {
+          audio.volume = Math.min(0.5, audio.volume + 0.025);
+        } else {
+          clearInterval(fadeTimer.current);
+        }
+      }, 100);
+    } else {
+      // Leaving Creator Page
+      let currentVol = audio.volume;
+      if (currentVol === 0 && audio.paused) return; // Already stopped
+
+      // Fade out over 2 seconds
+      fadeTimer.current = setInterval(() => {
+        if (currentVol > 0) {
+          currentVol = Math.max(0, currentVol - 0.05);
+          audio.volume = currentVol;
+        } else {
+          clearInterval(fadeTimer.current);
+          audio.pause();
+          audio.currentTime = 0; // Reset for next time
+        }
+      }, 100);
+    }
+
+    return () => clearInterval(fadeTimer.current);
+  }, [active]);
+
+  return <audio ref={audioRef} src="https://files.catbox.moe/1rqpgv.mp3" loop />;
+}
+
+// CreatorPage is now just the visual layout, no audio logic inside
 function CreatorPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '40px', padding: '50px 20px', maxWidth: '950px', margin: '0 auto', alignItems: 'flex-start', minHeight: 'calc(100vh - 200px)' }}>
@@ -498,17 +571,7 @@ function FloatingBubbles() {
   return createPortal(
     <div className={`floating-bubbles${visible ? "" : " paused"}`} aria-hidden="true">
       {Array.from({ length: 10 }, (_, i) => (
-        <i 
-          key={i} 
-          style={{ 
-            left: `${60 + ((i * 17) % 40)}vw`, // Keeps them on the right side
-            top: "-70px", 
-            width: `${28 + (i % 3) * 13}px`, 
-            height: `${28 + (i % 3) * 13}px`, 
-            animationDelay: `${-i * 3.7}s`, 
-            animationDuration: `${20 + (i % 4) * 3}s` 
-          }} 
-        />
+        <i key={i} style={{ left: `${60 + ((i * 17) % 40)}vw`, top: "-70px", width: `${28 + (i % 3) * 13}px`, height: `${28 + (i % 3) * 13}px`, animationDelay: `${-i * 3.7}s`, animationDuration: `${20 + (i % 4) * 3}s` }} />
       ))}
     </div>, document.body
   );
