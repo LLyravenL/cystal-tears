@@ -3399,7 +3399,8 @@ svg {
     opacity: 0.3;
   }
   100% {
-    transform: translate(25px, -115vh);
+    /* Moves left and down across the screen */
+    transform: translate(-50vw, 115vh);
     opacity: 0;
   }
 }

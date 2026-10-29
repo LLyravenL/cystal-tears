@@ -498,7 +498,17 @@ function FloatingBubbles() {
   return createPortal(
     <div className={`floating-bubbles${visible ? "" : " paused"}`} aria-hidden="true">
       {Array.from({ length: 10 }, (_, i) => (
-        <i key={i} style={{ left: `${75 + ((i * 19) % 80)}vw`, top: "-70px", width: `${28 + (i % 3) * 13}px`, height: `${28 + (i % 3) * 13}px`, animationDelay: `${-i * 3.7}s`, animationDuration: `${20 + (i % 4) * 3}s` }} />
+        <i 
+          key={i} 
+          style={{ 
+            left: `${60 + ((i * 17) % 40)}vw`, // Keeps them on the right side
+            top: "-70px", 
+            width: `${28 + (i % 3) * 13}px`, 
+            height: `${28 + (i % 3) * 13}px`, 
+            animationDelay: `${-i * 3.7}s`, 
+            animationDuration: `${20 + (i % 4) * 3}s` 
+          }} 
+        />
       ))}
     </div>, document.body
   );
