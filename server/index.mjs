@@ -161,7 +161,7 @@ app.post(
         .json({ error: "Only catalogue queries are supported." });
     const data = await cached(
       "public-" + JSON.stringify({ query, variables }),
-      60000,
+      900000,
       () => anilist(query, variables),
     );
     res.json({ data });
