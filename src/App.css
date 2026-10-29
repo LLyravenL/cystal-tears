@@ -1810,21 +1810,30 @@ svg {
   }
   .sidebar {
     position: fixed;
-    top: 12px;
-    bottom: 12px;
-    left: 12px;
+    top: 10px;
+    left: 10px;
+    height: calc(100dvh - 20px); /* THE ULTIMATE SCROLL FIX */
     width: 230px;
     z-index: 100;
     display: none;
     background: #d3f3f4f5;
     backdrop-filter: none;
-    min-height: 0;
     box-shadow: 0 15px 80px #00374780;
     padding: 25px 16px;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
   }
   .sidebar.open {
     display: flex;
   }
+  
+  /* PREVENTS FLEXBOX FROM SQUISHING ITEMS */
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+
   .sidebar .brand > span:last-child {
     font-size: 19px;
   }
@@ -2884,7 +2893,13 @@ svg {
     bottom: 10px;
     left: 10px;
     padding: 45px 17px 17px;
-    overflow-y: auto;
+    
+    /* FIX FOR MOBILE SCROLLING */
+    overflow-y: auto !important; 
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+
     transform: translateX(calc(-100% - 22px));
     opacity: 0;
     visibility: hidden;
@@ -2894,6 +2909,12 @@ svg {
       opacity 0.25s ease,
       visibility 0s 0.36s;
   }
+  
+  /* THE FLEXBOX TRAP FIX: Prevents items from shrinking and allows overflow */
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+
   .sidebar.open {
     transform: translateX(0);
     opacity: 1;

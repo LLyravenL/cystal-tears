@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
-// Points to your local .ogg file in the public folder
-export const PLAYLIST = '/wake-up-it-s-2000-s-again-frutiger-aero-playlist-lp-5-g-0-t.ogg';
+// Your Catbox link goes here
+export const PLAYLIST = 'https://files.catbox.moe/z7e8ku.mp3';
 
 export function announceScene(scene) {
   window.dispatchEvent(new CustomEvent('ct-audio-scene', { detail: scene }));
@@ -15,7 +15,6 @@ export default function BackgroundMusic({ enabled }) {
   const duck = useRef(false);
   const scene = useRef('entrance');
 
-  // Keep the ref in sync with the prop
   enabledRef.current = enabled;
 
   function fade() {
@@ -26,7 +25,6 @@ export default function BackgroundMusic({ enabled }) {
     const a = audio.current;
     if (!a) return;
     
-    // Native volume fade (fixes the left/right ear bug)
     const start = a.volume;
     const time = performance.now();
     timer.current = setInterval(() => {
@@ -59,8 +57,6 @@ export default function BackgroundMusic({ enabled }) {
     document.addEventListener('keydown', interaction);
 
     audio.current.volume = 0.7;
-    
-    // Attempt to start immediately
     if (enabledRef.current) audio.current.play().catch(() => {});
 
     return () => {
@@ -72,7 +68,6 @@ export default function BackgroundMusic({ enabled }) {
     };
   }, []);
 
-  // React to the sidebar toggle
   useEffect(() => {
     enabledRef.current = enabled;
     if (!enabled) {
@@ -89,7 +84,7 @@ export default function BackgroundMusic({ enabled }) {
       src={PLAYLIST}
       loop
       preload="auto"
-      onError={() => console.log("Audio failed to load. Check if the .ogg file is in the public folder.")}
+      onError={() => console.log("Audio failed to load. Check the Catbox link.")}
     />
   );
 }
