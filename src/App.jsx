@@ -202,29 +202,47 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [reload]);
   
+  // NEW: Debounced Recommendations to prevent API spam
   useEffect(() => {
     let cancel = false;
     const ids = recommendationSeeds(watchlist);
     setRecError("");
-    if (!ids.length) { setRecommendations([]); setRecLoading(false); return; }
-    setRecLoading(true);
-    const q = `query{${ids.map((id, i) => `seed${i}:Media(id:${Number(id)},type:ANIME){recommendations(sort:RATING_DESC,perPage:18){nodes{mediaRecommendation{${FIELDS} isAdult}}}}`).join(" ")}}`;
-    gql(q, {}, { persist: !account.auth.importsEnabled })
-      .then((data) => {
-        const map = new Map();
-        Object.values(data).forEach((m) => m?.recommendations?.nodes?.forEach((n) => {
-          const a = n.mediaRecommendation;
-          if (a && !a.isAdult && !watchlist[a.id]) { const prev = map.get(a.id); map.set(a.id, { ...a, weight: (prev?.weight || 0) + 1 }); }
-        }));
-        if (!cancel) {
-          const sorted = [...map.values()].sort((a, b) => b.weight - a.weight);
-          setRecommendations(shuffle(sorted).slice(0, 24));
-        }
-      })
-      .catch((e) => { if (!cancel) setRecError(e.message); })
-      .finally(() => { if (!cancel) setRecLoading(false); });
-    return () => { cancel = true; };
-  }, [watchlist]);
+    
+    if (!ids.length) { 
+      setRecommendations([]); 
+      setRecLoading(false); 
+      return; 
+    }
+
+    // Wait 800ms before fetching in case the user is clicking multiple hearts
+    const debounceTimer = setTimeout(() => {
+      setRecLoading(true);
+      const q = `query{${ids.map((id, i) => `seed${i}:Media(id:${Number(id)},type:ANIME){recommendations(sort:RATING_DESC,perPage:18){nodes{mediaRecommendation{${FIELDS} isAdult}}}}`).join(" ")}}`;
+      
+      gql(q, {}, { persist: !account.auth.importsEnabled })
+        .then((data) => {
+          const map = new Map();
+          Object.values(data).forEach((m) => m?.recommendations?.nodes?.forEach((n) => {
+            const a = n.mediaRecommendation;
+            if (a && !a.isAdult && !watchlist[a.id]) { 
+              const prev = map.get(a.id); 
+              map.set(a.id, { ...a, weight: (prev?.weight || 0) + 1 }); 
+            }
+          }));
+          if (!cancel) {
+            const sorted = [...map.values()].sort((a, b) => b.weight - a.weight);
+            setRecommendations(shuffle(sorted).slice(0, 24));
+          }
+        })
+        .catch((e) => { if (!cancel) setRecError(e.message); })
+        .finally(() => { if (!cancel) setRecLoading(false); });
+    }, 800);
+
+    return () => {
+      cancel = true;
+      clearTimeout(debounceTimer);
+    };
+  }, [watchlist, account.auth.importsEnabled]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
@@ -313,7 +331,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     <div className="aero-app theme-light">
       <div className="world-backdrop" aria-hidden="true" />
       
-      {/* NEW: Creator Music stays alive at the root level so it can fade out properly */}
       <CreatorMusic active={view === "creator"} />
       
       {view !== "watch" && view !== "together" && <FloatingBubbles />}
@@ -492,7 +509,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   );
 }
 
-// ── NEW: Creator Music Component (Lives at root level for perfect fading) ──
 function CreatorMusic({ active }) {
   const audioRef = useRef(null);
   const fadeTimer = useRef(null);
@@ -504,11 +520,9 @@ function CreatorMusic({ active }) {
     clearInterval(fadeTimer.current);
 
     if (active) {
-      // Entering Creator Page
       audio.volume = 0;
       audio.play().catch((e) => console.log("Creator audio autoplay blocked", e));
       
-      // Fade in to 50% volume over 2 seconds
       fadeTimer.current = setInterval(() => {
         if (audio.volume < 0.5) {
           audio.volume = Math.min(0.5, audio.volume + 0.025);
@@ -517,11 +531,9 @@ function CreatorMusic({ active }) {
         }
       }, 100);
     } else {
-      // Leaving Creator Page
       let currentVol = audio.volume;
-      if (currentVol === 0 && audio.paused) return; // Already stopped
+      if (currentVol === 0 && audio.paused) return; 
 
-      // Fade out over 2 seconds
       fadeTimer.current = setInterval(() => {
         if (currentVol > 0) {
           currentVol = Math.max(0, currentVol - 0.05);
@@ -529,7 +541,7 @@ function CreatorMusic({ active }) {
         } else {
           clearInterval(fadeTimer.current);
           audio.pause();
-          audio.currentTime = 0; // Reset for next time
+          audio.currentTime = 0; 
         }
       }, 100);
     }
@@ -540,7 +552,6 @@ function CreatorMusic({ active }) {
   return <audio ref={audioRef} src="https://files.catbox.moe/1rqpgv.mp3" loop />;
 }
 
-// CreatorPage is now just the visual layout, no audio logic inside
 function CreatorPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '40px', padding: '50px 20px', maxWidth: '950px', margin: '0 auto', alignItems: 'flex-start', minHeight: 'calc(100vh - 200px)' }}>
