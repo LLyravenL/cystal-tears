@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Play, Pause } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
 
 export const PLAYLIST = 'https://files.catbox.moe/z7e8ku.mp3';
 
@@ -13,14 +12,11 @@ export default function BackgroundMusic({ enabled }) {
   const enabledRef = useRef(enabled);
   const duck = useRef(false);
   const scene = useRef('entrance');
-  
-  const [showPlayButton, setShowPlayButton] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
 
   enabledRef.current = enabled;
 
   function fade() {
-    // ADDED "creator: 0" HERE so the main music mutes on the Creator page
+    // Mutes the main music on the Creator page
     const end = duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0 }[scene.current] ?? 0.5);
     
     clearInterval(timer.current);
@@ -43,12 +39,10 @@ export default function BackgroundMusic({ enabled }) {
     
     try {
       await a.play();
-      setIsPlaying(true);
-      setShowPlayButton(false);
       fade();
     } catch (e) {
-      console.log("Music autoplay blocked. Manual play required.", e.message);
-      setShowPlayButton(true);
+      // Silently fail if mobile blocks it. The sidebar toggle can be used instead.
+      console.log("Autoplay blocked by mobile browser.");
     }
   }
 
@@ -56,6 +50,7 @@ export default function BackgroundMusic({ enabled }) {
     const sc = (e) => { scene.current = e.detail; fade(); };
     const tr = (e) => { duck.current = e.detail; fade(); };
     
+    // Try to start on any click anywhere on the site
     const interaction = () => { 
       if (audio.current?.paused && enabledRef.current) start(); 
     };
@@ -81,57 +76,19 @@ export default function BackgroundMusic({ enabled }) {
     enabledRef.current = enabled;
     if (!enabled) {
       audio.current?.pause();
-      setIsPlaying(false);
-      setShowPlayButton(false);
     } else {
       start();
     }
   }, [enabled]);
 
-  const togglePlay = (e) => {
-    e.stopPropagation();
-    const a = audio.current;
-    if (a.paused) {
-      enabledRef.current = true;
-      start();
-    } else {
-      a.pause();
-      setIsPlaying(false);
-      setShowPlayButton(true);
-    }
-  };
-
   return (
-    <>
-      <audio
-        data-background-playlist
-        ref={audio}
-        src={PLAYLIST}
-        loop
-        preload="auto"
-        onError={(e) => {
-          console.error("Audio failed to load. The Catbox link may be blocked or broken.");
-          setShowPlayButton(true);
-        }}
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-      />
-      
-      {showPlayButton && (
-        <button 
-          onClick={togglePlay}
-          style={{
-            position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999,
-            background: 'rgba(0, 168, 206, 0.9)', color: 'white', border: '2px solid white',
-            borderRadius: '50%', width: '50px', height: '50px', display: 'flex',
-            alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
-            cursor: 'pointer', animation: 'btPulse 2s infinite'
-          }}
-          aria-label="Play Background Music"
-        >
-          {isPlaying ? <Pause size={24} /> : <Play size={24} fill="currentColor" />}
-        </button>
-      )}
-    </>
+    <audio
+      data-background-playlist
+      ref={audio}
+      src={PLAYLIST}
+      loop
+      preload="auto"
+      onError={(e) => console.error("Audio failed to load.")}
+    />
   );
 }
