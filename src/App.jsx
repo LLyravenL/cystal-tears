@@ -136,8 +136,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   useEffect(() => {
     if (!menu || !compact) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // REMOVED THE BODY OVERFLOW LOCK HERE
     sidebarRef.current?.querySelector("button")?.focus({ preventScroll: true });
     const handleKey = (event) => {
       if (event.key === "Escape") setMenu(false);
@@ -150,7 +149,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       }
     };
     document.addEventListener("keydown", handleKey);
-    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", handleKey); menuButton.current?.focus({ preventScroll: true }); };
+    return () => { 
+      document.removeEventListener("keydown", handleKey); 
+      menuButton.current?.focus({ preventScroll: true }); 
+    };
   }, [menu, compact]);
 
   const [manualList, setWatchlist] = useState(() => { const x = read("watchlist", {}); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; });
