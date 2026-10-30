@@ -92,11 +92,14 @@ export default function TitlePage({
       fetchJikan(`anime/${anime.id}/full`),
       fetchJikan(`anime/${anime.id}/characters`),
       fetchJikan(`anime/${anime.id}/relations`),
-      apiFetch('/backend/anilist', { // 🟢 Changed to apiFetch
+      fetch('/api/anilist', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
-}).then(res => res.ok ? res.json() : null).catch(() => null),
+}).then(res => res.ok ? res.json() : null).catch((e) => {
+  console.warn('[TitlePage] recommendations fetch failed:', e);
+  return null;
+}),
       fetchTMDbBanner(anime.title.english || anime.title.romaji),
     ])
       .then(async (results) => {
