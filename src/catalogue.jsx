@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import "./community.css";
 // 🟢 Import our XHR fetch wrapper from catalogue.js
-import { fetchJikan, mapJikanAnime, apiFetch as ctApiFetch } from "./catalogue.js"; 
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
