@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import session from "express-session";
 import rateLimit from "express-rate-limit";
+import cors from "cors"; // 🟢 ADDED CORS IMPORT
 import { Server } from "socket.io";
 import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -29,6 +30,34 @@ if (production && !process.env.SESSION_SECRET)
   throw new Error("Set SESSION_SECRET before starting production.");
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
+
+// 🟢 CORS CONFIGURATION
+// This allows your local frontend and production frontend to communicate with this backend.
+const corsOptions = {
+  origin: function (origin, callback) {
+    const allowedOrigins = [
+      "http://localhost:5173",
+      "http://localhost:3000",
+      process.env.PUBLIC_ORIGIN,
+      "https://cystal-tears-1.onrender.com"
+    ].filter(Boolean);
+
+    // Allow requests with no origin (like mobile apps or curl) or if it matches our list
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true, // Required for cookies/sessions to work
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "Accept"]
+};
+
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions)); // Handle preflight requests immediately
+// 🟢 END CORS CONFIGURATION
+
 app.use(express.json({ limit: "24kb" }));
 app.use(
   "/api",
@@ -742,12 +771,24 @@ if (production && process.env.SERVE_FRONTEND !== "false") {
     res.sendFile(path.join(root, "dist/index.html"));
   });
 }
-app.use((error, _req, res, _next) => {
+
+// 🟢 UPDATED ERROR HANDLER: Ensures CORS headers are sent even on errors
+app.use((error, req, res, _next) => {
   console.error("Request failed:", error.message);
+  
+  const origin = req.headers.origin;
+  if (origin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+  }
+
   res.status(error.status || 502).json({
-    error: error.status === 401 || error.message?.includes("studio") || error.message?.includes("Studio") || error.message?.includes("rate limit") ? error.message : "The connected service is unavailable. Please try again shortly.",
+    error: error.status === 401 || error.message?.includes("studio") || error.message?.includes("Studio") || error.message?.includes("rate limit") 
+      ? error.message 
+      : "The connected service is unavailable. Please try again shortly.",
   });
 });
+
 const port = Number(process.env.PORT || process.env.API_PORT || 3001);
 http.listen(
   port,

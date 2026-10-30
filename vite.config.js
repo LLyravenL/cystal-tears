@@ -6,6 +6,13 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: true,
     proxy: {
+      // 🟢 Proxy for TMDB API requests
+      "/tmdb-api": {
+        target: "https://api.themoviedb.org/3",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/tmdb-api/, ''),
+      },
+      // Existing proxies...
       "/api": {
         target: "http://127.0.0.1:3001",
         changeOrigin: false,

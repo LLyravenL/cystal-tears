@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Play, Heart, Check } from "lucide-react";
 import "./revision.css";
+import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime } from "./catalogue.js";
+import { getAniListId } from './id-mapper.js';
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
@@ -36,8 +38,6 @@ export default function TitlePage({
   account,
   accountControl,
   menuControl,
-  fields,
-  load,
   onWatch,
   onSave,
   saved,
@@ -47,27 +47,147 @@ export default function TitlePage({
   variant = "sub",
 }) {
   const [detail, setDetail] = useState(anime);
+  const [characters, setCharacters] = useState([]);
+  const [relations, setRelations] = useState([]);
+  const [recommended, setRecommended] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState("Characters");
+  const [tmdbBanner, setTmdbBanner] = useState(null);
 
-  // Fetch Core AniList Data (Includes characters)
   useEffect(() => {
     let cancel = false;
-    load(
-      `query($id:Int){Media(id:$id,type:ANIME){${fields} season source countryOfOrigin startDate{year month day} endDate{year month day} popularity favourites synonyms title{native} nextAiringEpisode{episode airingAt} characters(perPage:24,sort:[ROLE,RELEVANCE]){edges{role node{id name{full} image{large}}}} relations{edges{relationType node{id type isAdult title{english romaji} coverImage{large} bannerImage format seasonYear status}}} recommendations(perPage:18,sort:RATING_DESC){nodes{mediaRecommendation{${fields} isAdult}}}}}`,
-      { id: anime.id },
-    )
-      .then((d) => {
-        if (!cancel) setDetail(d.Media || anime);
+    setLoading(true);
+    setError("");
+    setTmdbBanner(null);
+
+    const alQuery = `
+      query ($idMal: Int) {
+        Media(idMal: $idMal) {
+          recommendations(sort: RATING_DESC, perPage: 12) {
+            nodes {
+              mediaRecommendation {
+                id
+                idMal
+                title { english romaji native }
+                coverImage { extraLarge large }
+                bannerImage
+                format
+                episodes
+                duration
+                seasonYear
+                averageScore
+                genres
+                status
+                studios(isMain: true) { nodes { name } }
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    Promise.allSettled([
+      fetchJikan(`anime/${anime.id}/full`),
+      fetchJikan(`anime/${anime.id}/characters`),
+      fetchJikan(`anime/${anime.id}/relations`),
+      fetch('/api/anilist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
+      }).then(res => res.ok ? res.json() : null).catch(() => null),
+      fetchTMDbBanner(anime.title.english || anime.title.romaji),
+    ])
+      .then(async (results) => {
+        if (cancel) return;
+
+        let newDetail = anime;
+        let newCharacters = [];
+        let newRelations = [];
+        let newRecommended = [];
+        let bannerUrl = null;
+
+        if (results[0].status === "fulfilled" && results[0].value.data) {
+          newDetail = { ...newDetail, ...mapJikanAnime(results[0].value.data) };
+        }
+
+        if (results[1].status === "fulfilled" && results[1].value.data) {
+          newCharacters = results[1].value.data.map((c) => ({
+            node: {
+              id: c.character.mal_id,
+              name: { full: c.character.name },
+              image: { large: c.character.images?.jpg?.image_url || "/site-icon.jpg" },
+            },
+            role: c.role,
+          }));
+        }
+
+        if (results[2].status === "fulfilled" && results[2].value.data) {
+          const rawRelations = results[2].value.data.flatMap((r) =>
+            r.entry
+              .filter((entryItem) => entryItem.type === "anime")
+              .map((entryItem) => ({
+                relationType: r.relation,
+                mal_id: entryItem.mal_id,
+                name: entryItem.name,
+              }))
+          );
+
+          const relationsWithImages = [];
+          for (const rel of rawRelations) {
+            if (cancel) break;
+            try {
+              const detailData = await fetchJikan(`anime/${rel.mal_id}`);
+              relationsWithImages.push({
+                relationType: rel.relationType,
+                node: mapJikanAnime(detailData.data),
+              });
+            } catch (e) {
+              relationsWithImages.push({
+                relationType: rel.relationType,
+                node: {
+                  id: rel.mal_id,
+                  title: { english: rel.name, romaji: rel.name },
+                  coverImage: { large: "/aero-world.jpg" },
+                  type: "anime",
+                },
+              });
+            }
+            await new Promise(r => setTimeout(r, 300));
+          }
+          newRelations = relationsWithImages;
+        }
+
+        if (results[3].status === "fulfilled" && results[3].value) {
+          const json = results[3].value;
+          if (json && json.data && json.data.Media && json.data.Media.recommendations) {
+            newRecommended = json.data.Media.recommendations.nodes
+              .map(n => mapAniListAnime(n.mediaRecommendation))
+              .filter(Boolean);
+          }
+        }
+
+        if (results[4].status === "fulfilled" && results[4].value) {
+          bannerUrl = results[4].value;
+        }
+
+        if (cancel) return;
+
+        setDetail(newDetail);
+        setCharacters(newCharacters);
+        setRelations(newRelations);
+        setRecommended(newRecommended);
+        setTmdbBanner(bannerUrl);
+        setLoading(false);
       })
       .catch((e) => {
-        if (!cancel) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancel) setLoading(false);
+        if (!cancel) {
+          setError(e.message);
+          setLoading(false);
+        }
       });
+
     return () => {
       cancel = true;
     };
@@ -75,9 +195,16 @@ export default function TitlePage({
 
   const d = detail;
   const description = clean(d.description);
-  const related = d.relations?.edges?.filter((e) => e.node?.type === "ANIME" && !e.node.isAdult) || [];
-  const recommended = d.recommendations?.nodes?.map((x) => x.mediaRecommendation).filter((x) => x && !x.isAdult) || [];
-  const characters = d.characters?.edges || [];
+
+  const bannerUrl = 
+    tmdbBanner || 
+    d.bannerImage || 
+    d.coverImage?.large || 
+    anime.coverImage?.large || 
+    anime.cover || 
+    "/aero-world.jpg";
+
+  const alId = getAniListId(d.id) || d.idAniList;
 
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
@@ -86,7 +213,6 @@ export default function TitlePage({
     ["Status", nice(d.status)],
     ["Season", [nice(d.season), d.seasonYear].filter(Boolean).join(" ")],
     ["Studio", d.studios?.nodes?.map((s) => s.name).join(", ") || "—"],
-    ["Source", nice(d.source)],
     ["Score", d.averageScore ? `${d.averageScore / 10} / 10` : "Not rated"],
     ["Native title", d.title?.native || "—"],
   ];
@@ -95,9 +221,50 @@ export default function TitlePage({
     <article
       className="simple-title"
       style={{
-        "--title-banner": d.bannerImage ? `url("${d.bannerImage}")` : "none",
+        "--title-banner": `url("${bannerUrl}")`,
       }}
     >
+      {/* 🟢 CSS OVERRIDE: Increased banner opacity to 0.7 */}
+      <style>{`
+        .simple-title-backdrop {
+          background-image: var(--title-banner) !important;
+          background-size: cover !important;
+          background-position: center top !important;
+          opacity: 0.7 !important; 
+          mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%) !important;
+          -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%) !important;
+          filter: none !important;
+        }
+        .simple-title-main {
+          background: rgba(255, 255, 255, 0.45) !important; 
+          backdrop-filter: blur(16px) !important;
+          -webkit-backdrop-filter: blur(16px) !important;
+          border-radius: 24px !important;
+          padding: 35px !important;
+          border: 1px solid rgba(255, 255, 255, 0.8) !important;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05) !important;
+          margin-top: 10px !important;
+          margin-left: 20px !important;
+        }
+        .simple-title-main h1, 
+        .simple-title-main p, 
+        .simple-title-main .simple-title-synopsis {
+          text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;
+        }
+
+        /* Mobile Centering */
+        @media (max-width: 768px) {
+          .simple-title-main {
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            margin: 10px auto !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            padding: 20px !important;
+          }
+        }
+      `}</style>
+
       <div className="simple-title-backdrop" aria-hidden="true" />
       
       <div className="title-toolbar">
@@ -168,12 +335,12 @@ export default function TitlePage({
                 {saved ? "In My List" : "Add to list"}
               </button>
               <div className="minimal-database-links">
-                <a href={`https://anilist.co/anime/${d.id}`} target="_blank" rel="noreferrer">
-                  AniList
+                <a href={`https://myanimelist.net/anime/${d.id}`} target="_blank" rel="noreferrer">
+                  MyAnimeList
                 </a>
-                {d.idMal && (
-                  <a href={`https://myanimelist.net/anime/${d.idMal}`} target="_blank" rel="noreferrer">
-                    MyAnimeList
+                {alId && (
+                  <a href={`https://anilist.co/anime/${alId}`} target="_blank" rel="noreferrer" style={{ marginLeft: '12px' }}>
+                    AniList
                   </a>
                 )}
               </div>
@@ -207,37 +374,36 @@ export default function TitlePage({
             {loading && <p role="status" className="muted">Loading anime information…</p>}
             {error && <p role="alert">{error}</p>}
             
-            {/* COMPACT PREMIUM CHARACTER GRID */}
             {tab === "Characters" && (
               <>
-                {characters.length === 0 ? (
-                  <p className="muted">No characters listed on AniList yet.</p>
+                {characters.length === 0 && !loading ? (
+                  <p className="muted">No characters listed yet.</p>
                 ) : (
                   <div style={{ 
                     display: 'grid', 
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(85px, 1fr))', // Smaller columns
-                    gap: '10px', // Tighter gap
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(85px, 1fr))',
+                    gap: '10px',
                     marginTop: '10px' 
                   }}>
                     {characters.map((edge) => (
                       <div key={edge.node.id} style={{ 
-                        background: 'rgba(255, 255, 255, 0.4)', 
+                        background: 'rgba(255, 255, 255, 0.6)', 
                         backdropFilter: 'blur(10px)',
                         WebkitBackdropFilter: 'blur(10px)',
                         borderRadius: '12px', 
-                        padding: '10px 5px', // Tighter padding
-                        border: '1px solid rgba(255, 255, 255, 0.7)',
+                        padding: '10px 5px',
+                        border: '1px solid rgba(255, 255, 255, 0.9)',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         textAlign: 'center',
-                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03)'
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
                       }}>
                         <img 
                           src={edge.node.image?.large || "/site-icon.jpg"} 
                           alt={edge.node.name.full} 
                           style={{ 
-                            width: '45px', // Smaller avatar
+                            width: '45px',
                             height: '45px', 
                             borderRadius: '50%', 
                             objectFit: 'cover',
@@ -247,7 +413,7 @@ export default function TitlePage({
                           }} 
                         />
                         <strong style={{ 
-                          fontSize: '10px', // Smaller text
+                          fontSize: '10px',
                           color: '#164858', 
                           lineHeight: '1.2',
                           fontFamily: '"Manrope", sans-serif',
@@ -260,7 +426,7 @@ export default function TitlePage({
                           {edge.node.name.full}
                         </strong>
                         <span style={{ 
-                          fontSize: '7px', // Tiny role pill
+                          fontSize: '7px',
                           color: '#00a8ce', 
                           fontWeight: '700', 
                           textTransform: 'uppercase', 
@@ -281,7 +447,7 @@ export default function TitlePage({
             {tab === "Related" && (
               <>
                 <div className="simple-related-grid">
-                  {related.map((e) => (
+                  {relations.map((e) => (
                     <button className="simple-related-card" key={e.node.id} onClick={() => onOpen(e.node)}>
                       <Poster anime={e.node} />
                       <strong>{title(e.node)}</strong>
@@ -289,8 +455,8 @@ export default function TitlePage({
                     </button>
                   ))}
                 </div>
-                {!loading && !related.length && (
-                  <p className="muted">No related anime listed on AniList yet.</p>
+                {!loading && !relations.length && (
+                  <p className="muted">No related anime listed yet.</p>
                 )}
               </>
             )}
@@ -307,12 +473,12 @@ export default function TitlePage({
                   ))}
                 </div>
                 {!loading && !recommended.length && (
-                  <p className="muted">No recommendations listed on AniList yet.</p>
+                  <p className="muted">No recommendations listed yet.</p>
                 )}
               </>
             )}
           </section>
-          <p className="simple-title-source">Information & artwork from AniList.</p>
+          <p className="simple-title-source">Information & artwork from MyAnimeList (via Tenrai) and AniList.</p>
         </div>
       </div>
     </article>
