@@ -68,13 +68,18 @@ export async function fetchJikan(endpoint, options = {}) {
 
 /**
  * Fetches a wide backdrop image from TMDB using the anime title.
+ * 🟢 FIXED for Vercel: Uses absolute TMDB URL instead of local proxy.
  */
 export async function fetchTMDbBanner(title) {
   const apiKey = import.meta.env.VITE_TMDB_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) {
+    console.warn("TMDB API key is missing. Add VITE_TMDB_API_KEY to your Vercel env variables.");
+    return null;
+  }
 
   const searchQuery = encodeURIComponent(title);
-  const baseUrl = "/tmdb-api";
+  // Direct TMDB API URL for production
+  const baseUrl = "https://api.themoviedb.org/3";
 
   try {
     const [tvRes, movieRes] = await Promise.all([
@@ -86,6 +91,8 @@ export async function fetchTMDbBanner(title) {
     const movieData = await movieRes.json();
 
     const allResults = [...(tvData.results || []), ...(movieData.results || [])];
+    
+    // Filter for Japanese Animation with a backdrop image
     const bestMatch = allResults.find(item => 
       item.backdrop_path && 
       item.original_language === 'ja' && 
@@ -102,12 +109,12 @@ export async function fetchTMDbBanner(title) {
 
 /**
  * Maps Jikan/Tenrai data to the app's internal structure.
- * 🟢 FILTERS OUT HENTAI (Rx) and EROTICA. ALLOWS ECCHI (R+).
+ * 🟢 ALLOWS ECCHI. BLOCKS HENTAI (Rx).
  */
 export const mapJikanAnime = (a) => {
   if (!a) return null;
 
-  // Check for Hentai / Adult content
+  // Check for Hentai / Adult content only
   const isAdultRating = a.rating === 'Rx'; // Rx is Hentai. R+ is Mild Nudity (Ecchi).
   const hasHentaiGenre = a.genres?.some(g => 
     g.name.toLowerCase() === 'hentai' || 
