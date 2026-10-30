@@ -15,6 +15,10 @@
     {
       "source": "/tenrai-api/:path*",
       "destination": "https://api.tenrai.org/v1/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
