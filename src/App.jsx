@@ -198,7 +198,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       let count = 0;
       
       account.entries.forEach(entry => {
-        // 🟢 Re-applied the 7-10 rating filter
         if (entry.score < 7) return;
 
         const media = entry.media;
@@ -249,7 +248,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     }
   };
   
-    // 🟢 UPDATED: Better error reporting
   useEffect(() => {
     let cancel = false;
     setCatalogLoading(true);
@@ -257,16 +255,20 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     
     const loadCatalogue = async () => {
       try {
-        const results = await Promise.allSettled([
-          fetchJikan("top/anime?limit=18"),
-          fetchJikan("top/anime?filter=airing&limit=12"),
-          fetchJikan("seasons/upcoming?limit=18"),
-          fetchJikan("seasons/now?limit=18")
+        // 🟢 Replaced allSettled with Promise.all + catch for Android 6
+        const results = await Promise.all([
+          fetchJikan("top/anime?limit=18").catch(e => e),
+          fetchJikan("top/anime?filter=airing&limit=12").catch(e => e),
+          fetchJikan("seasons/upcoming?limit=18").catch(e => e),
+          fetchJikan("seasons/now?limit=18").catch(e => e)
         ]);
 
         if (cancel) return;
 
-        const getSafeData = (res) => res.status === 'fulfilled' ? res.value.data.map(mapJikanAnime).filter(Boolean) : [];
+        const getSafeData = (res) => {
+          if (res instanceof Error) return [];
+          return res.data.map(mapJikanAnime).filter(Boolean);
+        };
         
         setCatalog({
           popular: getSafeData(results[0]),
@@ -276,11 +278,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           spotlight: featured 
         });
 
-        // 🟢 Check if any request failed and show the REAL error
-        const failedResult = results.find(r => r.status === 'rejected');
+        const failedResult = results.find(r => r instanceof Error);
         if (failedResult) {
-          const errorMsg = failedResult.reason?.message || String(failedResult.reason);
-          setCatalogError(`Error loading anime: ${errorMsg}`);
+          setCatalogError(`Error loading anime: ${failedResult.message}`);
         }
       } catch (e) {
         if (!cancel) setCatalogError(e.message);
@@ -328,6 +328,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       }
     `;
 
+    // 🟢 Replaced allSettled for Android 6
     Promise.all(shuffledIds.map(id => 
       fetch('/api/anilist', {
         method: 'POST',
@@ -457,7 +458,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
   return (
     <div className="aero-app theme-light">
-      {/* 🟢 CSS OVERRIDES FOR SPOTLIGHT BANNER & REMOVE BUTTON */}
       <style>{`
         .spotlight-soften { 
           background: linear-gradient(90deg, rgba(224, 249, 252, 0.9) 0%, rgba(224, 249, 252, 0.4) 40%, transparent 100%) !important; 
@@ -466,41 +466,23 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         .spotlight-image { opacity: 0.85 !important; }
         .spotlight-image.active { opacity: 1 !important; }
 
-        /* 🔴 Fixed Resume Remove Button Glow */
         .resume-remove {
-          width: 24px !important;
-          height: 24px !important;
-          padding: 0 !important;
-          border-radius: 50% !important;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          background: rgba(255, 255, 255, 0.6) !important;
-          border: 1px solid rgba(255, 255, 255, 0.8) !important;
-          color: #164858 !important;
-          box-shadow: none !important; /* Kill default glow */
-          transition: all 0.3s ease !important;
-          backdrop-filter: blur(8px) !important;
-          -webkit-backdrop-filter: blur(8px) !important;
-          top: 8px !important;
-          right: 8px !important;
+          width: 24px !important; height: 24px !important; padding: 0 !important; border-radius: 50% !important;
+          display: flex !important; align-items: center !important; justify-content: center !important;
+          background: rgba(255, 255, 255, 0.6) !important; border: 1px solid rgba(255, 255, 255, 0.8) !important;
+          color: #164858 !important; box-shadow: none !important; transition: all 0.3s ease !important;
+          backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important;
+          top: 8px !important; right: 8px !important;
         }
-
-        /* Only glow cyan when hovering directly over the button */
         .resume-remove:hover {
           background: linear-gradient(135deg, rgba(91,234,255,0.95), rgba(12,181,220,0.95)) !important;
-          border-color: #fff !important;
-          color: #fff !important;
+          border-color: #fff !important; color: #fff !important;
           box-shadow: 0 0 12px rgba(91, 234, 255, 0.8) !important;
           transform: scale(1.1) !important;
         }
-
-        /* Ensure the parent card hover does NOT make the button glow */
         .resume-card:hover .resume-remove:not(:hover) {
-          box-shadow: none !important;
-          background: rgba(255, 255, 255, 0.6) !important;
-          color: #164858 !important;
-          transform: scale(1) !important;
+          box-shadow: none !important; background: rgba(255, 255, 255, 0.6) !important;
+          color: #164858 !important; transform: scale(1) !important;
         }
       `}</style>
 
@@ -641,7 +623,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               <div className="glass list-action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderRadius: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)' }}>
                 <div>
                   <h2 style={{ fontSize: '20px', margin: '0 0 6px', color: '#164858', fontFamily: '"Manrope", sans-serif' }}>AniList Sync</h2>
-                  {/* 🟢 Updated text to mention 7-10 ratings */}
                   <p className="muted" style={{ fontSize: '13px', margin: 0 }}>Toggle to import your AniList titles rated 7-10.</p>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
