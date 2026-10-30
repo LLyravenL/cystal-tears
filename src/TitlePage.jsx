@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Play, Heart, Check } from "lucide-react";
 import "./revision.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime, apiFetch } from "./catalogue.js";
 import { getAniListId } from './id-mapper.js';
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
