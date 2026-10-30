@@ -8,19 +8,16 @@ import {
   ShieldCheck, Sparkles, Users, Video, X, User
 } from "lucide-react";
 import "./community.css";
-import { fetchJikan, mapJikanAnime } from "./catalogue.jsx";
+// 🟢 Import our XHR fetch wrapper from catalogue.js
+import { fetchJikan, mapJikanAnime, apiFetch as ctApiFetch } from "./catalogue.js"; 
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
 const dateKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 const STATUS = [
-  ["CURRENT", "Watching"],
-  ["COMPLETED", "Completed"],
-  ["PLANNING", "Planning"],
-  ["DROPPED", "Dropped"],
-  ["PAUSED", "Paused"],
-  ["REPEATING", "Rewatching"],
+  ["CURRENT", "Watching"], ["COMPLETED", "Completed"], ["PLANNING", "Planning"],
+  ["DROPPED", "Dropped"], ["PAUSED", "Paused"], ["REPEATING", "Rewatching"],
 ];
 
 async function request(url, options = {}) {
@@ -30,12 +27,10 @@ async function request(url, options = {}) {
     headers: { "Content-Type": "application/json", ...options.headers },
   });
   let d;
-  try {
-    d = await r.json();
-  } catch {
-    throw new Error("The community server is not connected. Start the app with npm run dev.");
+  try { d = await r.json(); } catch {
+    throw new Error("The community server is not connected.");
   }
-  if (!r.ok) throw new Error(d.error || "Request failed. Please try again.");
+  if (!r.ok) throw new Error(d.error || "Request failed.");
   return d;
 }
 
@@ -77,6 +72,7 @@ function ErrorBox({ error, retry }) {
   );
 }
 
+// 🟢 FIXED: Uses XHR (ctApiFetch) and relative paths for Vercel proxy
 export function useAniListAccount() {
   const [auth, setAuth] = useState({ user: null, loading: true, error: "" });
   const [entries, setEntries] = useState([]);
@@ -98,13 +94,14 @@ export function useAniListAccount() {
 
     try {
       const profileQuery = `query ($name: String) { User(name: $name) { id name avatar { large medium } bannerImage siteUrl statistics { anime { count episodesWatched minutesWatched } } } }`;
-      const profileRes = await fetch('/api/anilist', {
+      
+      // 🟢 Using relative path /api/anilist so Vercel proxies it to Render
+      const profileRes = await ctApiFetch('/api/anilist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: profileQuery, variables: { name: savedUsername } })
       });
       
-      if (!profileRes.ok) throw new Error("Failed to reach AniList server.");
       const profileJson = await profileRes.json();
       if (profileJson.errors) throw new Error(profileJson.errors[0].message);
       
@@ -114,37 +111,21 @@ export function useAniListAccount() {
         query ($name: String) {
           MediaListCollection(userName: $name, type: ANIME) {
             lists {
-              name
-              status
+              name status
               entries {
-                id
-                status
-                score(format: POINT_10_DECIMAL)
-                progress
-                repeat
-                media {
-                  id
-                  idMal
-                  title { english romaji }
-                  coverImage { large medium }
-                  bannerImage
-                  episodes
-                  format
-                  seasonYear
-                  averageScore
-                }
+                id status score(format: POINT_10_DECIMAL) progress repeat
+                media { id idMal title { english romaji } coverImage { large medium } bannerImage episodes format seasonYear averageScore }
               }
             }
           }
         }
       `;
-      const listRes = await fetch('/api/anilist', {
+      const listRes = await ctApiFetch('/api/anilist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: listQuery, variables: { name: savedUsername } })
       });
 
-      if (!listRes.ok) throw new Error("Failed to fetch watchlist.");
       const listJson = await listRes.json();
       if (listJson.errors) throw new Error(listJson.errors[0].message);
 
@@ -157,7 +138,6 @@ export function useAniListAccount() {
     } catch (e) {
       setAuth({ user: null, loading: false, error: e.message });
       setListError(e.message);
-      if (e.message.includes("Not Found")) localStorage.removeItem("ct-anilist-username");
     } finally {
       setListLoading(false);
     }
@@ -182,7 +162,6 @@ export function useAniListAccount() {
   };
 }
 
-// 🟢 UPDATED: Aesthetic Aero Visual Login Page
 export function AccountPage({ account, onWatch }) {
   const {
     auth, entries, listLoading, listError, listUpdated,
@@ -203,111 +182,24 @@ export function AccountPage({ account, onWatch }) {
     return (
       <>
         <style>{`
-          .premium-login-layout {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 60px;
-            align-items: center;
-            max-width: 1100px;
-            margin: 40px auto;
-            padding: 20px;
-          }
-          @media (max-width: 900px) {
-            .premium-login-layout { grid-template-columns: 1fr; gap: 40px; }
-            .aero-visual-container { display: none; }
-          }
-          .aero-visual-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            min-height: 500px;
-            perspective: 1000px;
-          }
-          .aero-crystal-wrapper {
-            position: relative;
-            width: 300px;
-            height: 300px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            animation: floatCrystal 8s ease-in-out infinite;
-          }
-          .aero-crystal {
-            width: 160px;
-            height: 160px;
-            background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(91,234,255,0.5));
-            border: 2px solid rgba(255,255,255,0.9);
-            border-radius: 30px;
-            transform: rotate(45deg);
-            box-shadow: 0 0 60px rgba(91,234,255,0.6), inset 0 0 30px rgba(255,255,255,1);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            position: relative;
-            z-index: 2;
-          }
-          .aero-crystal::after {
-            content: '';
-            position: absolute;
-            top: 15px; left: 15px;
-            width: 50%; height: 50%;
-            background: linear-gradient(180deg, rgba(255,255,255,0.8), transparent);
-            border-radius: 20px;
-          }
-          .aero-glow {
-            position: absolute;
-            width: 250px;
-            height: 250px;
-            background: radial-gradient(circle, rgba(91,234,255,0.4) 0%, transparent 70%);
-            border-radius: 50%;
-            z-index: 1;
-            animation: pulseGlow 4s ease-in-out infinite alternate;
-          }
-          .aero-bubble {
-            position: absolute;
-            border-radius: 50%;
-            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(91,234,255,0.3));
-            box-shadow: inset 0 0 10px rgba(255,255,255,0.8), 0 4px 10px rgba(0,0,0,0.1);
-            border: 1px solid rgba(255,255,255,0.6);
-          }
+          .premium-login-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; max-width: 1100px; margin: 40px auto; padding: 20px; }
+          @media (max-width: 900px) { .premium-login-layout { grid-template-columns: 1fr; gap: 40px; } .aero-visual-container { display: none; } }
+          .aero-visual-container { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; min-height: 500px; perspective: 1000px; }
+          .aero-crystal-wrapper { position: relative; width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; animation: floatCrystal 8s ease-in-out infinite; }
+          .aero-crystal { width: 160px; height: 160px; background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(91,234,255,0.5)); border: 2px solid rgba(255,255,255,0.9); border-radius: 30px; transform: rotate(45deg); box-shadow: 0 0 60px rgba(91,234,255,0.6), inset 0 0 30px rgba(255,255,255,1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); position: relative; z-index: 2; }
+          .aero-crystal::after { content: ''; position: absolute; top: 15px; left: 15px; width: 50%; height: 50%; background: linear-gradient(180deg, rgba(255,255,255,0.8), transparent); border-radius: 20px; }
+          .aero-glow { position: absolute; width: 250px; height: 250px; background: radial-gradient(circle, rgba(91,234,255,0.4) 0%, transparent 70%); border-radius: 50%; z-index: 1; animation: pulseGlow 4s ease-in-out infinite alternate; }
+          .aero-bubble { position: absolute; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(91,234,255,0.3)); box-shadow: inset 0 0 10px rgba(255,255,255,0.8), 0 4px 10px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.6); }
           .bubble-1 { width: 30px; height: 30px; top: 10%; left: 10%; animation: floatBubble 6s ease-in-out infinite; }
           .bubble-2 { width: 45px; height: 45px; top: 60%; left: 80%; animation: floatBubble 7s ease-in-out infinite reverse; }
           .bubble-3 { width: 20px; height: 20px; top: 80%; left: 20%; animation: floatBubble 5s ease-in-out infinite 1s; }
           .bubble-4 { width: 25px; height: 25px; top: 20%; left: 70%; animation: floatBubble 8s ease-in-out infinite 2s; }
-          
-          .aero-quote {
-            text-align: center;
-            margin-top: 40px;
-            z-index: 2;
-          }
-          .aero-quote h2 {
-            font-size: 32px;
-            color: #164858;
-            font-family: "Manrope", sans-serif;
-            line-height: 1.2;
-            margin-bottom: 8px;
-            text-shadow: 0 2px 10px rgba(255,255,255,0.8);
-          }
-          .aero-quote p {
-            font-size: 15px;
-            color: #5a7d86;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            font-weight: 600;
-          }
-          @keyframes floatCrystal {
-            0%, 100% { transform: translateY(0) rotate(0deg); }
-            50% { transform: translateY(-20px) rotate(5deg); }
-          }
-          @keyframes pulseGlow {
-            0% { transform: scale(0.9); opacity: 0.6; }
-            100% { transform: scale(1.1); opacity: 0.9; }
-          }
-          @keyframes floatBubble {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-15px); }
-          }
+          .aero-quote { text-align: center; margin-top: 40px; z-index: 2; }
+          .aero-quote h2 { font-size: 32px; color: #164858; font-family: "Manrope", sans-serif; line-height: 1.2; margin-bottom: 8px; text-shadow: 0 2px 10px rgba(255,255,255,0.8); }
+          .aero-quote p { font-size: 15px; color: #5a7d86; letter-spacing: 1px; text-transform: uppercase; font-weight: 600; }
+          @keyframes floatCrystal { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-20px) rotate(5deg); } }
+          @keyframes pulseGlow { 0% { transform: scale(0.9); opacity: 0.6; } 100% { transform: scale(1.1); opacity: 0.9; } }
+          @keyframes floatBubble { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
         `}</style>
 
         <Heading eyebrow="ONE PROFILE. ALL YOUR STORIES." title="A place of your own">
@@ -338,7 +230,6 @@ export function AccountPage({ account, onWatch }) {
             {auth.error && <ErrorBox error={auth.error} />}
           </section>
 
-          {/* 🟢 AESTHETIC AERO VISUAL */}
           <section className="aero-visual-container">
             <div className="aero-crystal-wrapper">
               <div className="aero-glow" />
@@ -432,10 +323,7 @@ export function AccountPage({ account, onWatch }) {
                 <Art anime={e.media} />
                 <span>
                   <strong>{title(e.media)}</strong>
-                  <small>
-                    {e.media.seasonYear || "Year unavailable"}
-                    {e.repeat > 0 ? ` · Rewatched ${e.repeat}×` : ""}
-                  </small>
+                  <small>{e.media.seasonYear || "Year unavailable"}{e.repeat > 0 ? ` · Rewatched ${e.repeat}×` : ""}</small>
                 </span>
               </span>
               <span className="library-progress">
@@ -459,9 +347,7 @@ export function AccountPage({ account, onWatch }) {
   );
 }
 
-function BookIcon() {
-  return <Heart size={25} />;
-}
+function BookIcon() { return <Heart size={25} />; }
 
 function monday(date) {
   const d = new Date(date);
@@ -470,7 +356,6 @@ function monday(date) {
   return d;
 }
 
-// 🟢 SCHEDULE PAGE
 export function SchedulePage({ onWatch }) {
   const [offset, setOffset] = useState(0);
   const [chosen, setChosen] = useState(() => dateKey(new Date()));
@@ -505,12 +390,7 @@ export function SchedulePage({ onWatch }) {
         const [h, m] = item.broadcast?.time ? item.broadcast.time.split(':') : ['00', '00'];
         const fakeDate = new Date(targetDay);
         fakeDate.setHours(Number(h) || 0, Number(m) || 0, 0, 0);
-        return { 
-          id: `${item.mal_id}-${idx}`, 
-          media: mapJikanAnime(item), 
-          episode: "TBA", 
-          airingAt: fakeDate.getTime() / 1000 
-        };
+        return { id: `${item.mal_id}-${idx}`, media: mapJikanAnime(item), episode: "TBA", airingAt: fakeDate.getTime() / 1000 };
       }).filter(item => item.media);
       
       mapped.sort((a, b) => a.airingAt - b.airingAt);
@@ -520,16 +400,10 @@ export function SchedulePage({ onWatch }) {
     fetchJikan(`schedules?filter=${dayName}`)
       .then(processScheduleData)
       .catch((err) => {
-        console.warn("Tenrai schedule failed, falling back to Jikan:", err);
         return fetch(`https://api.jikan.moe/v4/schedules?filter=${dayName}`)
-          .then(res => {
-            if (!res.ok) throw new Error("Jikan fallback also failed.");
-            return res.json();
-          })
+          .then(res => { if (!res.ok) throw new Error("Fallback failed"); return res.json(); })
           .then(processScheduleData)
-          .catch((fallbackErr) => {
-            if (!cancel) setError("Schedule is currently unavailable. Please try again later.");
-          });
+          .catch(() => { if (!cancel) setError("Schedule is currently unavailable."); });
       })
       .finally(() => { if (!cancel) setLoading(false); });
 
@@ -546,9 +420,7 @@ export function SchedulePage({ onWatch }) {
 
   return (
     <>
-      <Heading eyebrow="MAKE ROOM FOR YOUR FAVOURITES" title="The week ahead">
-        Airing times from MyAnimeList, shown in your timezone. Broadcast schedules can change.
-      </Heading>
+      <Heading eyebrow="MAKE ROOM FOR YOUR FAVOURITES" title="The week ahead">Airing times from MyAnimeList, shown in your timezone.</Heading>
       <div className="schedule-toolbar glass">
         <div><CalendarDays size={19} /><strong>{week[0].toLocaleDateString(undefined, { month: "short", day: "numeric" })} – {week[6].toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</strong></div>
         <span className="timezone"><Clock3 size={13} />{tz}</span>
@@ -571,11 +443,7 @@ export function SchedulePage({ onWatch }) {
         <h2>{week.find((d) => dateKey(d) === chosen)?.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2>
         <div className="library-search"><Search size={15} /><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find an anime…" aria-label="Filter schedule" /></div>
       </div>
-      {loading ? (
-        <Loading text="Checking the broadcast schedule…" />
-      ) : error ? (
-        <ErrorBox error={error} retry={() => setRevision((x) => x + 1)} />
-      ) : visible.length ? (
+      {loading ? <Loading text="Checking the broadcast schedule…" /> : error ? <ErrorBox error={error} retry={() => setRevision((x) => x + 1)} /> : visible.length ? (
         <div className="schedule-timeline">
           {visible.map((x) => (
             <article className="schedule-slot" key={x.id}>
@@ -599,7 +467,6 @@ export function SchedulePage({ onWatch }) {
   );
 }
 
-// 🟢 NEWS PAGE
 export function NewsPage({ upcoming, onWatch }) {
   const [tab, setTab] = useState("articles");
   const [feed, setFeed] = useState(null);
@@ -787,7 +654,6 @@ function youtubeId(value) {
   return "";
 }
 
-// 🟢 WATCH TOGETHER PAGE
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
