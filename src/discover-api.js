@@ -1,4 +1,4 @@
-import { fetchJikan, mapJikanAnime } from './catalogue.js';
+import { fetchJikan, mapJikanAnime } from './catalogue.jsx';
 
 export const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller'];
 export const DEMOGRAPHICS = ['Shounen', 'Seinen', 'Shoujo', 'Josei', 'Kids'];
