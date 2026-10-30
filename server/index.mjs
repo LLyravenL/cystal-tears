@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import session from "express-session";
 import rateLimit from "express-rate-limit";
-import cors from "cors"; // 🟢 ADDED CORS IMPORT
+import cors from "cors"; 
 import { Server } from "socket.io";
 import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -32,31 +32,29 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 // 🟢 CORS CONFIGURATION
-// This allows your local frontend and production frontend to communicate with this backend.
 const corsOptions = {
   origin: function (origin, callback) {
     const allowedOrigins = [
       "http://localhost:5173",
       "http://localhost:3000",
+      "http://192.168.1.38:5173",
       process.env.PUBLIC_ORIGIN,
       "https://cystal-tears-1.onrender.com"
     ].filter(Boolean);
 
-    // Allow requests with no origin (like mobile apps or curl) or if it matches our list
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
     }
   },
-  credentials: true, // Required for cookies/sessions to work
+  credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "Accept"]
 };
 
 app.use(cors(corsOptions));
-app.options("*", cors(corsOptions)); // Handle preflight requests immediately
-// 🟢 END CORS CONFIGURATION
+// 🟢 REMOVED: app.options("*", cors(corsOptions)); - Caused Express 5 crash. cors() handles this automatically.
 
 app.use(express.json({ limit: "24kb" }));
 app.use(
@@ -396,7 +394,6 @@ app.get(
       for (const entry of list.entries || [])
         if (entry.media) map.set(entry.id, entry);
     const data = { entries: [...map.values()], updatedAt: Date.now() };
-    // Recheck consent against the current session store before retaining a response.
     await new Promise((resolve, reject) =>
       req.session.reload((e) => (e ? reject(e) : resolve())),
     );
@@ -486,7 +483,6 @@ app.get(
   }),
 );
 
-// Realtime rooms. Media IDs and playback commands only; no user-supplied iframe URLs.
 function sameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return !production;
@@ -511,13 +507,7 @@ const io = new Server(http, {
 siteAccess.attach(io);
 const rooms = new Map();
 const allowedProviders = new Set([
-  "mclaren",
-  "koenigsegg",
-  "bugatti",
-  "astonmartin",
-  "pagani",
-  "hennessey",
-  "porsche",
+  "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche",
 ]);
 const roomId = () => randomBytes(5).toString("hex").toUpperCase();
 function member(socket, name) {
@@ -554,31 +544,15 @@ function normalizeSelection(value) {
   const id = Number(value?.animeId),
     ep = Number(value?.episode);
   if (
-    !Number.isInteger(id) ||
-    id < 1 ||
-    id > 1000000 ||
-    !Number.isInteger(ep) ||
-    ep < 1 ||
-    ep > 100000
+    !Number.isInteger(id) || id < 1 || id > 1000000 || !Number.isInteger(ep) || ep < 1 || ep > 100000
   )
     throw new Error("Choose a valid anime and episode.");
-  const provider = allowedProviders.has(value.provider)
-    ? value.provider
-    : "mclaren";
+  const provider = allowedProviders.has(value.provider) ? value.provider : "mclaren";
   return {
-    type: "anime",
-    animeId: id,
-    episode: ep,
-    episodes:
-      Number.isInteger(value.episodes) &&
-      value.episodes > 0 &&
-      value.episodes <= 100000
-        ? value.episodes
-        : null,
+    type: "anime", animeId: id, episode: ep,
+    episodes: Number.isInteger(value.episodes) && value.episodes > 0 && value.episodes <= 100000 ? value.episodes : null,
     variant: value.variant === "dub" ? "dub" : "sub",
-    provider,
-    title: smallText(value.title, 180) || "Shared anime",
-    cover: safeURL(value.cover),
+    provider, title: smallText(value.title, 180) || "Shared anime", cover: safeURL(value.cover),
   };
 }
 function depart(socket) {
@@ -623,13 +597,9 @@ io.on("connection", (socket) => {
     depart(socket);
     const code = roomId();
     const room = {
-      code,
-      hostId: socket.id,
-      members: new Map([[socket.id, member(socket, data.name)]]),
-      selection: null,
-      playback: { playing: false, time: 0, updatedAt: Date.now() },
-      messages: [],
-      createdAt: Date.now(),
+      code, hostId: socket.id, members: new Map([[socket.id, member(socket, data.name)]]),
+      selection: null, playback: { playing: false, time: 0, updatedAt: Date.now() },
+      messages: [], createdAt: Date.now(),
     };
     rooms.set(code, room);
     socket.join(code);
@@ -638,14 +608,9 @@ io.on("connection", (socket) => {
     broadcast(room);
   });
   event("room:join", (data, ack) => {
-    const code = String(data.code || "")
-      .toUpperCase()
-      .trim();
+    const code = String(data.code || "").toUpperCase().trim();
     const room = rooms.get(code);
-    if (!room)
-      throw new Error(
-        "Room not found or expired. Ask your friend for a new link.",
-      );
+    if (!room) throw new Error("Room not found or expired. Ask your friend for a new link.");
     if (room.members.size >= 12 && !room.members.has(socket.id))
       throw new Error("This room is full (12 people maximum).");
     depart(socket);
@@ -673,57 +638,26 @@ io.on("connection", (socket) => {
   });
   event("room:playback", (data, ack) => {
     const room = rooms.get(socket.data.room);
-    if (
-      !room ||
-      room.hostId !== socket.id ||
-      room.selection?.type !== "youtube"
-    )
+    if (!room || room.hostId !== socket.id || room.selection?.type !== "youtube")
       throw new Error("Only the host can synchronize YouTube playback.");
     const time = Number(data.time);
     if (!Number.isFinite(time) || time < 0 || time > 86400)
       throw new Error("Invalid playback time.");
-    room.playback = {
-      playing: data.playing === true,
-      time,
-      updatedAt: Date.now(),
-    };
-    io.to(room.code).emit("room:playback", {
-      ...room.playback,
-      serverTime: Date.now(),
-    });
+    room.playback = { playing: data.playing === true, time, updatedAt: Date.now() };
+    io.to(room.code).emit("room:playback", { ...room.playback, serverTime: Date.now() });
     ack({ ok: true });
   });
   event("room:telemetry", (data, ack) => {
-    const room = rooms.get(socket.data.room),
-      sel = room?.selection;
-    if (
-      !room ||
-      room.hostId !== socket.id ||
-      sel?.type !== "anime" ||
-      sel.provider !== "mclaren"
-    )
+    const room = rooms.get(socket.data.room), sel = room?.selection;
+    if (!room || room.hostId !== socket.id || sel?.type !== "anime" || sel.provider !== "mclaren")
       throw Error("Only this provider’s room host can publish progress.");
-    if (
-      data.animeId !== sel.animeId ||
-      data.episode !== sel.episode ||
-      data.variant !== sel.variant
-    )
+    if (data.animeId !== sel.animeId || data.episode !== sel.episode || data.variant !== sel.variant)
       throw Error("Progress does not match the room selection.");
-    if (
-      typeof data.time !== "number" ||
-      !Number.isFinite(data.time) ||
-      data.time < 0 ||
-      data.time > 86400
-    )
+    if (typeof data.time !== "number" || !Number.isFinite(data.time) || data.time < 0 || data.time > 86400)
       throw Error("Invalid position.");
     if (room.telemetry && Date.now() - room.telemetry.updatedAt < 400)
       return ack({ ok: true });
-    room.telemetry = {
-      time: data.time,
-      playing: typeof data.playing === "boolean" ? data.playing : null,
-      updatedAt: Date.now(),
-      serverTime: Date.now(),
-    };
+    room.telemetry = { time: data.time, playing: typeof data.playing === "boolean" ? data.playing : null, updatedAt: Date.now(), serverTime: Date.now() };
     io.to(room.code).emit("room:telemetry", room.telemetry);
     ack({ ok: true });
   });
@@ -736,13 +670,7 @@ io.on("connection", (socket) => {
       throw new Error("Please wait before sending another message.");
     socket.data.lastChat = Date.now();
     const who = room.members.get(socket.id);
-    const message = {
-      id: randomBytes(8).toString("hex"),
-      name: who.name,
-      text,
-      at: Date.now(),
-      system: false,
-    };
+    const message = { id: randomBytes(8).toString("hex"), name: who.name, text, at: Date.now(), system: false };
     room.messages.push(message);
     room.messages = room.messages.slice(-80);
     io.to(room.code).emit("room:chat", message);
@@ -752,10 +680,7 @@ io.on("connection", (socket) => {
 });
 setInterval(() => {
   for (const [code, room] of rooms) {
-    if (
-      (room.emptyAt && Date.now() - room.emptyAt > 60000) ||
-      Date.now() - room.createdAt > 12 * 3600000
-    ) {
+    if ((room.emptyAt && Date.now() - room.emptyAt > 60000) || Date.now() - room.createdAt > 12 * 3600000) {
       io.to(code).emit("room:expired");
       io.in(code).socketsLeave(code);
       rooms.delete(code);
@@ -771,8 +696,6 @@ if (production && process.env.SERVE_FRONTEND !== "false") {
     res.sendFile(path.join(root, "dist/index.html"));
   });
 }
-
-// 🟢 UPDATED ERROR HANDLER: Ensures CORS headers are sent even on errors
 app.use((error, req, res, _next) => {
   console.error("Request failed:", error.message);
   
