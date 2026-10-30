@@ -5,8 +5,8 @@ const pending = new Map();
 let cooldown = 0;
 
 const STORE = "ct-tenrai-catalogue-v3";
-const TTL = 60 * 60 * 1000; 
-const STALE = 7 * 86400000; 
+const TTL = 60 * 60 * 1000; // 1 hour
+const STALE = 7 * 86400000; // 7 days
 
 function stored() {
   try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; }
@@ -25,6 +25,43 @@ function announce(message) {
   window.dispatchEvent(new CustomEvent("ct-catalogue-notice", { detail: message }));
 }
 
+/**
+ * 🟢 XHR-based fetch wrapper to bypass Android 6 strict fetch policies
+ */
+export function apiFetch(url, options = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(options.method || "GET", url);
+    
+    if (options.headers) {
+      Object.keys(options.headers).forEach(key => {
+        xhr.setRequestHeader(key, options.headers[key]);
+      });
+    }
+    
+    // Timeout handling
+    xhr.timeout = 20000;
+    xhr.ontimeout = () => reject(new Error("Network request timed out"));
+    xhr.onerror = () => reject(new Error("Network request failed (CORS or connection issue)"));
+    
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        // Mimic the fetch Response object
+        resolve({
+          ok: true,
+          status: xhr.status,
+          json: () => Promise.resolve(JSON.parse(xhr.responseText)),
+          text: () => Promise.resolve(xhr.responseText)
+        });
+      } else {
+        reject(new Error(`HTTP Error: ${xhr.status}`));
+      }
+    };
+    
+    xhr.send(options.body || null);
+  });
+}
+
 export async function fetchJikan(endpoint, options = {}) {
   const key = endpoint;
   const saved = memory.get(key) || (options.persist === false ? null : stored()[key]);
@@ -36,10 +73,8 @@ export async function fetchJikan(endpoint, options = {}) {
     try {
       if (Date.now() < cooldown) throw Error("Tenrai API is rate-limiting. Please wait a moment.");
       
-      // 🟢 Renamed to /data to bypass Android 6 adblockers
-      const baseUrl = "/data"; 
-
-      const r = await fetch(`${baseUrl}/${endpoint}`, { 
+      // 🟢 Use the XHR wrapper instead of native fetch
+      const r = await apiFetch(`/data/${endpoint}`, { 
         headers: { Accept: "application/json" }
       });
       
@@ -47,7 +82,6 @@ export async function fetchJikan(endpoint, options = {}) {
         cooldown = Date.now() + 2000; 
         throw Error("Tenrai is rate-limiting requests."); 
       }
-      if (!r.ok) throw Error(`Tenrai API error: ${r.status}`);
       
       const d = await r.json();
       const item = { data: d, at: Date.now() };
@@ -73,15 +107,11 @@ export async function fetchTMDbBanner(title) {
   if (!apiKey) return null;
 
   const searchQuery = encodeURIComponent(title);
-  
-  // 🟢 Renamed to /tmdb and /img
-  const apiUrl = "/tmdb";
-  const imgUrl = "/img";
 
   try {
     const [tvData, movieData] = await Promise.all([
-      fetch(`${apiUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(`${apiUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      apiFetch(`/tmdb/search/tv?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null),
+      apiFetch(`/tmdb/search/movie?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
 
     let allResults = [];
@@ -96,13 +126,13 @@ export async function fetchTMDbBanner(title) {
     });
 
     if (!bestMatch) return null;
-    return `${imgUrl}/t/p/w1280${bestMatch.backdrop_path}`;
+    return `/img/t/p/w1280${bestMatch.backdrop_path}`;
   } catch (error) {
     return null;
   }
 }
 
-// ... (Keep mapJikanAnime and mapAniListAnime the exact same as before)
+// ... (Keep mapJikanAnime and mapAniListAnime exactly the same)
 export const mapJikanAnime = (a) => {
   if (!a) return null;
   const isAdultRating = a.rating === 'Rx';
