@@ -29,7 +29,10 @@
     "vite": "^6.1.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.64.1",
+    "@vitejs/plugin-legacy": "^6.1.1",
+    "@vitejs/plugin-react": "^5.0.0",
+    "terser": "^5.51.2"
   },
   "engines": {
     "node": ">=20"

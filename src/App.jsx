@@ -249,6 +249,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     }
   };
   
+    // 🟢 UPDATED: Better error reporting
   useEffect(() => {
     let cancel = false;
     setCatalogLoading(true);
@@ -275,9 +276,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           spotlight: featured 
         });
 
-        const failedCount = results.filter(r => r.status === 'rejected').length;
-        if (failedCount > 0) {
-          setCatalogError("Some sections failed to load due to API rate limits. Please refresh in a moment.");
+        // 🟢 Check if any request failed and show the REAL error
+        const failedResult = results.find(r => r.status === 'rejected');
+        if (failedResult) {
+          const errorMsg = failedResult.reason?.message || String(failedResult.reason);
+          setCatalogError(`Error loading anime: ${errorMsg}`);
         }
       } catch (e) {
         if (!cancel) setCatalogError(e.message);

@@ -36,16 +36,32 @@ export async function fetchJikan(endpoint, options = {}) {
     try {
       if (Date.now() < cooldown) throw Error("Tenrai API is rate-limiting. Please wait a moment.");
       
-      const r = await fetch(`https://api.tenrai.org/v1/${endpoint}`, { 
+      // FIX FOR OLD ANDROID: Only use AbortController if the browser supports it
+      let signal = undefined;
+      let timeoutId;
+      
+      if (typeof AbortController !== 'undefined') {
+        const controller = new AbortController();
+        timeoutId = setTimeout(() => controller.abort(), 20000);
+        signal = controller.signal;
+      }
+
+      // FIX FOR ANDROID 6 MIXED CONTENT: Route through Vite proxy in dev, direct URL in prod
+      const isDev = import.meta.env.DEV;
+      const baseUrl = isDev ? "/tenrai-api" : "https://api.tenrai.org/v1";
+
+      const r = await fetch(`${baseUrl}/${endpoint}`, { 
         headers: { Accept: "application/json" }, 
-        signal: AbortSignal.timeout(18000) 
+        signal: signal 
       });
+      
+      if (timeoutId) clearTimeout(timeoutId);
       
       if (r.status === 429) { 
         cooldown = Date.now() + 2000; 
         throw Error("Tenrai is rate-limiting requests."); 
       }
-      if (!r.ok) throw Error("Tenrai API is temporarily unavailable.");
+      if (!r.ok) throw Error(`Tenrai API error: ${r.status}`);
       
       const d = await r.json();
       const item = { data: d, at: Date.now() };
@@ -68,54 +84,53 @@ export async function fetchJikan(endpoint, options = {}) {
 
 /**
  * Fetches a wide backdrop image from TMDB using the anime title.
- * 🟢 FIXED for Vercel: Uses absolute TMDB URL instead of local proxy.
+ * FIXED: Uses Vite proxy in dev to fix Android 6, absolute URL in prod.
  */
 export async function fetchTMDbBanner(title) {
   const apiKey = import.meta.env.VITE_TMDB_API_KEY;
-  if (!apiKey) {
-    console.warn("TMDB API key is missing. Add VITE_TMDB_API_KEY to your Vercel env variables.");
-    return null;
-  }
+  if (!apiKey) return null;
 
   const searchQuery = encodeURIComponent(title);
-  // Direct TMDB API URL for production
-  const baseUrl = "https://api.themoviedb.org/3";
+  
+  const isDev = import.meta.env.DEV;
+  const apiUrl = isDev ? "/tmdb-api" : "https://api.themoviedb.org/3";
+  const imgUrl = isDev ? "/tmdb-img" : "https://image.tmdb.org";
 
   try {
-    const [tvRes, movieRes] = await Promise.all([
-      fetch(`${baseUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`),
-      fetch(`${baseUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`)
+    // 🟢 Use basic Promise.all with catch to avoid crashing on Android 6
+    const [tvData, movieData] = await Promise.all([
+      fetch(`${apiUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`${apiUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
 
-    const tvData = await tvRes.json();
-    const movieData = await movieRes.json();
+    let allResults = [];
+    if (tvData && tvData.results) allResults = allResults.concat(tvData.results);
+    if (movieData && movieData.results) allResults = allResults.concat(movieData.results);
 
-    const allResults = [...(tvData.results || []), ...(movieData.results || [])];
-    
-    // Filter for Japanese Animation with a backdrop image
-    const bestMatch = allResults.find(item => 
-      item.backdrop_path && 
-      item.original_language === 'ja' && 
-      item.genre_ids && item.genre_ids.includes(16)
-    );
+    // 🟢 Use indexOf instead of .includes() for Android 6 compatibility
+    const bestMatch = allResults.find(function(item) {
+      return item.backdrop_path && 
+             item.original_language === 'ja' && 
+             item.genre_ids && 
+             item.genre_ids.indexOf(16) !== -1; // 16 is Animation
+    });
 
     if (!bestMatch) return null;
-    return `https://image.tmdb.org/t/p/w1280${bestMatch.backdrop_path}`;
+    return `${imgUrl}/t/p/w1280${bestMatch.backdrop_path}`;
   } catch (error) {
-    console.error("Failed to fetch TMDB banner:", error);
     return null;
   }
 }
 
 /**
  * Maps Jikan/Tenrai data to the app's internal structure.
- * 🟢 ALLOWS ECCHI. BLOCKS HENTAI (Rx).
+ * ALLOWS ECCHI. BLOCKS HENTAI (Rx).
  */
 export const mapJikanAnime = (a) => {
   if (!a) return null;
 
   // Check for Hentai / Adult content only
-  const isAdultRating = a.rating === 'Rx'; // Rx is Hentai. R+ is Mild Nudity (Ecchi).
+  const isAdultRating = a.rating === 'Rx'; 
   const hasHentaiGenre = a.genres?.some(g => 
     g.name.toLowerCase() === 'hentai' || 
     g.name.toLowerCase() === 'erotica'
