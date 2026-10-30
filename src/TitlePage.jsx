@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Play, Heart, Check } from "lucide-react";
 import "./revision.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime, apiFetch } from "./catalogue.js";
+// 🟢 FIXED: Changed to .jsx so Vercel doesn't fail
+import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime, apiFetch } from "./catalogue.jsx";
 import { getAniListId } from './id-mapper.js';
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
@@ -49,7 +50,7 @@ export default function TitlePage({
   const [detail, setDetail] = useState(anime);
   const [characters, setCharacters] = useState([]);
   const [relations, setRelations] = useState([]);
-  const [recommended, setRecommended] = useState([]);
+  const [similar, setSimilar] = useState([]); // 🟢 Changed from recommended to similar
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -62,28 +63,11 @@ export default function TitlePage({
     setError("");
     setTmdbBanner(null);
 
+    // 🟢 FIXED: Query just the genres so we can find "Similar" anime
     const alQuery = `
       query ($idMal: Int) {
-        Media(idMal: $idMal) {
-          recommendations(sort: RATING_DESC, perPage: 12) {
-            nodes {
-              mediaRecommendation {
-                id
-                idMal
-                title { english romaji native }
-                coverImage { extraLarge large }
-                bannerImage
-                format
-                episodes
-                duration
-                seasonYear
-                averageScore
-                genres
-                status
-                studios(isMain: true) { nodes { name } }
-              }
-            }
-          }
+        Media(idMal: $idMal, type: ANIME) {
+          genres
         }
       }
     `;
@@ -92,14 +76,11 @@ export default function TitlePage({
       fetchJikan(`anime/${anime.id}/full`),
       fetchJikan(`anime/${anime.id}/characters`),
       fetchJikan(`anime/${anime.id}/relations`),
-      fetch('/api/anilist', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
-}).then(res => res.ok ? res.json() : null).catch((e) => {
-  console.warn('[TitlePage] recommendations fetch failed:', e);
-  return null;
-}),
+      apiFetch('/api/anilist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
+      }).then(res => res.ok ? res.json() : null).catch(() => null),
       fetchTMDbBanner(anime.title.english || anime.title.romaji),
     ])
       .then(async (results) => {
@@ -108,14 +89,14 @@ export default function TitlePage({
         let newDetail = anime;
         let newCharacters = [];
         let newRelations = [];
-        let newRecommended = [];
+        let newSimilar = [];
         let bannerUrl = null;
 
-        if (results[0].status === "fulfilled" && results[0].value.data) {
+        if (results[0].status === "fulfilled" && results[0].value?.data) {
           newDetail = { ...newDetail, ...mapJikanAnime(results[0].value.data) };
         }
 
-        if (results[1].status === "fulfilled" && results[1].value.data) {
+        if (results[1].status === "fulfilled" && results[1].value?.data) {
           newCharacters = results[1].value.data.map((c) => ({
             node: {
               id: c.character.mal_id,
@@ -126,7 +107,7 @@ export default function TitlePage({
           }));
         }
 
-        if (results[2].status === "fulfilled" && results[2].value.data) {
+        if (results[2].status === "fulfilled" && results[2].value?.data) {
           const rawRelations = results[2].value.data.flatMap((r) =>
             r.entry
               .filter((entryItem) => entryItem.type === "anime")
@@ -162,12 +143,34 @@ export default function TitlePage({
           newRelations = relationsWithImages;
         }
 
-        if (results[3].status === "fulfilled" && results[3].value) {
-          const json = results[3].value;
-          if (json && json.data && json.data.Media && json.data.Media.recommendations) {
-            newRecommended = json.data.Media.recommendations.nodes
-              .map(n => mapAniListAnime(n.mediaRecommendation))
-              .filter(Boolean);
+        // 🟢 FIXED: Fetch Similar Anime using the genres we just got
+        if (results[3].status === "fulfilled" && results[3].value?.data?.Media?.genres) {
+          const genres = results[3].value.data.Media.genres;
+          try {
+            const similarRes = await apiFetch('/api/anilist', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                query: `
+                  query ($genres: [String]) {
+                    Page(page: 1, perPage: 12) {
+                      media(genre_in: $genres, type: ANIME, sort: POPULARITY_DESC) {
+                        id idMal title { english romaji native } coverImage { extraLarge large } bannerImage format episodes duration seasonYear averageScore genres status studios(isMain: true) { nodes { name } }
+                      }
+                    }
+                  }
+                `,
+                variables: { genres }
+              })
+            });
+            const json = await similarRes.json();
+            if (json?.data?.Page?.media) {
+              newSimilar = json.data.Page.media
+                .filter(m => m.idMal !== Number(anime.id)) // Don't show the current anime
+                .map(m => mapAniListAnime(m));
+            }
+          } catch (e) {
+            console.warn('[TitlePage] similar fetch failed:', e);
           }
         }
 
@@ -180,7 +183,7 @@ export default function TitlePage({
         setDetail(newDetail);
         setCharacters(newCharacters);
         setRelations(newRelations);
-        setRecommended(newRecommended);
+        setSimilar(newSimilar);
         setTmdbBanner(bannerUrl);
         setLoading(false);
       })
@@ -227,7 +230,6 @@ export default function TitlePage({
         "--title-banner": `url("${bannerUrl}")`,
       }}
     >
-      {/* 🟢 CSS OVERRIDE: Increased banner opacity to 0.7 */}
       <style>{`
         .simple-title-backdrop {
           background-image: var(--title-banner) !important;
@@ -254,8 +256,6 @@ export default function TitlePage({
         .simple-title-main .simple-title-synopsis {
           text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;
         }
-
-        /* Mobile Centering */
         @media (max-width: 768px) {
           .simple-title-main {
             margin-left: 0 !important;
@@ -361,7 +361,8 @@ export default function TitlePage({
           </section>
 
           <nav className="simple-title-tabs" aria-label="Anime information">
-            {["Characters", "Related", "Recommendations"].map((t) => (
+            {/* 🟢 Changed "Recommendations" to "Similar" */}
+            {["Characters", "Related", "Similar"].map((t) => (
               <button
                 key={t}
                 aria-pressed={tab === t}
@@ -464,10 +465,10 @@ export default function TitlePage({
               </>
             )}
 
-            {tab === "Recommendations" && (
+            {tab === "Similar" && (
               <>
                 <div className="simple-related-grid">
-                  {recommended.map((a) => (
+                  {similar.map((a) => (
                     <button className="simple-related-card" key={a.id} onClick={() => onOpen(a)}>
                       <Poster anime={a} />
                       <strong>{title(a)}</strong>
@@ -475,8 +476,8 @@ export default function TitlePage({
                     </button>
                   ))}
                 </div>
-                {!loading && !recommended.length && (
-                  <p className="muted">No recommendations listed yet.</p>
+                {!loading && !similar.length && (
+                  <p className="muted">No similar anime listed yet.</p>
                 )}
               </>
             )}
