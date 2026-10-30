@@ -1,3 +1,4 @@
+import { fetchJikan, mapJikanAnime, mapAniListAnime, apiFetch } from "./catalogue.js";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame,
@@ -23,7 +24,6 @@ import "./v6.css";
 import "./v7.css";
 import "./batch-one.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, mapAniListAnime } from "./catalogue.js";
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
 
