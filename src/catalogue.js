@@ -25,43 +25,6 @@ function announce(message) {
   window.dispatchEvent(new CustomEvent("ct-catalogue-notice", { detail: message }));
 }
 
-/**
- * 🟢 XHR-based fetch wrapper to bypass Android 6 strict fetch policies
- */
-export function apiFetch(url, options = {}) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(options.method || "GET", url);
-    
-    if (options.headers) {
-      Object.keys(options.headers).forEach(key => {
-        xhr.setRequestHeader(key, options.headers[key]);
-      });
-    }
-    
-    // Timeout handling
-    xhr.timeout = 20000;
-    xhr.ontimeout = () => reject(new Error("Network request timed out"));
-    xhr.onerror = () => reject(new Error("Network request failed (CORS or connection issue)"));
-    
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        // Mimic the fetch Response object
-        resolve({
-          ok: true,
-          status: xhr.status,
-          json: () => Promise.resolve(JSON.parse(xhr.responseText)),
-          text: () => Promise.resolve(xhr.responseText)
-        });
-      } else {
-        reject(new Error(`HTTP Error: ${xhr.status}`));
-      }
-    };
-    
-    xhr.send(options.body || null);
-  });
-}
-
 export async function fetchJikan(endpoint, options = {}) {
   const key = endpoint;
   const saved = memory.get(key) || (options.persist === false ? null : stored()[key]);
@@ -73,15 +36,32 @@ export async function fetchJikan(endpoint, options = {}) {
     try {
       if (Date.now() < cooldown) throw Error("Tenrai API is rate-limiting. Please wait a moment.");
       
-      // 🟢 Use the XHR wrapper instead of native fetch
-      const r = await apiFetch(`/data/${endpoint}`, { 
-        headers: { Accept: "application/json" }
+      // FIX FOR OLD ANDROID: Only use AbortController if the browser supports it
+      let signal = undefined;
+      let timeoutId;
+      
+      if (typeof AbortController !== 'undefined') {
+        const controller = new AbortController();
+        timeoutId = setTimeout(() => controller.abort(), 20000);
+        signal = controller.signal;
+      }
+
+      // FIX FOR ANDROID 6 MIXED CONTENT: Route through Vite proxy in dev, direct URL in prod
+      const isDev = import.meta.env.DEV;
+      const baseUrl = isDev ? "/tenrai-api" : "https://api.tenrai.org/v1";
+
+      const r = await fetch(`${baseUrl}/${endpoint}`, { 
+        headers: { Accept: "application/json" }, 
+        signal: signal 
       });
+      
+      if (timeoutId) clearTimeout(timeoutId);
       
       if (r.status === 429) { 
         cooldown = Date.now() + 2000; 
         throw Error("Tenrai is rate-limiting requests."); 
       }
+      if (!r.ok) throw Error(`Tenrai API error: ${r.status}`);
       
       const d = await r.json();
       const item = { data: d, at: Date.now() };
@@ -102,41 +82,66 @@ export async function fetchJikan(endpoint, options = {}) {
   try { return await work; } finally { pending.delete(key); }
 }
 
+/**
+ * Fetches a wide backdrop image from TMDB using the anime title.
+ * FIXED: Uses Vite proxy in dev to fix Android 6, absolute URL in prod.
+ */
 export async function fetchTMDbBanner(title) {
   const apiKey = import.meta.env.VITE_TMDB_API_KEY;
   if (!apiKey) return null;
 
   const searchQuery = encodeURIComponent(title);
+  
+  // Route through Vite proxy locally, use direct TMDB URL on Vercel
+  const isDev = import.meta.env.DEV;
+  const baseUrl = isDev ? "/tmdb-api" : "https://api.themoviedb.org/3";
 
   try {
-    const [tvData, movieData] = await Promise.all([
-      apiFetch(`/tmdb/search/tv?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null),
-      apiFetch(`/tmdb/search/movie?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null)
+    const [tvRes, movieRes] = await Promise.allSettled([
+      fetch(`${baseUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`),
+      fetch(`${baseUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`)
     ]);
 
     let allResults = [];
-    if (tvData && tvData.results) allResults = allResults.concat(tvData.results);
-    if (movieData && movieData.results) allResults = allResults.concat(movieData.results);
+    
+    if (tvRes.status === "fulfilled" && tvRes.value.ok) {
+      const tvData = await tvRes.value.json();
+      allResults.push(...(tvData.results || []));
+    }
+    
+    if (movieRes.status === "fulfilled" && movieRes.value.ok) {
+      const movieData = await movieRes.value.json();
+      allResults.push(...(movieData.results || []));
+    }
 
-    const bestMatch = allResults.find(function(item) {
-      return item.backdrop_path && 
-             item.original_language === 'ja' && 
-             item.genre_ids && 
-             item.genre_ids.indexOf(16) !== -1;
-    });
+    // Filter for Japanese Animation with a backdrop image
+    const bestMatch = allResults.find(item => 
+      item.backdrop_path && 
+      item.original_language === 'ja' && 
+      item.genre_ids && item.genre_ids.includes(16)
+    );
 
     if (!bestMatch) return null;
-    return `/img/t/p/w1280${bestMatch.backdrop_path}`;
+    return `https://image.tmdb.org/t/p/w1280${bestMatch.backdrop_path}`;
   } catch (error) {
     return null;
   }
 }
 
-// ... (Keep mapJikanAnime and mapAniListAnime exactly the same)
+/**
+ * Maps Jikan/Tenrai data to the app's internal structure.
+ * ALLOWS ECCHI. BLOCKS HENTAI (Rx).
+ */
 export const mapJikanAnime = (a) => {
   if (!a) return null;
-  const isAdultRating = a.rating === 'Rx';
-  const hasHentaiGenre = a.genres?.some(g => g.name.toLowerCase() === 'hentai' || g.name.toLowerCase() === 'erotica');
+
+  // Check for Hentai / Adult content only
+  const isAdultRating = a.rating === 'Rx'; 
+  const hasHentaiGenre = a.genres?.some(g => 
+    g.name.toLowerCase() === 'hentai' || 
+    g.name.toLowerCase() === 'erotica'
+  );
+  
   if (isAdultRating || hasHentaiGenre) return null;
 
   const id = a.mal_id;
@@ -157,32 +162,51 @@ export const mapJikanAnime = (a) => {
   }
 
   return {
-    id: id, idMal: id,
+    id: id,
+    idMal: id,
     title: { english: titleEnglish, romaji: titleRomaji, native: titleNative },
     coverImage: { large: largeImg, medium: a.images?.jpg?.image_url || fallbackImg },
     bannerImage: bannerImg, 
     description: a.synopsis || "",
-    episodes: a.episodes || 0, duration: durationMinutes,
+    episodes: a.episodes || 0, 
+    duration: durationMinutes,
     format: a.type ? a.type.toUpperCase() : "TV",
     seasonYear: a.year || a.aired?.prop?.from?.year || null,
     averageScore: a.score ? Math.round(a.score * 10) : 0,
     popularity: a.members || 0,
     genres: a.genres ? a.genres.map(g => g.name) : [],
-    status: a.status === "Currently Airing" ? "RELEASING" : a.status === "Not yet aired" ? "NOT_YET_RELEASED" : "FINISHED",
+    status: 
+      a.status === "Currently Airing" ? "RELEASING" : 
+      a.status === "Not yet aired" ? "NOT_YET_RELEASED" : 
+      "FINISHED",
     studios: { nodes: a.studios ? a.studios.map(s => ({ name: s.name })) : [] },
-    coverNativeWidth: 460, bannerNativeWidth: 1900
+    coverNativeWidth: 460, 
+    bannerNativeWidth: 1900
   };
 };
 
+/**
+ * Maps AniList data to our internal app format.
+ */
 export const mapAniListAnime = (al) => {
   if (!al) return null;
   return {
-    id: al.idMal || al.id, idMal: al.idMal, idAniList: al.id,
+    id: al.idMal || al.id,
+    idMal: al.idMal,
+    idAniList: al.id,
     title: al.title || { english: "Unknown Title" },
-    coverImage: { large: al.coverImage?.extraLarge || al.coverImage?.large || al.coverImage?.medium || "/aero-world.jpg" },
+    coverImage: { 
+      large: al.coverImage?.extraLarge || al.coverImage?.large || al.coverImage?.medium || "/aero-world.jpg" 
+    },
     bannerImage: al.bannerImage || al.coverImage?.extraLarge || "/aero-world.jpg",
-    description: al.description || "", episodes: al.episodes || 0, duration: al.duration || 0,
-    format: al.format || "TV", seasonYear: al.seasonYear || null, averageScore: al.averageScore || 0,
-    genres: al.genres || [], status: al.status || "FINISHED", studios: { nodes: al.studios?.nodes || [] }
+    description: al.description || "",
+    episodes: al.episodes || 0,
+    duration: al.duration || 0,
+    format: al.format || "TV",
+    seasonYear: al.seasonYear || null,
+    averageScore: al.averageScore || 0,
+    genres: al.genres || [],
+    status: al.status || "FINISHED",
+    studios: { nodes: al.studios?.nodes || [] }
   };
 };
