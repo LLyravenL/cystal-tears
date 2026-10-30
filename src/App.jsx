@@ -1,4 +1,4 @@
-import { fetchJikan, mapJikanAnime, mapAniListAnime, apiFetch } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, mapAniListAnime, apiFetch } from "./catalogue.jsx";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame,
