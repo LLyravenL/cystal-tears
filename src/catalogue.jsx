@@ -34,6 +34,30 @@ export async function fetchJikan(path) {
   return res.json();
 }
 
+// 🟢 ADDED: TMDb Banner Fetcher
+// Requires a VITE_TMDB_API_KEY in your .env file (or Vercel Environment Variables).
+// If missing, it safely returns null and falls back to the anime cover.
+export async function fetchTMDbBanner(title) {
+  if (!title) return null;
+  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+  if (!apiKey) return null;
+
+  try {
+    const url = `https://api.themoviedb.org/3/search/multi?api_key=${apiKey}&query=${encodeURIComponent(title)}&language=en-US&page=1`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data = await res.json();
+    // Find the first result with a backdrop image
+    const result = data.results?.find(r => r.backdrop_path);
+    if (result) {
+      return `https://image.tmdb.org/t/p/original${result.backdrop_path}`;
+    }
+  } catch (e) {
+    console.warn("TMDb banner fetch failed:", e);
+  }
+  return null;
+}
+
 // Maps Jikan/Tenrai data to your app's format
 export function mapJikanAnime(item) {
   if (!item || !item.mal_id) return null;
