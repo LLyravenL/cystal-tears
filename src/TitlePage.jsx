@@ -92,11 +92,11 @@ export default function TitlePage({
       fetchJikan(`anime/${anime.id}/full`),
       fetchJikan(`anime/${anime.id}/characters`),
       fetchJikan(`anime/${anime.id}/relations`),
-      fetch('/api/anilist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
-      }).then(res => res.ok ? res.json() : null).catch(() => null),
+      apiFetch('/backend/anilist', { // 🟢 Changed to apiFetch
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
+}).then(res => res.ok ? res.json() : null).catch(() => null),
       fetchTMDbBanner(anime.title.english || anime.title.romaji),
     ])
       .then(async (results) => {
