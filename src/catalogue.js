@@ -1,111 +1,184 @@
-// Public catalogue only. Never send OAuth tokens through this module.
-import { apiFetch } from "./network.js";
-const memory = new Map(),
-  pending = new Map();
-let cooldown = 0,
-  proxyUntil = 0;
-const STORE = "ct-public-catalogue-v6",
-  TTL = 60 * 60 * 1000,
-  STALE = 7 * 86400000;
+// src/catalogue.js
+
+const memory = new Map();
+const pending = new Map();
+let cooldown = 0;
+
+const STORE = "ct-tenrai-catalogue-v3";
+const TTL = 60 * 60 * 1000; // 1 hour
+const STALE = 7 * 86400000; // 7 days
+
 function stored() {
-  try {
-    return JSON.parse(localStorage.getItem(STORE) || "{}");
-  } catch {
-    return {};
-  }
+  try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; }
 }
+
 function write(key, item) {
   try {
     const all = stored();
     all[key] = item;
-    const limited = Object.fromEntries(
-      Object.entries(all)
-        .sort((a, b) => b[1].at - a[1].at)
-        .slice(0, 18),
-    );
+    const limited = Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 18));
     localStorage.setItem(STORE, JSON.stringify(limited));
   } catch {}
 }
-function cacheKey(query, variables) {
-  return JSON.stringify([query, variables]);
-}
+
 function announce(message) {
-  window.dispatchEvent(
-    new CustomEvent("ct-catalogue-notice", { detail: message }),
-  );
+  window.dispatchEvent(new CustomEvent("ct-catalogue-notice", { detail: message }));
 }
-export async function publicCatalogue(query, variables = {}, options = {}) {
-  const key = cacheKey(query, variables),
-    saved =
-      memory.get(key) || (options.persist === false ? null : stored()[key]);
+
+export async function fetchJikan(endpoint, options = {}) {
+  const key = endpoint;
+  const saved = memory.get(key) || (options.persist === false ? null : stored()[key]);
+  
   if (saved && Date.now() - saved.at < TTL) return saved.data;
   if (pending.has(key)) return pending.get(key);
+
   const work = (async () => {
     try {
-      if (Date.now() < cooldown)
-        throw Error(
-          "AniList is rate-limiting requests. Please wait about a minute before retrying.",
-        );
-      const init = {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ query, variables }),
-        signal: AbortSignal.timeout(18000),
-      };
-      let r;
-      if (Date.now() < proxyUntil) r = await apiFetch("/api/anilist", init);
-      else
-        try {
-          r = await fetch("https://graphql.anilist.co", init);
-        } catch (e) {
-          // Only network/CORS failures switch to the backend, never a 429 rate-limit response.
-          proxyUntil = Date.now() + 5 * 60000;
-          r = await apiFetch("/api/anilist", {
-            ...init,
-            signal: AbortSignal.timeout(18000),
-          });
-        }
-      const d = await r.json();
-      if (r.status === 429 || d.errors?.some((e) => e.status === 429)) {
-        cooldown =
-          Date.now() +
-          Math.min(
-            300,
-            Math.max(30, Number(r.headers.get("Retry-After")) || 60),
-          ) *
-            1000;
-        throw Error(
-          "AniList is rate-limiting requests. Please wait about a minute before retrying.",
-        );
+      if (Date.now() < cooldown) throw Error("Tenrai API is rate-limiting. Please wait a moment.");
+      
+      const r = await fetch(`https://api.tenrai.org/v1/${endpoint}`, { 
+        headers: { Accept: "application/json" }, 
+        signal: AbortSignal.timeout(18000) 
+      });
+      
+      if (r.status === 429) { 
+        cooldown = Date.now() + 2000; 
+        throw Error("Tenrai is rate-limiting requests."); 
       }
-      if (!r.ok || d.errors || !d.data)
-        throw Error(
-          d.error ||
-            d.errors?.[0]?.message ||
-            "AniList is temporarily unavailable. Please retry shortly.",
-        );
-      const item = { data: d.data, at: Date.now() };
+      if (!r.ok) throw Error("Tenrai API is temporarily unavailable.");
+      
+      const d = await r.json();
+      const item = { data: d, at: Date.now() };
       memory.set(key, item);
-      if(memory.size>80)memory.delete(memory.keys().next().value);
+      
       if (options.persist !== false) write(key, item);
-      return d.data;
+      return d;
     } catch (e) {
       if (saved && Date.now() - saved.at < STALE) {
-        announce(
-          "AniList is unavailable right now. Showing previously loaded catalogue information.",
-        );
+        announce("Tenrai is unavailable right now. Showing previously loaded info.");
         return saved.data;
       }
       throw e;
     }
   })();
+
   pending.set(key, work);
+  try { return await work; } finally { pending.delete(key); }
+}
+
+/**
+ * Fetches a wide backdrop image from TMDB using the anime title.
+ */
+export async function fetchTMDbBanner(title) {
+  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+  if (!apiKey) return null;
+
+  const searchQuery = encodeURIComponent(title);
+  const baseUrl = "/tmdb-api";
+
   try {
-    return await work;
-  } finally {
-    pending.delete(key);
+    const [tvRes, movieRes] = await Promise.all([
+      fetch(`${baseUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`),
+      fetch(`${baseUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`)
+    ]);
+
+    const tvData = await tvRes.json();
+    const movieData = await movieRes.json();
+
+    const allResults = [...(tvData.results || []), ...(movieData.results || [])];
+    const bestMatch = allResults.find(item => 
+      item.backdrop_path && 
+      item.original_language === 'ja' && 
+      item.genre_ids && item.genre_ids.includes(16)
+    );
+
+    if (!bestMatch) return null;
+    return `https://image.tmdb.org/t/p/w1280${bestMatch.backdrop_path}`;
+  } catch (error) {
+    console.error("Failed to fetch TMDB banner:", error);
+    return null;
   }
 }
+
+/**
+ * Maps Jikan/Tenrai data to the app's internal structure.
+ * 🟢 FILTERS OUT HENTAI (Rx) and EROTICA. ALLOWS ECCHI (R+).
+ */
+export const mapJikanAnime = (a) => {
+  if (!a) return null;
+
+  // Check for Hentai / Adult content
+  const isAdultRating = a.rating === 'Rx'; // Rx is Hentai. R+ is Mild Nudity (Ecchi).
+  const hasHentaiGenre = a.genres?.some(g => 
+    g.name.toLowerCase() === 'hentai' || 
+    g.name.toLowerCase() === 'erotica'
+  );
+  
+  if (isAdultRating || hasHentaiGenre) return null;
+
+  const id = a.mal_id;
+  const titleEnglish = a.title_english || a.title || a.title_japanese || "Unknown Title";
+  const titleRomaji = a.title || a.title_english || "Unknown Title";
+  const titleNative = a.title_japanese || a.title || "Unknown Title";
+  const fallbackImg = "/aero-world.jpg";
+  const largeImg = a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || fallbackImg;
+  const bannerImg = a.trailer?.images?.maximum_image_url || largeImg;
+
+  let durationMinutes = 0;
+  if (a.duration) {
+    const match = a.duration.match(/(\d+)\s*(hr|min)/);
+    if (match) {
+      durationMinutes = parseInt(match[1], 10);
+      if (match[2] === 'hr') durationMinutes *= 60;
+    }
+  }
+
+  return {
+    id: id,
+    idMal: id,
+    title: { english: titleEnglish, romaji: titleRomaji, native: titleNative },
+    coverImage: { large: largeImg, medium: a.images?.jpg?.image_url || fallbackImg },
+    bannerImage: bannerImg, 
+    description: a.synopsis || "",
+    episodes: a.episodes || 0, 
+    duration: durationMinutes,
+    format: a.type ? a.type.toUpperCase() : "TV",
+    seasonYear: a.year || a.aired?.prop?.from?.year || null,
+    averageScore: a.score ? Math.round(a.score * 10) : 0,
+    popularity: a.members || 0,
+    genres: a.genres ? a.genres.map(g => g.name) : [],
+    status: 
+      a.status === "Currently Airing" ? "RELEASING" : 
+      a.status === "Not yet aired" ? "NOT_YET_RELEASED" : 
+      "FINISHED",
+    studios: { nodes: a.studios ? a.studios.map(s => ({ name: s.name })) : [] },
+    coverNativeWidth: 460, 
+    bannerNativeWidth: 1900
+  };
+};
+
+/**
+ * Maps AniList data to our internal app format.
+ */
+export const mapAniListAnime = (al) => {
+  if (!al) return null;
+  return {
+    id: al.idMal || al.id,
+    idMal: al.idMal,
+    idAniList: al.id,
+    title: al.title || { english: "Unknown Title" },
+    coverImage: { 
+      large: al.coverImage?.extraLarge || al.coverImage?.large || al.coverImage?.medium || "/aero-world.jpg" 
+    },
+    bannerImage: al.bannerImage || al.coverImage?.extraLarge || "/aero-world.jpg",
+    description: al.description || "",
+    episodes: al.episodes || 0,
+    duration: al.duration || 0,
+    format: al.format || "TV",
+    seasonYear: al.seasonYear || null,
+    averageScore: al.averageScore || 0,
+    genres: al.genres || [],
+    status: al.status || "FINISHED",
+    studios: { nodes: al.studios?.nodes || [] }
+  };
+};

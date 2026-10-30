@@ -4,7 +4,7 @@ import {
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
-  Users, LogIn, Music
+  Users, LogIn, Music, Trash2
 } from "lucide-react";
 import "./App.css";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
@@ -12,7 +12,6 @@ import { createPortal } from "react-dom";
 import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
-import { apiFetch } from "./network.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
@@ -24,20 +23,12 @@ import "./v6.css";
 import "./v7.css";
 import "./batch-one.css";
 import featured from "./featured.json";
-import { publicCatalogue } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, mapAniListAnime } from "./catalogue.js";
 import { importedFavourites, recommendationSeeds } from "./imports.js";
+import { getAniListId } from './id-mapper.js';
 
 const WORLD = "/aero-world.jpg";
-const SPOTLIGHT_IDS = [101, 5680, 66, 180425, 16742];
-const SPOTLIGHT_NAMES = {
-  101: "AIR",
-  5680: "K-On!",
-  66: "Azumanga Daioh",
-  180425: "With You and the Rain",
-  16742: "WataMote",
-};
-const FIELDS = `id idMal title { english romaji } coverImage { large medium } bannerImage description(asHtml: false) episodes duration format seasonYear averageScore genres status studios(isMain:true){nodes{name}}`;
-const GENRES = ["All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Mystery", "Supernatural"];
+
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v}`, variant: true },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
@@ -57,12 +48,13 @@ const SPECIAL = {
   3313: { type: "playlist", id: "PLUHVcfItK_SfynG3c8H3TNr0_KykT9QNf", note: "Full series on YouTube" },
   19899: { type: "bilibili", id: "BV19s411o7Ud", groups: ["EP 1–2", "EP 3–4", "EP 5–6", "EP 7–8", "EP 9–11"] },
 };
-const titleOf = (a) => a?.title?.english || a?.title?.romaji || (typeof a?.title === "string" ? a.title : "Untitled anime");
-const coverOf = (a) => a?.coverImage?.large || a?.coverImage?.medium || a?.cover || "";
+
+const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
+const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url || WORLD;
 const clean = (s) => (s || "").replace(/<br\s*\/?\s*>/gi, " ").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&mdash;/g, "—").replace(/&nbsp;/g, " ");
+
 function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(key)); return x ?? fallback; } catch { return fallback; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-function currentSeason() { const month = new Date().getMonth(); return ["WINTER", "SPRING", "SUMMER", "FALL"][Math.floor(month / 3)]; }
 
 function shuffle(array) {
   let currentIndex = array.length, randomIndex;
@@ -73,8 +65,6 @@ function shuffle(array) {
   }
   return array;
 }
-
-const gql = publicCatalogue;
 
 function Thumb({ anime, className = "", banner = false }) {
   const src = (banner ? anime?.bannerImage : null) || coverOf(anime);
@@ -89,17 +79,10 @@ class Boundary extends Component {
 
 export default function App() {
   const [musicEnabled, setMusicEnabled] = useState(() => {
-    try {
-      const saved = localStorage.getItem("ct-music-enabled");
-      return saved !== null ? JSON.parse(saved) : true;
-    } catch {
-      return true;
-    }
+    try { const saved = localStorage.getItem("ct-music-enabled"); return saved !== null ? JSON.parse(saved) : true; } catch { return true; }
   });
 
-  useEffect(() => {
-    localStorage.setItem("ct-music-enabled", JSON.stringify(musicEnabled));
-  }, [musicEnabled]);
+  useEffect(() => { localStorage.setItem("ct-music-enabled", JSON.stringify(musicEnabled)); }, [musicEnabled]);
 
   return (
     <Boundary>
@@ -116,7 +99,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const params = new URLSearchParams(location.search);
     return params.has("room") ? "together" : params.has("auth") ? "profile" : "home";
   });
-  
   const [returnView, setReturnView] = useState("home");
   
   useEffect(() => { announceScene(view); }, [view]);
@@ -154,14 +136,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { document.removeEventListener("keydown", handleKey); menuButton.current?.focus({ preventScroll: true }); };
   }, [menu, compact]);
 
-  const [manualList, setWatchlist] = useState(() => { const x = read("watchlist", {}); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; });
-  const [dismissedImports, setDismissedImports] = useState({});
-  useEffect(() => setDismissedImports({}), [account.auth.user?.id, account.auth.importsEnabled]);
-  
-  const importedList = useMemo(() => importedFavourites(account.entries, !!account.auth.user && account.auth.importsEnabled, dismissedImports), [account.entries, account.auth.user?.id, account.auth.importsEnabled, dismissedImports]);
-  const watchlist = useMemo(() => ({ ...importedList, ...manualList }), [importedList, manualList]);
+  const [manualList, setWatchlist] = useState(() => { 
+    const x = read("watchlist", {}); 
+    return x && typeof x === "object" && !Array.isArray(x) ? x : {}; 
+  });
+  const [syncEnabled, setSyncEnabled] = useState(() => read("ct-anilist-sync-enabled", false));
+
   const [history, setHistory] = useState(() => { const x = read("ct-aero-history", []); return Array.isArray(x) ? x : []; });
-  
   const [catalog, setCatalog] = useState({ popular: [], trending: [], upcoming: [], season: [], spotlight: featured });
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
@@ -184,61 +165,210 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   useEffect(() => { const h = (e) => setNotice(e.detail); window.addEventListener("ct-catalogue-notice", h); return () => window.removeEventListener("ct-catalogue-notice", h); }, []);
   
-  const saved = useMemo(() => Object.entries(watchlist).map(([id, item]) => ({ ...(typeof item === "string" ? { title: { english: item } } : item), id: Number(id), title: typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" } })), [watchlist]);
+  const saved = useMemo(() => Object.entries(manualList).map(([id, item]) => {
+    const parsedTitle = typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" };
+    const cover = item?.cover || item?.coverImage?.large || WORLD;
+    return {
+      ...(typeof item === "string" ? { title: parsedTitle } : item),
+      id: Number(id),
+      title: parsedTitle,
+      coverImage: { large: cover },
+      bannerImage: item?.bannerImage || cover,
+      importManaged: item?.isImported === true
+    };
+  }), [manualList]);
   
   useEffect(() => write("watchlist", manualList), [manualList]);
   useEffect(() => write("ct-aero-history", history), [history]);
+  useEffect(() => write("ct-anilist-sync-enabled", syncEnabled), [syncEnabled]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(""), 3200); return () => clearTimeout(t); }, [notice]);
+
+  const handleSyncToggle = () => {
+    if (!syncEnabled) {
+      if (!account?.auth?.user) {
+        setNotice("Please connect your AniList profile in the Profile tab first.");
+        return;
+      }
+      if (!account.entries || account.entries.length === 0) {
+        setNotice("No AniList data found. Try refreshing your profile.");
+        return;
+      }
+
+      const newItems = { ...manualList };
+      let count = 0;
+      
+      account.entries.forEach(entry => {
+        // 🟢 Re-applied the 7-10 rating filter
+        if (entry.score < 7) return;
+
+        const media = entry.media;
+        const id = media.idMal || media.id;
+        
+        if (!newItems[id] || newItems[id].isImported) {
+          newItems[id] = {
+            title: media.title.english || media.title.romaji,
+            cover: media.coverImage?.large || media.coverImage?.medium,
+            format: media.format,
+            seasonYear: media.seasonYear,
+            importedScore: entry.score,
+            progress: entry.progress,
+            bannerImage: media.bannerImage,
+            isImported: true
+          };
+          count++;
+        }
+      });
+
+      setWatchlist(newItems);
+      setSyncEnabled(true);
+      if (count > 0) setNotice(`Successfully imported ${count} titles rated 7-10 from AniList!`);
+      else setNotice("No titles rated 7-10 found on your AniList.");
+      
+    } else {
+      const newItems = { ...manualList };
+      let count = 0;
+      
+      Object.keys(newItems).forEach(id => {
+        if (newItems[id].isImported === true) {
+          delete newItems[id];
+          count++;
+        }
+      });
+
+      setWatchlist(newItems);
+      setSyncEnabled(false);
+      if (count > 0) setNotice(`Removed ${count} imported titles from your list.`);
+    }
+  };
+
+  const clearWatchlist = () => {
+    if (window.confirm("Are you sure you want to remove ALL anime from your list? This cannot be undone.")) {
+      setWatchlist({});
+      setSyncEnabled(false);
+      setNotice("Your entire list has been cleared.");
+    }
+  };
   
   useEffect(() => {
     let cancel = false;
     setCatalogLoading(true);
     setCatalogError("");
-    const q = `query($season:MediaSeason,$year:Int){popular:Page(perPage:18){media(type:ANIME,isAdult:false,sort:POPULARITY_DESC){${FIELDS}}} trending:Page(perPage:12){media(type:ANIME,isAdult:false,sort:TRENDING_DESC){${FIELDS}}} upcoming:Page(perPage:18){media(type:ANIME,isAdult:false,status:NOT_YET_RELEASED,sort:POPULARITY_DESC){${FIELDS}}} season:Page(perPage:18){media(type:ANIME,isAdult:false,season:$season,seasonYear:$year,sort:POPULARITY_DESC){${FIELDS}}}}`;
-    gql(q, { season: currentSeason(), year: new Date().getFullYear() })
-      .then((data) => { if (!cancel) setCatalog({ ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.media || []])), spotlight: featured }); })
-      .catch((e) => { if (!cancel) setCatalogError(e.message); })
-      .finally(() => { if (!cancel) setCatalogLoading(false); });
+    
+    const loadCatalogue = async () => {
+      try {
+        const results = await Promise.allSettled([
+          fetchJikan("top/anime?limit=18"),
+          fetchJikan("top/anime?filter=airing&limit=12"),
+          fetchJikan("seasons/upcoming?limit=18"),
+          fetchJikan("seasons/now?limit=18")
+        ]);
+
+        if (cancel) return;
+
+        const getSafeData = (res) => res.status === 'fulfilled' ? res.value.data.map(mapJikanAnime).filter(Boolean) : [];
+        
+        setCatalog({
+          popular: getSafeData(results[0]),
+          trending: getSafeData(results[1]),
+          upcoming: getSafeData(results[2]),
+          season: getSafeData(results[3]),
+          spotlight: featured 
+        });
+
+        const failedCount = results.filter(r => r.status === 'rejected').length;
+        if (failedCount > 0) {
+          setCatalogError("Some sections failed to load due to API rate limits. Please refresh in a moment.");
+        }
+      } catch (e) {
+        if (!cancel) setCatalogError(e.message);
+      } finally {
+        if (!cancel) setCatalogLoading(false);
+      }
+    };
+
+    loadCatalogue();
     return () => { cancel = true; };
   }, [reload]);
   
   useEffect(() => {
     let cancel = false;
-    const ids = recommendationSeeds(watchlist);
+    const allIds = Object.keys(manualList);
     setRecError("");
-    if (!ids.length) { setRecommendations([]); setRecLoading(false); return; }
+    if (!allIds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
-    const q = `query{${ids.map((id, i) => `seed${i}:Media(id:${Number(id)},type:ANIME){recommendations(sort:RATING_DESC,perPage:18){nodes{mediaRecommendation{${FIELDS} isAdult}}}}`).join(" ")}}`;
-    gql(q, {}, { persist: !account.auth.importsEnabled })
-      .then((data) => {
-        const map = new Map();
-        Object.values(data).forEach((m) => m?.recommendations?.nodes?.forEach((n) => {
-          const a = n.mediaRecommendation;
-          if (a && !a.isAdult && !watchlist[a.id]) { const prev = map.get(a.id); map.set(a.id, { ...a, weight: (prev?.weight || 0) + 1 }); }
-        }));
-        if (!cancel) {
-          const sorted = [...map.values()].sort((a, b) => b.weight - a.weight);
-          setRecommendations(shuffle(sorted).slice(0, 24));
+    
+    const shuffledIds = shuffle([...allIds]).slice(0, 3);
+    
+    const query = `
+      query ($idMal: Int) {
+        Media(idMal: $idMal) {
+          recommendations(sort: RATING_DESC, perPage: 10) {
+            nodes {
+              mediaRecommendation {
+                id
+                idMal
+                title { english romaji native }
+                coverImage { extraLarge large }
+                bannerImage
+                format
+                episodes
+                duration
+                seasonYear
+                averageScore
+                genres
+                status
+                studios(isMain: true) { nodes { name } }
+              }
+            }
+          }
         }
+      }
+    `;
+
+    Promise.all(shuffledIds.map(id => 
+      fetch('/api/anilist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, variables: { idMal: Number(id) } })
       })
-      .catch((e) => { if (!cancel) setRecError(e.message); })
+      .then(res => res.ok ? res.json() : null)
+      .catch(() => null)
+    ))
+      .then((results) => {
+        if (cancel) return;
+        let allRecs = [];
+        results.forEach(json => {
+          if (json && json.data && json.data.Media && json.data.Media.recommendations) {
+            const mapped = json.data.Media.recommendations.nodes
+              .map(n => mapAniListAnime(n.mediaRecommendation))
+              .filter(Boolean);
+            allRecs.push(...mapped);
+          }
+        });
+        
+        const uniqueRecs = Array.from(new Map(allRecs.map(item => [item.id, item])).values())
+          .filter(a => !manualList[a.id]);
+          
+        setRecommendations(shuffle(uniqueRecs).slice(0, 24));
+      })
+      .catch((e) => { if (!cancel) setRecError("Could not load AniList recommendations."); })
       .finally(() => { if (!cancel) setRecLoading(false); });
     return () => { cancel = true; };
-  }, [watchlist]);
+  }, [manualList]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
     let cancel = false;
     setSearchLoading(true);
     setSearchError("");
-    gql(`query($search:String){Page(perPage:40){media(search:$search,type:ANIME,isAdult:false,sort:POPULARITY_DESC){${FIELDS}}}}`, { search: query })
-      .then((d) => { if (!cancel) setSearchResults(d.Page.media || []); })
+    fetchJikan(`anime?q=${encodeURIComponent(query)}&limit=25`)
+      .then((d) => { if (!cancel) setSearchResults(d.data.map(mapJikanAnime).filter(Boolean)); })
       .catch((e) => { if (!cancel) setSearchError(e.message); })
       .finally(() => { if (!cancel) setSearchLoading(false); });
     return () => { cancel = true; };
   }, [query]);
   
-  const heroes = SPOTLIGHT_IDS.map((id) => catalog.spotlight.find((a) => a.id === id)).filter(Boolean);
+  const heroes = catalog.spotlight;
   
   function nav(next, label) {
     if (next !== "together" && location.search) window.history.replaceState(null, "", location.pathname);
@@ -253,38 +383,51 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   function toggleSave(anime) {
     const id = String(anime.id);
-    if (watchlist[id]) {
+    if (manualList[id]) {
       setWatchlist((prev) => { const next = { ...prev }; delete next[id]; return next; });
-      if (importedList[id]) setDismissedImports((prev) => ({ ...prev, [id]: true }));
     } else {
-      setDismissedImports((prev) => { const next = { ...prev }; delete next[id]; return next; });
-      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: coverOf(anime), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "" } }));
+      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: coverOf(anime), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", isImported: false } }));
     }
   }
   
   function record(anime, ep, v = variant) {
-    setHistory((prev) => [{ id: anime.id, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
+    setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
   }
   
   function openTitle(anime, ep = 1, v = "sub") { 
     if (view !== "title") setReturnView(view);
-    setSelected(anime); setEpisode(ep); setVariant(v); nav("title"); 
+    const aniListId = getAniListId(anime.id);
+    const enrichedAnime = { ...anime, idAniList: aniListId || anime.id };
+    setSelected(enrichedAnime); 
+    setEpisode(ep); 
+    setVariant(v); 
+    nav("title"); 
   }
   
   function hostParty() {
-    const sp = SPECIAL[selected.id];
-    const selection = sp?.type === "youtube" || sp?.type === "list" ? { type: "youtube", videoId: sp.id || sp.ids[0] } : { type: "anime", animeId: selected.id, title: titleOf(selected), cover: coverOf(selected), episode, episodes: selected.episodes || null, provider, variant };
+    const playerId = selected.idAniList || selected.id;
+    const sp = SPECIAL[playerId];
+    const selection = sp?.type === "youtube" || sp?.type === "list" ? { type: "youtube", videoId: sp.id || sp.ids[0] } : { type: "anime", animeId: playerId, title: titleOf(selected), cover: coverOf(selected), episode, episodes: selected.episodes || null, provider, variant };
     setPartySeed(selection);
     nav("together");
   }
   
-  function watch(anime, ep = 1, v = "sub") { setSelected(anime); setEpisode(ep); setVariant(v); if (anime.status !== "NOT_YET_RELEASED") record(anime, ep, v); nav("watch"); }
+  function watch(anime, ep = 1, v = "sub") { 
+    const aniListId = getAniListId(anime.id);
+    const enrichedAnime = { ...anime, idAniList: aniListId || anime.id };
+    setSelected(enrichedAnime); 
+    setEpisode(ep); 
+    setVariant(v); 
+    if (anime.status !== "NOT_YET_RELEASED") record(enrichedAnime, ep, v); 
+    nav("watch"); 
+  }
+  
   function changeEpisode(ep) { setEpisode(ep); if (selected) record(selected, ep); }
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
   const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["together", "Watch2Gether", Users]];
-  const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={watchlist} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
+  const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
     <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? "Open AniList profile" : "Sign in with AniList"}>
@@ -311,13 +454,60 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
   return (
     <div className="aero-app theme-light">
+      {/* 🟢 CSS OVERRIDES FOR SPOTLIGHT BANNER & REMOVE BUTTON */}
+      <style>{`
+        .spotlight-soften { 
+          background: linear-gradient(90deg, rgba(224, 249, 252, 0.9) 0%, rgba(224, 249, 252, 0.4) 40%, transparent 100%) !important; 
+          backdrop-filter: blur(2px) !important; 
+        }
+        .spotlight-image { opacity: 0.85 !important; }
+        .spotlight-image.active { opacity: 1 !important; }
+
+        /* 🔴 Fixed Resume Remove Button Glow */
+        .resume-remove {
+          width: 24px !important;
+          height: 24px !important;
+          padding: 0 !important;
+          border-radius: 50% !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          background: rgba(255, 255, 255, 0.6) !important;
+          border: 1px solid rgba(255, 255, 255, 0.8) !important;
+          color: #164858 !important;
+          box-shadow: none !important; /* Kill default glow */
+          transition: all 0.3s ease !important;
+          backdrop-filter: blur(8px) !important;
+          -webkit-backdrop-filter: blur(8px) !important;
+          top: 8px !important;
+          right: 8px !important;
+        }
+
+        /* Only glow cyan when hovering directly over the button */
+        .resume-remove:hover {
+          background: linear-gradient(135deg, rgba(91,234,255,0.95), rgba(12,181,220,0.95)) !important;
+          border-color: #fff !important;
+          color: #fff !important;
+          box-shadow: 0 0 12px rgba(91, 234, 255, 0.8) !important;
+          transform: scale(1.1) !important;
+        }
+
+        /* Ensure the parent card hover does NOT make the button glow */
+        .resume-card:hover .resume-remove:not(:hover) {
+          box-shadow: none !important;
+          background: rgba(255, 255, 255, 0.6) !important;
+          color: #164858 !important;
+          transform: scale(1) !important;
+        }
+      `}</style>
+
       <div className="world-backdrop" aria-hidden="true" />
       <CreatorMusic active={view === "creator"} />
       {view !== "watch" && view !== "together" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
       <div className="app-frame">
-        <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? "open" : ""}`} inert={compact && !menu} aria-label="Main navigation">
+        <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label="Main navigation">
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label="Close navigation"><X size={20} /></button>
           <button className="brand" onClick={() => nav("home")} aria-label="Crystal Tears home">
             <img className="brand-image" src="/site-icon.jpg" alt="" />
@@ -397,7 +587,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "home" && (
             <>
-              <Spotlight heroes={heroes} saved={watchlist} onWatch={openTitle} onSave={toggleSave} />
+              <Spotlight heroes={heroes} saved={manualList} onWatch={openTitle} onSave={toggleSave} />
               <div className="home-tools">{pageHeader}</div>
               <div className="discovery-strip">
                 <span><Compass size={17} />Where will you wander?</span>
@@ -410,7 +600,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle="Based on your saved titles and imported ratings of 7–10." items={recommendations} loading={recLoading} saved={watchlist} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle="Based on your saved titles and imported ratings." items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>A little more you. Stories inspired by your favourites.</p></div><Sparkles size={20} /></div>
@@ -422,7 +612,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                     </>
                   )}
                 </section>
-                {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={watchlist} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
+                {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={manualList} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
@@ -431,29 +621,55 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           )}
 
           <div style={{ display: view === "discover" ? "block" : "none" }}>
-            <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={watchlist} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
+            <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={manualList} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
           </div>
 
           {view === "search" && (
             <>
               <PageTitle eyebrow="A STORY IS WAITING" title={`Results for “${query}”`} subtitle="A little curiosity goes a long way." />
-              {searchError ? <ErrorNotice text={searchError} /> : <AnimeGrid items={searchResults} loading={searchLoading} saved={watchlist} onWatch={openTitle} onSave={toggleSave} empty="No anime found. Try another title or its Japanese name." />}
+              {searchError ? <ErrorNotice text={searchError} /> : <AnimeGrid items={searchResults} loading={searchLoading} saved={manualList} onWatch={openTitle} onSave={toggleSave} empty="No anime found. Try another title or its Japanese name." />}
             </>
           )}
+          
           {view === "list" && (
             <>
               <PageTitle eyebrow="KEEP THEM CLOSE" title="My List" subtitle={`${saved.length} saved ${saved.length === 1 ? "story" : "stories"}. All in your own little corner.`} />
-              {account.auth.importsEnabled && <p className="imported-list-note">Imported ratings 7–10 are included automatically. Manually saved titles are kept separately. Removing an imported title hides it for this session without changing AniList.</p>}
-              <AnimeGrid items={saved} saved={watchlist} onWatch={openTitle} onSave={toggleSave} empty="Your list is a blank page. Tap the heart on an anime to save it here." />
+              
+              <div className="glass list-action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderRadius: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)' }}>
+                <div>
+                  <h2 style={{ fontSize: '20px', margin: '0 0 6px', color: '#164858', fontFamily: '"Manrope", sans-serif' }}>AniList Sync</h2>
+                  {/* 🟢 Updated text to mention 7-10 ratings */}
+                  <p className="muted" style={{ fontSize: '13px', margin: 0 }}>Toggle to import your AniList titles rated 7-10.</p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                  <button className="soft-button" onClick={clearWatchlist} style={{ color: '#d9534f', borderColor: 'rgba(217, 83, 79, 0.3)', background: 'rgba(255, 255, 255, 0.5)' }}>
+                    <Trash2 size={16} style={{ marginRight: '6px' }} /> Clear All
+                  </button>
+                  <button
+                    role="switch"
+                    aria-checked={syncEnabled}
+                    aria-label="Enable AniList library sync"
+                    className={`toggle-switch ${syncEnabled ? "on" : ""}`}
+                    onClick={handleSyncToggle}
+                    disabled={!account?.auth?.user}
+                    title={!account?.auth?.user ? "Sign in to AniList in the Profile tab first" : "Sync AniList library"}
+                  >
+                    <span />
+                  </button>
+                </div>
+              </div>
+
+              <AnimeGrid items={saved} saved={manualList} onWatch={openTitle} onSave={toggleSave} empty="Your list is a blank page. Tap the heart on an anime to save it here." />
             </>
           )}
+          
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
           {view === "profile" && <AccountPage account={account} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
           
-          {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await gql(`query($search:String){Page(perPage:8){media(search:$search,type:ANIME,isAdult:false,sort:POPULARITY_DESC){${FIELDS}}}}`, { search: term }); return d.Page.media; }} />}
+          {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await fetchJikan(`anime?q=${encodeURIComponent(term)}&limit=8`); return d.data.map(mapJikanAnime).filter(Boolean); }} />}
           
           {view === "title" && selected && (
             <TitlePage 
@@ -464,9 +680,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               menuControl={<button className="icon-button mobile-menu" aria-label="Toggle navigation" onClick={() => setMenu(!menu)}><Menu size={21}/></button>} 
               initialEpisode={episode} 
               variant={variant} 
-              fields={FIELDS} 
-              load={gql} 
-              saved={!!watchlist[selected.id]} 
+              saved={!!manualList[selected.id]} 
               onWatch={watch} 
               onOpen={openTitle} 
               onSave={toggleSave} 
@@ -474,7 +688,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             />
           )}
           
-          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!watchlist[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(a); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
+          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!manualList[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(prev => ({...a, idAniList: prev.idAniList})); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
           
           <footer className="footer">
             <span className="footer-mark"><Leaf size={15} />Crystal Tears</span>
@@ -632,7 +846,7 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
       </div>
       <div className="spotlight-soften" aria-hidden="true" />
       <div className="hero-copy">
-        <h2>{hero ? SPOTLIGHT_NAMES[hero.id] || titleOf(hero) : "A world worth getting lost in."}</h2>
+        <h2>{hero ? titleOf(hero) : "A world worth getting lost in."}</h2>
         <div className="hero-meta">
           <span>{hero?.format?.replaceAll("_", " ") || "ANIME"}</span>
           {hero?.seasonYear && <span>{hero.seasonYear}</span>}
@@ -703,7 +917,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
                     onRemove(anime.id);
                   }}
                 >
-                  <X size={14} strokeWidth={2.5} />
+                  <X size={12} strokeWidth={3} />
                 </button>
               </div>
               <button className="resume-title" onClick={() => onWatch(anime, anime.episode, anime.variant)}>{titleOf(anime)}</button>
@@ -903,40 +1117,51 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const [expanded, setExpanded] = useState(false);
   const [similar, setSimilar] = useState([]);
   const [tab, setTab] = useState("Episodes");
+
   useEffect(() => { setEpisodePage(Math.floor((episode - 1) / 24)); }, [episode, anime.id]);
+
   useEffect(() => {
     let cancel = false;
     setDetail(anime); setError(""); setExpanded(false); setSimilar([]);
-    gql(`query($id:Int){Media(id:$id,type:ANIME){${FIELDS} streamingEpisodes{title thumbnail site url} recommendations(sort:RATING_DESC,perPage:8){nodes{mediaRecommendation{${FIELDS} isAdult}}}}}`, { id: Number(anime.id) })
-      .then((d) => { if (cancel) return; setDetail(d.Media); setSimilar(d.Media.recommendations?.nodes?.map((x) => x.mediaRecommendation).filter((x) => x && !x.isAdult) || []); onLoaded(d.Media); })
-      .catch((e) => { if (!cancel) setError(e.message); });
+    
+    Promise.all([
+      fetchJikan(`anime/${anime.id}/full`),
+      fetchJikan(`anime/${anime.id}/recommendations`)
+    ])
+    .then(([fullData, recData]) => {
+      if (cancel) return;
+      const mappedDetail = mapJikanAnime(fullData.data);
+      setDetail({ ...mappedDetail, idAniList: anime.idAniList });
+      setSimilar(recData.data.map(r => mapJikanAnime(r.entry)).filter(a => a && a.id !== anime.id));
+      onLoaded({ ...mappedDetail, idAniList: anime.idAniList });
+    })
+    .catch((e) => { if (!cancel) setError(e.message); });
+    
     return () => { cancel = true; };
   }, [anime.id]);
-  const special = SPECIAL[anime.id], p = PROVIDERS[provider];
+
+  const playerId = anime.idAniList || anime.id;
+  const special = SPECIAL[playerId], p = PROVIDERS[provider];
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${special.ids[0]}?playlist=${special.ids.slice(1).join(",")}&autoplay=1`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
-  else if (!p.sdk) src = p.url(anime.id, episode, variant);
+  else if (!p.sdk) src = p.url(playerId, episode, variant);
   const episodeEnabled = !special || special.type === "bilibili";
   const total = special?.groups?.length || special?.count || detail?.episodes || 0;
+  
   const episodeArtwork = useMemo(() => {
     const map = new Map(extraArt.items.map((e) => [e.number, e]));
-    const seen = new Set(extraArt.items.map((e) => e.thumbnail));
-    for (const item of detail?.streamingEpisodes || []) {
-      const match = item.title?.match(/(?:episode|ep\.?|#)\s*(\d+)/i) || item.title?.match(/^(\d+)\s*[-:]/);
-      if (!match) continue;
-      const number = Number(match[1]);
-      if (!map.has(number)) { map.set(number, {...item, thumbnail: seen.has(item.thumbnail) ? "" : item.thumbnail}); seen.add(item.thumbnail); }
-    }
     return map;
-  }, [detail?.streamingEpisodes, extraArt.items]);
+  }, [extraArt.items]);
+
   const max = total || 99999;
   const episodeCount = total || Math.max(episode, (episodePage + 1) * 24);
   const pageCount = Math.max(1, Math.ceil(episodeCount / 24));
   const firstEpisode = episodePage * 24 + 1;
   const visibleEpisodes = Array.from({ length: Math.max(0, Math.min(24, episodeCount - episodePage * 24)) }, (_, i) => firstEpisode + i);
+
   return (
     <div className="watch-page">
       <button className="back-link" onClick={onBack}><ChevronLeft size={17} />Back to anime details</button>
@@ -947,9 +1172,9 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
             ) : !special && p.sdk ? (
-              <AniPM id={anime.id} episode={episode} variant={variant} />
+              <AniPM id={playerId} episode={episode} variant={variant} />
             ) : (
-              <iframe key={`${anime.id}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
             )}
           </div>
           <div className="playback-controls">
@@ -973,7 +1198,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               <div className="tag-row">{detail?.genres?.map((g) => <span key={g}>{g}</span>)}</div>
               <div className="detail-actions">
                 <button className="primary" onClick={onSave}>{saved ? <Check size={16} /> : <Heart size={16} />} {saved ? "In My List" : "My List"}</button>
-                <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${anime.id}`}>AniList</a>
                 {detail?.idMal && <a target="_blank" rel="noreferrer" href={`https://myanimelist.net/anime/${detail.idMal}`}>MAL</a>}
               </div>
             </div>
@@ -988,7 +1212,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
           <div className="tabs">{["Episodes", "Details", "Similar"].map((t) => <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
           {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">Episodes will be available after release.</p> : episodeEnabled ? (
             <>
-              <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note" title="Episode-specific images from AniList and matched TVmaze metadata; missing images use numbered placeholders.">Episode artwork</span></div>
+              <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note">Episode artwork</span></div>
               <div className="episode-pagination">
                 <button className="soft-button" disabled={episodePage === 0} aria-label="Previous episode group" onClick={() => setEpisodePage((p) => Math.max(0, p - 1))}><ChevronLeft size={15} /></button>
                 <select aria-label="Episode range" value={episodePage} onChange={(e) => setEpisodePage(Number(e.target.value))}>{Array.from({ length: pageCount }, (_, i) => <option value={i} key={i}>{i * 24 + 1}–{Math.min((i + 1) * 24, episodeCount)}</option>)}</select>
@@ -1011,10 +1235,9 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 ))}
               </div>
               <EpisodeSources art={extraArt} />
-              {!total && <p className="muted episode-unknown">The total is not confirmed by AniList. These are episode selections, not a guarantee of availability.</p>}
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
-          {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status?.replaceAll("_", " ")], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
+          {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
           {tab === "Similar" && <div className="mini-list">{similar.length ? similar.map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
         </aside>
       </div>
