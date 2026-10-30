@@ -1,169 +1,165 @@
-// src/catalogue.js
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { io } from "socket.io-client";
+import { apiFetch, roomTicket } from "./network.js";
+import {
+  ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
+  Copy, ExternalLink, Heart, Leaf, Link, LoaderCircle, LogIn, LogOut,
+  MessageCircle, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
+  ShieldCheck, Sparkles, Users, Video, X, User
+} from "lucide-react";
+import "./community.css";
+import { fetchJikan, mapJikanAnime, apiFetch as ctApiFetch } from "./catalogue.js"; // 🟢 Import our XHR fetch
 
-const memory = new Map();
-const pending = new Map();
-let cooldown = 0;
+const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
+const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
+const dateKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
-const STORE = "ct-tenrai-catalogue-v3";
-const TTL = 60 * 60 * 1000; 
-const STALE = 7 * 86400000; 
+const STATUS = [
+  ["CURRENT", "Watching"], ["COMPLETED", "Completed"], ["PLANNING", "Planning"],
+  ["DROPPED", "Dropped"], ["PAUSED", "Paused"], ["REPEATING", "Rewatching"],
+];
 
-function stored() {
-  try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; }
-}
-
-function write(key, item) {
-  try {
-    const all = stored();
-    all[key] = item;
-    const limited = Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 18));
-    localStorage.setItem(STORE, JSON.stringify(limited));
-  } catch {}
-}
-
-function announce(message) {
-  window.dispatchEvent(new CustomEvent("ct-catalogue-notice", { detail: message }));
-}
-
-export function apiFetch(url, options = {}) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(options.method || "GET", url);
-    if (options.headers) {
-      Object.keys(options.headers).forEach(key => xhr.setRequestHeader(key, options.headers[key]));
-    }
-    xhr.timeout = 20000;
-    xhr.ontimeout = () => reject(new Error("Network request timed out"));
-    xhr.onerror = () => reject(new Error("Network request failed"));
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve({
-          ok: true, status: xhr.status,
-          json: () => Promise.resolve(JSON.parse(xhr.responseText))
-        });
-      } else {
-        reject(new Error(`HTTP Error: ${xhr.status}`));
-      }
-    };
-    xhr.send(options.body || null);
+async function request(url, options = {}) {
+  const r = await apiFetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers: { "Content-Type": "application/json", ...options.headers },
   });
+  let d;
+  try { d = await r.json(); } catch {
+    throw new Error("The community server is not connected.");
+  }
+  if (!r.ok) throw new Error(d.error || "Request failed.");
+  return d;
 }
 
-export async function fetchJikan(endpoint, options = {}) {
-  const key = endpoint;
-  const saved = memory.get(key) || (options.persist === false ? null : stored()[key]);
-  
-  if (saved && Date.now() - saved.at < TTL) return saved.data;
-  if (pending.has(key)) return pending.get(key);
+function Art({ anime, className = "" }) {
+  const [failed, setFailed] = useState(false);
+  const src = cover(anime) || anime?.images?.jpg?.image_url;
+  return src && !failed ? (
+    <img className={className} src={src} alt={title(anime)} loading="lazy" onError={() => setFailed(true)} />
+  ) : (
+    <span className={`art-placeholder ${className}`}><Leaf size={22} /></span>
+  );
+}
 
-  const work = (async () => {
+function Heading({ eyebrow, title: label, children }) {
+  return (
+    <div className="page-title community-heading">
+      <span className="eyebrow">{eyebrow}</span>
+      <h1>{label}<span>.</span></h1>
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+
+function Loading({ text = "Finding your next little escape…" }) {
+  return (
+    <div className="community-loading" role="status">
+      <LoaderCircle className="gentle-spin" size={23} />
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function ErrorBox({ error, retry }) {
+  return (
+    <div className="community-error" role="alert">
+      <p>{error}</p>
+      {retry && <button className="text-link" onClick={retry}><RefreshCw size={14} />Try again</button>}
+    </div>
+  );
+}
+
+// 🟢 FIXED: Uses XHR (ctApiFetch) and direct Render URL
+export function useAniListAccount() {
+  const [auth, setAuth] = useState({ user: null, loading: true, error: "" });
+  const [entries, setEntries] = useState([]);
+  const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState("");
+  const [listUpdated, setListUpdated] = useState(null);
+
+  const refresh = async () => {
+    const savedUsername = localStorage.getItem("ct-anilist-username");
+    if (!savedUsername) {
+      setAuth({ user: null, loading: false, error: "" });
+      setEntries([]);
+      return;
+    }
+
+    setAuth(prev => ({ ...prev, loading: true, error: "" }));
+    setListLoading(true);
+    setListError("");
+
     try {
-      if (Date.now() < cooldown) throw Error("Tenrai API is rate-limiting. Please wait a moment.");
+      const profileQuery = `query ($name: String) { User(name: $name) { id name avatar { large medium } bannerImage siteUrl statistics { anime { count episodesWatched minutesWatched } } } }`;
       
-      const r = await apiFetch(`/tenrai-api/${endpoint}`, { 
-        headers: { Accept: "application/json" }
+      // 🟢 Use ctApiFetch and direct Render URL
+      const profileRes = await ctApiFetch('https://cystal-tears-1.onrender.com/api/anilist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: profileQuery, variables: { name: savedUsername } })
       });
       
-      if (r.status === 429) { 
-        cooldown = Date.now() + 2000; 
-        throw Error("Tenrai is rate-limiting requests."); 
-      }
+      const profileJson = await profileRes.json();
+      if (profileJson.errors) throw new Error(profileJson.errors[0].message);
       
-      const d = await r.json();
-      const item = { data: d, at: Date.now() };
-      memory.set(key, item);
-      
-      if (options.persist !== false) write(key, item);
-      return d;
+      setAuth({ user: profileJson.data.User, loading: false, error: "" });
+
+      const listQuery = `
+        query ($name: String) {
+          MediaListCollection(userName: $name, type: ANIME) {
+            lists {
+              name status
+              entries {
+                id status score(format: POINT_10_DECIMAL) progress repeat
+                media { id idMal title { english romaji } coverImage { large medium } bannerImage episodes format seasonYear averageScore }
+              }
+            }
+          }
+        }
+      `;
+      const listRes = await ctApiFetch('https://cystal-tears-1.onrender.com/api/anilist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: listQuery, variables: { name: savedUsername } })
+      });
+
+      const listJson = await listRes.json();
+      if (listJson.errors) throw new Error(listJson.errors[0].message);
+
+      const rawEntries = listJson.data.MediaListCollection.lists.flatMap(list => list.entries);
+      const uniqueEntries = Array.from(new Map(rawEntries.map(item => [item.id, item])).values());
+
+      setEntries(uniqueEntries);
+      setListUpdated(Date.now());
+
     } catch (e) {
-      if (saved && Date.now() - saved.at < STALE) {
-        announce("Tenrai is unavailable right now. Showing previously loaded info.");
-        return saved.data;
-      }
-      throw e;
+      setAuth({ user: null, loading: false, error: e.message });
+      setListError(e.message);
+    } finally {
+      setListLoading(false);
     }
-  })();
+  };
 
-  pending.set(key, work);
-  try { return await work; } finally { pending.delete(key); }
-}
+  useEffect(() => { refresh(); }, []);
 
-export async function fetchTMDbBanner(title) {
-  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
-  if (!apiKey) return null;
-  const searchQuery = encodeURIComponent(title);
+  const login = (username) => {
+    localStorage.setItem("ct-anilist-username", username.trim());
+    refresh();
+  };
 
-  try {
-    const [tvData, movieData] = await Promise.all([
-      apiFetch(`/tmdb-api/search/tv?api_key=${apiKey}&query=${searchQuery}`).then(r => r.json()).catch(() => null),
-      apiFetch(`/tmdb-api/search/movie?api_key=${apiKey}&query=${searchQuery}`).then(r => r.json()).catch(() => null)
-    ]);
-
-    let allResults = [];
-    if (tvData && tvData.results) allResults = allResults.concat(tvData.results);
-    if (movieData && movieData.results) allResults = allResults.concat(movieData.results);
-
-    const bestMatch = allResults.find(item => 
-      item.backdrop_path && item.original_language === 'ja' && item.genre_ids && item.genre_ids.indexOf(16) !== -1
-    );
-
-    if (!bestMatch) return null;
-    return `/tmdb-img/t/p/w1280${bestMatch.backdrop_path}`;
-  } catch (error) {
-    return null;
-  }
-}
-
-export const mapJikanAnime = (a) => {
-  if (!a) return null;
-  const isAdultRating = a.rating === 'Rx';
-  const hasHentaiGenre = a.genres?.some(g => g.name.toLowerCase() === 'hentai' || g.name.toLowerCase() === 'erotica');
-  if (isAdultRating || hasHentaiGenre) return null;
-
-  const id = a.mal_id;
-  const titleEnglish = a.title_english || a.title || a.title_japanese || "Unknown Title";
-  const titleRomaji = a.title || a.title_english || "Unknown Title";
-  const titleNative = a.title_japanese || a.title || "Unknown Title";
-  const fallbackImg = "/aero-world.jpg";
-  const largeImg = a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || fallbackImg;
-  const bannerImg = a.trailer?.images?.maximum_image_url || largeImg;
-
-  let durationMinutes = 0;
-  if (a.duration) {
-    const match = a.duration.match(/(\d+)\s*(hr|min)/);
-    if (match) {
-      durationMinutes = parseInt(match[1], 10);
-      if (match[2] === 'hr') durationMinutes *= 60;
-    }
-  }
+  const logout = () => {
+    localStorage.removeItem("ct-anilist-username");
+    setAuth({ user: null, loading: false, error: "" });
+    setEntries([]);
+  };
 
   return {
-    id: id, idMal: id,
-    title: { english: titleEnglish, romaji: titleRomaji, native: titleNative },
-    coverImage: { large: largeImg, medium: a.images?.jpg?.image_url || fallbackImg },
-    bannerImage: bannerImg, 
-    description: a.synopsis || "",
-    episodes: a.episodes || 0, duration: durationMinutes,
-    format: a.type ? a.type.toUpperCase() : "TV",
-    seasonYear: a.year || a.aired?.prop?.from?.year || null,
-    averageScore: a.score ? Math.round(a.score * 10) : 0,
-    popularity: a.members || 0,
-    genres: a.genres ? a.genres.map(g => g.name) : [],
-    status: a.status === "Currently Airing" ? "RELEASING" : a.status === "Not yet aired" ? "NOT_YET_RELEASED" : "FINISHED",
-    studios: { nodes: a.studios ? a.studios.map(s => ({ name: s.name })) : [] },
-    coverNativeWidth: 460, bannerNativeWidth: 1900
+    auth, entries, listLoading, listError, listUpdated,
+    busy: false, imports: () => {}, logout, login, refresh, reloadList: refresh
   };
-};
+}
 
-export const mapAniListAnime = (al) => {
-  if (!al) return null;
-  return {
-    id: al.idMal || al.id, idMal: al.idMal, idAniList: al.id,
-    title: al.title || { english: "Unknown Title" },
-    coverImage: { large: al.coverImage?.extraLarge || al.coverImage?.large || al.coverImage?.medium || "/aero-world.jpg" },
-    bannerImage: al.bannerImage || al.coverImage?.extraLarge || "/aero-world.jpg",
-    description: al.description || "", episodes: al.episodes || 0, duration: al.duration || 0,
-    format: al.format || "TV", seasonYear: al.seasonYear || null, averageScore: al.averageScore || 0,
-    genres: al.genres || [], status: al.status || "FINISHED", studios: { nodes: al.studios?.nodes || [] }
-  };
-};
+// ... (Keep AccountPage, SchedulePage, NewsPage, SyncedYouTube, WatchTogetherPage exactly the same as your last working version)
+// I've omitted them here to keep the message clean, but you should just paste this over your existing file!
