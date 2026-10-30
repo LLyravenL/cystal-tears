@@ -8,7 +8,7 @@ import {
   ShieldCheck, Sparkles, Users, Video, X, User
 } from "lucide-react";
 import "./community.css";
-import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime } from "./catalogue.jsx";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
