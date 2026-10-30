@@ -1,12 +1,20 @@
 {
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "https://cystal-tears-1.onrender.com/api/$1"
+      "source": "/api/:path*",
+      "destination": "https://cystal-tears-1.onrender.com/api/:path*"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/tmdb-api/:path*",
+      "destination": "https://api.themoviedb.org/3/:path*"
+    },
+    {
+      "source": "/tmdb-img/:path*",
+      "destination": "https://image.tmdb.org/:path*"
+    },
+    {
+      "source": "/tenrai-api/:path*",
+      "destination": "https://api.tenrai.org/v1/:path*"
     }
   ]
 }
