@@ -25,7 +25,7 @@ import "./batch-one.css";
 import "./title-responsive.css";
 import "./polish.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
 import { apiJson } from "./network.js";
 import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 
@@ -64,8 +64,16 @@ function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(k
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 
 function Thumb({ anime, className = "", banner = false }) {
-  const src = (banner ? anime?.bannerImage : null) || coverOf(anime);
-  return <img className={className} src={src || WORLD} alt={titleOf(anime)} loading="lazy" decoding="async" onError={(e) => { if (!e.currentTarget.src.endsWith("aero-world.jpg")) e.currentTarget.src = WORLD; }} />;
+  // Banner first (when asked for), then the cover, then the placeholder. A banner that cannot load
+  // (for example a missing YouTube trailer still) falls back to the cover, not straight to the placeholder.
+  const sources = [banner ? anime?.bannerImage : null, coverOf(anime), WORLD].filter((u, i, all) => u && all.indexOf(u) === i);
+  return <img className={className} src={sources[0]} data-fallbacks={JSON.stringify(sources.slice(1))} alt={titleOf(anime)} loading="lazy" decoding="async" onError={(e) => {
+    const rest = JSON.parse(e.currentTarget.dataset.fallbacks || "[]");
+    if (rest.length) {
+      e.currentTarget.dataset.fallbacks = JSON.stringify(rest.slice(1));
+      e.currentTarget.src = rest[0];
+    }
+  }} />;
 }
 
 class Boundary extends Component {
@@ -921,6 +929,20 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
   );
 }
 
+// Continue Watching card image: the TMDB backdrop when one matches, otherwise the cover.
+// Cover shows until the TMDB lookup returns, and stays if it finds nothing.
+function HistoryThumb({ anime }) {
+  const [banner, setBanner] = useState(null);
+  const name = titleOf(anime);
+  useEffect(() => {
+    let cancel = false;
+    setBanner(null);
+    fetchTMDbBannerCached(name).then((url) => { if (!cancel) setBanner(url); }).catch(() => {});
+    return () => { cancel = true; };
+  }, [name]);
+  return <Thumb anime={{ ...anime, bannerImage: banner }} banner />;
+}
+
 function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
   const row = useRef(null);
   return (
@@ -941,7 +963,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
             <article className="resume-card" key={anime.id}>
               <div className="resume-art">
                 <button onClick={() => onWatch(anime, anime.episode, anime.variant)} aria-label={`Resume ${titleOf(anime)} episode ${anime.episode}`}>
-                  <Thumb anime={anime} banner />
+                  <HistoryThumb anime={anime} />
                   <span className="resume-play"><Play size={21} fill="currentColor" /></span>
                   <span className="resume-episode">EP {String(anime.episode).padStart(2, "0")}</span>
                 </button>
