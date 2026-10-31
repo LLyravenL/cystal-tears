@@ -113,6 +113,24 @@ export async function fetchTMDbBanner(title) {
   }
 }
 
+// Per-session cache for fetchTMDbBannerCached (Continue Watching cards).
+const tmdbBannerMemory = new Map();
+const tmdbBannerPending = new Map();
+
+/** Same as fetchTMDbBanner, but each title is looked up once per session. Resolves to null when nothing matches. */
+export function fetchTMDbBannerCached(title) {
+  const key = String(title || "").trim().toLowerCase();
+  if (!key) return Promise.resolve(null);
+  if (tmdbBannerMemory.has(key)) return Promise.resolve(tmdbBannerMemory.get(key));
+  if (tmdbBannerPending.has(key)) return tmdbBannerPending.get(key);
+  const work = fetchTMDbBanner(title).then((url) => {
+    tmdbBannerMemory.set(key, url);
+    return url;
+  }).finally(() => tmdbBannerPending.delete(key));
+  tmdbBannerPending.set(key, work);
+  return work;
+}
+
 /**
  * Maps Jikan/Tenrai data to the app's internal structure.
  * ALLOWS ECCHI. BLOCKS HENTAI (Rx).
