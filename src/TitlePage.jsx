@@ -227,17 +227,6 @@ export default function TitlePage({
           text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;
         }
 
-        /* Mobile Centering */
-        @media (max-width: 768px) {
-          .simple-title-main {
-            margin-left: 0 !important;
-            margin-right: 0 !important;
-            margin: 10px auto !important;
-            width: 100% !important;
-            box-sizing: border-box !important;
-            padding: 20px !important;
-          }
-        }
       `}</style>
 
       <div className="simple-title-backdrop" aria-hidden="true" />
