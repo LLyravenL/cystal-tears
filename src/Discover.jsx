@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import fallbackTags from './discover-tags.json';
 import { GENRES, DEMOGRAPHICS, blank, safeTag, discover } from './discover-api.js';
-import { fetchJikan } from './catalogue.jsx';
+import { fetchJikan } from './catalogue.js';
 
 const formats = [['TV', 'TV'], ['MOVIE', 'Movie'], ['OVA', 'OVA'], ['ONA', 'ONA'], ['SPECIAL', 'Special'], ['MUSIC', 'Music'], ['TV_SHORT', 'TV Short']];
 
