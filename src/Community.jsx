@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
-import { apiFetch, roomTicket } from "./network.js";
+import { apiFetch, apiJson, roomTicket } from "./network.js";
 import {
   ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
   Copy, ExternalLink, Heart, Leaf, Link, LoaderCircle, LogIn, LogOut,
@@ -98,16 +98,20 @@ export function useAniListAccount() {
 
     try {
       const profileQuery = `query ($name: String) { User(name: $name) { id name avatar { large medium } bannerImage siteUrl statistics { anime { count episodesWatched minutesWatched } } } }`;
-      const profileRes = await fetch('/api/anilist', {
+      // apiJson sends the request through the XHR wrapper, rejects with the server's own message,
+      // and re-opens the site-password gate when the entrance session has expired.
+      const profileJson = await apiJson('/api/anilist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: profileQuery, variables: { name: savedUsername } })
+        body: JSON.stringify({ query: profileQuery, variables: { name: savedUsername } }),
+        timeout: 30000
       });
-      
-      if (!profileRes.ok) throw new Error("Failed to reach AniList server.");
-      const profileJson = await profileRes.json();
-      if (profileJson.errors) throw new Error(profileJson.errors[0].message);
-      
+      if (!profileJson.data?.User) {
+        const missing = Error(`No AniList profile named "${savedUsername}".`);
+        missing.status = 404;
+        throw missing;
+      }
+
       setAuth({ user: profileJson.data.User, loading: false, error: "" });
 
       const listQuery = `
@@ -138,17 +142,14 @@ export function useAniListAccount() {
           }
         }
       `;
-      const listRes = await fetch('/api/anilist', {
+      const listJson = await apiJson('/api/anilist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: listQuery, variables: { name: savedUsername } })
+        body: JSON.stringify({ query: listQuery, variables: { name: savedUsername } }),
+        timeout: 30000
       });
 
-      if (!listRes.ok) throw new Error("Failed to fetch watchlist.");
-      const listJson = await listRes.json();
-      if (listJson.errors) throw new Error(listJson.errors[0].message);
-
-      const rawEntries = listJson.data.MediaListCollection.lists.flatMap(list => list.entries);
+      const rawEntries = (listJson.data?.MediaListCollection?.lists || []).flatMap(list => list.entries || []);
       const uniqueEntries = Array.from(new Map(rawEntries.map(item => [item.id, item])).values());
 
       setEntries(uniqueEntries);
@@ -157,7 +158,7 @@ export function useAniListAccount() {
     } catch (e) {
       setAuth({ user: null, loading: false, error: e.message });
       setListError(e.message);
-      if (e.message.includes("Not Found")) localStorage.removeItem("ct-anilist-username");
+      if (e.status === 404) localStorage.removeItem("ct-anilist-username");
     } finally {
       setListLoading(false);
     }
@@ -799,15 +800,24 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const normalizeRoom = (r) => ({ ...r, playback: { ...r.playback, serverTime: r.serverTime }, telemetry: r.telemetry ? { ...r.telemetry, serverTime: r.serverTime } : null });
   
   useEffect(() => {
+    // Production builds must point at the backend (set by the Netlify build). Without it,
+    // Socket.IO would try the static host and never reach the room server.
+    if (import.meta.env.PROD && !import.meta.env.VITE_REALTIME_URL)
+      setError("This build has no room server configured. Redeploy with BACKEND_ORIGIN set.");
     const s = io(import.meta.env.VITE_REALTIME_URL || undefined, {
       autoConnect: true, transports: ["websocket", "polling"], withCredentials: false,
+      // Render's free tier can take a while to wake up, so allow more time than the 20 s default.
+      timeout: 60000,
       auth: async (callback) => { try { callback({ ticket: await roomTicket() }); } catch (e) { setError(e.message); callback({ ticket: "" }); } },
     });
     socket.current = s;
     s.on("access:expired", () => window.dispatchEvent(new Event("ct-access-expired")));
     s.on("connect", () => { setConnected(true); setError(""); if (roomCode.current) s.emit("room:join", { code: roomCode.current, name: nameRef.current }, (d) => { if (d.error) { setError(d.error); setRoom(null); roomCode.current = ""; } else setRoom(normalizeRoom(d.room)); }); });
     s.on("disconnect", () => setConnected(false));
-    s.on("connect_error", () => setError("Room connection failed. Check that your backend is awake and the site is unlocked, then retry."));
+    s.on("connect_error", (err) => {
+      const detail = err?.message ? ` (${err.message})` : "";
+      setError(`Room connection failed${detail}. If the backend was asleep, wait about a minute and retry. Also check that the site is unlocked.`);
+    });
     s.on("room:state", (r) => { setRoom(normalizeRoom(r)); roomCode.current = r.code; });
     s.on("room:playback", (p) => setRoom((r) => (r ? { ...r, playback: p } : r)));
     s.on("room:telemetry", (telemetry) => setRoom((r) => (r ? { ...r, telemetry } : r)));
