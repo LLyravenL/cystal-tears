@@ -22,6 +22,10 @@ function checked(value) {
   return u;
 }
 
+// Formats the browser can show. AVIF is left out on purpose: Android 6 WebViews cannot display it,
+// and some image CDNs send AVIF to any client that lists it.
+export const ACCEPT_HEADER = "image/webp,image/png,image/jpeg;q=0.9,image/gif;q=0.5,*/*;q=0.1";
+
 const images = new Map();
 let bytes = 0;
 
@@ -40,7 +44,7 @@ export async function episodeImage(url) {
       redirect: "manual",
       signal: AbortSignal.timeout(12000),
       headers: {
-        Accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
+        Accept: ACCEPT_HEADER,
         // FIXED: Pretend to be a standard browser so CDNs don't block us
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Referer": "https://anilist.co/",
