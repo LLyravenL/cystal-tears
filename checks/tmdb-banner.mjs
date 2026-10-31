@@ -1,6 +1,6 @@
 // Unit check for the TMDB banner matcher in src/catalogue.js (pickTmdbBackdrop).
 import assert from "node:assert/strict";
-import { pickTmdbBackdrop } from "../src/catalogue.js";
+import { pickTmdbBackdrop } from "../src/tmdb-match.js";
 
 const cases = [
   ["uses Japanese animation with a backdrop (the usual match)", () => {
