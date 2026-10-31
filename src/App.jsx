@@ -22,8 +22,11 @@ import "./v5.css";
 import "./v6.css";
 import "./v7.css";
 import "./batch-one.css";
+import "./title-responsive.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, mapAniListAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { apiJson } from "./network.js";
+import { FOR_YOU_QUERY, forYouSeeds, rankForYou } from "./forYou.js";
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
 
@@ -55,16 +58,6 @@ const clean = (s) => (s || "").replace(/<br\s*\/?\s*>/gi, " ").replace(/<[^>]*>/
 
 function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(key)); return x ?? fallback; } catch { return fallback; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-
-function shuffle(array) {
-  let currentIndex = array.length, randomIndex;
-  while (currentIndex !== 0) {
-    randomIndex = Math.floor(Math.random() * currentIndex);
-    currentIndex--;
-    [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
-  }
-  return array;
-}
 
 function Thumb({ anime, className = "", banner = false }) {
   const src = (banner ? anime?.bannerImage : null) || coverOf(anime);
@@ -196,14 +189,18 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
       const newItems = { ...manualList };
       let count = 0;
+      let skippedNoMal = 0;
       
       account.entries.forEach(entry => {
         // 🟢 Re-applied the 7-10 rating filter
         if (entry.score < 7) return;
 
         const media = entry.media;
-        const id = media.idMal || media.id;
-        
+        // Saved titles are keyed by MAL id (Tenrai/Jikan lookups and For You use it).
+        // Entries without a MAL id cannot be opened or seeded, so they are skipped.
+        if (!media || !media.idMal) { skippedNoMal++; return; }
+        const id = media.idMal;
+
         if (!newItems[id] || newItems[id].isImported) {
           newItems[id] = {
             title: media.title.english || media.title.romaji,
@@ -221,8 +218,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
       setWatchlist(newItems);
       setSyncEnabled(true);
-      if (count > 0) setNotice(`Successfully imported ${count} titles rated 7-10 from AniList!`);
-      else setNotice("No titles rated 7-10 found on your AniList.");
+      const skippedNote = skippedNoMal ? ` ${skippedNoMal} without a MAL id were skipped.` : "";
+      if (count > 0) setNotice(`Successfully imported ${count} titles rated 7-10 from AniList!${skippedNote}`);
+      else setNotice(`No titles rated 7-10 found on your AniList.${skippedNote}`);
       
     } else {
       const newItems = { ...manualList };
@@ -293,69 +291,31 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [reload]);
   
+  // For You: AniList recommendations for a few seeds from the saved list (hearts first,
+  // then imported titles by score). Titles already on the list are never suggested.
   useEffect(() => {
     let cancel = false;
-    const allIds = Object.keys(manualList);
     setRecError("");
-    if (!allIds.length) { setRecommendations([]); setRecLoading(false); return; }
+    const seeds = forYouSeeds(manualList);
+    if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
-    
-    const shuffledIds = shuffle([...allIds]).slice(0, 3);
-    
-    const query = `
-      query ($idMal: Int) {
-        Media(idMal: $idMal) {
-          recommendations(sort: RATING_DESC, perPage: 10) {
-            nodes {
-              mediaRecommendation {
-                id
-                idMal
-                title { english romaji native }
-                coverImage { extraLarge large }
-                bannerImage
-                format
-                episodes
-                duration
-                seasonYear
-                averageScore
-                genres
-                status
-                studios(isMain: true) { nodes { name } }
-              }
-            }
-          }
-        }
-      }
-    `;
 
-    Promise.all(shuffledIds.map(id => 
-      fetch('/api/anilist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, variables: { idMal: Number(id) } })
+    Promise.allSettled(seeds.map((id) =>
+      apiJson("/api/anilist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: FOR_YOU_QUERY, variables: { idMal: id } }),
+        timeout: 60000,
       })
-      .then(res => res.ok ? res.json() : null)
-      .catch(() => null)
-    ))
-      .then((results) => {
-        if (cancel) return;
-        let allRecs = [];
-        results.forEach(json => {
-          if (json && json.data && json.data.Media && json.data.Media.recommendations) {
-            const mapped = json.data.Media.recommendations.nodes
-              .map(n => mapAniListAnime(n.mediaRecommendation))
-              .filter(Boolean);
-            allRecs.push(...mapped);
-          }
-        });
-        
-        const uniqueRecs = Array.from(new Map(allRecs.map(item => [item.id, item])).values())
-          .filter(a => !manualList[a.id]);
-          
-        setRecommendations(shuffle(uniqueRecs).slice(0, 24));
-      })
-      .catch((e) => { if (!cancel) setRecError("Could not load AniList recommendations."); })
-      .finally(() => { if (!cancel) setRecLoading(false); });
+    )).then((results) => {
+      if (cancel) return;
+      const loaded = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+      const failed = results.filter((r) => r.status === "rejected");
+      setRecommendations(rankForYou(loaded, new Set(Object.keys(manualList))));
+      if (!loaded.length && failed.length)
+        setRecError(failed[0].reason?.message || "Could not load AniList recommendations.");
+    }).finally(() => { if (!cancel) setRecLoading(false); });
+
     return () => { cancel = true; };
   }, [manualList]);
   
