@@ -3,6 +3,7 @@ import { ArrowLeft, Play, Heart, Check } from "lucide-react";
 import "./revision.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime } from "./catalogue.js";
 import { getAniListId } from './id-mapper.js';
+import { apiJson } from './network.js';
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
@@ -50,6 +51,7 @@ export default function TitlePage({
   const [characters, setCharacters] = useState([]);
   const [relations, setRelations] = useState([]);
   const [recommended, setRecommended] = useState([]);
+  const [recError, setRecError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -60,6 +62,7 @@ export default function TitlePage({
     let cancel = false;
     setLoading(true);
     setError("");
+    setRecError("");
     setTmdbBanner(null);
 
     const alQuery = `
@@ -92,11 +95,14 @@ export default function TitlePage({
       fetchJikan(`anime/${anime.id}/full`),
       fetchJikan(`anime/${anime.id}/characters`),
       fetchJikan(`anime/${anime.id}/relations`),
-      fetch('/api/anilist', {
+      // Recommendations come from this app's /api/anilist route (site-entrance session required).
+      // It is sent through the XHR wrapper so it behaves the same on older Android WebViews.
+      apiJson('/api/anilist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
-      }).then(res => res.ok ? res.json() : null).catch(() => null),
+        body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } }),
+        timeout: 60000, // Render free-tier backends can take a while to wake up.
+      }),
       fetchTMDbBanner(anime.title.english || anime.title.romaji),
     ])
       .then(async (results) => {
@@ -106,6 +112,7 @@ export default function TitlePage({
         let newCharacters = [];
         let newRelations = [];
         let newRecommended = [];
+        let newRecError = "";
         let bannerUrl = null;
 
         if (results[0].status === "fulfilled" && results[0].value.data) {
@@ -159,13 +166,18 @@ export default function TitlePage({
           newRelations = relationsWithImages;
         }
 
-        if (results[3].status === "fulfilled" && results[3].value) {
+        if (results[3].status === "fulfilled") {
           const json = results[3].value;
           if (json && json.data && json.data.Media && json.data.Media.recommendations) {
             newRecommended = json.data.Media.recommendations.nodes
               .map(n => mapAniListAnime(n.mediaRecommendation))
               .filter(Boolean);
           }
+        } else {
+          // Keep the failure visible; an empty list would look like "nothing recommended".
+          newRecError =
+            (results[3].reason && results[3].reason.message) ||
+            "Recommendations could not be loaded right now.";
         }
 
         if (results[4].status === "fulfilled" && results[4].value) {
@@ -178,6 +190,7 @@ export default function TitlePage({
         setCharacters(newCharacters);
         setRelations(newRelations);
         setRecommended(newRecommended);
+        setRecError(newRecError);
         setTmdbBanner(bannerUrl);
         setLoading(false);
       })
@@ -463,6 +476,7 @@ export default function TitlePage({
 
             {tab === "Recommendations" && (
               <>
+                {recError && <p role="alert" className="muted">Recommendations unavailable: {recError}</p>}
                 <div className="simple-related-grid">
                   {recommended.map((a) => (
                     <button className="simple-related-card" key={a.id} onClick={() => onOpen(a)}>
@@ -472,7 +486,7 @@ export default function TitlePage({
                     </button>
                   ))}
                 </div>
-                {!loading && !recommended.length && (
+                {!loading && !recError && !recommended.length && (
                   <p className="muted">No recommendations listed yet.</p>
                 )}
               </>
