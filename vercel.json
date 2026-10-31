@@ -6,6 +6,10 @@
   },
   "rewrites": [
     {
+      "source": "/catbox/:path*",
+      "destination": "https://files.catbox.moe/:path*"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://cystal-tears-1.onrender.com/api/:path*"
     },

@@ -1,0 +1,83 @@
+/* Final polish: Watch Together chat and host badge, and the AniList import toggle placement. */
+
+/* ---------- Watch Together chat ---------- */
+.chat-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.chat-author > strong {
+  font-weight: 700;
+  color: #164858;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 14ch;
+}
+.chat-avatar {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #63d3ea, #1d8fb2);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 6px rgba(9, 60, 80, 0.25);
+}
+
+/* Host badge: a warm gold pill with a crown, shared by the member list and chat */
+.host-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #5a3a00;
+  background: linear-gradient(135deg, #fff8d6 0%, #ffe07a 50%, #ffbd3f 100%);
+  border: 1px solid #f0c04a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 8px rgba(255, 175, 40, 0.35);
+}
+.host-badge svg {
+  color: #b47100;
+  fill: #ffd34d;
+}
+
+/* The host's messages get a soft gold tint */
+.chat-messages article.is-host > p {
+  background: linear-gradient(135deg, rgba(255, 249, 220, 0.9), rgba(255, 240, 190, 0.6)) !important;
+  box-shadow: inset 0 0 0 1px rgba(240, 192, 74, 0.35);
+}
+
+/* New messages ease in */
+.chat-messages article {
+  animation: ctChatIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes ctChatIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- AniList import toggle ---------- */
+/* Keeps the switch on the right edge of the bar, including on phones held upright,
+   where the bar wraps onto two rows. Desktop layout is unchanged. */
+.list-action-bar > .list-action-intro {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.list-action-bar > .list-action-controls {
+  margin-left: auto;
+}
