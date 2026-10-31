@@ -34,7 +34,8 @@ const cases = [
       204: { isImported: true, importedScore: 8 },
       205: { isImported: true, importedScore: 9.5 },
     };
-    assert.deepEqual(forYouSeeds(list), [101, 102, 202, 205, 203, 204]);
+    assert.deepEqual(forYouSeeds(list, 6), [101, 102, 202, 205, 203, 204]);
+    assert.deepEqual(forYouSeeds(list), [101, 102, 202, 205, 203, 204, 201]);
     assert.deepEqual(forYouSeeds(list, 2), [101, 102]);
   }],
   ["seeds ignore invalid keys and empty lists", () => {
@@ -161,15 +162,22 @@ const forYouCases = [
     assert.ok(forYouSeeds(list, 6, { recent: [99999] }).includes(99999));
     assert.ok(!forYouSeeds(list, 6).includes(99999));
   }],
-  ["manual seeds are shuffled with a random source, imported stay by score", () => {
+  ["with a random source, saved and imported titles share one pool and all get picked over time", () => {
     const list = { 1: { title: "a" }, 2: { title: "b" }, 3: { title: "c" }, 4: { title: "d" },
       100: { isImported: true, importedScore: 9 }, 200: { isImported: true, importedScore: 7 } };
-    const a = forYouSeeds(list, 6, { random: () => 0.1 });
-    const b = forYouSeeds(list, 6, { random: () => 0.9 });
+    const a = forYouSeeds(list, 3, { random: () => 0.1 });
+    const b = forYouSeeds(list, 3, { random: () => 0.9 });
     assert.notDeepEqual(a, b);
-    assert.deepEqual(a.slice(-2), [100, 200]);
-    assert.deepEqual(b.slice(-2), [100, 200]);
-    assert.equal(new Set(a).size, 6);
+    assert.equal(new Set(a).size, 3);
+    const seen = new Set();
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 200; i++) forYouSeeds(list, 3, { random: rnd }).forEach((id) => seen.add(id));
+    assert.deepEqual([...seen].sort((x, y) => x - y), [1, 2, 3, 4, 100, 200]);
+  }],
+  ["without a random source, imported titles come after saved ones, by score", () => {
+    const list = { 1: { title: "a" }, 100: { isImported: true, importedScore: 7 }, 200: { isImported: true, importedScore: 9 } };
+    assert.deepEqual(forYouSeeds(list, 10), [1, 200, 100]);
   }],
   ["shuffled returns a permutation without changing the input", () => {
     const input = [1, 2, 3, 4, 5];

@@ -42,6 +42,9 @@ export function splitBatch(payload, seeds) {
   return seeds.map((_, i) => ({ data: { Media: data[`s${i}`] || null } }));
 }
 
+/** How many titles one For You load asks AniList about (all in one request). */
+export const FOR_YOU_SEED_LIMIT = 10;
+
 /** Fisher-Yates shuffle. Returns a new array; `random` returns numbers in [0, 1). */
 export function shuffled(items, random = Math.random) {
   const out = items.slice();
@@ -54,14 +57,14 @@ export function shuffled(items, random = Math.random) {
 
 /**
  * Picks up to `max` MAL ids to ask about.
- * Manually saved titles come before imported ones. Imported titles are ordered by AniList score.
- * Among manual titles, `recent` ids (just saved) go first, then the rest are shuffled when
- * `random` is given. Without options the order is the plain MAL-id order.
+ * Without options: manual titles first (MAL-id order), then imported titles by AniList score.
+ * With `random`: `recent` ids (just saved) go first, then all other saved and imported titles
+ * are shuffled together, so every title can be picked over several loads.
  * @param {Object<string, any>} list  The saved list, keyed by MAL id.
  * @param {number} max
  * @param {{random?: () => number, recent?: Array<string|number>}} options
  */
-export function forYouSeeds(list, max = 6, options = {}) {
+export function forYouSeeds(list, max = FOR_YOU_SEED_LIMIT, options = {}) {
   const { random = null, recent = [] } = options;
   const recentIds = new Set(recent.map(String));
   const fresh = [];
@@ -79,9 +82,13 @@ export function forYouSeeds(list, max = 6, options = {}) {
       manual.push({ id, score: 10 });
     }
   }
+  if (random) {
+    // Every saved and imported title is in one shuffled pool, so each one gets its turn.
+    const pool = shuffled(manual.concat(imported), random);
+    return fresh.concat(pool).slice(0, max).map((x) => x.id);
+  }
   imported.sort((a, b) => b.score - a.score);
-  const manualOrder = random ? shuffled(manual, random) : manual;
-  return fresh.concat(manualOrder, imported).slice(0, max).map((x) => x.id);
+  return fresh.concat(manual, imported).slice(0, max).map((x) => x.id);
 }
 
 /** AniList /api/anilist body -> title-page cards (adult-rated and MAL-less entries removed). */

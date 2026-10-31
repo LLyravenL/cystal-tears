@@ -27,7 +27,7 @@ import "./polish.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { apiJson } from "./network.js";
-import { forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
+import { FOR_YOU_SEED_LIMIT, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
 
@@ -302,7 +302,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const ids = Object.keys(manualList);
     const recent = forYouSeen.current ? ids.filter((id) => !forYouSeen.current.has(id)) : [];
     forYouSeen.current = new Set(ids);
-    const seeds = forYouSeeds(manualList, 6, { random: Math.random, recent });
+    const seeds = forYouSeeds(manualList, FOR_YOU_SEED_LIMIT, { random: Math.random, recent });
     if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
 
