@@ -97,25 +97,12 @@ export function useAniListAccount() {
     setListError("");
 
     try {
-      const profileQuery = `query ($name: String) { User(name: $name) { id name avatar { large medium } bannerImage siteUrl statistics { anime { count episodesWatched minutesWatched } } } }`;
-      // apiJson sends the request through the XHR wrapper, rejects with the server's own message,
-      // and re-opens the site-password gate when the entrance session has expired.
-      const profileJson = await apiJson('/api/anilist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: profileQuery, variables: { name: savedUsername } }),
-        timeout: 30000
-      });
-      if (!profileJson.data?.User) {
-        const missing = Error(`No AniList profile named "${savedUsername}".`);
-        missing.status = 404;
-        throw missing;
-      }
-
-      setAuth({ user: profileJson.data.User, loading: false, error: "" });
-
-      const listQuery = `
+      // One AniList request for the profile and the list together. Every request counts against
+      // the shared server budget, so login sends one instead of two. The request goes through
+      // apiJson, which rejects with the server's own message and re-opens the site gate if needed.
+      const accountQuery = `
         query ($name: String) {
+          User(name: $name) { id name avatar { large medium } bannerImage siteUrl statistics { anime { count episodesWatched minutesWatched } } }
           MediaListCollection(userName: $name, type: ANIME) {
             lists {
               name
@@ -142,14 +129,25 @@ export function useAniListAccount() {
           }
         }
       `;
-      const listJson = await apiJson('/api/anilist', {
+      const accountJson = await apiJson('/api/anilist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: listQuery, variables: { name: savedUsername } }),
+        body: JSON.stringify({ query: accountQuery, variables: { name: savedUsername } }),
         timeout: 30000
       });
+      if (!accountJson.data?.User) {
+        const missing = Error(`No AniList profile named "${savedUsername}".`);
+        missing.status = 404;
+        throw missing;
+      }
+      setAuth({ user: accountJson.data.User, loading: false, error: "" });
+      if (!accountJson.data.MediaListCollection) {
+        setEntries([]);
+        setListError("Your AniList list is private or unavailable.");
+        return;
+      }
 
-      const rawEntries = (listJson.data?.MediaListCollection?.lists || []).flatMap(list => list.entries || []);
+      const rawEntries = (accountJson.data.MediaListCollection.lists || []).flatMap(list => list.entries || []);
       const uniqueEntries = Array.from(new Map(rawEntries.map(item => [item.id, item])).values());
 
       setEntries(uniqueEntries);

@@ -6,10 +6,7 @@ import { mapAniListAnime } from "./catalogue.js";
 import { mapTenraiRecommendations } from "./recommendations.js";
 
 // Only the fields the cards use. A smaller query keeps AniList complexity low.
-export const FOR_YOU_QUERY = `
-  query ($idMal: Int) {
-    Media(idMal: $idMal) {
-      recommendations(sort: RATING_DESC, perPage: 10) {
+const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 10) {
         nodes {
           mediaRecommendation {
             id
@@ -22,10 +19,28 @@ export const FOR_YOU_QUERY = `
             isAdult
           }
         }
-      }
-    }
+      }`;
+
+export const FOR_YOU_QUERY = `
+  query ($idMal: Int) {
+    Media(idMal: $idMal) ${RECOMMENDATION_FIELDS}
   }
 `;
+
+/**
+ * One AniList request for every seed (aliased Media lookups). This counts as a single request
+ * against the shared server budget, instead of one request per seed.
+ */
+export function forYouBatchQuery(seeds) {
+  const parts = seeds.map((id, i) => `s${i}: Media(idMal: ${Number(id)}, type: ANIME) ${RECOMMENDATION_FIELDS}`);
+  return `query { ${parts.join(" ")} }`;
+}
+
+/** Batch response -> one payload per seed, shaped like a FOR_YOU_QUERY response. */
+export function splitBatch(payload, seeds) {
+  const data = payload?.data || {};
+  return seeds.map((_, i) => ({ data: { Media: data[`s${i}`] || null } }));
+}
 
 /**
  * Picks up to `max` MAL ids to ask about.
@@ -103,35 +118,37 @@ export function rankForYou(payloads, excluded, limit = 24) {
 
 /**
  * Loads For You for the given seeds.
+ * AniList is asked once for all seeds (anilistBatch). If that yields nothing usable, the same
+ * seeds are tried on Tenrai (tenrai, one request per seed).
  * @param {number[]} seeds
  * @param {Set<string>|Object} excluded  MAL ids already on the list.
- * @param {{anilist: (id:number)=>Promise<any>, tenrai: (id:number)=>Promise<any>}} loaders
+ * @param {{anilistBatch: (seeds:number[])=>Promise<any>, tenrai: (id:number)=>Promise<any>}} loaders
  * @returns {Promise<{cards: object[], source: "anilist"|"tenrai"|null, error: string}>}
  */
 export async function loadForYou(seeds, excluded, loaders, limit = 24) {
   if (!seeds || !seeds.length) return { cards: [], source: null, error: "" };
 
-  const settle = (load) => Promise.allSettled(seeds.map((id) => load(id)));
-
-  const anilistResults = await settle(loaders.anilist);
-  const anilistLists = anilistResults
-    .filter((r) => r.status === "fulfilled")
-    .map((r) => anilistCards(r.value));
+  let anilistError = null;
+  let anilistLists = [];
+  try {
+    anilistLists = splitBatch(await loaders.anilistBatch(seeds), seeds).map(anilistCards);
+  } catch (e) {
+    anilistError = e;
+  }
   const fromAniList = rankCards(anilistLists, excluded, limit);
   if (fromAniList.length) return { cards: fromAniList, source: "anilist", error: "" };
 
-  const tenraiResults = await settle(loaders.tenrai);
+  const tenraiResults = await Promise.allSettled(seeds.map((id) => loaders.tenrai(id)));
   const tenraiLists = tenraiResults
     .filter((r) => r.status === "fulfilled")
     .map((r) => tenrainCards(r.value));
   const fromTenrai = rankCards(tenraiLists, excluded, limit);
   if (fromTenrai.length) return { cards: fromTenrai, source: "tenrai", error: "" };
 
-  const all = anilistResults.concat(tenraiResults);
-  const allFailed = all.every((r) => r.status === "rejected");
-  const firstReason = all.find((r) => r.status === "rejected");
-  const error = allFailed && firstReason
-    ? (firstReason.reason && firstReason.reason.message) || "Could not load recommendations right now."
+  // Report an error only when every source failed.
+  const allTenraiFailed = tenraiResults.every((r) => r.status === "rejected");
+  const error = anilistError && allTenraiFailed
+    ? (anilistError.message || "Could not load recommendations right now.")
     : "";
   return { cards: [], source: null, error };
 }
