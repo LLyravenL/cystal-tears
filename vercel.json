@@ -6,6 +6,10 @@
   },
   "rewrites": [
     {
+      "source": "/share/anime/:id",
+      "destination": "/api/share-anime?id=:id"
+    },
+    {
       "source": "/catbox/:path*",
       "destination": "https://files.catbox.moe/:path*"
     },
