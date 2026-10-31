@@ -27,7 +27,11 @@ const child = spawnSync(
 if (child.status !== 0) process.exit(child.status || 1);
 fs.writeFileSync(
   "dist/_redirects",
-  `/api/*  ${origin}/api/:splat  200!\n/*  /index.html  200\n`,
+  `/api/*  ${origin}/api/:splat  200!\n` +
+    `/tenrai-api/*  https://api.tenrai.org/v1/:splat  200\n` +
+    `/tmdb-api/*  https://api.themoviedb.org/3/:splat  200\n` +
+    `/tmdb-img/*  https://image.tmdb.org/:splat  200\n` +
+    `/*  /index.html  200\n`,
 );
 console.log(
   "Netlify build ready. API uses same-origin proxy; Socket.IO uses the backend directly with short-lived room tickets.",
