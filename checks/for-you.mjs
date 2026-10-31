@@ -1,6 +1,6 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
-import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards } from "../src/forYou.js";
+import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
   entry: { mal_id, title: `Jikan ${mal_id}`, images: { jpg: { image_url: `https://cdn/${mal_id}.jpg` } } },
@@ -148,6 +148,49 @@ const forYouCases = [
     assert.equal(parts.length, 2);
     assert.equal(anilistCards(parts[0]).length, 1);
     assert.deepEqual(anilistCards(parts[1]), []);
+  }],
+  ["a title saved just now is the first seed, ahead of older manual titles", () => {
+    const list = { 1: { title: "a" }, 2: { title: "b" }, 3: { title: "c" }, 40000: { title: "dark" } };
+    const seeds = forYouSeeds(list, 2, { recent: [40000] });
+    assert.deepEqual(seeds, [40000, 1]);
+  }],
+  ["recent saves are not dropped by the 6-seed cap", () => {
+    const list = {};
+    for (let i = 1; i <= 9; i++) list[i] = { title: `t${i}` };
+    list[99999] = { title: "dark" };
+    assert.ok(forYouSeeds(list, 6, { recent: [99999] }).includes(99999));
+    assert.ok(!forYouSeeds(list, 6).includes(99999));
+  }],
+  ["manual seeds are shuffled with a random source, imported stay by score", () => {
+    const list = { 1: { title: "a" }, 2: { title: "b" }, 3: { title: "c" }, 4: { title: "d" },
+      100: { isImported: true, importedScore: 9 }, 200: { isImported: true, importedScore: 7 } };
+    const a = forYouSeeds(list, 6, { random: () => 0.1 });
+    const b = forYouSeeds(list, 6, { random: () => 0.9 });
+    assert.notDeepEqual(a, b);
+    assert.deepEqual(a.slice(-2), [100, 200]);
+    assert.deepEqual(b.slice(-2), [100, 200]);
+    assert.equal(new Set(a).size, 6);
+  }],
+  ["shuffled returns a permutation without changing the input", () => {
+    const input = [1, 2, 3, 4, 5];
+    const out = shuffled(input, () => 0.42);
+    assert.deepEqual(input, [1, 2, 3, 4, 5]);
+    assert.deepEqual(out.slice().sort((x, y) => x - y), input);
+  }],
+  ["loadForYou sends seeds sorted and shuffles the cards when given a random source", async () => {
+    const seen = [];
+    const cards = [11, 12, 13, 14, 15];
+    const payloadFor = () => batchOf([1, 2], [media(...cards.map(rec)), media(...cards.map(rec))]);
+    const base = {
+      anilistBatch: (ids) => { seen.push(ids); return ok(payloadFor()); },
+      tenrai: () => ok({ data: [] }),
+    };
+    const plain = await loadForYou([2, 1], new Set(), base);
+    assert.deepEqual(seen[0], [1, 2]);
+    assert.deepEqual(plain.cards.map((c) => c.id), [11, 12, 13, 14, 15]);
+    const mixed = await loadForYou([2, 1], new Set(), base, 24, () => 0.3);
+    assert.deepEqual(mixed.cards.map((c) => c.id).slice().sort((x, y) => x - y), [11, 12, 13, 14, 15]);
+    assert.notDeepEqual(mixed.cards.map((c) => c.id), [11, 12, 13, 14, 15]);
   }],
 ];
 

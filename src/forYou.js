@@ -42,12 +42,29 @@ export function splitBatch(payload, seeds) {
   return seeds.map((_, i) => ({ data: { Media: data[`s${i}`] || null } }));
 }
 
+/** Fisher-Yates shuffle. Returns a new array; `random` returns numbers in [0, 1). */
+export function shuffled(items, random = Math.random) {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /**
  * Picks up to `max` MAL ids to ask about.
- * Hearted titles come first (explicit intent), then imported titles by AniList score.
+ * Manually saved titles come before imported ones. Imported titles are ordered by AniList score.
+ * Among manual titles, `recent` ids (just saved) go first, then the rest are shuffled when
+ * `random` is given. Without options the order is the plain MAL-id order.
  * @param {Object<string, any>} list  The saved list, keyed by MAL id.
+ * @param {number} max
+ * @param {{random?: () => number, recent?: Array<string|number>}} options
  */
-export function forYouSeeds(list, max = 6) {
+export function forYouSeeds(list, max = 6, options = {}) {
+  const { random = null, recent = [] } = options;
+  const recentIds = new Set(recent.map(String));
+  const fresh = [];
   const manual = [];
   const imported = [];
   for (const key of Object.keys(list || {})) {
@@ -56,12 +73,15 @@ export function forYouSeeds(list, max = 6) {
     const item = list[key];
     if (item && item.isImported === true) {
       imported.push({ id, score: Number(item.importedScore) || 0 });
+    } else if (recentIds.has(key)) {
+      fresh.push({ id, score: 10 });
     } else {
       manual.push({ id, score: 10 });
     }
   }
   imported.sort((a, b) => b.score - a.score);
-  return manual.concat(imported).slice(0, max).map((x) => x.id);
+  const manualOrder = random ? shuffled(manual, random) : manual;
+  return fresh.concat(manualOrder, imported).slice(0, max).map((x) => x.id);
 }
 
 /** AniList /api/anilist body -> title-page cards (adult-rated and MAL-less entries removed). */
@@ -123,27 +143,32 @@ export function rankForYou(payloads, excluded, limit = 24) {
  * @param {number[]} seeds
  * @param {Set<string>|Object} excluded  MAL ids already on the list.
  * @param {{anilistBatch: (seeds:number[])=>Promise<any>, tenrai: (id:number)=>Promise<any>}} loaders
+ * @param {number} limit
+ * @param {(() => number)|null} random  When given, the returned cards are shuffled with it.
  * @returns {Promise<{cards: object[], source: "anilist"|"tenrai"|null, error: string}>}
  */
-export async function loadForYou(seeds, excluded, loaders, limit = 24) {
+export async function loadForYou(seeds, excluded, loaders, limit = 24, random = null) {
   if (!seeds || !seeds.length) return { cards: [], source: null, error: "" };
+  const finish = (cards) => (random ? shuffled(cards, random) : cards);
+  // Sorted so the same set of seeds always makes the same request (and the server cache can hit).
+  const ordered = seeds.slice().sort((a, b) => a - b);
 
   let anilistError = null;
   let anilistLists = [];
   try {
-    anilistLists = splitBatch(await loaders.anilistBatch(seeds), seeds).map(anilistCards);
+    anilistLists = splitBatch(await loaders.anilistBatch(ordered), ordered).map(anilistCards);
   } catch (e) {
     anilistError = e;
   }
   const fromAniList = rankCards(anilistLists, excluded, limit);
-  if (fromAniList.length) return { cards: fromAniList, source: "anilist", error: "" };
+  if (fromAniList.length) return { cards: finish(fromAniList), source: "anilist", error: "" };
 
   const tenraiResults = await Promise.allSettled(seeds.map((id) => loaders.tenrai(id)));
   const tenraiLists = tenraiResults
     .filter((r) => r.status === "fulfilled")
     .map((r) => tenrainCards(r.value));
   const fromTenrai = rankCards(tenraiLists, excluded, limit);
-  if (fromTenrai.length) return { cards: fromTenrai, source: "tenrai", error: "" };
+  if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
 
   // Report an error only when every source failed.
   const allTenraiFailed = tenraiResults.every((r) => r.status === "rejected");
