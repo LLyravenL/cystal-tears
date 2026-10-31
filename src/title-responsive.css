@@ -211,3 +211,30 @@
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
+
+/* Chips split into two groups on phones: format and duration on the left, status and
+   season on the right. The groups use display: contents on desktop, so the desktop
+   row looks exactly as it did before. */
+.simple-title .simple-title-chips .chips-start,
+.simple-title .simple-title-chips .chips-end {
+  display: contents;
+}
+
+@media (max-width: 760px) {
+  .simple-title .simple-title-chips {
+    justify-content: space-between;
+  }
+
+  .simple-title .simple-title-chips .chips-start,
+  .simple-title .simple-title-chips .chips-end {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .simple-title .simple-title-chips .chips-end {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+}
