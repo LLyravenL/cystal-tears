@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { apiFetch, apiJson, roomTicket } from "./network.js";
 import {
-  ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3, Crown,
+  ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
   Copy, ExternalLink, Heart, Leaf, Link, LoaderCircle, LogIn, LogOut,
   MessageCircle, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
   ShieldCheck, Sparkles, Users, Video, X, User
@@ -945,11 +945,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <aside className="room-chat glass">
               <div className="room-people">
                 <h2><Users size={16} />In the room <span>{room.members.length}/12</span></h2>
-                <div>{room.members.map((m) => (<span key={m.id} title={m.authenticated ? "AniList member" : "Guest"}>{m.avatar ? <img src={m.avatar} alt="" /> : <i>{m.name[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <b className="host-badge"><Crown size={10} />Host</b>}</span>))}</div>
+                <div>{room.members.map((m) => (<span key={m.id} title={m.authenticated ? "AniList member" : "Guest"}>{m.avatar ? <img src={m.avatar} alt="" /> : <i>{m.name[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <span className="host-dot" role="img" aria-label="Room host" />}</span>))}</div>
               </div>
               <div className="chat-heading"><MessageCircle size={15} />Room chat</div>
               <div className="chat-messages" aria-live="polite" aria-relevant="additions">
-                {room.messages.length ? (room.messages.map((m) => { const isHost = !!m.from && m.from === room.hostId; return (<article key={m.id} className={isHost ? "is-host" : ""}><header><span className="chat-author">{m.avatar ? <img className="chat-avatar" src={m.avatar} alt="" /> : <i className="chat-avatar">{(m.name || "?")[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{isHost && <b className="host-badge"><Crown size={10} />Host</b>}</span><time>{new Date(m.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time></header><p>{m.text}</p></article>); })) : (<p className="chat-empty">Say hello. A good story is even better with company.</p>)}
+                {room.messages.length ? (room.messages.map((m) => { const isHost = !!m.from && m.from === room.hostId; return (<article key={m.id}><header><span className="chat-author">{m.avatar ? <img className="chat-avatar" src={m.avatar} alt="" /> : <i className="chat-avatar">{(m.name || "?")[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{isHost && <span className="host-dot" role="img" aria-label="Room host" />}</span><time>{new Date(m.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time></header><p>{m.text}</p></article>); })) : (<p className="chat-empty">Say hello. A good story is even better with company.</p>)}
                 <div ref={chatEnd} />
               </div>
               <form className="chat-compose" onSubmit={chat}><input maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Send a message…" aria-label="Chat message" /><button disabled={!connected || !text.trim()} aria-label="Send message"><ChevronRight size={20} /></button></form>
