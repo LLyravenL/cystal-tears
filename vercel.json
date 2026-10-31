@@ -1,4 +1,9 @@
 {
+  "build": {
+    "env": {
+      "VITE_REALTIME_URL": "https://cystal-tears-1.onrender.com"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/:path*",
