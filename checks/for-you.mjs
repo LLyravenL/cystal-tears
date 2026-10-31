@@ -1,6 +1,6 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
-import { forYouSeeds, rankForYou, loadForYou } from "../src/forYou.js";
+import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
   entry: { mal_id, title: `Jikan ${mal_id}`, images: { jpg: { image_url: `https://cdn/${mal_id}.jpg` } } },
@@ -78,31 +78,35 @@ const cases = [
   }],
 ];
 
+const media = (...nodes) => ({ recommendations: { nodes } });
+// AniList batch response: one aliased Media per seed (null when AniList has no match).
+const batchOf = (seeds, perSeed) => ({ data: Object.fromEntries(seeds.map((_, i) => [`s${i}`, perSeed[i] ?? null])) });
+
 const forYouCases = [
-  ["loadForYou uses AniList when it returns results and never asks Tenrai", async () => {
+  ["loadForYou asks AniList once for all seeds and never asks Tenrai", async () => {
     const c = calls();
     const res = await loadForYou([1, 2], new Set(), {
-      anilist: (id) => { c.anilist.push(id); return ok(payload(rec(10 + id))); },
+      anilistBatch: (seeds) => { c.anilist.push(seeds); return ok(batchOf(seeds, [media(rec(11)), media(rec(12))])); },
       tenrai: (id) => { c.tenrai.push(id); return ok({ data: [] }); },
     });
     assert.equal(res.source, "anilist");
     assert.equal(res.error, "");
-    assert.deepEqual(c.anilist, [1, 2]);
+    assert.deepEqual(c.anilist, [[1, 2]]);
     assert.deepEqual(c.tenrai, []);
     assert.deepEqual(res.cards.map((a) => a.id).sort(), [11, 12]);
   }],
-  ["loadForYou falls back to Tenrai when every AniList request fails", async () => {
+  ["loadForYou falls back to Tenrai when the AniList request is rate limited", async () => {
     const res = await loadForYou([5], new Set(), {
-      anilist: () => fail("AniList rate limit reached."),
+      anilistBatch: () => fail("AniList rate limit reached."),
       tenrai: () => ok({ data: [jikanRec(21), jikanRec(22)] }),
     });
     assert.equal(res.source, "tenrai");
     assert.equal(res.error, "");
     assert.deepEqual(res.cards.map((a) => a.id), [21, 22]);
   }],
-  ["loadForYou falls back to Tenrai when AniList returns nothing usable", async () => {
-    const res = await loadForYou([5], new Set(), {
-      anilist: () => ok({ data: { Media: null } }),
+  ["loadForYou falls back to Tenrai when AniList has nothing usable", async () => {
+    const res = await loadForYou([5, 6], new Set(), {
+      anilistBatch: (seeds) => ok(batchOf(seeds, [null, null])),
       tenrai: () => ok({ data: [jikanRec(31)] }),
     });
     assert.equal(res.source, "tenrai");
@@ -110,14 +114,14 @@ const forYouCases = [
   }],
   ["loadForYou excludes list items from both sources", async () => {
     const res = await loadForYou([5], new Set(["21"]), {
-      anilist: () => fail("down"),
+      anilistBatch: () => fail("down"),
       tenrai: () => ok({ data: [jikanRec(21), jikanRec(22)] }),
     });
     assert.deepEqual(res.cards.map((a) => a.id), [22]);
   }],
   ["loadForYou reports the error only when both sources fail", async () => {
     const res = await loadForYou([5, 6], new Set(), {
-      anilist: () => fail("AniList rate limit reached."),
+      anilistBatch: () => fail("AniList rate limit reached."),
       tenrai: () => fail("Tenrai is rate-limiting requests."),
     });
     assert.deepEqual(res.cards, []);
@@ -127,11 +131,23 @@ const forYouCases = [
   ["loadForYou with no seeds makes no requests", async () => {
     const c = calls();
     const res = await loadForYou([], new Set(), {
-      anilist: (id) => { c.anilist.push(id); return ok({}); },
+      anilistBatch: (seeds) => { c.anilist.push(seeds); return ok({}); },
       tenrai: (id) => { c.tenrai.push(id); return ok({}); },
     });
     assert.deepEqual(res, { cards: [], source: null, error: "" });
     assert.deepEqual(c.anilist.concat(c.tenrai), []);
+  }],
+  ["the batch query has one aliased lookup per seed", () => {
+    const q = forYouBatchQuery([5680, 11061]);
+    assert.ok(q.includes("s0: Media(idMal: 5680, type: ANIME)"));
+    assert.ok(q.includes("s1: Media(idMal: 11061, type: ANIME)"));
+    assert.equal((q.match(/recommendations\(/g) || []).length, 2);
+  }],
+  ["splitBatch returns one payload per seed, null where AniList had no match", () => {
+    const parts = splitBatch({ data: { s0: media(rec(1)), s1: null } }, [10, 20]);
+    assert.equal(parts.length, 2);
+    assert.equal(anilistCards(parts[0]).length, 1);
+    assert.deepEqual(anilistCards(parts[1]), []);
   }],
 ];
 

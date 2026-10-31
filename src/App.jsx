@@ -27,7 +27,7 @@ import "./polish.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { apiJson } from "./network.js";
-import { FOR_YOU_QUERY, forYouSeeds, loadForYou } from "./forYou.js";
+import { forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
 
@@ -302,10 +302,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     setRecLoading(true);
 
     loadForYou(seeds, new Set(Object.keys(manualList)), {
-      anilist: (id) => apiJson("/api/anilist", {
+      // All seeds in one AniList request (one unit against the shared server budget).
+      anilistBatch: (ids) => apiJson("/api/anilist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: FOR_YOU_QUERY, variables: { idMal: id } }),
+        body: JSON.stringify({ query: forYouBatchQuery(ids) }),
         timeout: 60000,
       }),
       // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
