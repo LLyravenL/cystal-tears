@@ -400,6 +400,23 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Shared link (/share/anime/:id sends people to /?anime=:id): open that title once the app is
+  // shown, which is after the site password if it is asked. The parameter is then removed from the
+  // URL, keeping the history state so Back still works.
+  useEffect(() => {
+    const malId = new URLSearchParams(location.search).get("anime");
+    if (!malId || !/^\d+$/.test(malId)) return;
+    window.history.replaceState(window.history.state, "", location.pathname);
+    let cancel = false;
+    fetchJikan(`anime/${malId}/full`)
+      .then((d) => {
+        const mapped = mapJikanAnime(d.data);
+        if (mapped && !cancel) openTitle(mapped);
+      })
+      .catch(() => {});
+    return () => { cancel = true; };
+  }, []);
+
   function toggleSave(anime) {
     const id = String(anime.id);
     if (manualList[id]) {

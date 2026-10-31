@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Play, Heart, Check } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check, Share2 } from "lucide-react";
 import "./revision.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
 import { getAniListId } from './id-mapper.js';
@@ -56,6 +56,28 @@ export default function TitlePage({
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState("Characters");
+  const [shareNote, setShareNote] = useState("");
+
+  // Native share sheet where it exists (WhatsApp is in it on phones); otherwise copy the link.
+  async function shareTitle(d) {
+    const name = d.title?.english || d.title?.romaji || "Anime";
+    const url = `${location.origin}/share/anime/${d.id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: name, text: `${name} on Crystal Tears`, url });
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareNote("Link copied");
+      setTimeout(() => setShareNote(""), 2000);
+    } catch {
+      window.prompt("Copy this link", url);
+    }
+  }
   const [tmdbBanner, setTmdbBanner] = useState(null);
 
   useEffect(() => {
@@ -297,6 +319,10 @@ export default function TitlePage({
               <button className="soft-button" onClick={() => onSave(d)}>
                 {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
                 {saved ? "In My List" : "Add to list"}
+              </button>
+              <button className="soft-button" onClick={() => shareTitle(d)}>
+                {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
+                {shareNote || "Share"}
               </button>
               <div className="minimal-database-links">
                 <a href={`https://myanimelist.net/anime/${d.id}`} target="_blank" rel="noreferrer">
