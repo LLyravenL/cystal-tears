@@ -35,8 +35,13 @@ export async function apiFetch(url, options) {
 }
 export async function roomTicket() {
   const r = await apiFetch("/api/access", { cache: "no-store" });
+  if (!r.ok) throw Error("The room server is waking up or unavailable. Wait a moment and retry.");
   const a = await r.json();
-  if (!a.allowed) throw Error("Enter the site password first.");
+  if (!a.allowed) {
+    // Re-open the site-password gate instead of leaving the room page silently stuck.
+    window.dispatchEvent(new Event("ct-access-expired"));
+    throw Error("Enter the site password first.");
+  }
   const response = await apiFetch("/api/rooms/ticket", {
     method: "POST",
     headers: { "X-CSRF-Token": a.csrf },
