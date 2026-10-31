@@ -54,6 +54,7 @@ The password gate is application-level, protecting APIs and room connections—n
 - `src/Community.jsx`, `src/community.css`, `src/AniLinkRoom.jsx`: account, feeds, schedule and rooms
 - `src/EpisodeMedia.jsx`, `server/episode-art.mjs`, `server/episode-images.mjs`: metadata, attribution and protected image delivery
 - `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
+- `src/xhr.js`: XMLHttpRequest wrapper used for Tenrai, TMDB and title-page recommendations, so older Android WebViews do not depend on `fetch`
 - `server/index.mjs`: Node API, AniList OAuth and Socket.IO
 - `netlify.toml`, `render.yaml`, `scripts/netlify-build.mjs`: split-host deployment configuration
 - `SETUP.md`: local and AniList setup
