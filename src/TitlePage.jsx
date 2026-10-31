@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Play, Heart, Check } from "lucide-react";
 import "./revision.css";
-// 🟢 FIXED: Changed to .jsx for Vercel
-import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime, apiFetch } from "./catalogue.jsx";
+import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime } from "./catalogue.js";
 import { getAniListId } from './id-mapper.js';
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
@@ -63,7 +62,6 @@ export default function TitlePage({
     setError("");
     setTmdbBanner(null);
 
-    // 🟢 RESTORED: Using AniList's actual recommendation algorithm
     const alQuery = `
       query ($idMal: Int) {
         Media(idMal: $idMal) {
@@ -94,14 +92,11 @@ export default function TitlePage({
       fetchJikan(`anime/${anime.id}/full`),
       fetchJikan(`anime/${anime.id}/characters`),
       fetchJikan(`anime/${anime.id}/relations`),
-      apiFetch('/api/anilist', {
+      fetch('/api/anilist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } })
-      }).then(res => res.ok ? res.json() : null).catch((e) => {
-        console.warn('[TitlePage] recommendations fetch failed:', e);
-        return null;
-      }),
+      }).then(res => res.ok ? res.json() : null).catch(() => null),
       fetchTMDbBanner(anime.title.english || anime.title.romaji),
     ])
       .then(async (results) => {
@@ -113,11 +108,11 @@ export default function TitlePage({
         let newRecommended = [];
         let bannerUrl = null;
 
-        if (results[0].status === "fulfilled" && results[0].value?.data) {
+        if (results[0].status === "fulfilled" && results[0].value.data) {
           newDetail = { ...newDetail, ...mapJikanAnime(results[0].value.data) };
         }
 
-        if (results[1].status === "fulfilled" && results[1].value?.data) {
+        if (results[1].status === "fulfilled" && results[1].value.data) {
           newCharacters = results[1].value.data.map((c) => ({
             node: {
               id: c.character.mal_id,
@@ -128,7 +123,7 @@ export default function TitlePage({
           }));
         }
 
-        if (results[2].status === "fulfilled" && results[2].value?.data) {
+        if (results[2].status === "fulfilled" && results[2].value.data) {
           const rawRelations = results[2].value.data.flatMap((r) =>
             r.entry
               .filter((entryItem) => entryItem.type === "anime")
@@ -229,6 +224,7 @@ export default function TitlePage({
         "--title-banner": `url("${bannerUrl}")`,
       }}
     >
+      {/* 🟢 CSS OVERRIDE: Increased banner opacity to 0.7 */}
       <style>{`
         .simple-title-backdrop {
           background-image: var(--title-banner) !important;
@@ -255,6 +251,8 @@ export default function TitlePage({
         .simple-title-main .simple-title-synopsis {
           text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;
         }
+
+        /* Mobile Centering */
         @media (max-width: 768px) {
           .simple-title-main {
             margin-left: 0 !important;
@@ -360,8 +358,7 @@ export default function TitlePage({
           </section>
 
           <nav className="simple-title-tabs" aria-label="Anime information">
-            {/* 🟢 Changed "Recommendations" to "Similar" to match your request, keeping the good logic */}
-            {["Characters", "Related", "Similar"].map((t) => (
+            {["Characters", "Related", "Recommendations"].map((t) => (
               <button
                 key={t}
                 aria-pressed={tab === t}
@@ -464,7 +461,7 @@ export default function TitlePage({
               </>
             )}
 
-            {tab === "Similar" && (
+            {tab === "Recommendations" && (
               <>
                 <div className="simple-related-grid">
                   {recommended.map((a) => (
@@ -476,202 +473,7 @@ export default function TitlePage({
                   ))}
                 </div>
                 {!loading && !recommended.length && (
-                  <p className="muted">No similar anime listed yet.</p>
-                )}
-              </>
-            )}
-          </section>
-          <p className="simple-title-source">Information & artwork from MyAnimeList (via Tenrai) and AniList.</p>
-        </div>
-      </div>
-    </article>
-  );
-                }            <Poster anime={d} />
-          </div>
-          <dl>
-            {facts.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </aside>
-        
-        <div className="simple-title-main">
-          <section className="simple-title-summary">
-            <h1>{title(d)}</h1>
-            <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
-              {description || "No synopsis has been supplied yet."}
-            </p>
-            {description.length > 300 && (
-              <button className="read-more" onClick={() => setExpanded(!expanded)}>
-                {expanded ? "Read less" : "Read more"}
-              </button>
-            )}
-            <div className="simple-genres">
-              {d.genres?.map((g) => (
-                <span key={g}>{g}</span>
-              ))}
-            </div>
-            <div className="simple-title-actions">
-              <button
-                className="primary"
-                disabled={d.status === "NOT_YET_RELEASED"}
-                onClick={() => onWatch(d, initialEpisode, variant)}
-              >
-                <Play size={15} fill="currentColor" />
-                {d.status === "NOT_YET_RELEASED"
-                  ? "Not yet released"
-                  : initialEpisode > 1
-                    ? `Watch episode ${initialEpisode}`
-                    : "Watch now"}
-              </button>
-              <button className="soft-button" onClick={() => onSave(d)}>
-                {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
-                {saved ? "In My List" : "Add to list"}
-              </button>
-              <div className="minimal-database-links">
-                <a href={`https://myanimelist.net/anime/${d.id}`} target="_blank" rel="noreferrer">
-                  MyAnimeList
-                </a>
-                {alId && (
-                  <a href={`https://anilist.co/anime/${alId}`} target="_blank" rel="noreferrer" style={{ marginLeft: '12px' }}>
-                    AniList
-                  </a>
-                )}
-              </div>
-            </div>
-            <div className="simple-title-chips">
-              <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
-              {d.duration && <span>{d.duration} min</span>}
-              <span>{nice(d.status)}</span>
-              {d.seasonYear && (
-                <span>
-                  {nice(d.season)} {d.seasonYear}
-                </span>
-              )}
-            </div>
-          </section>
-
-          <nav className="simple-title-tabs" aria-label="Anime information">
-            {/* 🟢 Changed "Recommendations" to "Similar" */}
-            {["Characters", "Related", "Similar"].map((t) => (
-              <button
-                key={t}
-                aria-pressed={tab === t}
-                className={tab === t ? "active" : ""}
-                onClick={() => setTab(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </nav>
-          
-          <section className="simple-title-panel">
-            {loading && <p role="status" className="muted">Loading anime information…</p>}
-            {error && <p role="alert">{error}</p>}
-            
-            {tab === "Characters" && (
-              <>
-                {characters.length === 0 && !loading ? (
-                  <p className="muted">No characters listed yet.</p>
-                ) : (
-                  <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(85px, 1fr))',
-                    gap: '10px',
-                    marginTop: '10px' 
-                  }}>
-                    {characters.map((edge) => (
-                      <div key={edge.node.id} style={{ 
-                        background: 'rgba(255, 255, 255, 0.6)', 
-                        backdropFilter: 'blur(10px)',
-                        WebkitBackdropFilter: 'blur(10px)',
-                        borderRadius: '12px', 
-                        padding: '10px 5px',
-                        border: '1px solid rgba(255, 255, 255, 0.9)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        textAlign: 'center',
-                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
-                      }}>
-                        <img 
-                          src={edge.node.image?.large || "/site-icon.jpg"} 
-                          alt={edge.node.name.full} 
-                          style={{ 
-                            width: '45px',
-                            height: '45px', 
-                            borderRadius: '50%', 
-                            objectFit: 'cover',
-                            border: '2px solid white',
-                            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
-                            marginBottom: '8px'
-                          }} 
-                        />
-                        <strong style={{ 
-                          fontSize: '10px',
-                          color: '#164858', 
-                          lineHeight: '1.2',
-                          fontFamily: '"Manrope", sans-serif',
-                          marginBottom: '4px',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden'
-                        }}>
-                          {edge.node.name.full}
-                        </strong>
-                        <span style={{ 
-                          fontSize: '7px',
-                          color: '#00a8ce', 
-                          fontWeight: '700', 
-                          textTransform: 'uppercase', 
-                          letterSpacing: '0.5px',
-                          background: 'rgba(0, 168, 206, 0.1)',
-                          padding: '2px 5px',
-                          borderRadius: '8px'
-                        }}>
-                          {edge.role}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-
-            {tab === "Related" && (
-              <>
-                <div className="simple-related-grid">
-                  {relations.map((e) => (
-                    <button className="simple-related-card" key={e.node.id} onClick={() => onOpen(e.node)}>
-                      <Poster anime={e.node} />
-                      <strong>{title(e.node)}</strong>
-                      <small>{nice(e.relationType)}</small>
-                    </button>
-                  ))}
-                </div>
-                {!loading && !relations.length && (
-                  <p className="muted">No related anime listed yet.</p>
-                )}
-              </>
-            )}
-
-            {tab === "Similar" && (
-              <>
-                <div className="simple-related-grid">
-                  {similar.map((a) => (
-                    <button className="simple-related-card" key={a.id} onClick={() => onOpen(a)}>
-                      <Poster anime={a} />
-                      <strong>{title(a)}</strong>
-                      <small>{a.seasonYear || a.format}</small>
-                    </button>
-                  ))}
-                </div>
-                {!loading && !similar.length && (
-                  <p className="muted">No similar anime listed yet.</p>
+                  <p className="muted">No recommendations listed yet.</p>
                 )}
               </>
             )}
