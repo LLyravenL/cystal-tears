@@ -27,7 +27,10 @@ import "./polish.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { apiJson } from "./network.js";
-import { FOR_YOU_SEED_LIMIT, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
+import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
+
+// Per-title recommendation cache (localStorage). Null if storage is unavailable.
+const forYouCache = (() => { try { return createRecCache(window.localStorage); } catch { return null; } })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
 
@@ -302,12 +305,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const ids = Object.keys(manualList);
     const recent = forYouSeen.current ? ids.filter((id) => !forYouSeen.current.has(id)) : [];
     forYouSeen.current = new Set(ids);
-    const seeds = forYouSeeds(manualList, FOR_YOU_SEED_LIMIT, { random: Math.random, recent });
+    const seeds = forYouSeeds(manualList, Infinity, { random: Math.random, recent });
     if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
 
     loadForYou(seeds, new Set(ids), {
-      // All seeds in one AniList request (one unit against the shared server budget).
+      // Up to FOR_YOU_CHUNK seeds per AniList request (aliased Media lookups).
       anilistBatch: (ids) => apiJson("/api/anilist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -316,6 +319,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       }),
       // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
       tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
+      // Titles fetched in the last week are reused, so only new or expired titles cost AniList requests.
+      cache: forYouCache,
     }, 24, Math.random).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
