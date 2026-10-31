@@ -294,14 +294,19 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   // For You: AniList recommendations for a few seeds from the saved list (hearts first,
   // then imported titles by score). Titles already on the list are never suggested.
+  // Ids seen on the previous run, so a title saved just now can be used as a seed right away.
+  const forYouSeen = useRef(null);
   useEffect(() => {
     let cancel = false;
     setRecError("");
-    const seeds = forYouSeeds(manualList);
+    const ids = Object.keys(manualList);
+    const recent = forYouSeen.current ? ids.filter((id) => !forYouSeen.current.has(id)) : [];
+    forYouSeen.current = new Set(ids);
+    const seeds = forYouSeeds(manualList, 6, { random: Math.random, recent });
     if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
 
-    loadForYou(seeds, new Set(Object.keys(manualList)), {
+    loadForYou(seeds, new Set(ids), {
       // All seeds in one AniList request (one unit against the shared server budget).
       anilistBatch: (ids) => apiJson("/api/anilist", {
         method: "POST",
@@ -311,7 +316,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       }),
       // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
       tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
-    }).then((result) => {
+    }, 24, Math.random).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
       setRecError(result.error);
