@@ -1,0 +1,232 @@
+/* Crystal Tears intro overlay. Animates only transform, opacity and filter on small elements,
+   so it stays smooth on phones and tablets. Everything is removed from the DOM once it finishes. */
+
+.ct-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background:
+    radial-gradient(120% 80% at 50% 0%, #6fd6ef 0%, rgba(111, 214, 239, 0) 60%),
+    linear-gradient(165deg, #06213f 0%, #0d4a7a 48%, #1f9bc4 100%);
+  color: #fff;
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  animation: ct-splash-bg 0.6s ease-out both;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ct-splash--out {
+  animation: ct-splash-out 0.52s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* Soft light that breathes behind the logo */
+.ct-splash__glow {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 150vmin;
+  height: 150vmin;
+  margin: -75vmin 0 0 -75vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 32%, rgba(255, 255, 255, 0) 60%);
+  opacity: 0;
+  animation: ct-splash-glow 2.6s ease-in-out 0.2s infinite, ct-splash-fade 0.9s ease-out 0.1s forwards;
+  pointer-events: none;
+}
+
+/* Drifting light motes */
+.ct-splash__particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ct-splash__particles span {
+  position: absolute;
+  bottom: -12px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0.4) 45%, rgba(255, 255, 255, 0) 70%);
+  opacity: 0;
+  animation: ct-splash-mote var(--t) linear var(--d) infinite;
+}
+
+.ct-splash__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 24px;
+  width: 100%;
+  max-width: 560px;
+}
+
+/* Logo: an entrance wrapper (blur-in) around a floating frame */
+.ct-splash__logo {
+  width: min(74vw, 300px);
+  animation: ct-splash-logo-in 1.15s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+}
+
+.ct-splash__frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0b3a63;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35) inset,
+    0 18px 50px rgba(3, 25, 48, 0.55),
+    0 0 60px rgba(111, 214, 239, 0.45);
+  animation: ct-splash-float 5.5s ease-in-out 1.3s infinite;
+  transform: translateZ(0);
+}
+
+.ct-splash__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  -webkit-user-drag: none;
+}
+
+/* A diagonal glint that sweeps once across the logo */
+.ct-splash__sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: ct-splash-sheen 1.25s cubic-bezier(0.45, 0, 0.2, 1) 0.95s forwards;
+  pointer-events: none;
+}
+
+/* Title: each letter rises in, staggered */
+.ct-splash__title {
+  margin-top: clamp(22px, 5vh, 40px);
+  font-size: clamp(1.9rem, 7vw, 2.6rem);
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.ct-splash__title span {
+  display: inline-block;
+  opacity: 0;
+  animation: ct-splash-letter 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: calc(0.85s + var(--i) * 0.045s);
+}
+
+.ct-splash__tag {
+  margin: 14px 0 0;
+  font-size: clamp(0.85rem, 3vw, 1rem);
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0;
+  color: rgba(255, 255, 255, 0.86);
+  animation: ct-splash-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 1.85s forwards;
+}
+
+/* Tablets: a bit larger logo and title */
+@media (min-width: 600px) {
+  .ct-splash__logo { width: min(52vw, 420px); }
+  .ct-splash__title { font-size: clamp(2.4rem, 5vw, 3.6rem); }
+  .ct-splash__tag { font-size: 1.05rem; }
+}
+
+/* Desktop / wide screens */
+@media (min-width: 1024px) {
+  .ct-splash__logo { width: 420px; }
+}
+
+/* Phones in landscape: keep everything inside the short viewport */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ct-splash__logo { width: min(40vw, 56vh * 1.25); }
+  .ct-splash__title { margin-top: 14px; font-size: 1.7rem; }
+  .ct-splash__tag { margin-top: 8px; }
+}
+
+@keyframes ct-splash-bg {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ct-splash-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.04); }
+}
+
+@keyframes ct-splash-fade {
+  to { opacity: 1; }
+}
+
+@keyframes ct-splash-glow {
+  0%, 100% { transform: scale(0.92); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes ct-splash-logo-in {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.86); filter: blur(14px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+
+@keyframes ct-splash-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+
+@keyframes ct-splash-sheen {
+  to { transform: translateX(340%) skewX(-18deg); }
+}
+
+@keyframes ct-splash-letter {
+  from { opacity: 0; transform: translate3d(0, 0.7em, 0) scale(0.92); filter: blur(6px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+
+@keyframes ct-splash-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ct-splash-mote {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 0.85; }
+  88% { opacity: 0.5; }
+  100% { transform: translate3d(calc(var(--s) * 2), -110vh, 0); opacity: 0; }
+}
+
+/* Users who prefer less motion get a plain fade and no drifting */
+@media (prefers-reduced-motion: reduce) {
+  .ct-splash__particles,
+  .ct-splash__sheen,
+  .ct-splash__frame,
+  .ct-splash__glow { display: none; }
+  .ct-splash__logo,
+  .ct-splash__title span,
+  .ct-splash__tag { animation-duration: 0.01s; animation-delay: 0s; }
+  .ct-splash__title span { opacity: 1; }
+  .ct-splash__tag { opacity: 1; }
+}
