@@ -6,6 +6,13 @@ const pending = new Map();
 let cooldown = 0;
 
 const STORE = "ct-tenrai-catalogue-v3";
+
+// Same-origin catalogue proxies. Old Android WebViews failed on direct HTTPS calls to
+// these third-party hosts (while the site itself loaded), so every build goes through
+// the same origin: Vite in dev, vercel.json / netlify-build.mjs / server/index.mjs in production.
+const TENRAI_BASE = "/tenrai-api";
+const TMDB_API = "/tmdb-api";
+const TMDB_IMG = "/tmdb-img";
 const TTL = 60 * 60 * 1000; // 1 hour
 const STALE = 7 * 86400000; // 7 days
 
@@ -37,15 +44,12 @@ export async function fetchJikan(endpoint, options = {}) {
     try {
       if (Date.now() < cooldown) throw Error("Tenrai API is rate-limiting. Please wait a moment.");
 
-      // FIX FOR ANDROID 6 MIXED CONTENT: Route through Vite proxy in dev, direct URL in prod.
-      // Requests use the XMLHttpRequest wrapper (src/xhr.js) so older WebViews without
-      // reliable fetch/AbortController support can still load Tenrai data.
-      const isDev = import.meta.env.DEV;
-      const baseUrl = isDev ? "/tenrai-api" : "https://api.tenrai.org/v1";
-
+      // Same-origin proxy (Vite in dev, Netlify/Vercel/Express in production), so older
+      // Android WebViews never open their own HTTPS connection to api.tenrai.org.
+      // Requests use the XMLHttpRequest wrapper (src/xhr.js).
       let d;
       try {
-        d = await xhrJson(`${baseUrl}/${endpoint}`, {
+        d = await xhrJson(`${TENRAI_BASE}/${endpoint}`, {
           headers: { Accept: "application/json" },
           timeout: 20000,
         });
@@ -78,8 +82,7 @@ export async function fetchJikan(endpoint, options = {}) {
 
 /**
  * Fetches a wide backdrop image from TMDB using the anime title.
- * Uses the XMLHttpRequest wrapper for Android 6 compatibility. Uses the Vite proxy in dev and
- * the absolute TMDB URL in production.
+ * Uses the XMLHttpRequest wrapper and the same-origin TMDB proxy (see TMDB_API / TMDB_IMG).
  */
 export async function fetchTMDbBanner(title) {
   const apiKey = import.meta.env.VITE_TMDB_API_KEY;
@@ -87,9 +90,8 @@ export async function fetchTMDbBanner(title) {
 
   const searchQuery = encodeURIComponent(title);
   
-  const isDev = import.meta.env.DEV;
-  const apiUrl = isDev ? "/tmdb-api" : "https://api.themoviedb.org/3";
-  const imgUrl = isDev ? "/tmdb-img" : "https://image.tmdb.org";
+  const apiUrl = TMDB_API;
+  const imgUrl = TMDB_IMG;
 
   try {
     // Both searches run in parallel; a failed search simply contributes no results.
