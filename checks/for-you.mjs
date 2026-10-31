@@ -1,6 +1,6 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
-import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled } from "../src/forYou.js";
+import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled, createRecCache, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
   entry: { mal_id, title: `Jikan ${mal_id}`, images: { jpg: { image_url: `https://cdn/${mal_id}.jpg` } } },
@@ -199,6 +199,75 @@ const forYouCases = [
     const mixed = await loadForYou([2, 1], new Set(), base, 24, () => 0.3);
     assert.deepEqual(mixed.cards.map((c) => c.id).slice().sort((x, y) => x - y), [11, 12, 13, 14, 15]);
     assert.notDeepEqual(mixed.cards.map((c) => c.id), [11, 12, 13, 14, 15]);
+  }],
+  ["every seed is used: 25 seeds go out in chunks and each one contributes", async () => {
+    const seeds = Array.from({ length: 25 }, (_, i) => i + 1);
+    const sent = [];
+    const res = await loadForYou(seeds, new Set(), {
+      anilistBatch: (ids) => { sent.push(ids); return ok(batchOf(ids, ids.map((id) => media(rec(5000 + id))))); },
+      tenrai: () => ok({ data: [] }),
+    }, 100);
+    assert.deepEqual(sent.map((ids) => ids.length), [FOR_YOU_CHUNK, FOR_YOU_CHUNK, 5]);
+    assert.equal(res.cards.length, 25);
+    assert.ok(res.cards.some((c) => c.id === 5025), "the last seed contributed");
+  }],
+  ["a second load reuses the cache and sends no AniList requests for known titles", async () => {
+    const store = new Map();
+    const cache = { get: (id) => store.get(id) ?? null, set: (id, cards) => store.set(id, cards) };
+    const seeds = Array.from({ length: 12 }, (_, i) => i + 1);
+    const sent = [];
+    const loaders = {
+      anilistBatch: (ids) => { sent.push(ids); return ok(batchOf(ids, ids.map((id) => media(rec(5000 + id))))); },
+      tenrai: () => ok({ data: [] }),
+      cache,
+    };
+    await loadForYou(seeds, new Set(), loaders, 100);
+    assert.equal(sent.length, 2);
+    sent.length = 0;
+    const again = await loadForYou(seeds, new Set(), loaders, 100);
+    assert.equal(sent.length, 0);
+    assert.equal(again.cards.length, 12);
+    sent.length = 0;
+    await loadForYou([...seeds, 99], new Set(), loaders, 100);
+    assert.deepEqual(sent, [[99]], "only the new title is requested");
+  }],
+  ["a failing chunk keeps the chunks before it", async () => {
+    const seeds = Array.from({ length: 25 }, (_, i) => i + 1);
+    let call = 0;
+    const res = await loadForYou(seeds, new Set(), {
+      anilistBatch: (ids) => {
+        call += 1;
+        if (call === 2) return fail("AniList rate limit reached.");
+        return ok(batchOf(ids, ids.map((id) => media(rec(5000 + id)))));
+      },
+      tenrai: () => fail("skip"),
+    }, 100);
+    assert.equal(res.source, "anilist");
+    assert.equal(res.error, "");
+    assert.equal(res.cards.length, FOR_YOU_CHUNK);
+  }],
+  ["the Tenrai fallback uses at most FOR_YOU_TENRAI_SEEDS seeds", async () => {
+    const seeds = Array.from({ length: 25 }, (_, i) => i + 1);
+    const asked = [];
+    const res = await loadForYou(seeds, new Set(), {
+      anilistBatch: () => fail("down"),
+      tenrai: (id) => { asked.push(id); return ok({ data: [jikanRec(9000 + id)] }); },
+    }, 100);
+    assert.equal(res.source, "tenrai");
+    assert.equal(asked.length, FOR_YOU_TENRAI_SEEDS);
+  }],
+  ["createRecCache stores, expires and ignores corrupt entries", () => {
+    const data = new Map();
+    const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+    let t = 1000;
+    const cache = createRecCache(storage, { ttlMs: 500, now: () => t });
+    cache.set(7, [{ id: 70 }]);
+    assert.deepEqual(cache.get(7), [{ id: 70 }]);
+    t = 1000 + 501;
+    assert.equal(cache.get(7), null, "expired");
+    data.set("ct-foryou-v1-8", "{not json");
+    assert.equal(cache.get(8), null, "corrupt");
+    assert.equal(cache.get(9), null, "missing");
   }],
 ];
 
