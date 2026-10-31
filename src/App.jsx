@@ -25,7 +25,7 @@ import "./batch-one.css";
 import "./title-responsive.css";
 import "./polish.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
 import { apiJson } from "./network.js";
 import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 
@@ -929,6 +929,20 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
   );
 }
 
+// Continue Watching card image: the TMDB backdrop when one matches, otherwise the cover.
+// Cover shows until the TMDB lookup returns, and stays if it finds nothing.
+function HistoryThumb({ anime }) {
+  const [banner, setBanner] = useState(null);
+  const name = titleOf(anime);
+  useEffect(() => {
+    let cancel = false;
+    setBanner(null);
+    fetchTMDbBannerCached(name).then((url) => { if (!cancel) setBanner(url); }).catch(() => {});
+    return () => { cancel = true; };
+  }, [name]);
+  return <Thumb anime={{ ...anime, bannerImage: banner }} banner />;
+}
+
 function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
   const row = useRef(null);
   return (
@@ -949,7 +963,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
             <article className="resume-card" key={anime.id}>
               <div className="resume-art">
                 <button onClick={() => onWatch(anime, anime.episode, anime.variant)} aria-label={`Resume ${titleOf(anime)} episode ${anime.episode}`}>
-                  <Thumb anime={anime} />
+                  <HistoryThumb anime={anime} />
                   <span className="resume-play"><Play size={21} fill="currentColor" /></span>
                   <span className="resume-episode">EP {String(anime.episode).padStart(2, "0")}</span>
                 </button>
