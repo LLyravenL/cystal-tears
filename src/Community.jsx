@@ -804,6 +804,18 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     // Socket.IO would try the static host and never reach the room server.
     if (import.meta.env.PROD && !import.meta.env.VITE_REALTIME_URL)
       setError("This build has no room server configured. Redeploy with BACKEND_ORIGIN set.");
+    // The room server only accepts connections from its PUBLIC_ORIGIN. Compare it with this
+    // site's address so a mismatch is reported in plain words instead of a generic failure.
+    let originProblem = "";
+    apiFetch("/api/health", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h) => {
+        if (h?.publicOrigin && h.publicOrigin !== location.origin) {
+          originProblem = `This site is at ${location.origin}, but the room server only accepts connections from ${h.publicOrigin}. On Render, set PUBLIC_ORIGIN to ${location.origin} and redeploy.`;
+          setError(originProblem);
+        }
+      })
+      .catch(() => {});
     const s = io(import.meta.env.VITE_REALTIME_URL || undefined, {
       autoConnect: true, transports: ["websocket", "polling"], withCredentials: false,
       // Render's free tier can take a while to wake up, so allow more time than the 20 s default.
@@ -815,6 +827,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     s.on("connect", () => { setConnected(true); setError(""); if (roomCode.current) s.emit("room:join", { code: roomCode.current, name: nameRef.current }, (d) => { if (d.error) { setError(d.error); setRoom(null); roomCode.current = ""; } else setRoom(normalizeRoom(d.room)); }); });
     s.on("disconnect", () => setConnected(false));
     s.on("connect_error", (err) => {
+      if (originProblem) return setError(originProblem);
       const detail = err?.message ? ` (${err.message})` : "";
       setError(`Room connection failed${detail}. If the backend was asleep, wait about a minute and retry. Also check that the site is unlocked.`);
     });
