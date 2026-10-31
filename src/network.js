@@ -1,3 +1,26 @@
+import { xhrRequest } from "./xhr.js";
+
+/**
+ * JSON request to this app's own /api routes, sent through the XMLHttpRequest wrapper.
+ * Resolves with the parsed body. Rejects with an Error (status, code) for failed responses.
+ * A SITE_LOCKED response triggers the same entrance-expired event as apiFetch.
+ */
+export function apiJson(url, options) {
+  return xhrRequest(url, options).then(function (res) {
+    const d = res.data || {};
+    if (res.status === 401 && d.code === "SITE_LOCKED")
+      window.dispatchEvent(new Event("ct-access-expired"));
+    if (!res.ok) {
+      const error = Error(d.error || `Request failed (${res.status}).`);
+      error.status = res.status;
+      error.code = d.code;
+      throw error;
+    }
+    if (res.data === undefined) throw Error("The server response was not valid JSON.");
+    return d;
+  });
+}
+
 export async function apiFetch(url, options) {
   const r = await fetch(url, options);
   if (r.status === 401) {
