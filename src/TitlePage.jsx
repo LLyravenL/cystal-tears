@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Play, Heart, Check } from "lucide-react";
 import "./revision.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbBanner, mapAniListAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
 import { getAniListId } from './id-mapper.js';
-import { apiJson } from './network.js';
+import { mapTenraiRecommendations } from "./recommendations.js";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
@@ -64,45 +64,12 @@ export default function TitlePage({
     setError("");
     setRecError("");
     setTmdbBanner(null);
-
-    const alQuery = `
-      query ($idMal: Int) {
-        Media(idMal: $idMal) {
-          recommendations(sort: RATING_DESC, perPage: 12) {
-            nodes {
-              mediaRecommendation {
-                id
-                idMal
-                title { english romaji native }
-                coverImage { extraLarge large }
-                bannerImage
-                format
-                episodes
-                duration
-                seasonYear
-                averageScore
-                genres
-                status
-                studios(isMain: true) { nodes { name } }
-              }
-            }
-          }
-        }
-      }
-    `;
-
     Promise.allSettled([
       fetchJikan(`anime/${anime.id}/full`),
       fetchJikan(`anime/${anime.id}/characters`),
       fetchJikan(`anime/${anime.id}/relations`),
-      // Recommendations come from this app's /api/anilist route (site-entrance session required).
-      // It is sent through the XHR wrapper so it behaves the same on older Android WebViews.
-      apiJson('/api/anilist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: alQuery, variables: { idMal: Number(anime.id) } }),
-        timeout: 60000, // Render free-tier backends can take a while to wake up.
-      }),
+      // Recommendations come from Tenrai (MyAnimeList catalogue), same as Characters and Related.
+      fetchJikan(`anime/${anime.id}/recommendations`),
       fetchTMDbBanner(anime.title.english || anime.title.romaji),
     ])
       .then(async (results) => {
@@ -167,12 +134,7 @@ export default function TitlePage({
         }
 
         if (results[3].status === "fulfilled") {
-          const json = results[3].value;
-          if (json && json.data && json.data.Media && json.data.Media.recommendations) {
-            newRecommended = json.data.Media.recommendations.nodes
-              .map(n => mapAniListAnime(n.mediaRecommendation))
-              .filter(Boolean);
-          }
+          newRecommended = mapTenraiRecommendations(results[3].value);
         } else {
           // Keep the failure visible; an empty list would look like "nothing recommended".
           newRecError =

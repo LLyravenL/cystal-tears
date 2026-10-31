@@ -687,6 +687,43 @@ setInterval(() => {
     }
   }
 }, 30000).unref();
+// Same-origin catalogue proxies for single-server production. Netlify (netlify-build.mjs)
+// and Vercel (vercel.json) provide the same routes at the edge; Vite does in dev.
+// Only these fixed upstream hosts are reachable, and only with GET/HEAD.
+const catalogueLimit = rateLimit({
+  windowMs: 60000,
+  limit: 600,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many catalogue requests. Please wait a minute." },
+});
+for (const [prefix, upstream] of [
+  ["/tenrai-api", "https://api.tenrai.org/v1"],
+  ["/tmdb-api", "https://api.themoviedb.org/3"],
+  ["/tmdb-img", "https://image.tmdb.org"],
+]) {
+  app.use(
+    prefix,
+    catalogueLimit,
+    asyncRoute(async (req, res) => {
+      if (req.method !== "GET" && req.method !== "HEAD")
+        return res.status(405).json({ error: "Method not allowed." });
+      // req.url is relative to the mount point and keeps the query string.
+      const r = await fetch(upstream + req.url, {
+        method: req.method,
+        headers: { Accept: req.get("Accept") || "*/*" },
+        signal: AbortSignal.timeout(15000),
+      });
+      res.status(r.status);
+      res.set(
+        "Content-Type",
+        r.headers.get("content-type") || "application/octet-stream",
+      );
+      res.set("Cache-Control", r.headers.get("cache-control") || "public, max-age=300");
+      res.send(Buffer.from(await r.arrayBuffer()));
+    }),
+  );
+}
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (production && process.env.SERVE_FRONTEND !== "false") {
   app.use(express.static(path.join(root, "dist")));
