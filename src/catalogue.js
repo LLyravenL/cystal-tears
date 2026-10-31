@@ -1,4 +1,5 @@
 // src/catalogue.js
+import { xhrJson } from "./xhr.js";
 
 const memory = new Map();
 const pending = new Map();
@@ -35,35 +36,28 @@ export async function fetchJikan(endpoint, options = {}) {
   const work = (async () => {
     try {
       if (Date.now() < cooldown) throw Error("Tenrai API is rate-limiting. Please wait a moment.");
-      
-      // FIX FOR OLD ANDROID: Only use AbortController if the browser supports it
-      let signal = undefined;
-      let timeoutId;
-      
-      if (typeof AbortController !== 'undefined') {
-        const controller = new AbortController();
-        timeoutId = setTimeout(() => controller.abort(), 20000);
-        signal = controller.signal;
-      }
 
-      // FIX FOR ANDROID 6 MIXED CONTENT: Route through Vite proxy in dev, direct URL in prod
+      // FIX FOR ANDROID 6 MIXED CONTENT: Route through Vite proxy in dev, direct URL in prod.
+      // Requests use the XMLHttpRequest wrapper (src/xhr.js) so older WebViews without
+      // reliable fetch/AbortController support can still load Tenrai data.
       const isDev = import.meta.env.DEV;
       const baseUrl = isDev ? "/tenrai-api" : "https://api.tenrai.org/v1";
 
-      const r = await fetch(`${baseUrl}/${endpoint}`, { 
-        headers: { Accept: "application/json" }, 
-        signal: signal 
-      });
-      
-      if (timeoutId) clearTimeout(timeoutId);
-      
-      if (r.status === 429) { 
-        cooldown = Date.now() + 2000; 
-        throw Error("Tenrai is rate-limiting requests."); 
+      let d;
+      try {
+        d = await xhrJson(`${baseUrl}/${endpoint}`, {
+          headers: { Accept: "application/json" },
+          timeout: 20000,
+        });
+      } catch (err) {
+        if (err.status === 429) {
+          cooldown = Date.now() + 2000;
+          throw Error("Tenrai is rate-limiting requests.");
+        }
+        if (err.status) throw Error(`Tenrai API error: ${err.status}`);
+        throw err;
       }
-      if (!r.ok) throw Error(`Tenrai API error: ${r.status}`);
-      
-      const d = await r.json();
+
       const item = { data: d, at: Date.now() };
       memory.set(key, item);
       
@@ -84,7 +78,8 @@ export async function fetchJikan(endpoint, options = {}) {
 
 /**
  * Fetches a wide backdrop image from TMDB using the anime title.
- * FIXED: Uses Vite proxy in dev to fix Android 6, absolute URL in prod.
+ * Uses the XMLHttpRequest wrapper for Android 6 compatibility. Uses the Vite proxy in dev and
+ * the absolute TMDB URL in production.
  */
 export async function fetchTMDbBanner(title) {
   const apiKey = import.meta.env.VITE_TMDB_API_KEY;
@@ -97,10 +92,10 @@ export async function fetchTMDbBanner(title) {
   const imgUrl = isDev ? "/tmdb-img" : "https://image.tmdb.org";
 
   try {
-    // 🟢 Use basic Promise.all with catch to avoid crashing on Android 6
+    // Both searches run in parallel; a failed search simply contributes no results.
     const [tvData, movieData] = await Promise.all([
-      fetch(`${apiUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(`${apiUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`).then(r => r.ok ? r.json() : null).catch(() => null)
+      xhrJson(`${apiUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`, { timeout: 15000 }).catch(() => null),
+      xhrJson(`${apiUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`, { timeout: 15000 }).catch(() => null)
     ]);
 
     let allResults = [];
