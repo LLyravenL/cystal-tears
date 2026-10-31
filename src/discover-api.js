@@ -39,7 +39,8 @@ export async function discover(filters, page = 1) {
   const params = new URLSearchParams();
   params.append('page', page);
   params.append('limit', 24);
-  params.append('sfw', 'true'); 
+  // No sfw flag: it also hides R+ (mild nudity) titles such as Perfect Blue. Adult safety stays in place:
+  // Hentai is excluded below (genre 12) and mapJikanAnime drops Rx-rated and Hentai/Erotica titles.
 
   if (filters.search) params.append('q', filters.search.trim());
   if (filters.format) params.append('type', mapFormat(filters.format));
