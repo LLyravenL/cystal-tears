@@ -264,7 +264,8 @@ app.get(
   }),
 );
 app.get("/api/health", (_req, res) =>
-  res.json({ ok: true, rooms: "ephemeral", oauthConfigured: configured }),
+  // publicOrigin is the only origin the room server accepts sockets from; the site compares it with its own address.
+  res.json({ ok: true, rooms: "ephemeral", oauthConfigured: configured, publicOrigin }),
 );
 app.get("/api/auth/me", (req, res) => {
   req.session.csrf ||= randomBytes(24).toString("hex");
