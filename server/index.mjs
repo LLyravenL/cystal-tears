@@ -672,7 +672,16 @@ io.on("connection", (socket) => {
       throw new Error("Please wait before sending another message.");
     socket.data.lastChat = Date.now();
     const who = room.members.get(socket.id);
-    const message = { id: randomBytes(8).toString("hex"), name: who.name, text, at: Date.now(), system: false };
+    const message = {
+      id: randomBytes(8).toString("hex"),
+      name: who.name,
+      avatar: who.avatar || "",
+      authenticated: who.authenticated === true,
+      from: socket.id,
+      text,
+      at: Date.now(),
+      system: false,
+    };
     room.messages.push(message);
     room.messages = room.messages.slice(-80);
     io.to(room.code).emit("room:chat", message);

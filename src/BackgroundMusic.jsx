@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 
-export const PLAYLIST = 'https://files.catbox.moe/z7e8ku.mp3';
+export const PLAYLIST = '/catbox/z7e8ku.mp3';
 
 export function announceScene(scene) {
   window.dispatchEvent(new CustomEvent('ct-audio-scene', { detail: scene }));

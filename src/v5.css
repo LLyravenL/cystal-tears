@@ -1006,12 +1006,7 @@
     margin: 30px 0 24px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .floating-bubbles > i:nth-child(n) {
-    animation: none !important;
-    display: none !important;
-  }
-}
+/* Bubbles stay visible for reduce-motion users too; App.css sets their drifting animation. */
 /* Plain buttons and a softer title backdrop, matching the compact reference. */
 .sidebar-developer > button:first-child,
 .lock-site,
