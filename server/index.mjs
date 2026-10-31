@@ -154,6 +154,10 @@ async function anilist(query, variables = {}, token) {
     anilistGate.backOff(r.headers.get("retry-after"));
     throw Object.assign(new Error("AniList rate limit reached. Please try again in a minute."), { status: 429, publicMessage: "AniList rate limit reached. Please try again in a minute." });
   }
+  // Partial answers (one missing title in a batch, a private list) come back as data plus errors.
+  // Return the data when every error is of that kind; callers check for what they need.
+  if (r.ok && d.data && d.errors?.length && d.errors.every((e) => /not found|private/i.test(e?.message || "")))
+    return d.data;
   const upstream = d.errors?.[0]?.message || "";
   if (r.status === 404 || /not found/i.test(upstream))
     throw Object.assign(new Error(upstream || "Not Found."), { status: 404, publicMessage: "No AniList profile matches that name." });
