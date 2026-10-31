@@ -13,6 +13,7 @@ import { episodeArt } from "./episode-art.mjs";
 import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
 import { installAccess } from "./access.mjs";
+import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 
 const app = express();
 const http = createServer(app);
@@ -136,6 +137,7 @@ const safeURL = (value) => {
   }
 };
 async function anilist(query, variables = {}, token) {
+  await anilistGate.acquire();
   const r = await fetch("https://graphql.anilist.co", {
     method: "POST",
     headers: {
@@ -148,8 +150,10 @@ async function anilist(query, variables = {}, token) {
   });
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error("AniList declined this session. Sign in again and reload the entry before saving."), {status:401});
-  if (r.status === 429)
+  if (r.status === 429) {
+    anilistGate.backOff(r.headers.get("retry-after"));
     throw Object.assign(new Error("AniList rate limit reached. Please try again in a minute."), { status: 429, publicMessage: "AniList rate limit reached. Please try again in a minute." });
+  }
   const upstream = d.errors?.[0]?.message || "";
   if (r.status === 404 || /not found/i.test(upstream))
     throw Object.assign(new Error(upstream || "Not Found."), { status: 404, publicMessage: "No AniList profile matches that name." });
@@ -157,22 +161,12 @@ async function anilist(query, variables = {}, token) {
     throw Object.assign(new Error(upstream || "AniList is temporarily unavailable."), { status: 502, publicMessage: "AniList is temporarily unavailable. Please try again shortly." });
   return d.data;
 }
-const stored = new Map(),
-  pending = new Map();
-async function cached(key, ttl, loader) {
-  const c = stored.get(key);
-  if (c && c.expires > Date.now()) return c.value;
-  if (pending.has(key)) return pending.get(key);
-  const promise = loader()
-    .then((value) => {
-      if (stored.size > 100) stored.clear();
-      stored.set(key, { value, expires: Date.now() + ttl });
-      return value;
-    })
-    .finally(() => pending.delete(key));
-  pending.set(key, promise);
-  return promise;
-}
+// One AniList budget for all visitors (they share this server's IP), and a cache that serves
+// the last known answer when AniList is busy. Limit overridable with ANILIST_MAX_PER_MINUTE.
+const anilistGate = createAnilistGate({
+  maxPerWindow: Number(process.env.ANILIST_MAX_PER_MINUTE) || 20,
+});
+const cached = createCache({ max: 500 });
 // Public catalogue queries never use an OAuth token. Same route in dev and production.
 app.post(
   "/api/anilist",
