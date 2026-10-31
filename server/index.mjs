@@ -146,14 +146,15 @@ async function anilist(query, variables = {}, token) {
     body: JSON.stringify({ query, variables }),
     signal: AbortSignal.timeout(20000),
   });
-  const d = await r.json();
+  const d = await r.json().catch(() => ({}));
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error("AniList declined this session. Sign in again and reload the entry before saving."), {status:401});
+  if (r.status === 429)
+    throw Object.assign(new Error("AniList rate limit reached. Please try again in a minute."), { status: 429, publicMessage: "AniList rate limit reached. Please try again in a minute." });
+  const upstream = d.errors?.[0]?.message || "";
+  if (r.status === 404 || /not found/i.test(upstream))
+    throw Object.assign(new Error(upstream || "Not Found."), { status: 404, publicMessage: "No AniList profile matches that name." });
   if (!r.ok || d.errors)
-    throw new Error(
-      r.status === 429
-        ? "AniList rate limit reached. Please try again in a minute."
-        : d.errors?.[0]?.message || "AniList is temporarily unavailable.",
-    );
+    throw Object.assign(new Error(upstream || "AniList is temporarily unavailable."), { status: 502, publicMessage: "AniList is temporarily unavailable. Please try again shortly." });
   return d.data;
 }
 const stored = new Map(),
@@ -743,7 +744,7 @@ app.use((error, req, res, _next) => {
   }
 
   res.status(error.status || 502).json({
-    error: error.status === 401 || error.message?.includes("studio") || error.message?.includes("Studio") || error.message?.includes("rate limit") 
+    error: error.publicMessage ? error.publicMessage : error.status === 401 || error.message?.includes("studio") || error.message?.includes("Studio") || error.message?.includes("rate limit") 
       ? error.message 
       : "The connected service is unavailable. Please try again shortly.",
   });
