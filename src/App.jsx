@@ -346,7 +346,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const heroes = catalog.spotlight;
   
   function nav(next, label) {
-    if (next !== "together" && location.search) window.history.replaceState(null, "", location.pathname);
+    if (next !== "together" && location.search) window.history.replaceState(window.history.state, "", location.pathname);
     if (next !== "together") setPartySeed(null);
     setView(next);
     if (next === "discover") setDiscoverSearch(!label);
@@ -356,6 +356,50 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   
+  // Browser history for the in-app screens. Each screen is a history entry whose state holds
+  // what is needed to show it again, so the phone's Back button moves between screens instead of
+  // leaving the site. The URL does not change, so Watch Together's ?room= link is unaffected.
+  const navKey = [view, section, discoverSearch, genre, returnView, selected ? String(selected.id) : ""].join("|");
+  const historyMounted = useRef(false);
+  useEffect(() => {
+    const snap = { view, section, discoverSearch, genre, returnView, selected: selected || null };
+    try {
+      // First run (page load): describe the current entry without adding one.
+      if (!historyMounted.current) {
+        historyMounted.current = true;
+        window.history.replaceState({ ctNav: snap }, "");
+        return;
+      }
+      const cur = window.history.state && window.history.state.ctNav;
+      if (cur && cur.view === view && cur.section === section && cur.discoverSearch === discoverSearch &&
+          cur.genre === genre && cur.returnView === returnView &&
+          String(cur.selected ? cur.selected.id : "") === (selected ? String(selected.id) : "")) return;
+      // Going back to an entry restores its state, so only a real change adds an entry.
+      if (cur) window.history.pushState({ ctNav: snap }, "");
+      else window.history.replaceState({ ctNav: snap }, "");
+    } catch {
+      // History unavailable or state too large: the site still works, Back just leaves it.
+    }
+  }, [navKey]);
+
+  useEffect(() => {
+    const onPop = (e) => {
+      const s = e.state && e.state.ctNav;
+      if (!s) return;
+      setView(s.view);
+      setSection(s.section);
+      setDiscoverSearch(s.discoverSearch);
+      setGenre(s.genre);
+      setReturnView(s.returnView);
+      setSelected(s.selected || null);
+      setMenu(false);
+      if (s.view !== "together") setPartySeed(null);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   function toggleSave(anime) {
     const id = String(anime.id);
     if (manualList[id]) {
