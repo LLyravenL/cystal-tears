@@ -949,7 +949,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
             <article className="resume-card" key={anime.id}>
               <div className="resume-art">
                 <button onClick={() => onWatch(anime, anime.episode, anime.variant)} aria-label={`Resume ${titleOf(anime)} episode ${anime.episode}`}>
-                  <Thumb anime={anime} banner />
+                  <Thumb anime={anime} />
                   <span className="resume-play"><Play size={21} fill="currentColor" /></span>
                   <span className="resume-episode">EP {String(anime.episode).padStart(2, "0")}</span>
                 </button>
