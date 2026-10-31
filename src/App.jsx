@@ -965,6 +965,17 @@ function Empty({ title = "Nothing here just yet", text, action }) {
   return <div className="empty-state glass"><span className="empty-orb"><Leaf size={33} /></span><h2>{title}</h2><p>{text}</p>{action && <button className="primary" onClick={action}>Explore anime <ChevronRight size={16} /></button>}</div>;
 }
 
+// Second line under a card. For You cards from Tenrai have no format, so they show how many
+// recommendations they got instead of a generic label.
+function cardMeta(anime) {
+  if (anime.format) return anime.format.replaceAll("_", " ");
+  if (typeof anime.recommendedBy === "number") {
+    const n = anime.recommendedBy;
+    return n > 0 ? `${n} ${n === 1 ? "recommendation" : "recommendations"}` : "Recommended";
+  }
+  return "ANIME";
+}
+
 function AnimeCard({ anime, saved, onWatch, onSave }) {
   return (
     <article className="anime-card">
@@ -981,7 +992,7 @@ function AnimeCard({ anime, saved, onWatch, onSave }) {
       </div>
       <button className="card-name" onClick={() => onWatch(anime)}>{titleOf(anime)}</button>
       {anime.importManaged && <span className="import-rating">AniList · {anime.importedScore}/10</span>}
-      <div className="card-meta">{anime.format?.replaceAll("_", " ") || "ANIME"}{anime.seasonYear && <><span>·</span> {anime.seasonYear}</>}</div>
+      <div className="card-meta">{cardMeta(anime)}{anime.seasonYear && <><span>·</span> {anime.seasonYear}</>}</div>
     </article>
   );
 }

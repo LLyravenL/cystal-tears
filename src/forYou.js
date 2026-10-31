@@ -107,7 +107,12 @@ export function anilistCards(payload) {
 
 /** Tenrai /anime/{id}/recommendations body -> title-page cards. */
 export function tenrainCards(payload) {
-  return mapTenraiRecommendations(payload, 10);
+  const votes = new Map();
+  const items = payload && Array.isArray(payload.data) ? payload.data : [];
+  for (const item of items) {
+    if (item && item.entry && item.entry.mal_id) votes.set(item.entry.mal_id, Number(item.votes) || 0);
+  }
+  return mapTenraiRecommendations(payload, 10).map((card) => ({ ...card, recommendedBy: votes.get(card.id) ?? 0 }));
 }
 
 /**
