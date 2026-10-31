@@ -23,6 +23,7 @@ import "./v6.css";
 import "./v7.css";
 import "./batch-one.css";
 import "./title-responsive.css";
+import "./polish.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { apiJson } from "./network.js";
@@ -599,12 +600,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               <PageTitle eyebrow="KEEP THEM CLOSE" title="My List" subtitle={`${saved.length} saved ${saved.length === 1 ? "story" : "stories"}. All in your own little corner.`} />
               
               <div className="glass list-action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderRadius: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)' }}>
-                <div>
+                <div className="list-action-intro">
                   <h2 style={{ fontSize: '20px', margin: '0 0 6px', color: '#164858', fontFamily: '"Manrope", sans-serif' }}>AniList Sync</h2>
                   {/* 🟢 Updated text to mention 7-10 ratings */}
                   <p className="muted" style={{ fontSize: '13px', margin: 0 }}>Toggle to import your AniList titles rated 7-10.</p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                <div className="list-action-controls" style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                   <button className="soft-button" onClick={clearWatchlist} style={{ color: '#d9534f', borderColor: 'rgba(217, 83, 79, 0.3)', background: 'rgba(255, 255, 255, 0.5)' }}>
                     <Trash2 size={16} style={{ marginRight: '6px' }} /> Clear All
                   </button>
@@ -706,7 +707,7 @@ function CreatorMusic({ active }) {
     return () => clearInterval(fadeTimer.current);
   }, [active]);
 
-  return <audio ref={audioRef} src="https://files.catbox.moe/1rqpgv.mp3" loop />;
+  return <audio ref={audioRef} src="/catbox/1rqpgv.mp3" loop />;
 }
 
 function CreatorPage() {
