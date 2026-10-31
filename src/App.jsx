@@ -64,8 +64,16 @@ function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(k
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 
 function Thumb({ anime, className = "", banner = false }) {
-  const src = (banner ? anime?.bannerImage : null) || coverOf(anime);
-  return <img className={className} src={src || WORLD} alt={titleOf(anime)} loading="lazy" decoding="async" onError={(e) => { if (!e.currentTarget.src.endsWith("aero-world.jpg")) e.currentTarget.src = WORLD; }} />;
+  // Banner first (when asked for), then the cover, then the placeholder. A banner that cannot load
+  // (for example a missing YouTube trailer still) falls back to the cover, not straight to the placeholder.
+  const sources = [banner ? anime?.bannerImage : null, coverOf(anime), WORLD].filter((u, i, all) => u && all.indexOf(u) === i);
+  return <img className={className} src={sources[0]} data-fallbacks={JSON.stringify(sources.slice(1))} alt={titleOf(anime)} loading="lazy" decoding="async" onError={(e) => {
+    const rest = JSON.parse(e.currentTarget.dataset.fallbacks || "[]");
+    if (rest.length) {
+      e.currentTarget.dataset.fallbacks = JSON.stringify(rest.slice(1));
+      e.currentTarget.src = rest[0];
+    }
+  }} />;
 }
 
 class Boundary extends Component {
