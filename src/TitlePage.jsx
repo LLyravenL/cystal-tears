@@ -310,14 +310,18 @@ export default function TitlePage({
               </div>
             </div>
             <div className="simple-title-chips">
-              <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
-              {d.duration && <span>{d.duration} min</span>}
-              <span>{nice(d.status)}</span>
-              {d.seasonYear && (
-                <span>
-                  {nice(d.season)} {d.seasonYear}
-                </span>
-              )}
+              <div className="chips-start">
+                <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
+                {d.duration && <span>{d.duration} min</span>}
+              </div>
+              <div className="chips-end">
+                <span>{nice(d.status)}</span>
+                {d.seasonYear && (
+                  <span>
+                    {nice(d.season)} {d.seasonYear}
+                  </span>
+                )}
+              </div>
             </div>
           </section>
 

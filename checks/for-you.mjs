@@ -1,6 +1,6 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
-import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled, createRecCache, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS } from "../src/forYou.js";
+import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled, createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
   entry: { mal_id, title: `Jikan ${mal_id}`, images: { jpg: { image_url: `https://cdn/${mal_id}.jpg` } } },
@@ -268,6 +268,14 @@ const forYouCases = [
     data.set("ct-foryou-v1-8", "{not json");
     assert.equal(cache.get(8), null, "corrupt");
     assert.equal(cache.get(9), null, "missing");
+  }],
+  ["Tenrai cards carry their recommendation count (votes), 0 when missing", () => {
+    const cards = tenrainCards({ data: [
+      { entry: { mal_id: 31, title: "A", images: {} }, votes: 42 },
+      { entry: { mal_id: 32, title: "B", images: {} } },
+    ] });
+    assert.equal(cards.find((c) => c.id === 31).recommendedBy, 42);
+    assert.equal(cards.find((c) => c.id === 32).recommendedBy, 0);
   }],
 ];
 
