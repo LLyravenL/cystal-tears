@@ -1,8 +1,11 @@
 // src/forYou.js
-// "For You" on the home page: AniList recommendations seeded from the user's list.
-// Pure helpers only, so they can be tested without a browser.
+// "For You" on the home page. AniList recommendations are the primary source; if they
+// yield nothing usable (error, rate limit, empty), the same seeds are tried on Tenrai.
+// Pure helpers, with the network loaders injected, so they can be tested without a browser.
 import { mapAniListAnime } from "./catalogue.js";
+import { mapTenraiRecommendations } from "./recommendations.js";
 
+// Only the fields the cards use. A smaller query keeps AniList complexity low.
 export const FOR_YOU_QUERY = `
   query ($idMal: Int) {
     Media(idMal: $idMal) {
@@ -12,17 +15,11 @@ export const FOR_YOU_QUERY = `
             id
             idMal
             title { english romaji native }
-            coverImage { extraLarge large }
-            bannerImage
+            coverImage { large }
             format
-            episodes
-            duration
             seasonYear
             averageScore
-            genres
-            status
             isAdult
-            studios(isMain: true) { nodes { name } }
           }
         }
       }
@@ -31,7 +28,7 @@ export const FOR_YOU_QUERY = `
 `;
 
 /**
- * Picks up to `max` MAL ids to ask AniList about.
+ * Picks up to `max` MAL ids to ask about.
  * Hearted titles come first (explicit intent), then imported titles by AniList score.
  * @param {Object<string, any>} list  The saved list, keyed by MAL id.
  */
@@ -52,34 +49,89 @@ export function forYouSeeds(list, max = 6) {
   return manual.concat(imported).slice(0, max).map((x) => x.id);
 }
 
+/** AniList /api/anilist body -> title-page cards (adult-rated and MAL-less entries removed). */
+export function anilistCards(payload) {
+  const nodes = payload?.data?.Media?.recommendations?.nodes || [];
+  const cards = [];
+  for (const node of nodes) {
+    const media = node?.mediaRecommendation;
+    if (!media || media.isAdult || !media.idMal) continue;
+    cards.push(mapAniListAnime(media));
+  }
+  return cards;
+}
+
+/** Tenrai /anime/{id}/recommendations body -> title-page cards. */
+export function tenrainCards(payload) {
+  return mapTenraiRecommendations(payload, 10);
+}
+
 /**
- * Merges the per-seed AniList responses into one ranked list.
- * - Titles recommended by more of the seeds rank higher; ties use AniList's average score.
- * - Anything already on the list, adult-rated, or without a MAL id is skipped.
- * @param {Array<any>} payloads  Parsed /api/anilist bodies: { data: { Media } }
+ * Merges per-seed card lists into one ranked list.
+ * Titles suggested by more seeds rank higher; ties use the average score.
+ * Anything already on the list (excluded) is skipped.
+ * @param {Array<Array<object>>} perSeed  One card list per seed.
  * @param {Set<string>|Object} excluded  MAL ids already on the list.
  */
-export function rankForYou(payloads, excluded, limit = 24) {
+export function rankCards(perSeed, excluded, limit = 24) {
   const skip = excluded instanceof Set ? excluded : new Set(Object.keys(excluded || {}));
   const tally = new Map();
 
-  for (const payload of payloads || []) {
-    const nodes = payload?.data?.Media?.recommendations?.nodes || [];
+  for (const cards of perSeed || []) {
     const seenForSeed = new Set();
-    for (const node of nodes) {
-      const media = node?.mediaRecommendation;
-      if (!media || media.isAdult || !media.idMal) continue;
-      const key = String(media.idMal);
+    for (const card of cards || []) {
+      if (!card || card.id == null) continue;
+      const key = String(card.id);
       if (skip.has(key) || seenForSeed.has(key)) continue;
       seenForSeed.add(key);
       const hit = tally.get(key);
       if (hit) hit.count += 1;
-      else tally.set(key, { count: 1, media });
+      else tally.set(key, { count: 1, card });
     }
   }
 
   return Array.from(tally.values())
-    .sort((a, b) => b.count - a.count || (b.media.averageScore || 0) - (a.media.averageScore || 0))
+    .sort((a, b) => b.count - a.count || (b.card.averageScore || 0) - (a.card.averageScore || 0))
     .slice(0, limit)
-    .map((x) => mapAniListAnime(x.media));
+    .map((x) => x.card);
+}
+
+/** Convenience for AniList payloads only (kept for callers and tests). */
+export function rankForYou(payloads, excluded, limit = 24) {
+  return rankCards((payloads || []).map(anilistCards), excluded, limit);
+}
+
+/**
+ * Loads For You for the given seeds.
+ * @param {number[]} seeds
+ * @param {Set<string>|Object} excluded  MAL ids already on the list.
+ * @param {{anilist: (id:number)=>Promise<any>, tenrai: (id:number)=>Promise<any>}} loaders
+ * @returns {Promise<{cards: object[], source: "anilist"|"tenrai"|null, error: string}>}
+ */
+export async function loadForYou(seeds, excluded, loaders, limit = 24) {
+  if (!seeds || !seeds.length) return { cards: [], source: null, error: "" };
+
+  const settle = (load) => Promise.allSettled(seeds.map((id) => load(id)));
+
+  const anilistResults = await settle(loaders.anilist);
+  const anilistLists = anilistResults
+    .filter((r) => r.status === "fulfilled")
+    .map((r) => anilistCards(r.value));
+  const fromAniList = rankCards(anilistLists, excluded, limit);
+  if (fromAniList.length) return { cards: fromAniList, source: "anilist", error: "" };
+
+  const tenraiResults = await settle(loaders.tenrai);
+  const tenraiLists = tenraiResults
+    .filter((r) => r.status === "fulfilled")
+    .map((r) => tenrainCards(r.value));
+  const fromTenrai = rankCards(tenraiLists, excluded, limit);
+  if (fromTenrai.length) return { cards: fromTenrai, source: "tenrai", error: "" };
+
+  const all = anilistResults.concat(tenraiResults);
+  const allFailed = all.every((r) => r.status === "rejected");
+  const firstReason = all.find((r) => r.status === "rejected");
+  const error = allFailed && firstReason
+    ? (firstReason.reason && firstReason.reason.message) || "Could not load recommendations right now."
+    : "";
+  return { cards: [], source: null, error };
 }

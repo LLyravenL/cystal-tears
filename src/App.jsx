@@ -26,7 +26,7 @@ import "./title-responsive.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { apiJson } from "./network.js";
-import { FOR_YOU_QUERY, forYouSeeds, rankForYou } from "./forYou.js";
+import { FOR_YOU_QUERY, forYouSeeds, loadForYou } from "./forYou.js";
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
 
@@ -300,21 +300,21 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
 
-    Promise.allSettled(seeds.map((id) =>
-      apiJson("/api/anilist", {
+    loadForYou(seeds, new Set(Object.keys(manualList)), {
+      anilist: (id) => apiJson("/api/anilist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: FOR_YOU_QUERY, variables: { idMal: id } }),
         timeout: 60000,
-      })
-    )).then((results) => {
+      }),
+      // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
+      tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
+    }).then((result) => {
       if (cancel) return;
-      const loaded = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
-      const failed = results.filter((r) => r.status === "rejected");
-      setRecommendations(rankForYou(loaded, new Set(Object.keys(manualList))));
-      if (!loaded.length && failed.length)
-        setRecError(failed[0].reason?.message || "Could not load AniList recommendations.");
-    }).finally(() => { if (!cancel) setRecLoading(false); });
+      setRecommendations(result.cards);
+      setRecError(result.error);
+    }).catch((e) => { if (!cancel) setRecError(e?.message || "Could not load recommendations."); })
+      .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
   }, [manualList]);

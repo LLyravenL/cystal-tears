@@ -1,6 +1,14 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
-import { forYouSeeds, rankForYou } from "../src/forYou.js";
+import { forYouSeeds, rankForYou, loadForYou } from "../src/forYou.js";
+
+const jikanRec = (mal_id) => ({
+  entry: { mal_id, title: `Jikan ${mal_id}`, images: { jpg: { image_url: `https://cdn/${mal_id}.jpg` } } },
+  votes: 1,
+});
+const ok = (value) => Promise.resolve(value);
+const fail = (message) => Promise.reject(new Error(message));
+const calls = () => ({ anilist: [], tenrai: [] });
 
 const rec = (idMal, extra = {}) => ({
   mediaRecommendation: {
@@ -70,10 +78,68 @@ const cases = [
   }],
 ];
 
+const forYouCases = [
+  ["loadForYou uses AniList when it returns results and never asks Tenrai", async () => {
+    const c = calls();
+    const res = await loadForYou([1, 2], new Set(), {
+      anilist: (id) => { c.anilist.push(id); return ok(payload(rec(10 + id))); },
+      tenrai: (id) => { c.tenrai.push(id); return ok({ data: [] }); },
+    });
+    assert.equal(res.source, "anilist");
+    assert.equal(res.error, "");
+    assert.deepEqual(c.anilist, [1, 2]);
+    assert.deepEqual(c.tenrai, []);
+    assert.deepEqual(res.cards.map((a) => a.id).sort(), [11, 12]);
+  }],
+  ["loadForYou falls back to Tenrai when every AniList request fails", async () => {
+    const res = await loadForYou([5], new Set(), {
+      anilist: () => fail("AniList rate limit reached."),
+      tenrai: () => ok({ data: [jikanRec(21), jikanRec(22)] }),
+    });
+    assert.equal(res.source, "tenrai");
+    assert.equal(res.error, "");
+    assert.deepEqual(res.cards.map((a) => a.id), [21, 22]);
+  }],
+  ["loadForYou falls back to Tenrai when AniList returns nothing usable", async () => {
+    const res = await loadForYou([5], new Set(), {
+      anilist: () => ok({ data: { Media: null } }),
+      tenrai: () => ok({ data: [jikanRec(31)] }),
+    });
+    assert.equal(res.source, "tenrai");
+    assert.deepEqual(res.cards.map((a) => a.id), [31]);
+  }],
+  ["loadForYou excludes list items from both sources", async () => {
+    const res = await loadForYou([5], new Set(["21"]), {
+      anilist: () => fail("down"),
+      tenrai: () => ok({ data: [jikanRec(21), jikanRec(22)] }),
+    });
+    assert.deepEqual(res.cards.map((a) => a.id), [22]);
+  }],
+  ["loadForYou reports the error only when both sources fail", async () => {
+    const res = await loadForYou([5, 6], new Set(), {
+      anilist: () => fail("AniList rate limit reached."),
+      tenrai: () => fail("Tenrai is rate-limiting requests."),
+    });
+    assert.deepEqual(res.cards, []);
+    assert.equal(res.source, null);
+    assert.equal(res.error, "AniList rate limit reached.");
+  }],
+  ["loadForYou with no seeds makes no requests", async () => {
+    const c = calls();
+    const res = await loadForYou([], new Set(), {
+      anilist: (id) => { c.anilist.push(id); return ok({}); },
+      tenrai: (id) => { c.tenrai.push(id); return ok({}); },
+    });
+    assert.deepEqual(res, { cards: [], source: null, error: "" });
+    assert.deepEqual(c.anilist.concat(c.tenrai), []);
+  }],
+];
+
 let failed = 0;
-for (const [name, fn] of cases) {
+const all = cases.concat(forYouCases);
+for (const [name, fn] of all) {
   try {
-    fn();
+    await fn();
     console.log("PASS:", name);
   } catch (e) {
     failed++;
@@ -81,4 +147,4 @@ for (const [name, fn] of cases) {
   }
 }
 if (failed) process.exit(1);
-console.log(`PASS: for you ranking (${cases.length} cases)`);
+console.log(`PASS: for you (${all.length} cases)`);
