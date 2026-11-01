@@ -189,6 +189,32 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => write("watchlist", manualList), [manualList]);
   useEffect(() => write("ct-aero-history", history), [history]);
   useEffect(() => write("ct-anilist-sync-enabled", syncEnabled), [syncEnabled]);
+  // Keep imported titles in step with the latest AniList list: progress and score follow AniList,
+  // and imported titles that are no longer rated 7-10 (or were removed) leave the list.
+  // Manual titles are never touched. An empty or failed list changes nothing.
+  useEffect(() => {
+    if (!syncEnabled || !account.entries || account.entries.length === 0) return;
+    const byMal = new Map();
+    for (const e of account.entries) if (e.media?.idMal) byMal.set(e.media.idMal, e);
+    setWatchlist((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [id, item] of Object.entries(prev)) {
+        if (!item?.isImported) continue;
+        const e = byMal.get(Number(id));
+        if (!e || !(e.score >= 7 && e.score <= 10)) {
+          delete next[id];
+          changed = true;
+          continue;
+        }
+        if (item.progress !== e.progress || item.importedScore !== e.score) {
+          next[id] = { ...item, progress: e.progress, importedScore: e.score };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [account.entries, syncEnabled]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(""), 3200); return () => clearTimeout(t); }, [notice]);
 
   const handleSyncToggle = () => {
@@ -473,7 +499,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["together", "Watch2Gether", Users]];
+  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays],  ["together", "Watch2Gether", Users]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (

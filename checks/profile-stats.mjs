@@ -1,0 +1,114 @@
+// Checks for src/profile-stats.js. Pure data, no network.
+import assert from "node:assert/strict";
+import { buildProfileStats } from "../src/profile-stats.js";
+
+const entry = (id, status, score, progress, extra = {}) => ({
+  id: id * 10,
+  status,
+  score,
+  progress,
+  media: {
+    id,
+    title: { english: `Title ${id}`, romaji: `Romaji ${id}` },
+    format: "TV",
+    seasonYear: 2010,
+    season: "SPRING",
+    duration: 24,
+    genres: ["Drama"],
+    studios: { nodes: [{ name: "Studio A" }] },
+    coverImage: { medium: `m${id}.jpg` },
+    ...extra.media,
+  },
+  completedAt: extra.completedAt,
+});
+
+const entries = [
+  entry(1, "COMPLETED", 9, 12, { completedAt: { year: 2023 }, media: { genres: ["Drama", "Action"], format: "MOVIE", duration: 100, seasonYear: 2004, season: "WINTER" } }),
+  entry(2, "CURRENT", 8, 5, { media: { genres: ["Drama"], studios: { nodes: [{ name: "Studio B" }] }, seasonYear: 2019, season: "FALL" } }),
+  entry(3, "PLANNING", 0, 0, { media: { genres: ["Comedy"], seasonYear: 2021 } }),
+  entry(4, "DROPPED", 4, 3, { media: { genres: ["Drama"], seasonYear: 2015 } }),
+  entry(5, "COMPLETED", 10, 26, { completedAt: { year: 2023 }, media: { genres: ["Action"], seasonYear: 2016 } }),
+  entry(5, "COMPLETED", 10, 26), // same title listed twice: counted once
+  { id: 99, status: "CURRENT", score: 7, progress: 1, media: null }, // no media: ignored
+];
+
+const s = buildProfileStats(entries);
+const cases = [
+  ["each title counts once and empty records are ignored", () => {
+    assert.equal(s.total, 5);
+    assert.equal(s.hasData, true);
+  }],
+  ["status counts follow the Profile page order", () => {
+    assert.deepEqual(s.statuses, [
+      { label: "Watching", count: 1 },
+      { label: "Completed", count: 2 },
+      { label: "Planning", count: 1 },
+      { label: "Dropped", count: 1 },
+    ]);
+  }],
+  ["summary uses rated titles only for scores", () => {
+    assert.equal(s.summary.ratedCount, 4);
+    assert.equal(s.summary.meanScore, 7.8, "rated 9, 8, 4, 10: 31/4 = 7.75, shown to one decimal");
+    assert.equal(s.summary.medianScore, 8.5);
+    assert.equal(s.summary.completed, 2);
+    assert.equal(s.summary.completedShare, 40);
+  }],
+  ["a title listed twice keeps its first listing", () => {
+    const dup = buildProfileStats([entry(7, "COMPLETED", 6, 1, { completedAt: { year: 2020 } }), entry(7, "PLANNING", 0, 0)]);
+    assert.equal(dup.total, 1);
+    assert.equal(dup.statuses[0].label, "Completed");
+  }],
+  ["episodes and hours come from progress times runtime", () => {
+    assert.equal(s.summary.episodesWatched, 12 + 5 + 0 + 3 + 26);
+    // 12*100 + 5*24 + 3*24 + 26*24 = 1200 + 120 + 72 + 624 = 2016 minutes = 34 hours
+    assert.equal(s.summary.hoursWatched, 34);
+  }],
+  ["score histogram counts each score in its whole-number band", () => {
+    assert.equal(s.histogram[3].count, 1, "4");
+    assert.equal(s.histogram[7].count, 1, "8");
+    assert.equal(s.histogram[8].count, 1, "9");
+    assert.equal(s.histogram[9].count, 1, "10");
+    assert.equal(s.histogram[0].count, 0);
+  }],
+  ["genres count titles and give the mean score of rated titles", () => {
+    const drama = s.genres.find((g) => g.label === "Drama");
+    assert.equal(drama.count, 3, "titles 1, 2 and 4 (title 5 is listed as Action)");
+    assert.equal(drama.mean, 7, "rated 9, 8 and 4");
+  }],
+  ["studios and formats", () => {
+    assert.deepEqual(s.studios[0], { label: "Studio A", count: 4 });
+    assert.ok(s.formats.some((f) => f.label === "Movie" && f.count === 1));
+  }],
+  ["decades and seasons", () => {
+    assert.deepEqual(s.decades, [{ label: "2000s", count: 1 }, { label: "2010s", count: 3 }, { label: "2020s", count: 1 }]);
+    assert.equal(s.seasons.find((x) => x.label === "Spring").count, 3);
+  }],
+  ["finished per year counts completed titles with a date", () => {
+    assert.deepEqual(s.finishedByYear, [{ label: "2023", count: 2 }], "titles 1 and 5");
+  }],
+  ["top rated lists the best scores first", () => {
+    assert.equal(s.topRated[0].score, 10);
+    assert.equal(s.topRated[0].title, "Title 5");
+    assert.equal(s.topRated.length, 4);
+  }],
+  ["no entries gives empty stats without NaN", () => {
+    const e = buildProfileStats([]);
+    assert.equal(e.hasData, false);
+    assert.equal(e.summary.meanScore, null);
+    assert.equal(e.summary.completedShare, 0);
+    assert.deepEqual(e.genres, []);
+  }],
+];
+
+let failed = 0;
+for (const [name, fn] of cases) {
+  try {
+    fn();
+    console.log("ok   -", name);
+  } catch (e) {
+    failed++;
+    console.log("FAIL -", name, "\n     ", e.message);
+  }
+}
+console.log(`${cases.length - failed}/${cases.length} passed`);
+process.exit(failed ? 1 : 0);
