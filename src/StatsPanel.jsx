@@ -2,18 +2,21 @@ import React from "react";
 import { buildProfileStats } from "./profile-stats.js";
 import "./stats.css";
 
-const SHADES = ["#00a8ce", "#164858", "#5fc8dc", "#2b7f93", "#8fd6e4", "#3c6e7a", "#b9e7f0", "#6d9fab"];
+const SHADES = ["#00a8ce", "#0b3d4a", "#5fc8dc", "#2b7f93", "#9be3ee", "#3c6e7a", "#c9f1f7"];
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
-// span: columns out of 12 on a wide screen. Narrower screens stack the cards (see stats.css).
-function Card({ title, hint, span = 6, children }) {
+// Numbered card. span = columns out of 12 on wide screens; stats.css reflows it on narrower ones.
+function Card({ index, title, hint, span = 6, className = "", children }) {
   return (
-    <section className={`stats-card span-${span}`}>
+    <section className={`stats-card span-${span} ${className}`}>
       <header className="stats-card-head">
-        <h2>{title}</h2>
-        {hint && <p>{hint}</p>}
+        <span className="stats-card-index">{String(index).padStart(2, "0")}</span>
+        <div>
+          <h2>{title}</h2>
+          {hint && <p>{hint}</p>}
+        </div>
       </header>
       {children}
     </section>
@@ -25,12 +28,12 @@ function Bars({ rows, aside }) {
   return (
     <div className="stats-bars">
       {rows.map((r) => (
-        <div className="stats-bar" key={r.label}>
-          <span className="stats-bar-label" title={r.label}>{r.label}</span>
+        <div className="stats-bar" key={r.label} title={`${r.label}: ${r.count}`}>
+          <span className="stats-bar-label">{r.label}</span>
           <i aria-hidden="true"><b style={{ width: `${(r.count / max) * 100}%` }} /></i>
           <span className="stats-bar-count">
             {fmt(r.count)}
-            {aside && aside(r) && <small> · {aside(r)}</small>}
+            {aside && aside(r) && <small>{aside(r)}</small>}
           </span>
         </div>
       ))}
@@ -43,10 +46,10 @@ function Columns({ rows }) {
   return (
     <div className="stats-cols" role="img" aria-label={rows.map((r) => `${r.label}: ${r.count}`).join(", ")}>
       {rows.map((r) => (
-        <div className="stats-col" key={r.label}>
-          <span className="stats-col-count">{fmt(r.count)}</span>
+        <div className="stats-col" key={r.label} title={`${r.label}: ${r.count}`}>
+          <span className="stats-col-count">{r.count ? fmt(r.count) : ""}</span>
           <div className="stats-col-track">
-            <i style={{ height: `${(r.count / max) * 100}%` }} />
+            <i style={{ height: `${Math.max(r.count ? 4 : 2, (r.count / max) * 100)}%` }} />
           </div>
           <span className="stats-col-label">{r.label}</span>
         </div>
@@ -61,34 +64,41 @@ function Donut({ rows }) {
   let offset = 0;
   return (
     <div className="stats-donut">
-      <svg viewBox="0 0 42 42" role="img" aria-label={rows.map((r) => `${r.label} ${pct(r.count, total)}%`).join(", ")}>
-        <circle cx="21" cy="21" r="15.9155" fill="none" stroke="rgba(22,72,88,0.08)" strokeWidth="5" />
-        {rows.map((r, i) => {
-          const len = (r.count / total) * 100;
-          const el = (
-            <circle
-              key={r.label}
-              cx="21"
-              cy="21"
-              r="15.9155"
-              fill="none"
-              stroke={SHADES[i % SHADES.length]}
-              strokeWidth="5"
-              strokeDasharray={`${Math.max(0, len - 0.6)} ${100 - len + 0.6}`}
-              strokeDashoffset={25 - offset}
-              transform="rotate(-90 21 21)"
-            />
-          );
-          offset += len;
-          return el;
-        })}
-      </svg>
+      <div className="stats-donut-ring">
+        <svg viewBox="0 0 42 42" role="img" aria-label={rows.map((r) => `${r.label} ${pct(r.count, total)}%`).join(", ")}>
+          <circle cx="21" cy="21" r="15.9155" fill="none" stroke="rgba(11,61,74,0.07)" strokeWidth="4.5" />
+          {rows.map((r, i) => {
+            const len = (r.count / total) * 100;
+            const el = (
+              <circle
+                key={r.label}
+                cx="21"
+                cy="21"
+                r="15.9155"
+                fill="none"
+                stroke={SHADES[i % SHADES.length]}
+                strokeWidth="4.5"
+                strokeDasharray={`${Math.max(0, len - 0.5)} ${100 - len + 0.5}`}
+                strokeDashoffset={25 - offset}
+                transform="rotate(-90 21 21)"
+              />
+            );
+            offset += len;
+            return el;
+          })}
+        </svg>
+        <div className="stats-donut-centre">
+          <strong>{fmt(total)}</strong>
+          <span>titles</span>
+        </div>
+      </div>
       <ul className="stats-legend">
         {rows.map((r, i) => (
           <li key={r.label}>
             <i style={{ background: SHADES[i % SHADES.length] }} />
             <span>{r.label}</span>
-            <b>{r.count} · {pct(r.count, total)}%</b>
+            <b>{fmt(r.count)}</b>
+            <em>{pct(r.count, total)}%</em>
           </li>
         ))}
       </ul>
@@ -96,63 +106,97 @@ function Donut({ rows }) {
   );
 }
 
-function Kpi({ label, value, hint }) {
-  return (
-    <div className="stats-kpi">
-      <span>{label}</span>
-      <strong>{value}</strong>
-      {hint && <small>{hint}</small>}
-    </div>
-  );
-}
-
 // Statistics for the signed-in user's AniList titles (every status, each title once).
-export function StatsPanel({ entries, loading }) {
+export function StatsPanel({ entries, loading, listError }) {
   if (loading && !entries.length) {
     return <div className="stats-state" role="status">Working out your statistics…</div>;
   }
   const s = buildProfileStats(entries);
-  if (!s.hasData) {
-    return <div className="stats-state">Statistics appear here once your AniList list has titles.</div>;
-  }
   const sum = s.summary;
   const crowd = s.crowd;
-  return (
-    <div className="stats-panel" aria-label="Your statistics">
-      <div className="stats-kpis">
-        <Kpi label="Titles" value={fmt(sum.titles)} hint="on your AniList list" />
-        <Kpi label="Completed" value={`${sum.completedShare}%`} hint={`${fmt(sum.completed)} of ${fmt(sum.titles)} titles`} />
-        <Kpi label="Mean score" value={sum.meanScore ?? "—"} hint={sum.medianScore ? `median ${sum.medianScore} · ${fmt(sum.ratedCount)} rated` : "no ratings yet"} />
-        <Kpi label="Episodes watched" value={fmt(sum.episodesWatched)} hint="from your progress" />
-        <Kpi label="Hours watched" value={fmt(sum.hoursWatched)} hint="progress × runtime" />
+  const header = (
+    <header className="stats-hero">
+      <div className="stats-hero-top">
+        <p className="stats-eyebrow">Statistics</p>
+        <h1>Your anime, by the numbers</h1>
+        <p className="stats-sub">
+          Built from the titles on your AniList list. Each title counts once, whatever its status.
+        </p>
       </div>
+      {s.hasData && (
+        <div className="stats-kpis">
+          <div className="stats-kpi">
+            <span>Titles</span>
+            <strong>{fmt(sum.titles)}</strong>
+            <small>on your list</small>
+          </div>
+          <div className="stats-kpi">
+            <span>Completed</span>
+            <strong>{sum.completedShare}%</strong>
+            <small>{fmt(sum.completed)} of {fmt(sum.titles)} titles</small>
+            <i className="stats-kpi-bar" aria-hidden="true"><b style={{ width: `${sum.completedShare}%` }} /></i>
+          </div>
+          <div className="stats-kpi">
+            <span>Mean score</span>
+            <strong>{sum.meanScore ?? "—"}</strong>
+            <small>{sum.medianScore ? `median ${sum.medianScore} · ${fmt(sum.ratedCount)} rated` : "no ratings yet"}</small>
+          </div>
+          <div className="stats-kpi">
+            <span>Episodes watched</span>
+            <strong>{fmt(sum.episodesWatched)}</strong>
+            <small>from your progress</small>
+          </div>
+          <div className="stats-kpi">
+            <span>Hours watched</span>
+            <strong>{fmt(sum.hoursWatched)}</strong>
+            <small>progress × runtime</small>
+          </div>
+        </div>
+      )}
+    </header>
+  );
 
+  if (listError && !s.hasData) {
+    return <div className="stats-page">{header}<div className="stats-state" role="alert"><p>{listError}</p></div></div>;
+  }
+  if (!s.hasData) {
+    return <div className="stats-page">{header}<div className="stats-state"><p>Statistics appear here once your AniList list has titles.</p></div></div>;
+  }
+
+  return (
+    <div className="stats-page" aria-label="Your statistics">
+      {header}
       <div className="stats-grid">
-        <Card title="Status" hint="Where your titles sit right now." span={4}><Donut rows={s.statuses} /></Card>
-        <Card title="Your scores" hint="How many titles you gave each score." span={8}><Columns rows={s.histogram} /></Card>
+        <Card index={1} title="Status" hint="Where every title on your list sits right now." span={4}>
+          <Donut rows={s.statuses} />
+        </Card>
+        <Card index={2} title="Your scores" hint="How many titles you gave each score, from 1 to 10." span={8}>
+          <Columns rows={s.histogram} />
+        </Card>
 
-        <Card title="Genres" hint="Titles per genre, with your average score for that genre." span={6}>
+        <Card index={3} title="Genres" hint="Titles per genre, with your average score for that genre." span={7}>
           <Bars rows={s.genres} aside={(r) => (r.mean ? `avg ${r.mean}` : "")} />
         </Card>
         <Card
+          index={4}
           title="Against the crowd"
-          hint="Your score minus the AniList average score for the same title. Above zero means you rate it more generously than AniList users do."
-          span={6}
+          hint="Your score minus the AniList average for the same title. Above zero means you rate it more generously than AniList users."
+          span={5}
         >
           {crowd.compared ? (
             <div className="stats-crowd">
-              <p className="stats-crowd-figure">
+              <div className="stats-crowd-figure">
                 <strong>{signed(crowd.meanDiff)}</strong>
                 <span>average difference, out of 10</span>
-              </p>
+              </div>
               <p className="stats-crowd-note">
-                You score {fmt(crowd.above)} titles above the AniList average and {fmt(crowd.below)} below it.
+                {fmt(crowd.above)} titles above the AniList average, {fmt(crowd.below)} below it.
               </p>
               <ol className="stats-top">
                 {crowd.top.map((t) => (
                   <li key={t.id}>
-                    {t.cover && <img src={t.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-                    <span>{t.title}</span>
+                    {t.cover ? <img src={t.cover} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="stats-top-noimg" />}
+                    <span className="stats-top-title">{t.title}</span>
                     <b className="stats-gap">{signed(t.diff)}</b>
                     <small>you {t.score} · AniList {t.average}</small>
                   </li>
@@ -164,16 +208,22 @@ export function StatsPanel({ entries, loading }) {
           )}
         </Card>
 
-        <Card title="Finished per year" hint="Titles you completed, by the year you finished them." span={6}>
+        <Card index={5} title="Finished per year" hint="Titles you completed, by the year you finished them." span={6}>
           {s.finishedByYear.length ? <Columns rows={s.finishedByYear} /> : <p className="stats-empty">No completion dates yet.</p>}
         </Card>
-        <Card title="Release decade" hint="When the titles on your list were first aired." span={6}>
+        <Card index={6} title="Release decade" hint="When the titles on your list first aired." span={6}>
           <Columns rows={s.decades} />
         </Card>
 
-        <Card title="Season of release" hint="The season each title premiered in." span={4}><Columns rows={s.seasons} /></Card>
-        <Card title="Formats" hint="TV, movies, OVAs and so on." span={4}><Bars rows={s.formats} /></Card>
-        <Card title="Top studios" hint="Studios behind the most titles on your list." span={4}><Bars rows={s.studios} /></Card>
+        <Card index={7} title="Season of release" hint="The season each title premiered in." span={4}>
+          <Columns rows={s.seasons} />
+        </Card>
+        <Card index={8} title="Formats" hint="TV, movies, OVAs and so on." span={4}>
+          <Bars rows={s.formats} />
+        </Card>
+        <Card index={9} title="Top studios" hint="Studios behind the most titles on your list." span={4} className="tablet-full">
+          <Bars rows={s.studios} />
+        </Card>
       </div>
     </div>
   );
@@ -193,18 +243,5 @@ export function StatsView({ account, onSignIn }) {
       </div>
     );
   }
-  return (
-    <div className="stats-page">
-      <header className="stats-head">
-        <p className="stats-eyebrow">Statistics</p>
-        <h1>Your anime, by the numbers</h1>
-        <p className="stats-sub">Built from the titles on your AniList list. Each title counts once, whatever its status.</p>
-      </header>
-      {listError && !entries.length ? (
-        <div className="stats-state" role="alert"><p>{listError}</p></div>
-      ) : (
-        <StatsPanel entries={entries} loading={listLoading} />
-      )}
-    </div>
-  );
+  return <StatsPanel entries={entries} loading={listLoading} listError={listError} />;
 }
