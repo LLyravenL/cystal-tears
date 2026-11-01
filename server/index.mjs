@@ -16,7 +16,6 @@ import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
-import { buildCatalogueStats, CATALOGUE_STATS_QUERY } from "./catalogue-stats.mjs";
 
 const app = express();
 const http = createServer(app);
@@ -199,20 +198,6 @@ app.post(
       { force: isProfileList && req.get("X-Fresh") === "1" },
     );
     res.json({ data });
-  }),
-);
-// Statistics over the site catalogue: 200 popular anime, cached for six hours.
-app.get(
-  "/api/stats/catalogue",
-  asyncRoute(async (req, res) => {
-    const stats = await cached("stats-catalogue", 6 * 3600000, async () => {
-      const pages = await Promise.all([1, 2, 3, 4].map((page) => anilist(CATALOGUE_STATS_QUERY, { page })));
-      const media = pages.flatMap((d) => d.Page?.media || []);
-      if (!media.length) throw Object.assign(new Error("No catalogue data"), { status: 502 });
-      return buildCatalogueStats(media);
-    });
-    res.set("Cache-Control", "public, max-age=300");
-    res.json(stats);
   }),
 );
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
