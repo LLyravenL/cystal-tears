@@ -2,7 +2,7 @@ import React from "react";
 import { buildProfileStats } from "./profile-stats.js";
 import "./stats.css";
 
-const SHADES = ["#00a8ce", "#0b3d4a", "#5fc8dc", "#2b7f93", "#9be3ee", "#3c6e7a", "#c9f1f7"];
+const SHADES = ["#00aaca", "#164858", "#5fc8dc", "#2b7f93", "#9be3ee", "#3c6e7a", "#c9f1f7"];
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
@@ -114,17 +114,16 @@ export function StatsPanel({ entries, loading, listError }) {
   const s = buildProfileStats(entries);
   const sum = s.summary;
   const crowd = s.crowd;
+  // Same heading pattern as the other pages (eyebrow, title with accent dot, subtitle).
   const header = (
-    <header className="stats-hero">
-      <div className="stats-hero-top">
-        <p className="stats-eyebrow">Statistics</p>
-        <h1>Your anime, by the numbers</h1>
-        <p className="stats-sub">
-          Built from the titles on your AniList list. Each title counts once, whatever its status.
-        </p>
+    <header className="stats-head">
+      <div className="page-title">
+        <span className="eyebrow">Statistics</span>
+        <h1>Your anime, by the numbers<span>.</span></h1>
+        <p>Built from the titles on your AniList list. Each title counts once, whatever its status.</p>
       </div>
       {s.hasData && (
-        <div className="stats-kpis">
+        <div className="stats-kpis glass">
           <div className="stats-kpi">
             <span>Titles</span>
             <strong>{fmt(sum.titles)}</strong>
