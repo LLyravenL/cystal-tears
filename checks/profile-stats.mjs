@@ -13,6 +13,7 @@ const entry = (id, status, score, progress, extra = {}) => ({
     format: "TV",
     seasonYear: 2010,
     season: "SPRING",
+    averageScore: 70,
     duration: 24,
     genres: ["Drama"],
     studios: { nodes: [{ name: "Studio A" }] },
@@ -86,10 +87,25 @@ const cases = [
   ["finished per year counts completed titles with a date", () => {
     assert.deepEqual(s.finishedByYear, [{ label: "2023", count: 2 }], "titles 1 and 5");
   }],
-  ["top rated lists the best scores first", () => {
-    assert.equal(s.topRated[0].score, 10);
-    assert.equal(s.topRated[0].title, "Title 5");
-    assert.equal(s.topRated.length, 4);
+  ["against the crowd: your score minus the AniList average, on 10 points", () => {
+    // rated 9, 8, 4, 10 against an average of 7.0 each: +2, +1, -3, +3 -> mean +0.75
+    assert.equal(s.crowd.compared, 4);
+    assert.equal(s.crowd.meanDiff, 0.8);
+    assert.equal(s.crowd.above, 3);
+    assert.equal(s.crowd.below, 1);
+  }],
+  ["the crowd list puts the biggest gaps first", () => {
+    assert.equal(s.crowd.top[0].title, "Title 5");
+    assert.equal(s.crowd.top[0].score, 10);
+    assert.equal(s.crowd.top[0].average, 7);
+    assert.equal(s.crowd.top[0].diff, 3);
+    assert.equal(s.crowd.top.length, 4);
+  }],
+  ["titles without an AniList average are left out of the crowd comparison", () => {
+    const c = buildProfileStats([entry(8, "COMPLETED", 9, 1, { media: { averageScore: null } })]);
+    assert.equal(c.crowd.compared, 0);
+    assert.equal(c.crowd.meanDiff, null);
+    assert.deepEqual(c.crowd.top, []);
   }],
   ["no entries gives empty stats without NaN", () => {
     const e = buildProfileStats([]);
@@ -97,6 +113,7 @@ const cases = [
     assert.equal(e.summary.meanScore, null);
     assert.equal(e.summary.completedShare, 0);
     assert.deepEqual(e.genres, []);
+    assert.equal(e.crowd.meanDiff, null);
   }],
 ];
 
