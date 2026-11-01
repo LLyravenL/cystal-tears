@@ -15,6 +15,7 @@ import { installListEditor } from "./list-editor.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
+import { createUpstreamCache } from "./upstream-cache.mjs";
 
 const app = express();
 const http = createServer(app);
@@ -186,10 +187,15 @@ app.post(
       return res
         .status(400)
         .json({ error: "Only catalogue queries are supported." });
+    // A profile list (MediaListCollection for one user) changes when the user updates AniList,
+    // so it is cached for 2 minutes instead of 15. "Refresh" sends X-Fresh to skip a fresh copy.
+    const isProfileList =
+      typeof variables.name === "string" && /MediaListCollection\s*\(\s*userName/.test(query);
     const data = await cached(
       "public-" + JSON.stringify({ query, variables }),
-      900000,
+      isProfileList ? 120000 : 900000,
       () => anilist(query, variables),
+      { force: isProfileList && req.get("X-Fresh") === "1" },
     );
     res.json({ data });
   }),
@@ -732,11 +738,58 @@ const catalogueLimit = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many catalogue requests. Please wait a minute." },
 });
-for (const [prefix, upstream] of [
-  ["/tenrai-api", "https://api.tenrai.org/v1"],
-  ["/tmdb-api", "https://api.themoviedb.org/3"],
-  ["/tmdb-img", "https://image.tmdb.org"],
-]) {
+// JSON catalogue APIs go through the shared cache (server/upstream-cache.mjs).
+// Tenrai allows about 4 requests a second per IP, so its limiter keeps well under that.
+const upstreamCache = createUpstreamCache();
+const CATALOGUE_UPSTREAMS = {
+  "/tenrai-api": {
+    base: "https://api.tenrai.org/v1",
+    limiterOptions: { concurrency: 2, minIntervalMs: 300 },
+    // Search and schedule answers change often; detail pages change rarely.
+    ttl: (path) => (/search|season|schedule|top|random/i.test(path) ? { ttl: 3600, stale: 86400 } : { ttl: 21600, stale: 259200 }),
+  },
+  "/tmdb-api": {
+    base: "https://api.themoviedb.org/3",
+    limiterOptions: { concurrency: 6, minIntervalMs: 40 },
+    ttl: () => ({ ttl: 86400, stale: 604800 }),
+  },
+};
+for (const [prefix, up] of Object.entries(CATALOGUE_UPSTREAMS)) {
+  app.use(
+    prefix,
+    catalogueLimit,
+    asyncRoute(async (req, res) => {
+      if (req.method !== "GET" && req.method !== "HEAD")
+        return res.status(405).json({ error: "Method not allowed." });
+      // req.url is relative to the mount point and keeps the query string.
+      if (/(^|\/)\.\.(\/|$)|%2e%2e/i.test(req.url))
+        return res.status(400).json({ error: "Invalid path." });
+      const { ttl, stale } = up.ttl(req.path);
+      try {
+        const r = await upstreamCache.get({
+          upstream: prefix,
+          url: up.base + req.url,
+          ttl,
+          staleTtl: stale,
+          limiterOptions: up.limiterOptions,
+          headers: { Accept: req.get("Accept") || "application/json" },
+        });
+        res.status(r.status);
+        res.set("Content-Type", r.contentType);
+        res.set("Cache-Control", `public, max-age=300, s-maxage=${ttl}`);
+        res.set("X-Cache", r.cache);
+        res.send(r.body);
+      } catch (e) {
+        if (e.status === 429) {
+          res.set("Retry-After", String(e.retryAfter || 30));
+          return res.status(429).json({ error: "The catalogue source is busy. Please try again shortly." });
+        }
+        res.status(502).json({ error: "The catalogue source is unavailable right now." });
+      }
+    }),
+  );
+}
+for (const [prefix, upstream] of [["/tmdb-img", "https://image.tmdb.org"]]) {
   app.use(
     prefix,
     catalogueLimit,
