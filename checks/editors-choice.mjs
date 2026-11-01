@@ -1,12 +1,23 @@
-// Checks for src/editors-choice.js with an injected fetcher. No network.
+// Checks for src/editors-choice.js with an injected fetcher and an in-memory storage. No network.
 import assert from "node:assert/strict";
-import { createEditorsChoiceLoader } from "../src/editors-choice.js";
+import { createEditorsChoiceLoader, EDITORS_CHOICE_STORE, EDITORS_CHOICE_TTL_MS } from "../src/editors-choice.js";
 
-let clock = 0;
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const memoryStorage = () => {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
+};
+
+let clock = 1_000_000;
 let calls = 0;
 let score = 9;
+let failNext = false;
 const fetcher = async () => {
   calls++;
+  if (failNext) {
+    failNext = false;
+    throw Error("AniList down");
+  }
   return { data: { MediaListCollection: { lists: [{ entries: [
     { score, media: { idMal: 1 } },
     { score: 7.5, media: { idMal: 2 } },
@@ -14,45 +25,67 @@ const fetcher = async () => {
     { score: 10, media: null },
   ] }] } } };
 };
-const load = createEditorsChoiceLoader({ fetcher, ttlMs: 120000, now: () => clock });
+// A "reload" is a new loader on the same storage, which is what a new page load does.
+const storage = memoryStorage();
+const reload = () => createEditorsChoiceLoader({ fetcher, storage, now: () => clock });
+let load = reload();
 
 const cases = [
+  ["the TTL is one week", () => {
+    assert.equal(EDITORS_CHOICE_TTL_MS, WEEK);
+  }],
   ["keeps scores of 8 to 10 only, by MAL id", async () => {
-    const ids = await load();
-    assert.deepEqual([...ids], [1]);
+    assert.deepEqual([...(await load())], [1]);
+    assert.equal(calls, 1);
   }],
-  ["a second call inside the window reuses the answer", async () => {
-    const before = calls;
-    await load();
-    assert.equal(calls, before);
+  ["a page reload within the week does not ask AniList again", async () => {
+    clock += 3 * 24 * 60 * 60 * 1000;
+    score = 10;
+    load = reload();
+    assert.deepEqual([...(await load())], [1]);
+    assert.equal(calls, 1);
   }],
-  ["after the window, a new AniList rating shows up", async () => {
-    clock += 121000;
-    score = 8;
+  ["a rating change shows only after the week has passed", async () => {
+    clock += 5 * 24 * 60 * 60 * 1000; // 8 days after the first fetch
+    load = reload();
     const ids = await load();
     assert.equal(calls, 2);
-    assert.deepEqual([...ids], [1], "rating dropped to 8 still counts");
+    assert.deepEqual([...ids], [1]);
   }],
-  ["a rating that falls below 8 removes the badge once the window passes", async () => {
-    clock += 121000;
+  ["a rating that falls below 8 removes the badge at the weekly refresh", async () => {
     score = 7;
-    const ids = await load();
-    assert.equal(ids.size, 0);
+    clock += WEEK + 1;
+    load = reload();
+    assert.equal((await load()).size, 0);
+    assert.equal(calls, 3);
   }],
-  ["a failed request is not kept: the next title page tries again", async () => {
-    let attempts = 0;
-    const flaky = createEditorsChoiceLoader({
-      fetcher: async () => {
-        attempts++;
-        if (attempts === 1) throw Error("down");
-        return { data: { MediaListCollection: { lists: [{ entries: [{ score: 9, media: { idMal: 42 } }] }] } } };
-      },
-      ttlMs: 120000,
-      now: () => clock,
-    });
-    assert.equal((await flaky()).size, 0);
-    assert.deepEqual([...(await flaky())], [42]);
-    assert.equal(attempts, 2);
+  ["a failed weekly refresh keeps the stored list and tries again next visit", async () => {
+    score = 9;
+    clock += WEEK + 1;
+    load = reload();
+    assert.deepEqual([...(await load())], [1], "a good refresh stores title 1");
+    clock += WEEK + 1;
+    failNext = true;
+    load = reload();
+    assert.deepEqual([...(await load())], [1], "the failed refresh falls back to the stored list");
+    const callsAfterFail = calls;
+    load = reload();
+    assert.deepEqual([...(await load())], [1]);
+    assert.equal(calls, callsAfterFail + 1, "the failed refresh was not stored, so the next visit asks again");
+  }],
+  ["with nothing stored and AniList down, the result is empty and not kept", async () => {
+    const fresh = memoryStorage();
+    failNext = true;
+    const l = createEditorsChoiceLoader({ fetcher, storage: fresh, now: () => clock });
+    assert.equal((await l()).size, 0);
+    assert.equal(fresh.getItem(EDITORS_CHOICE_STORE), null);
+  }],
+  ["concurrent title pages share one request", async () => {
+    const fresh = memoryStorage();
+    const before = calls;
+    const l = createEditorsChoiceLoader({ fetcher, storage: fresh, now: () => clock });
+    await Promise.all([l(), l(), l()]);
+    assert.equal(calls, before + 1);
   }],
 ];
 
