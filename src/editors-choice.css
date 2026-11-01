@@ -1,0 +1,20 @@
+/* Minimal premium badge for Editor's choice titles (title page only). */
+.editors-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 4px 11px 4px 9px;
+  border: 1px solid rgba(22, 72, 88, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(236, 246, 248, 0.85));
+  color: #164858;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.editors-choice svg {
+  color: #00a8ce;
+}

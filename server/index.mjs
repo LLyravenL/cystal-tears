@@ -227,8 +227,19 @@ app.get(
     res.json({ poster: d });
   }),
 );
-const getEpisodeArt = (id) =>
-  cached("episode-art-" + id, 3600000, () => episodeArt(id));
+// Title details come from the episode page (title, alternative title, year, episode count).
+function episodeMeta(query) {
+  const text = (v) => String(v || "").slice(0, 200);
+  const num = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
+  return {
+    title: text(query.title),
+    alt: text(query.alt),
+    year: num(query.year, 3000),
+    episodes: num(query.episodes, 100000),
+  };
+}
+const getEpisodeArt = (id, meta) =>
+  cached("episode-art-" + id + "-" + JSON.stringify(meta), 3600000, () => episodeArt(id, meta));
 app.get(
   "/api/episodes/:id",
   asyncRoute(async (req, res) => {
@@ -237,19 +248,13 @@ app.get(
       return res.status(400).json({ error: "Invalid anime ID" });
     let d;
     try {
-      d = await getEpisodeArt(id);
+      d = await getEpisodeArt(id, episodeMeta(req.query));
     } catch (e) {
       if (e.status === 503)
         return res.status(503).json({ error: e.publicMessage, providers: e.providers || {} });
       throw e;
     }
-    res.json({
-      ...d,
-      items: d.items.map((e) => ({
-        ...e,
-        imageUrl: `/api/episode-image/${id}/${e.number}`,
-      })),
-    });
+    res.json(d);
   }),
 );
 app.get(
@@ -266,21 +271,18 @@ app.get(
       ep > 100000
     )
       return res.status(400).end();
-    const d = await getEpisodeArt(id),
-      e = d.items.find((e) => e.number === ep);
-    if (!e?.thumbnail)
-      return res
-        .status(404)
-        .json({ error: "No image supplied for this episode." });
+    // The picture URL comes from the episode list. episodeImage() only fetches approved hosts.
+    const src = typeof req.query.src === "string" ? req.query.src.slice(0, 2000) : "";
+    if (!src) return res.status(400).json({ error: "Missing image address." });
     try {
-      const image = await episodeImage(e.thumbnail);
+      const image = await episodeImage(src);
       res
         .set("Content-Type", image.type)
         .set("X-Content-Type-Options", "nosniff")
         .send(image.body);
-    } catch {
-      res.status(error.status || 502).json({
-        error: "The source could not deliver this episode image. Please retry.",
+    } catch (e) {
+      res.status(e.status || 502).json({
+        error: "The source could not deliver this episode image.",
       });
     }
   }),
