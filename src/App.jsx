@@ -24,8 +24,9 @@ import "./v7.css";
 import "./batch-one.css";
 import "./title-responsive.css";
 import "./polish.css";
+import "./watch-performance.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl } from "./catalogue.js";
 import { apiJson } from "./network.js";
 import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 
@@ -44,6 +45,8 @@ const PROVIDERS = {
   pagani: { label: "Pagani", sdk: true, variant: true },
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://aniflow-api-production-c0b0.up.railway.app/embed/ani/${id}/${ep}/${v}?server=flow`, variant: true },
   porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1` },
+  // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
+  ferrari: { label: "Ferrari", ferrari: true },
 };
 const SPECIAL = {
   19533: { type: "list", ids: ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"], note: "YouTube video collection" },
@@ -839,6 +842,22 @@ function EpisodeThumbnail({ entry, number, animeId }) {
   );
 }
 
+// Ferrari server: the embed URL is found from the TMDB match and season numbering first.
+function FerrariFrame({ title, episode, iframeTitle }) {
+  const [result, setResult] = useState({ key: "", url: "" });
+  const key = title + "|" + episode;
+  useEffect(() => {
+    let cancel = false;
+    fetchFerrariUrl(title, episode)
+      .then((url) => { if (!cancel) setResult({ key, url: url || "" }); })
+      .catch(() => { if (!cancel) setResult({ key, url: "" }); });
+    return () => { cancel = true; };
+  }, [key]);
+  if (result.key !== key) return <p className="player-error">Loading Ferrari…</p>;
+  if (!result.url) return <p className="player-error">Ferrari has no match for this anime. Try another server.</p>;
+  return <iframe key={key} title={iframeTitle} src={result.url} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
+}
+
 function RoomAnimePlayer({ selection, ...roomProps }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id], p = PROVIDERS[provider] || PROVIDERS.mclaren;
@@ -849,6 +868,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
+  else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
@@ -1186,8 +1206,24 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const [expanded, setExpanded] = useState(false);
   const [similar, setSimilar] = useState([]);
   const [tab, setTab] = useState("Episodes");
+  const [poster, setPoster] = useState("");
 
   useEffect(() => { setEpisodePage(Math.floor((episode - 1) / 24)); }, [episode, anime.id]);
+
+  // Blurred player background: vertical poster from TVMaze, else TMDB, else the cover.
+  useEffect(() => {
+    let cancel = false;
+    setPoster("");
+    const name = titleOf(anime);
+    const alt = anime.title?.romaji || "";
+    const year = anime.seasonYear || "";
+    apiJson(`/api/anime-poster?title=${encodeURIComponent(name)}&alt=${encodeURIComponent(alt)}&year=${encodeURIComponent(year)}`, { timeout: 15000 })
+      .then((d) => d.poster?.url || fetchTMDbPoster(name))
+      .catch(() => fetchTMDbPoster(name))
+      .then((url) => { if (!cancel) setPoster(url || ""); })
+      .catch(() => {});
+    return () => { cancel = true; };
+  }, [anime.id]);
 
   useEffect(() => {
     let cancel = false;
@@ -1216,7 +1252,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${special.ids[0]}?playlist=${special.ids.slice(1).join(",")}&autoplay=1`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
-  else if (!p.sdk) src = p.url(playerId, episode, variant);
+  else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = !special || special.type === "bilibili";
   const total = special?.groups?.length || special?.count || detail?.episodes || 0;
   
@@ -1235,13 +1271,15 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
     <div className="watch-page">
       <button className="back-link" onClick={onBack}><ChevronLeft size={17} />Back to anime details</button>
       <div className="watch-layout">
-        <section className="watch-main glass" style={{ "--player-backdrop": `url("${detail?.bannerImage || coverOf(detail)}")` }}>
+        <section className="watch-main glass" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
           <div className="player-frame">
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
             ) : !special && p.sdk ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
+            ) : !special && p.ferrari ? (
+              <FerrariFrame key={`ferrari-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
               <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
             )}
@@ -1268,6 +1306,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               <div className="detail-actions">
                 <button className="primary" onClick={onSave}>{saved ? <Check size={16} /> : <Heart size={16} />} {saved ? "In My List" : "My List"}</button>
                 {detail?.idMal && <a target="_blank" rel="noreferrer" href={`https://myanimelist.net/anime/${detail.idMal}`}>MAL</a>}
+                {(getAniListId(anime.id) || anime.idAniList) && <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${getAniListId(anime.id) || anime.idAniList}`}>AniList</a>}
               </div>
             </div>
           </div>

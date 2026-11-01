@@ -77,16 +77,36 @@ function ErrorBox({ error, retry }) {
   );
 }
 
+// Retry schedule for a login that failed because AniList was busy or rate-limited.
+// Starts at 15 s, doubles to a 60 s ceiling, and keeps going while the page is open.
+const LOGIN_RETRY_FIRST = 15000;
+const LOGIN_RETRY_MAX = 60000;
+
+// Errors worth retrying: AniList busy (429), upstream/gateway trouble (5xx), or no response at all.
+// A missing profile (404), a bad request, or a locked site are not retried.
+function isRetryableLoginError(e) {
+  return !e.status || e.status === 429 || e.status >= 500;
+}
+
 export function useAniListAccount() {
   const [auth, setAuth] = useState({ user: null, loading: true, error: "" });
   const [entries, setEntries] = useState([]);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
   const [listUpdated, setListUpdated] = useState(null);
+  const retryTimer = useRef(null);
+  const retryDelay = useRef(LOGIN_RETRY_FIRST);
+
+  const clearRetry = () => {
+    clearTimeout(retryTimer.current);
+    retryTimer.current = null;
+  };
 
   const refresh = async () => {
     const savedUsername = localStorage.getItem("ct-anilist-username");
     if (!savedUsername) {
+      clearRetry();
+      retryDelay.current = LOGIN_RETRY_FIRST;
       setAuth({ user: null, loading: false, error: "" });
       setEntries([]);
       return;
@@ -140,6 +160,8 @@ export function useAniListAccount() {
         missing.status = 404;
         throw missing;
       }
+      clearRetry();
+      retryDelay.current = LOGIN_RETRY_FIRST;
       setAuth({ user: accountJson.data.User, loading: false, error: "" });
       if (!accountJson.data.MediaListCollection) {
         setEntries([]);
@@ -154,22 +176,42 @@ export function useAniListAccount() {
       setListUpdated(Date.now());
 
     } catch (e) {
-      setAuth({ user: null, loading: false, error: e.message });
+      // Still logged in (username saved): retry automatically once AniList is free, so the user
+      // does not have to refresh or guess when to try again.
+      const stillSaved = !!localStorage.getItem("ct-anilist-username");
+      const retrying = stillSaved && isRetryableLoginError(e);
+      setAuth({ user: null, loading: false, error: retrying ? `${e.message} Trying again automatically.` : e.message });
       setListError(e.message);
       if (e.status === 404) localStorage.removeItem("ct-anilist-username");
+      if (retrying) {
+        clearRetry();
+        const wait = retryDelay.current;
+        retryDelay.current = Math.min(wait * 2, LOGIN_RETRY_MAX);
+        retryTimer.current = setTimeout(() => { retryTimer.current = null; refresh(); }, wait);
+      }
     } finally {
       setListLoading(false);
     }
   };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    refresh();
+    // Retry right away when the tab comes back, if a retry is waiting.
+    const onVisible = () => { if (!document.hidden && retryTimer.current) { clearRetry(); refresh(); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { document.removeEventListener("visibilitychange", onVisible); clearRetry(); };
+  }, []);
 
   const login = (username) => {
+    clearRetry();
+    retryDelay.current = LOGIN_RETRY_FIRST;
     localStorage.setItem("ct-anilist-username", username.trim());
     refresh();
   };
 
   const logout = () => {
+    clearRetry();
+    retryDelay.current = LOGIN_RETRY_FIRST;
     localStorage.removeItem("ct-anilist-username");
     setAuth({ user: null, loading: false, error: "" });
     setEntries([]);
