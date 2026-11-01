@@ -228,7 +228,7 @@ app.get(
   }),
 );
 const getEpisodeArt = (id) =>
-  cached("episode-art-" + id, 3600000, () => episodeArt(id, anilist));
+  cached("episode-art-" + id, 3600000, () => episodeArt(id));
 app.get(
   "/api/episodes/:id",
   asyncRoute(async (req, res) => {

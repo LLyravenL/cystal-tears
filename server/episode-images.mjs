@@ -7,6 +7,7 @@ const hosts = new Set([
   "img1.ak.crunchyroll.com",
   "images.crunchyroll.com",
   "image.tmdb.org",
+  "simkl.in",
 ]);
 
 function checked(value) {
