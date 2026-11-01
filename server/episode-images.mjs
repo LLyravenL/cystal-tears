@@ -7,6 +7,8 @@ const hosts = new Set([
   "img1.ak.crunchyroll.com",
   "images.crunchyroll.com",
   "image.tmdb.org",
+  "media.kitsu.io",
+  "media.kitsu.app",
 ]);
 
 function checked(value) {
