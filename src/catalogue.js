@@ -1,6 +1,7 @@
 // src/catalogue.js
 import { xhrJson } from "./xhr.js";
-import { pickTmdbBackdrop } from "./tmdb-match.js";
+import { pickTmdbBackdrop, pickTmdbMatch } from "./tmdb-match.js";
+import { ferrariEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
 
 const memory = new Map();
 const pending = new Map();
@@ -81,36 +82,85 @@ export async function fetchJikan(endpoint, options = {}) {
   try { return await work; } finally { pending.delete(key); }
 }
 
+// TMDB search results for a title (tv and movie), cached per title for the session.
+const tmdbSearchMemory = new Map();
+const tmdbSearchPending = new Map();
+
+function searchTMDb(title) {
+  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+  if (!apiKey || !title) return Promise.resolve({ tv: [], movie: [] });
+  const key = String(title).trim().toLowerCase();
+  if (tmdbSearchMemory.has(key)) return Promise.resolve(tmdbSearchMemory.get(key));
+  if (tmdbSearchPending.has(key)) return tmdbSearchPending.get(key);
+  const query = encodeURIComponent(title);
+  // Both searches run in parallel; a failed search simply contributes no results.
+  const work = Promise.all([
+    xhrJson(`${TMDB_API}/search/tv?api_key=${apiKey}&query=${query}`, { timeout: 15000 }).catch(() => null),
+    xhrJson(`${TMDB_API}/search/movie?api_key=${apiKey}&query=${query}`, { timeout: 15000 }).catch(() => null),
+  ]).then(([tvData, movieData]) => {
+    const found = {
+      tv: (tvData && tvData.results) || [],
+      movie: (movieData && movieData.results) || [],
+    };
+    tmdbSearchMemory.set(key, found);
+    return found;
+  }).catch(() => ({ tv: [], movie: [] }))
+    .finally(() => tmdbSearchPending.delete(key));
+  tmdbSearchPending.set(key, work);
+  return work;
+}
+
 /**
  * Fetches a wide backdrop image from TMDB using the anime title.
  * Uses the XMLHttpRequest wrapper and the same-origin TMDB proxy (see TMDB_API / TMDB_IMG).
  */
 export async function fetchTMDbBanner(title) {
-  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
-  if (!apiKey) return null;
-
-  const searchQuery = encodeURIComponent(title);
-  
-  const apiUrl = TMDB_API;
-  const imgUrl = TMDB_IMG;
-
   try {
-    // Both searches run in parallel; a failed search simply contributes no results.
-    const [tvData, movieData] = await Promise.all([
-      xhrJson(`${apiUrl}/search/tv?api_key=${apiKey}&query=${searchQuery}`, { timeout: 15000 }).catch(() => null),
-      xhrJson(`${apiUrl}/search/movie?api_key=${apiKey}&query=${searchQuery}`, { timeout: 15000 }).catch(() => null)
-    ]);
-
-    let allResults = [];
-    if (tvData && tvData.results) allResults = allResults.concat(tvData.results);
-    if (movieData && movieData.results) allResults = allResults.concat(movieData.results);
-
-    const backdrop = pickTmdbBackdrop(allResults, title);
+    const found = await searchTMDb(title);
+    const backdrop = pickTmdbBackdrop(found.tv.concat(found.movie), title);
     if (!backdrop) return null;
-    return `${imgUrl}/t/p/w1280${backdrop}`;
+    return `${TMDB_IMG}/t/p/w1280${backdrop}`;
   } catch (error) {
     return null;
   }
+}
+
+/** Vertical TMDB poster for the anime title (used behind the player when TVMaze has no match). */
+export async function fetchTMDbPoster(title) {
+  try {
+    const found = await searchTMDb(title);
+    const match = pickTmdbMatch(found.tv.concat(found.movie), title);
+    if (!match || !match.poster_path) return null;
+    return `${TMDB_IMG}/t/p/w780${match.poster_path}`;
+  } catch (error) {
+    return null;
+  }
+}
+
+const tmdbSeasonsMemory = new Map();
+
+/**
+ * Ferrari embed URL for an anime episode, or null when TMDB has no TV match for the title.
+ * Only TV shows are used (the embed is keyed by TV id); movies never match.
+ */
+export async function fetchFerrariUrl(title, number) {
+  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+  if (!apiKey) return null;
+  const found = await searchTMDb(title);
+  const show = pickTmdbMatch(found.tv, title);
+  if (!show) return null;
+  let seasons = tmdbSeasonsMemory.get(show.id);
+  if (!seasons) {
+    try {
+      const detail = await xhrJson(`${TMDB_API}/tv/${show.id}?api_key=${apiKey}`, { timeout: 15000 });
+      seasons = (detail && detail.seasons) || [];
+    } catch (error) {
+      seasons = [];
+    }
+    tmdbSeasonsMemory.set(show.id, seasons);
+  }
+  const position = tmdbEpisodePosition(seasons, number);
+  return ferrariEmbedUrl(show.id, position.season, position.episode);
 }
 
 // Per-session cache for fetchTMDbBannerCached (Continue Watching cards).
