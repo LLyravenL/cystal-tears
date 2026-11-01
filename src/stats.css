@@ -207,3 +207,67 @@
   .stats-cols { height: 170px; gap: 6px; }
   .stats-col { font-size: 10px; }
 }
+
+/* Profile statistics additions */
+.profile-stats {
+  margin: 18px 0 8px;
+  color: var(--ink);
+}
+.profile-stats .stats-head {
+  margin-bottom: 4px;
+}
+.profile-stats .stats-eyebrow {
+  margin: 0 0 4px;
+}
+.profile-stats .stats-sub {
+  margin: 0;
+  font-size: 13px;
+}
+.stats-state {
+  padding: 22px 20px;
+  border-radius: 18px;
+  border: 1px dashed rgba(22, 72, 88, 0.2);
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+.stats-bar-count small {
+  color: var(--accent);
+  font-size: 11px;
+}
+.stats-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.stats-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.stats-top li {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.stats-top img {
+  width: 34px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(22, 72, 88, 0.15);
+}
+.stats-top span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stats-top b {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-size: 16px;
+}

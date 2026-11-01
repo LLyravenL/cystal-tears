@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
-  Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
+  Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame,
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
@@ -14,7 +14,6 @@ import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
-import { StatsPage } from "./StatsPage.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import {
   useAniListAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
@@ -500,7 +499,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Stats", BarChart3], ["together", "Watch2Gether", Users]];
+  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays],  ["together", "Watch2Gether", Users]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
@@ -739,7 +738,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
-          {view === "stats" && <StatsPage />}
           {view === "profile" && <AccountPage account={account} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}

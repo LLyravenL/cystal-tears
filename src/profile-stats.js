@@ -1,0 +1,124 @@
+// Statistics over the titles on the Profile page: the signed-in user's AniList entries.
+// Every title counts once, whatever its status. Pure functions, no I/O.
+
+export const STATUS_ORDER = [
+  ["CURRENT", "Watching"],
+  ["COMPLETED", "Completed"],
+  ["PLANNING", "Planning"],
+  ["PAUSED", "Paused"],
+  ["DROPPED", "Dropped"],
+  ["REPEATING", "Rewatching"],
+];
+const FORMAT_LABEL = { TV: "TV", MOVIE: "Movie", OVA: "OVA", ONA: "ONA", SPECIAL: "Special", TV_SHORT: "TV short", MUSIC: "Music" };
+const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
+
+const titleOf = (m) => m?.title?.english || m?.title?.romaji || "Untitled";
+const round1 = (n) => Math.round(n * 10) / 10;
+
+function median(values) {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? round1(s[mid]) : round1((s[mid - 1] + s[mid]) / 2);
+}
+
+export function buildProfileStats(entries) {
+  // One record per title: the first listing wins. A title listed under two lists is counted once.
+  const firstByTitle = new Map();
+  for (const e of entries || []) if (e?.media?.id && !firstByTitle.has(e.media.id)) firstByTitle.set(e.media.id, e);
+  const titles = [...firstByTitle.values()];
+  const total = titles.length;
+  const share = (n, d) => (d ? Math.round((n / d) * 100) : 0);
+
+  const statusCounts = new Map();
+  for (const e of titles) statusCounts.set(e.status, (statusCounts.get(e.status) || 0) + 1);
+  const statuses = STATUS_ORDER.map(([key, label]) => ({ label, count: statusCounts.get(key) || 0 })).filter((r) => r.count > 0);
+
+  const rated = titles.filter((e) => e.score > 0);
+  const scores = rated.map((e) => e.score);
+  const histogram = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), count: 0 }));
+  for (const s of scores) histogram[Math.min(9, Math.max(0, Math.floor(s) - 1))].count++;
+
+  // Per-genre counts with the mean score given to that genre (rated titles only).
+  const genreMap = new Map();
+  for (const e of titles) {
+    for (const g of new Set(e.media.genres || [])) {
+      const row = genreMap.get(g) || { count: 0, sum: 0, rated: 0 };
+      row.count++;
+      if (e.score > 0) { row.sum += e.score; row.rated++; }
+      genreMap.set(g, row);
+    }
+  }
+  const genres = [...genreMap.entries()]
+    .map(([label, r]) => ({ label, count: r.count, mean: r.rated ? round1(r.sum / r.rated) : null }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, 10);
+
+  const studioMap = new Map();
+  for (const e of titles)
+    for (const s of new Set((e.media.studios?.nodes || []).map((n) => n?.name).filter(Boolean)))
+      studioMap.set(s, (studioMap.get(s) || 0) + 1);
+  const studios = [...studioMap.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, 8);
+
+  const formatMap = new Map();
+  for (const e of titles) {
+    const key = FORMAT_LABEL[e.media.format] || e.media.format || "Other";
+    formatMap.set(key, (formatMap.get(key) || 0) + 1);
+  }
+  const formats = [...formatMap.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count);
+
+  const decadeMap = new Map();
+  for (const e of titles) {
+    const y = e.media.seasonYear;
+    if (Number.isFinite(y) && y > 1950) decadeMap.set(Math.floor(y / 10) * 10, (decadeMap.get(Math.floor(y / 10) * 10) || 0) + 1);
+  }
+  const decades = [...decadeMap.keys()].sort((a, b) => a - b).map((d) => ({ label: `${d}s`, count: decadeMap.get(d) }));
+
+  const seasonMap = new Map();
+  for (const e of titles) if (SEASONS.includes(e.media.season)) seasonMap.set(e.media.season, (seasonMap.get(e.media.season) || 0) + 1);
+  const seasons = SEASONS.map((s) => ({ label: s[0] + s.slice(1).toLowerCase(), count: seasonMap.get(s) || 0 }));
+
+  // Titles finished per year, from AniList completion dates.
+  const yearMap = new Map();
+  for (const e of titles) {
+    const y = e.completedAt?.year;
+    if (e.status === "COMPLETED" && Number.isFinite(y)) yearMap.set(y, (yearMap.get(y) || 0) + 1);
+  }
+  const finishedByYear = [...yearMap.keys()].sort((a, b) => a - b).map((y) => ({ label: String(y), count: yearMap.get(y) }));
+
+  const episodesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0), 0);
+  const minutesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0) * (Number(e.media.duration) || 0), 0);
+  const completed = statusCounts.get("COMPLETED") || 0;
+
+  const topRated = [...rated]
+    .sort((a, b) => b.score - a.score || titleOf(a.media).localeCompare(titleOf(b.media)))
+    .slice(0, 5)
+    .map((e) => ({ title: titleOf(e.media), score: e.score, id: e.media.id, cover: e.media.coverImage?.medium || e.media.coverImage?.large || "" }));
+
+  return {
+    total,
+    hasData: total > 0,
+    summary: {
+      titles: total,
+      completed,
+      completedShare: share(completed, total),
+      meanScore: rated.length ? round1(scores.reduce((a, b) => a + b, 0) / rated.length) : null,
+      medianScore: median(scores),
+      ratedCount: rated.length,
+      episodesWatched,
+      hoursWatched: Math.round(minutesWatched / 60),
+    },
+    statuses,
+    histogram,
+    genres,
+    studios,
+    formats,
+    decades,
+    seasons,
+    finishedByYear,
+    topRated,
+  };
+}
