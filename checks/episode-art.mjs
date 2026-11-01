@@ -26,143 +26,89 @@ function mockFetch(routes) {
   };
 }
 
-const tenrai = (anime) => [(u) => u.includes("api.tenrai.org/v1/anime/"), () => reply(200, { data: anime })];
-const sampleAnime = { title: "Sample Show", title_english: "Sample Show", year: 2020, episodes: 3 };
+const meta = { title: "Sample Show", alt: "Sample Show Romaji", year: 2020, episodes: 3 };
 const show = { id: 77, name: "Sample Show", type: "Animation", premiered: "2020-04-01", url: "https://www.tvmaze.com/shows/77/sample" };
 const tvmazeSearch = (results = [{ show }]) => [(u) => u.includes("api.tvmaze.com/search/shows"), () => reply(200, results)];
 const tvmazeEpisodes = (eps) => [(u) => u.includes("api.tvmaze.com/shows/77/episodes"), () => reply(200, eps)];
-const kitsuMapping = (kitsuId = "4321") => [
-  (u) => u.includes("kitsu.io/api/edge/mappings"),
-  () => reply(200, { data: [{ type: "mappings", attributes: { externalSite: "myanimelist/anime" }, relationships: { item: { data: { type: "anime", id: kitsuId } } } }] }),
-];
-const kitsuEpisodeRows = (rows) => [
-  (u) => u.includes("kitsu.io/api/edge/episodes"),
-  () => reply(200, {
-    data: rows.map((n) => ({
-      type: "episodes",
-      id: String(n),
-      attributes: { number: n, canonicalTitle: `Ep ${n}`, thumbnail: { original: `https://media.kitsu.io/episodes/${n}.jpg` } },
-    })),
-  }),
-];
-const kitsuEpisodeRowsNoImage = (rows) => [
-  (u) => u.includes("kitsu.io/api/edge/episodes"),
-  () => reply(200, { data: rows.map((n) => ({ type: "episodes", id: String(n), attributes: { number: n, canonicalTitle: `Ep ${n}`, thumbnail: null } })) }),
-];
 
 const cases = [
-  ["uses Kitsu episode thumbnails and skips TVMaze when every episode has one", async () => {
-    mockFetch([tenrai(sampleAnime), kitsuMapping(), kitsuEpisodeRows([1, 2, 3])]);
-    const art = await episodeArt(12345);
-    assert.equal(art.items.length, 3);
-    assert.equal(art.items[0].thumbnail, "https://media.kitsu.io/episodes/1.jpg");
-    assert.equal(art.items[0].source, "Kitsu");
-    assert.equal(art.providers.kitsu, "ok, 3 episode(s), 3 with images");
-    assert.equal(art.providers.tvmaze, "not needed, every episode already has an image");
-    assert.ok(calls.some((u) => u.includes("filter[externalSite]=myanimelist/anime") && u.includes("filter[externalId]=12345")));
-    assert.ok(calls.every((u) => !u.includes("anilist")), "AniList must not be called");
-  }],
-  ["TVMaze fills the episodes Kitsu has no picture for", async () => {
+  ["uses TVMaze only, with the title sent by the page", async () => {
     mockFetch([
-      tenrai(sampleAnime),
-      kitsuMapping(),
-      [(u) => u.includes("kitsu.io/api/edge/episodes"), () => reply(200, { data: [
-        { type: "episodes", id: "1", attributes: { number: 1, canonicalTitle: "A", thumbnail: { original: "https://media.kitsu.io/1.jpg" } } },
-        { type: "episodes", id: "2", attributes: { number: 2, canonicalTitle: "B", thumbnail: null } },
-      ] })],
       tvmazeSearch(),
       tvmazeEpisodes([
         { season: 1, number: 1, name: "One", image: { original: "https://static.tvmaze.com/1.jpg" }, url: "https://www.tvmaze.com/e/1" },
-        { season: 1, number: 2, name: "Two", image: { original: "https://static.tvmaze.com/2.jpg" }, url: "https://www.tvmaze.com/e/2" },
-        { season: 1, number: 3, name: "Three", image: { original: "https://static.tvmaze.com/3.jpg" }, url: "https://www.tvmaze.com/e/3" },
+        { season: 1, number: 2, name: "Two", image: { medium: "http://static.tvmaze.com/2.jpg" } },
       ]),
     ]);
-    const art = await episodeArt(12345);
-    const byNumber = Object.fromEntries(art.items.map((e) => [e.number, e]));
-    assert.equal(byNumber[1].source, "Kitsu");
-    assert.equal(byNumber[2].source, "TVmaze");
-    assert.equal(byNumber[2].thumbnail, "https://static.tvmaze.com/2.jpg");
-    assert.equal(byNumber[2].title, "B", "Kitsu title is kept");
-    assert.equal(byNumber[3].source, "TVmaze");
-    assert.ok(art.sources.some((s) => s.name === "Kitsu") && art.sources.some((s) => s.name.startsWith("TVmaze")));
-  }],
-  ["no Kitsu mapping: reported, and TVMaze is used", async () => {
-    mockFetch([
-      tenrai(sampleAnime),
-      [(u) => u.includes("kitsu.io/api/edge/mappings"), () => reply(200, { data: [] })],
-      tvmazeSearch(),
-      tvmazeEpisodes([{ season: 1, number: 1, name: "One", image: { original: "https://static.tvmaze.com/1.jpg" } }]),
-    ]);
-    const art = await episodeArt(12345);
-    assert.equal(art.providers.kitsu, "no Kitsu match for this MAL id");
+    const art = await episodeArt(12345, meta);
+    assert.equal(art.items.length, 2);
+    assert.equal(art.items[0].thumbnail, "https://static.tvmaze.com/1.jpg");
     assert.equal(art.items[0].source, "TVmaze");
+    assert.equal(art.items[1].thumbnail, "https://static.tvmaze.com/2.jpg", "http is upgraded to https");
+    assert.ok(calls.some((u) => u.includes("search/shows?q=Sample%20Show")));
+    assert.ok(calls.every((u) => u.includes("tvmaze")), "only TVMaze is called");
+    assert.equal(art.providers.tvmaze, "ok, 2 episode(s) listed, 2 with pictures");
   }],
-  ["pages through Kitsu episodes for long series", async () => {
-    const page1 = Array.from({ length: 20 }, (_, i) => i + 1);
-    const page2 = [21, 22, 23];
-    const rowsFor = (nums) => nums.map((n) => ({ type: "episodes", id: String(n), attributes: { number: n, thumbnail: { original: `https://media.kitsu.io/${n}.jpg` } } }));
+  ["episodes without a picture stay in the list with an empty thumbnail", async () => {
     mockFetch([
-      tenrai({ ...sampleAnime, episodes: 23 }),
-      kitsuMapping(),
-      [(u) => u.includes("page[offset]=0"), () => reply(200, { data: rowsFor(page1) })],
-      [(u) => u.includes("page[offset]=20"), () => reply(200, { data: rowsFor(page2) })],
+      tvmazeSearch(),
+      tvmazeEpisodes([
+        { season: 1, number: 1, name: "One", image: null },
+        { season: 1, number: 2, name: "Two", image: { original: "https://static.tvmaze.com/2.jpg" } },
+      ]),
     ]);
-    const art = await episodeArt(12345);
-    assert.equal(art.items.length, 23);
-    assert.equal(calls.filter((u) => u.includes("kitsu.io/api/edge/episodes")).length, 2);
-    assert.match(calls.find((u) => u.includes("episodes")), /filter\[anime_id\]=4321/);
+    const art = await episodeArt(12345, meta);
+    assert.deepEqual(art.items.map((e) => [e.number, e.thumbnail]), [[1, ""], [2, "https://static.tvmaze.com/2.jpg"]]);
   }],
-  ["Kitsu HTTP 500 is reported; a 503 is returned when nothing else has images", async () => {
-    mockFetch([
-      tenrai(sampleAnime),
-      [(u) => u.includes("kitsu.io"), () => reply(500, {})],
-      [(u) => u.includes("api.tvmaze.com"), () => reply(200, [])],
-    ]);
-    await assert.rejects(episodeArt(12345), (e) => {
+  ["no title sent: nothing is fetched", async () => {
+    mockFetch([]);
+    const art = await episodeArt(12345, {});
+    assert.equal(calls.length, 0);
+    assert.deepEqual(art.items, []);
+    assert.equal(art.providers.tvmaze, "no title to search for");
+  }],
+  ["no TVMaze match: reported, not an error", async () => {
+    mockFetch([tvmazeSearch([])]);
+    const art = await episodeArt(12345, meta);
+    assert.deepEqual(art.items, []);
+    assert.equal(art.providers.tvmaze, "no TVmaze match for this title");
+  }],
+  ["TVMaze HTTP 500 gives a 503 that carries the provider state", async () => {
+    mockFetch([[(u) => u.includes("api.tvmaze.com"), () => reply(500, {})]]);
+    await assert.rejects(episodeArt(12345, meta), (e) => {
       assert.equal(e.status, 503);
-      assert.match(e.providers.kitsu, /failed: HTTP 500/);
-      assert.equal(e.providers.tvmaze, "no TVmaze match for this title");
+      assert.match(e.providers.tvmaze, /failed: HTTP 500/);
       return true;
     });
   }],
-  ["Kitsu down but TVMaze has images: returned without an error", async () => {
+  ["ignores non-animated shows, other names, season 2 and numbers past the episode count", async () => {
     mockFetch([
-      tenrai(sampleAnime),
-      [(u) => u.includes("kitsu.io"), () => reply(503, {})],
-      tvmazeSearch(),
-      tvmazeEpisodes([{ season: 1, number: 1, name: "One", image: { original: "https://static.tvmaze.com/1.jpg" } }]),
-    ]);
-    const art = await episodeArt(12345);
-    assert.equal(art.items.length, 1);
-    assert.equal(art.items[0].source, "TVmaze");
-    assert.match(art.providers.kitsu, /^failed/);
-  }],
-  ["no Tenrai anime gives an empty answer, not an error", async () => {
-    mockFetch([tenrai(null)]);
-    const art = await episodeArt(999);
-    assert.deepEqual(art.items, []);
-    assert.ok(art.notice);
-  }],
-  ["TVMaze ignores non-animated and differently named shows", async () => {
-    mockFetch([
-      tenrai(sampleAnime),
-      [(u) => u.includes("kitsu.io/api/edge/mappings"), () => reply(200, { data: [] })],
       tvmazeSearch([{ show: { ...show, type: "Scripted" } }, { show: { ...show, name: "Other Show" } }]),
     ]);
-    const art = await episodeArt(12345);
-    assert.deepEqual(art.items, []);
+    const none = await episodeArt(12345, meta);
+    assert.deepEqual(none.items, []);
     assert.ok(!calls.some((u) => u.includes("/shows/77/episodes")));
-  }],
-  ["Kitsu episodes without images still list the numbers", async () => {
+
     mockFetch([
-      tenrai({ ...sampleAnime, episodes: 2 }),
-      kitsuMapping(),
-      kitsuEpisodeRowsNoImage([1, 2]),
-      [(u) => u.includes("api.tvmaze.com"), () => reply(200, [])],
+      tvmazeSearch(),
+      tvmazeEpisodes([
+        { season: 1, number: 1, name: "One", image: null },
+        { season: 2, number: 1, name: "S2", image: null },
+        { season: 1, number: 2, name: "Two", image: null },
+        { season: 1, number: 9, name: "Too many", image: null },
+      ]),
     ]);
-    const art = await episodeArt(12345);
+    const art = await episodeArt(12345, meta);
     assert.deepEqual(art.items.map((e) => e.number), [1, 2]);
-    assert.equal(art.notice, "No episode pictures were found for this anime.");
+  }],
+  ["the Romaji title is tried when the English one has no match", async () => {
+    mockFetch([
+      [(u) => u.includes("search/shows?q=Sample%20Show%20Romaji"), () => reply(200, [{ show: { ...show, name: "Sample Show Romaji" } }])],
+      [(u) => u.includes("search/shows?q=Sample%20Show") && !u.includes("Romaji"), () => reply(200, [])],
+      tvmazeEpisodes([{ season: 1, number: 1, name: "One", image: { original: "https://static.tvmaze.com/1.jpg" } }]),
+    ]);
+    const art = await episodeArt(12345, meta);
+    assert.equal(art.items[0].thumbnail, "https://static.tvmaze.com/1.jpg");
   }],
 ];
 
