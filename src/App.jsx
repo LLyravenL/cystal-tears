@@ -15,7 +15,6 @@ import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
-import { readSkipOpEd, writeSkipOpEd, withSkipSetting, supportsSkipSetting } from "./player-prefs.js";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import {
   useAniListAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
@@ -1247,13 +1246,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "" };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
-  // Skip opening and ending: remembered in this browser, passed to the servers that accept it.
-  const [skipOpEd, setSkipOpEd] = useState(() => readSkipOpEd(window.localStorage));
-  const toggleSkipOpEd = () => {
-    const next = !skipOpEd;
-    setSkipOpEd(next);
-    writeSkipOpEd(window.localStorage, next);
-  };
   // TMDB banner for episodes that have no picture of their own.
   const [tmdbBanner, setTmdbBanner] = useState("");
   useEffect(() => {
@@ -1313,7 +1305,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${special.ids[0]}?playlist=${special.ids.slice(1).join(",")}&autoplay=1`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
-  else if (!p.sdk && !p.ferrari) src = withSkipSetting(provider, p.url(playerId, episode, variant), skipOpEd);
+  else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = !special || special.type === "bilibili";
   const total = special?.groups?.length || special?.count || detail?.episodes || 0;
   
@@ -1355,13 +1347,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             )}
             {!special && p.ferrari && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
             {!special && p.variant && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
-            {!special && !p.sdk && !p.ferrari && (supportsSkipSetting(provider) ? (
-              <button className="soft-button skip-setting" aria-pressed={skipOpEd} onClick={toggleSkipOpEd} title="Skip the opening and ending themes automatically. Your choice is remembered on this device.">
-                Skip opening &amp; ending: {skipOpEd ? "On" : "Off"}
-              </button>
-            ) : (
-              <span className="skip-note">Skipping on this server is set in its own player.</span>
-            ))}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
           {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
