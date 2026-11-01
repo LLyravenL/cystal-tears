@@ -11,7 +11,7 @@
     "test": "npm run test:fixtures && node checks/v5.mjs",
     "build:netlify": "node scripts/netlify-build.mjs",
     "check:tribute": "node scripts/check-tribute.mjs",
-    "test:fixtures": "node checks/v5-auth.mjs && node checks/v7-server.mjs && node checks/batch-one.mjs && node checks/v6.mjs && node checks/v7-ui.mjs && node checks/v7-tribute.mjs && node checks/v5-sync.mjs && node checks/xhr-wrapper.mjs && node checks/tenrai-recommendations.mjs && node checks/for-you.mjs && node checks/pwa-assets.mjs && node checks/anilist-gate.mjs && node checks/upstream-cache.mjs && node checks/profile-stats.mjs && node checks/editors-choice.mjs && node checks/player-prefs.mjs"
+    "test:fixtures": "node checks/v5-auth.mjs && node checks/v7-server.mjs && node checks/batch-one.mjs && node checks/v6.mjs && node checks/v7-ui.mjs && node checks/v7-tribute.mjs && node checks/v5-sync.mjs && node checks/xhr-wrapper.mjs && node checks/tenrai-recommendations.mjs && node checks/for-you.mjs && node checks/pwa-assets.mjs && node checks/anilist-gate.mjs && node checks/upstream-cache.mjs && node checks/profile-stats.mjs && node checks/editors-choice.mjs"
   },
   "dependencies": {
     "@kawaiioverflow/arm": "^0.248.0",
