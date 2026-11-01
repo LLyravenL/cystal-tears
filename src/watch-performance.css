@@ -1,0 +1,10 @@
+/* Episode page only (.watch-page). The home page is not affected.
+   The player sits inside glass panels whose backdrop-filter blurs the page behind them. A video
+   iframe inside a backdrop-filter element cannot be composited cheaply, which makes playback and
+   scrolling stutter on phones. The blurred poster behind the player (.watch-main::before) and the
+   panel colours stay, so the look is kept without the live blur. */
+.watch-page .watch-main,
+.watch-page .episode-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

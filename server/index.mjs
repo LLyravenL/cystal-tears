@@ -14,6 +14,7 @@ import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
+import { tvmazePoster } from "./tvmaze-poster.mjs";
 
 const app = express();
 const http = createServer(app);
@@ -210,6 +211,22 @@ app.get("/api/discover/studio/:id", rateLimit({windowMs:60000,limit:12,standardH
   });
   res.json({ids,complete:true});
 }));
+// Vertical poster for the player background: TVMaze first (animated shows only). The app falls back to TMDB on null.
+app.get(
+  "/api/anime-poster",
+  asyncRoute(async (req, res) => {
+    const title = String(req.query.title || "").slice(0, 200);
+    const alt = String(req.query.alt || "").slice(0, 200);
+    const year = Number(req.query.year) || 0;
+    if (!title) return res.status(400).json({ error: "Missing title" });
+    const d = await cached(
+      "anime-poster-" + JSON.stringify([title, alt, year]),
+      86400000,
+      () => tvmazePoster([title, alt], year),
+    );
+    res.json({ poster: d });
+  }),
+);
 const getEpisodeArt = (id) =>
   cached("episode-art-" + id, 3600000, () => episodeArt(id, anilist));
 app.get(
