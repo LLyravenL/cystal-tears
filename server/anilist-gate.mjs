@@ -55,16 +55,21 @@ export function createCache({ max = 500, now = () => Date.now() } = {}) {
   const stored = new Map();
   const pending = new Map();
 
-  return async function cached(key, ttl, loader) {
+  // force: skip a fresh entry if it is older than minAge (a user pressed Refresh). Stops spam
+  // without ignoring the request. Failures still fall back to the last known answer.
+  return async function cached(key, ttl, loader, { force = false, minAge = 20000 } = {}) {
     const hit = stored.get(key);
-    if (hit && hit.expires > now()) return hit.value;
+    if (hit && hit.expires > now()) {
+      const age = now() - hit.stored;
+      if (!force || age < minAge) return hit.value;
+    }
     if (pending.has(key)) return pending.get(key);
 
     const promise = loader()
       .then(
         (value) => {
           stored.delete(key);
-          stored.set(key, { value, expires: now() + ttl });
+          stored.set(key, { value, expires: now() + ttl, stored: now() });
           while (stored.size > max) stored.delete(stored.keys().next().value);
           return value;
         },

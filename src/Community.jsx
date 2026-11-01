@@ -96,6 +96,7 @@ export function useAniListAccount() {
   const [listUpdated, setListUpdated] = useState(null);
   const retryTimer = useRef(null);
   const retryDelay = useRef(LOGIN_RETRY_FIRST);
+  const loadedAt = useRef(0);
 
   const clearRetry = () => {
     clearTimeout(retryTimer.current);
@@ -151,7 +152,8 @@ export function useAniListAccount() {
       `;
       const accountJson = await apiJson('/api/anilist', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // X-Fresh asks the server for a new copy of the profile list (it still limits how often).
+        headers: { 'Content-Type': 'application/json', 'X-Fresh': '1' },
         body: JSON.stringify({ query: accountQuery, variables: { name: savedUsername } }),
         timeout: 30000
       });
@@ -174,6 +176,7 @@ export function useAniListAccount() {
 
       setEntries(uniqueEntries);
       setListUpdated(Date.now());
+      loadedAt.current = Date.now();
 
     } catch (e) {
       // Still logged in (username saved): retry automatically once AniList is free, so the user
@@ -197,7 +200,13 @@ export function useAniListAccount() {
   useEffect(() => {
     refresh();
     // Retry right away when the tab comes back, if a retry is waiting.
-    const onVisible = () => { if (!document.hidden && retryTimer.current) { clearRetry(); refresh(); } };
+    // Coming back to the tab reloads the profile if the copy is over two minutes old,
+    // so changes made on AniList show up without a full page reload.
+    const onVisible = () => {
+      if (document.hidden) return;
+      if (retryTimer.current) { clearRetry(); refresh(); return; }
+      if (loadedAt.current && Date.now() - loadedAt.current > 120000 && localStorage.getItem("ct-anilist-username")) refresh();
+    };
     document.addEventListener("visibilitychange", onVisible);
     return () => { document.removeEventListener("visibilitychange", onVisible); clearRetry(); };
   }, []);

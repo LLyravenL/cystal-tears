@@ -1,0 +1,209 @@
+/* Stats page. Uses the site's ink, muted and accent colours; the cards match the glass panels. */
+.stats-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 22px 64px;
+  color: var(--ink);
+}
+.stats-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 80px 20px;
+  color: var(--muted);
+}
+.stats-eyebrow {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
+}
+.stats-head h1 {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 40px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.stats-sub {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.stats-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 24px 0 14px;
+}
+.stats-kpi,
+.stats-card {
+  border: 1px solid rgba(22, 72, 88, 0.1);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 10px 30px rgba(22, 72, 88, 0.06);
+}
+.stats-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+}
+.stats-kpi span {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stats-kpi strong {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stats-kpi small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+.stats-card {
+  padding: 18px 20px 20px;
+  min-width: 0;
+}
+.stats-card.wide {
+  grid-column: 1 / -1;
+}
+.stats-card h2 {
+  margin: 0 0 14px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+.stats-bars {
+  display: grid;
+  gap: 9px;
+}
+.stats-bar {
+  display: grid;
+  grid-template-columns: minmax(70px, 130px) 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.stats-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stats-bar i {
+  display: block;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(22, 72, 88, 0.08);
+  overflow: hidden;
+}
+.stats-bar b {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #5fc8dc, #00a8ce);
+}
+.stats-bar-count {
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.stats-cols {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 190px;
+}
+.stats-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.stats-col-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stats-col-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.stats-col-track i {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 8px 8px 3px 3px;
+  background: linear-gradient(180deg, #8fd6e4, #00a8ce);
+}
+.stats-col-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.stats-donut {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.stats-donut svg {
+  width: 150px;
+  height: 150px;
+  flex: 0 0 auto;
+}
+.stats-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  flex: 1;
+  min-width: 140px;
+}
+.stats-legend li {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.stats-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.stats-legend b {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .stats-page { padding: 20px 14px 48px; }
+  .stats-grid { grid-template-columns: 1fr; }
+  .stats-kpi strong { font-size: 24px; }
+  .stats-cols { height: 170px; gap: 6px; }
+  .stats-col { font-size: 10px; }
+}

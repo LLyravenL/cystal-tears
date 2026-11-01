@@ -19,7 +19,7 @@
     },
     {
       "source": "/tmdb-api/:path*",
-      "destination": "https://api.themoviedb.org/3/:path*"
+      "destination": "https://cystal-tears-1.onrender.com/tmdb-api/:path*"
     },
     {
       "source": "/tmdb-img/:path*",
@@ -27,7 +27,7 @@
     },
     {
       "source": "/tenrai-api/:path*",
-      "destination": "https://api.tenrai.org/v1/:path*"
+      "destination": "https://cystal-tears-1.onrender.com/tenrai-api/:path*"
     }
   ]
 }
