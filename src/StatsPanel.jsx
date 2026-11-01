@@ -5,11 +5,16 @@ import "./stats.css";
 const SHADES = ["#00a8ce", "#164858", "#5fc8dc", "#2b7f93", "#8fd6e4", "#3c6e7a", "#b9e7f0", "#6d9fab"];
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
-function Card({ title, children, wide }) {
+// span: columns out of 12 on a wide screen. Narrower screens stack the cards (see stats.css).
+function Card({ title, hint, span = 6, children }) {
   return (
-    <section className={`stats-card ${wide ? "wide" : ""}`}>
-      <h2>{title}</h2>
+    <section className={`stats-card span-${span}`}>
+      <header className="stats-card-head">
+        <h2>{title}</h2>
+        {hint && <p>{hint}</p>}
+      </header>
       {children}
     </section>
   );
@@ -104,60 +109,52 @@ function Kpi({ label, value, hint }) {
 // Statistics for the signed-in user's AniList titles (every status, each title once).
 export function StatsPanel({ entries, loading }) {
   if (loading && !entries.length) {
-    return <section className="profile-stats stats-state" role="status">Working out your statistics…</section>;
+    return <div className="stats-state" role="status">Working out your statistics…</div>;
   }
   const s = buildProfileStats(entries);
   if (!s.hasData) {
-    return (
-      <section className="profile-stats stats-state">
-        Statistics appear here once your AniList list has titles.
-      </section>
-    );
+    return <div className="stats-state">Statistics appear here once your AniList list has titles.</div>;
   }
   const sum = s.summary;
+  const crowd = s.crowd;
   return (
-    <section className="profile-stats" aria-label="Your statistics">
-      <header className="stats-head">
-        <p className="stats-eyebrow">Your statistics</p>
-        <p className="stats-sub">Built from the {fmt(s.total)} titles on your AniList list. Each title counts once.</p>
-      </header>
-
+    <div className="stats-panel" aria-label="Your statistics">
       <div className="stats-kpis">
-        <Kpi label="Titles" value={fmt(sum.titles)} hint={`${sum.completed} completed`} />
-        <Kpi label="Mean score" value={sum.meanScore ?? "—"} hint={sum.medianScore ? `median ${sum.medianScore} · ${sum.ratedCount} rated` : ""} />
-        <Kpi label="Episodes watched" value={fmt(sum.episodesWatched)} />
+        <Kpi label="Titles" value={fmt(sum.titles)} hint="on your AniList list" />
+        <Kpi label="Completed" value={`${sum.completedShare}%`} hint={`${fmt(sum.completed)} of ${fmt(sum.titles)} titles`} />
+        <Kpi label="Mean score" value={sum.meanScore ?? "—"} hint={sum.medianScore ? `median ${sum.medianScore} · ${fmt(sum.ratedCount)} rated` : "no ratings yet"} />
+        <Kpi label="Episodes watched" value={fmt(sum.episodesWatched)} hint="from your progress" />
         <Kpi label="Hours watched" value={fmt(sum.hoursWatched)} hint="progress × runtime" />
-        <Kpi label="Completed" value={`${sum.completedShare}%`} hint="of all titles" />
       </div>
 
       <div className="stats-grid">
-        <Card title="Status"><Donut rows={s.statuses} /></Card>
-        <Card title="Your scores"><Columns rows={s.histogram} /></Card>
-        <Card title="Genres" wide>
+        <Card title="Status" hint="Where your titles sit right now." span={4}><Donut rows={s.statuses} /></Card>
+        <Card title="Your scores" hint="How many titles you gave each score." span={8}><Columns rows={s.histogram} /></Card>
+
+        <Card title="Genres" hint="Titles per genre, with your average score for that genre." span={6}>
           <Bars rows={s.genres} aside={(r) => (r.mean ? `avg ${r.mean}` : "")} />
         </Card>
-        <Card title="Finished per year">{s.finishedByYear.length ? <Columns rows={s.finishedByYear} /> : <p className="stats-empty">No completion dates yet.</p>}</Card>
-        <Card title="Release decade"><Columns rows={s.decades} /></Card>
-        <Card title="Season of release"><Columns rows={s.seasons} /></Card>
-        <Card title="Formats"><Bars rows={s.formats} /></Card>
-        <Card title="Top studios"><Bars rows={s.studios} /></Card>
-        <Card title="Against the crowd" wide>
-          {s.crowd.compared ? (
+        <Card
+          title="Against the crowd"
+          hint="Your score minus the AniList average score for the same title. Above zero means you rate it more generously than AniList users do."
+          span={6}
+        >
+          {crowd.compared ? (
             <div className="stats-crowd">
               <p className="stats-crowd-figure">
-                <strong>{s.crowd.meanDiff > 0 ? "+" : ""}{s.crowd.meanDiff}</strong>
-                <span>average gap from AniList, out of 10</span>
+                <strong>{signed(crowd.meanDiff)}</strong>
+                <span>average difference, out of 10</span>
               </p>
               <p className="stats-crowd-note">
-                You score {fmt(s.crowd.above)} titles above the AniList average and {fmt(s.crowd.below)} below it.
+                You score {fmt(crowd.above)} titles above the AniList average and {fmt(crowd.below)} below it.
               </p>
               <ol className="stats-top">
-                {s.crowd.top.map((t) => (
+                {crowd.top.map((t) => (
                   <li key={t.id}>
                     {t.cover && <img src={t.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />}
                     <span>{t.title}</span>
-                    <b className="stats-gap">+{t.diff}</b>
-                    <small>you {t.score} · avg {t.average}</small>
+                    <b className="stats-gap">{signed(t.diff)}</b>
+                    <small>you {t.score} · AniList {t.average}</small>
                   </li>
                 ))}
               </ol>
@@ -166,25 +163,43 @@ export function StatsPanel({ entries, loading }) {
             <p className="stats-empty">Rate a few titles to compare your scores with the AniList average.</p>
           )}
         </Card>
+
+        <Card title="Finished per year" hint="Titles you completed, by the year you finished them." span={6}>
+          {s.finishedByYear.length ? <Columns rows={s.finishedByYear} /> : <p className="stats-empty">No completion dates yet.</p>}
+        </Card>
+        <Card title="Release decade" hint="When the titles on your list were first aired." span={6}>
+          <Columns rows={s.decades} />
+        </Card>
+
+        <Card title="Season of release" hint="The season each title premiered in." span={4}><Columns rows={s.seasons} /></Card>
+        <Card title="Formats" hint="TV, movies, OVAs and so on." span={4}><Bars rows={s.formats} /></Card>
+        <Card title="Top studios" hint="Studios behind the most titles on your list." span={4}><Bars rows={s.studios} /></Card>
       </div>
-    </section>
+    </div>
   );
 }
 
 // Sidebar page. Signed-out visitors are asked to sign in with AniList.
 export function StatsView({ account, onSignIn }) {
   const { auth, entries, listLoading, listError } = account;
-  if (auth.loading) return <div className="stats-page stats-state" role="status">Checking your AniList connection…</div>;
+  if (auth.loading) return <div className="stats-page"><div className="stats-state" role="status">Checking your AniList connection…</div></div>;
   if (!auth.user) {
     return (
-      <div className="stats-page stats-state">
-        <p>Sign in with AniList to see statistics for your titles.</p>
-        <button className="soft-button" onClick={onSignIn}>Go to Profile</button>
+      <div className="stats-page">
+        <div className="stats-state">
+          <p>Sign in with AniList to see statistics for your titles.</p>
+          <button className="soft-button" onClick={onSignIn}>Go to Profile</button>
+        </div>
       </div>
     );
   }
   return (
     <div className="stats-page">
+      <header className="stats-head">
+        <p className="stats-eyebrow">Statistics</p>
+        <h1>Your anime, by the numbers</h1>
+        <p className="stats-sub">Built from the titles on your AniList list. Each title counts once, whatever its status.</p>
+      </header>
       {listError && !entries.length ? (
         <div className="stats-state" role="alert"><p>{listError}</p></div>
       ) : (
