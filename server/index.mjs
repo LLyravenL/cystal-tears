@@ -235,7 +235,14 @@ app.get(
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id < 1 || id > 1000000)
       return res.status(400).json({ error: "Invalid anime ID" });
-    const d = await getEpisodeArt(id);
+    let d;
+    try {
+      d = await getEpisodeArt(id);
+    } catch (e) {
+      if (e.status === 503)
+        return res.status(503).json({ error: e.publicMessage, providers: e.providers || {} });
+      throw e;
+    }
     res.json({
       ...d,
       items: d.items.map((e) => ({

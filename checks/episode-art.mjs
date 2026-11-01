@@ -112,6 +112,40 @@ const cases = [
     assert.deepEqual(art.items, []);
     assert.ok(!calls.some((u) => u.includes("/shows/77/episodes")));
   }],
+  ["reports each source state; Simkl off when the variable is unset", async () => {
+    delete process.env.SIMKL_CLIENT_ID;
+    mockFetch([tenrai(sampleAnime), tvmazeSearch([]) ]);
+    const art = await episodeArt(12345);
+    assert.match(art.providers.simkl, /^off/);
+    assert.equal(art.providers.tvmaze, "no TVmaze match for this title");
+  }],
+  ["Simkl HTTP 412 is reported, and a 503 response carries the states", async () => {
+    process.env.SIMKL_CLIENT_ID = "bad-client";
+    mockFetch([
+      tenrai(sampleAnime),
+      [(u) => u.includes("api.simkl.com/redirect"), () => reply(412, {})],
+      [(u) => u.includes("api.tvmaze.com"), () => reply(200, [])],
+    ]);
+    await assert.rejects(episodeArt(12345), (e) => {
+      assert.equal(e.status, 503);
+      assert.match(e.providers.simkl, /failed: redirect HTTP 412/);
+      assert.equal(e.providers.tvmaze, "no TVmaze match for this title");
+      return true;
+    });
+    delete process.env.SIMKL_CLIENT_ID;
+  }],
+  ["Simkl Location without a trailing slash is still parsed", async () => {
+    process.env.SIMKL_CLIENT_ID = "test-client";
+    mockFetch([
+      tenrai(sampleAnime),
+      [(u) => u.includes("api.simkl.com/redirect"), () => reply(301, null, { location: "https://simkl.com/anime/38636" })],
+      [(u) => u.includes("api.simkl.com/anime/episodes/38636"), () => reply(200, [{ type: "episode", episode: 1, title: "A", img: "1/a" }])],
+    ]);
+    const art = await episodeArt(12345);
+    assert.equal(art.providers.simkl, "ok, 1 episode(s) with images");
+    assert.equal(art.items[0].thumbnail, "https://simkl.in/episodes/1/a_w.webp");
+    delete process.env.SIMKL_CLIENT_ID;
+  }],
 ];
 
 let failed = 0;
