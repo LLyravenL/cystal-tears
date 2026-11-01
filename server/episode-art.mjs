@@ -1,15 +1,18 @@
 // Episode numbers and thumbnails for the episode page. Public metadata only.
 //
 // Input is the MAL id the site uses for the anime (anime.id). Sources, in order:
-// 1. Simkl (only when SIMKL_CLIENT_ID is set): episode list and images, found from the MAL id.
+// 1. Kitsu (no key): the MAL id maps to a Kitsu anime, whose episodes carry thumbnails.
 // 2. TVMaze (no key): animated show matched by the anime's title and premiere year. Fills gaps.
-// AniList is not used here. Its shared API budget belongs to login and For You, and
-// its Media(id) lookup expects an AniList id, not the MAL id.
+// AniList is not used here. Its shared API budget belongs to login and For You, and its
+// Media(id) lookup expects an AniList id, not the MAL id.
 import { pickTvmazeShow } from "./tvmaze-poster.mjs";
 
 const TENRAI = "https://api.tenrai.org/v1";
+const KITSU = "https://kitsu.io/api/edge";
 const USER_AGENT = "CrystalTears/0.4 episode-metadata";
-const SIMKL_APP = "app-name=crystal-tears&app-version=1.0";
+const KITSU_HEADERS = { Accept: "application/vnd.api+json" };
+const KITSU_PAGE = 20; // Kitsu's largest page size
+const MAX_KITSU_PAGES = 10;
 
 // Transient upstream trouble. The route answers 503 and does not cache it.
 function unavailable(source, detail = "") {
@@ -20,7 +23,7 @@ function unavailable(source, detail = "") {
   return error;
 }
 
-// https only. TVMaze and Simkl links sometimes use http://.
+// https only. TVMaze and Kitsu links sometimes use http://.
 function https(s) {
   try {
     const u = new URL(s);
@@ -31,6 +34,7 @@ function https(s) {
   }
 }
 
+// GET + JSON. 404 is "not found" (null). Other failures throw a 503 error with the HTTP status.
 async function getJson(url, headers = {}) {
   const host = new URL(url).hostname;
   let r;
@@ -50,40 +54,39 @@ async function getJson(url, headers = {}) {
   return r.json();
 }
 
-// Resolves a MAL id to a Simkl id and page URL. Reads the 301 Location header and does not follow it,
-// as Simkl asks. Returns null when Simkl has no match.
-async function simklResolve(malId, clientId) {
-  const query = `client_id=${encodeURIComponent(clientId)}&${SIMKL_APP}`;
-  let r;
-  try {
-    r = await fetch(`https://api.simkl.com/redirect?to=simkl&mal=${malId}&type=anime&${query}`, {
-      redirect: "manual",
-      headers: { "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(12000),
-    });
-  } catch (e) {
-    throw unavailable("api.simkl.com", `redirect network error (${e.name || "error"})`);
-  }
-  await r.body?.cancel();
-  // A 3xx with a Location is the normal answer. Anything else means Simkl refused the request.
-  if (r.status >= 400) throw unavailable("api.simkl.com", `redirect HTTP ${r.status}`);
-  const location = r.headers.get("location") || "";
-  const match = location.match(/simkl\.com\/anime\/(\d+)(?:[\/?#]|$)/);
-  if (!match) {
-    if (r.status === 404 || !location) return null;
-    throw unavailable("api.simkl.com", `redirect HTTP ${r.status}, unexpected Location`);
-  }
-  return { id: match[1], page: location, query };
-}
+// Kitsu: MAL anime id -> Kitsu anime id (mappings endpoint), then its episodes with thumbnails.
+// Returns null when Kitsu has no mapping for this MAL id.
+async function kitsuEpisodes(malId, count) {
+  const mappings = await getJson(
+    `${KITSU}/mappings?filter[externalSite]=myanimelist/anime&filter[externalId]=${encodeURIComponent(malId)}`,
+    KITSU_HEADERS,
+  );
+  const mapping = ((mappings && mappings.data) || []).find(
+    (m) => m.relationships && m.relationships.item && m.relationships.item.data && m.relationships.item.data.type === "anime",
+  );
+  if (!mapping) return null;
+  const kitsuId = mapping.relationships.item.data.id;
 
-async function simklEpisodes(malId, clientId) {
-  const found = await simklResolve(malId, clientId);
-  if (!found) return null;
-  const list = await getJson(`https://api.simkl.com/anime/episodes/${found.id}?${found.query}`);
-  if (!Array.isArray(list)) throw unavailable("api.simkl.com", "episode list was not an array");
+  const rows = [];
+  const pages = Math.min(MAX_KITSU_PAGES, Math.max(1, Math.ceil((count || KITSU_PAGE) / KITSU_PAGE)));
+  for (let page = 0; page < pages; page++) {
+    const list = await getJson(
+      `${KITSU}/episodes?filter[anime_id]=${kitsuId}&sort=number&page[limit]=${KITSU_PAGE}&page[offset]=${page * KITSU_PAGE}`,
+      KITSU_HEADERS,
+    );
+    const data = (list && list.data) || [];
+    rows.push(...data);
+    if (data.length < KITSU_PAGE) break;
+  }
   return {
-    page: found.page,
-    episodes: list.filter((e) => e && e.type === "episode" && Number.isInteger(e.episode) && e.img),
+    page: `https://kitsu.io/anime/${kitsuId}`,
+    episodes: rows
+      .map((row) => ({
+        number: row.attributes && row.attributes.number,
+        title: (row.attributes && row.attributes.canonicalTitle) || "",
+        image: row.attributes && row.attributes.thumbnail ? https(row.attributes.thumbnail.original || "") : "",
+      }))
+      .filter((e) => Number.isInteger(e.number) && e.number >= 1),
   };
 }
 
@@ -99,12 +102,9 @@ async function tvmazeEpisodes(names, year) {
 }
 
 export async function episodeArt(malId) {
-  const clientId = process.env.SIMKL_CLIENT_ID || "";
   // Per-source state, shown on /api/episodes/:id so a broken source can be seen without the logs.
-  const providers = {
-    simkl: clientId ? "no result yet" : "off (SIMKL_CLIENT_ID is not set on the server)",
-    tvmaze: "no result yet",
-  };
+  const providers = { kitsu: "no result yet", tvmaze: "no result yet" };
+
   const info = await getJson(`${TENRAI}/anime/${malId}`).catch((e) => {
     e.providers = providers;
     throw e;
@@ -113,57 +113,52 @@ export async function episodeArt(malId) {
   if (!anime) return { items: [], sources: [], notice: "No episode metadata found.", providers };
 
   const names = [...new Set([anime.title_english, anime.title].filter(Boolean))];
-  if (!names.length) providers.tvmaze = "no title to search for";
   const year = anime.year || (anime.aired && anime.aired.prop && anime.aired.prop.from && anime.aired.prop.from.year) || 0;
   const count = anime.episodes || 0;
   const map = new Map();
   const sources = [];
 
-  // A failing source does not stop the others. If nothing at all was found and a source failed,
-  // the answer is 503 so it is not cached.
-  let failed = "";
+  // A failing source does not stop the other. If nothing at all was found and a source failed,
+  // the answer is 503, so it is not cached.
   let failure = null;
-  if (clientId) {
-    const simkl = await simklEpisodes(malId, clientId).catch((e) => {
-      failed = "Simkl";
-      failure = e;
-      providers.simkl = `failed: ${e.detail || e.message}`;
-      console.warn(`[episode-art] Simkl failed for MAL ${malId}: ${e.detail || e.message}`);
-      return null;
-    });
-    if (!simkl && !failed) providers.simkl = "no Simkl match for this MAL id";
-    if (simkl) {
-      providers.simkl = `ok, ${simkl.episodes.length} episode(s) with images`;
-      let added = 0;
-      for (const e of simkl.episodes) {
-        if (count && e.episode > count) continue;
-        if (map.has(e.episode)) continue;
-        map.set(e.episode, {
-          number: e.episode,
-          title: e.title || "",
-          thumbnail: `https://simkl.in/episodes/${e.img}_w.webp`,
-          source: "Simkl",
-          url: https(simkl.page),
-        });
-        added++;
-      }
-      if (added) sources.push({ name: "Simkl", url: https(simkl.page) });
+
+  const kitsu = await kitsuEpisodes(malId, count).catch((e) => {
+    failure = e;
+    providers.kitsu = `failed: ${e.detail || e.message}`;
+    console.warn(`[episode-art] Kitsu failed for MAL ${malId}: ${e.detail || e.message}`);
+    return undefined;
+  });
+  if (kitsu === null) providers.kitsu = "no Kitsu match for this MAL id";
+  if (kitsu) {
+    let added = 0;
+    for (const e of kitsu.episodes) {
+      if (count && e.number > count) continue;
+      if (map.has(e.number)) continue;
+      map.set(e.number, {
+        number: e.number,
+        title: e.title,
+        thumbnail: e.image,
+        source: "Kitsu",
+        url: https(kitsu.page),
+      });
+      if (e.image) added++;
     }
+    providers.kitsu = `ok, ${kitsu.episodes.length} episode(s), ${added} with images`;
+    if (added) sources.push({ name: "Kitsu", url: https(kitsu.page) });
   }
 
-  const needsMore = !count || [...map.values()].length < count;
+  const needsMore = !count || [...map.values()].filter((e) => e.thumbnail).length < count;
   if (!needsMore) providers.tvmaze = "not needed, every episode already has an image";
-  if (names.length && needsMore) {
+  else if (!names.length) providers.tvmaze = "no title to search for";
+  else {
     const tvmaze = await tvmazeEpisodes(names, year).catch((e) => {
-      failed = failed || "TVmaze";
       failure = failure || e;
       providers.tvmaze = `failed: ${e.detail || e.message}`;
       console.warn(`[episode-art] TVmaze failed for MAL ${malId}: ${e.detail || e.message}`);
-      return null;
+      return undefined;
     });
-    if (tvmaze === null && providers.tvmaze === "no result yet") providers.tvmaze = "no TVmaze match for this title";
+    if (tvmaze === null) providers.tvmaze = "no TVmaze match for this title";
     if (tvmaze) {
-      providers.tvmaze = `ok, ${tvmaze.episodes.length} episode(s) listed`;
       let added = 0;
       for (const e of tvmaze.episodes) {
         if (e.season !== 1 || !Number.isInteger(e.number) || e.number < 1) continue;
@@ -179,6 +174,7 @@ export async function episodeArt(malId) {
         });
         if (image) added++;
       }
+      providers.tvmaze = `ok, ${tvmaze.episodes.length} episode(s) listed, ${added} with images`;
       if (added) sources.push({ name: "TVmaze · CC BY-SA", url: https(tvmaze.show.url) });
     }
   }
