@@ -4,7 +4,7 @@ import {
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
-  Users, LogIn, Music, Trash2
+  Users, LogIn, Music, Trash2, Maximize
 } from "lucide-react";
 import "./App.css";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
@@ -829,18 +829,33 @@ function FloatingBubbles() {
   );
 }
 
-function EpisodeThumbnail({ entry, number, animeId }) {
-  const [attempt, setAttempt] = useState(0);
-  const src = attempt === 0 ? `/api/episode-image/${animeId}/${number}` : entry?.thumbnail;
-  return entry?.thumbnail && attempt < 2 ? (
-    <img key={src} src={src} alt={`Episode ${number} thumbnail`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} />
+// Tries, in order and automatically: this server's image proxy, the picture's own address,
+// then the anime's TMDB banner (fallback), then a placeholder.
+function EpisodeThumbnail({ entry, number, animeId, fallback }) {
+  const [index, setIndex] = useState(0);
+  const sources = [
+    entry?.thumbnail ? `/api/episode-image/${animeId}/${number}?src=${encodeURIComponent(entry.thumbnail)}` : "",
+    entry?.thumbnail || "",
+    fallback || "",
+  ].filter((u, i, all) => u && all.indexOf(u) === i);
+  const src = sources[index];
+  return src ? (
+    <img key={src} src={src} alt={`Episode ${number} thumbnail`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setIndex((i) => i + 1)} />
   ) : (
-    <span className="episode-image-placeholder" aria-label={`Episode ${number}: ${entry ? "image failed to load" : "no image supplied"}`}>
+    <span className="episode-image-placeholder" aria-label={`Episode ${number}: no picture`}>
       <span>{String(number).padStart(2, "0")}</span>
-      <small>{entry ? "IMAGE COULD NOT LOAD" : "NO IMAGE SUPPLIED"}</small>
+      <small>NO PICTURE</small>
     </span>
   );
 }
+
+// Fullscreen for the whole player box (works where the embed’s own button does not, e.g. Ferrari).
+function enterFullscreen(el) {
+  const go = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+  if (go) go.call(el);
+}
+const canFullscreen = () =>
+  typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
 // Ferrari server: the embed URL is found from the TMDB match and season numbering first.
 function FerrariFrame({ title, episode, iframeTitle }) {
@@ -1200,7 +1215,17 @@ function episodeTitle(value, number) {
 
 function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
   const [detail, setDetail] = useState(anime);
-  const extraArt = useEpisodeImages(anime.id);
+  const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "" };
+  const extraArt = useEpisodeImages(anime.id, artMeta);
+  const frameRef = useRef(null);
+  // TMDB banner for episodes that have no picture of their own.
+  const [tmdbBanner, setTmdbBanner] = useState("");
+  useEffect(() => {
+    let cancel = false;
+    setTmdbBanner("");
+    fetchTMDbBannerCached(titleOf(anime)).then((url) => { if (!cancel) setTmdbBanner(url || ""); }).catch(() => {});
+    return () => { cancel = true; };
+  }, [anime.id]);
   const [error, setError] = useState("");
   const [episodePage, setEpisodePage] = useState(() => Math.floor((episode - 1) / 24));
   const [expanded, setExpanded] = useState(false);
@@ -1273,7 +1298,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
       <div className="watch-layout">
         <section className="watch-main glass" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
-          <div className="player-frame">
+          <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
             ) : !special && p.sdk ? (
@@ -1292,6 +1317,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
               </>
             )}
+            {!special && p.ferrari && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
             {!special && p.variant && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
@@ -1330,7 +1356,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 {visibleEpisodes.map((number) => (
                   <button key={number} className={`episode-art-card${episode === number ? " active" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}`} aria-pressed={episode === number}>
                     <span className="episode-cover">
-                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} />
+                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
                       <span className="episode-cover-play">{episode === number ? <span className="playing-bars"><i /><i /><i /></span> : <Play size={17} fill="currentColor" />}</span>
                     </span>

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Share2 } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check, Share2, Award } from "lucide-react";
 import "./revision.css";
+import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
 import { getAniListId } from './id-mapper.js';
 import { mapTenraiRecommendations } from "./recommendations.js";
+import { loadEditorsChoice } from "./editors-choice.js";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
@@ -57,6 +59,14 @@ export default function TitlePage({
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState("Characters");
   const [shareNote, setShareNote] = useState("");
+  const [editorsChoice, setEditorsChoice] = useState(false);
+  useEffect(() => {
+    let cancel = false;
+    loadEditorsChoice().then((ids) => {
+      if (!cancel) setEditorsChoice(ids.has(anime.id));
+    });
+    return () => { cancel = true; };
+  }, [anime.id]);
 
   // Native share sheet where it exists (WhatsApp is in it on phones); otherwise copy the link.
   async function shareTitle(d) {
@@ -289,6 +299,12 @@ export default function TitlePage({
         
         <div className="simple-title-main">
           <section className="simple-title-summary">
+            {editorsChoice && (
+              <span className="editors-choice" title="Editor's choice: rated 8 to 10 by the site's curator">
+                <Award size={12} aria-hidden="true" />
+                Editor’s choice
+              </span>
+            )}
             <h1>{title(d)}</h1>
             <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
               {description || "No synopsis has been supplied yet."}
