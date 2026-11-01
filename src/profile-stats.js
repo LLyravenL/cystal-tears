@@ -93,10 +93,29 @@ export function buildProfileStats(entries) {
   const minutesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0) * (Number(e.media.duration) || 0), 0);
   const completed = statusCounts.get("COMPLETED") || 0;
 
-  const topRated = [...rated]
-    .sort((a, b) => b.score - a.score || titleOf(a.media).localeCompare(titleOf(b.media)))
-    .slice(0, 5)
-    .map((e) => ({ title: titleOf(e.media), score: e.score, id: e.media.id, cover: e.media.coverImage?.medium || e.media.coverImage?.large || "" }));
+  // Against the crowd: your score compared with the AniList average for the same title.
+  // Differences are on the 10-point scale (AniList averages are 0-100 and are divided by 10).
+  const compared = rated
+    .filter((e) => Number.isFinite(e.media.averageScore) && e.media.averageScore > 0)
+    .map((e) => ({ entry: e, diff: e.score - e.media.averageScore / 10 }));
+  const crowdMean = compared.length ? round1(compared.reduce((a, c) => a + c.diff, 0) / compared.length) : null;
+  const crowd = {
+    compared: compared.length,
+    meanDiff: crowdMean,
+    above: compared.filter((c) => c.diff > 0).length,
+    below: compared.filter((c) => c.diff < 0).length,
+    top: [...compared]
+      .sort((a, b) => b.diff - a.diff || titleOf(a.entry.media).localeCompare(titleOf(b.entry.media)))
+      .slice(0, 5)
+      .map((c) => ({
+        title: titleOf(c.entry.media),
+        id: c.entry.media.id,
+        cover: c.entry.media.coverImage?.medium || c.entry.media.coverImage?.large || "",
+        score: c.entry.score,
+        average: round1(c.entry.media.averageScore / 10),
+        diff: round1(c.diff),
+      })),
+  };
 
   return {
     total,
@@ -119,6 +138,6 @@ export function buildProfileStats(entries) {
     decades,
     seasons,
     finishedByYear,
-    topRated,
+    crowd,
   };
 }

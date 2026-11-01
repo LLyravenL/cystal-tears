@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
-import { ProfileStats } from "./ProfileStats.jsx";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
@@ -436,8 +435,6 @@ export function AccountPage({ account, onWatch }) {
           <span><strong>{stats?.minutesWatched != null ? Math.round(stats.minutesWatched / 60) : "—"}</strong>Hours watched</span>
         </div>
       </section>
-
-      <ProfileStats entries={entries} loading={listLoading} />
 
       <div className="profile-status-grid">
         {STATUS.map(([key, label]) => (

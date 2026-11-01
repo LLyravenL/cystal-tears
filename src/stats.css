@@ -271,3 +271,50 @@
   color: var(--accent);
   font-size: 16px;
 }
+
+/* Against the crowd */
+.stats-crowd-figure {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stats-crowd-figure strong {
+  font-size: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.stats-crowd-figure span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.stats-crowd-note {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.stats-top li {
+  grid-template-columns: 34px 1fr auto;
+}
+.stats-top small {
+  grid-column: 2 / 4;
+  margin-top: -6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.stats-gap {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-size: 15px;
+}
+
+/* Watch page: skip opening and ending */
+.skip-setting[aria-pressed="false"] {
+  opacity: 0.75;
+}
+.skip-note {
+  font-size: 12px;
+  color: var(--muted);
+}
