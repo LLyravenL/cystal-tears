@@ -315,14 +315,6 @@
   font-size: 15px;
 }
 
-/* Watch page: skip opening and ending */
-.skip-setting[aria-pressed="false"] {
-  opacity: 0.75;
-}
-.skip-note {
-  font-size: 12px;
-  color: var(--muted);
-}
 
 /* Narrower screens: four-across cards become half width, then stacked */
 @media (max-width: 1180px) {
