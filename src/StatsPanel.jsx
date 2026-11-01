@@ -101,8 +101,8 @@ function Kpi({ label, value, hint }) {
   );
 }
 
-// Statistics for the titles on the Profile page (the signed-in user's AniList entries).
-export function ProfileStats({ entries, loading }) {
+// Statistics for the signed-in user's AniList titles (every status, each title once).
+export function StatsPanel({ entries, loading }) {
   if (loading && !entries.length) {
     return <section className="profile-stats stats-state" role="status">Working out your statistics…</section>;
   }
@@ -110,7 +110,7 @@ export function ProfileStats({ entries, loading }) {
   if (!s.hasData) {
     return (
       <section className="profile-stats stats-state">
-        Statistics appear here once your list has titles.
+        Statistics appear here once your AniList list has titles.
       </section>
     );
   }
@@ -119,7 +119,7 @@ export function ProfileStats({ entries, loading }) {
     <section className="profile-stats" aria-label="Your statistics">
       <header className="stats-head">
         <p className="stats-eyebrow">Your statistics</p>
-        <p className="stats-sub">Everything below comes from the {fmt(s.total)} titles on this page. Each title counts once.</p>
+        <p className="stats-sub">Built from the {fmt(s.total)} titles on your AniList list. Each title counts once.</p>
       </header>
 
       <div className="stats-kpis">
@@ -141,20 +141,55 @@ export function ProfileStats({ entries, loading }) {
         <Card title="Season of release"><Columns rows={s.seasons} /></Card>
         <Card title="Formats"><Bars rows={s.formats} /></Card>
         <Card title="Top studios"><Bars rows={s.studios} /></Card>
-        {s.topRated.length > 0 && (
-          <Card title="Highest rated" wide>
-            <ol className="stats-top">
-              {s.topRated.map((t) => (
-                <li key={t.id}>
-                  {t.cover && <img src={t.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-                  <span>{t.title}</span>
-                  <b>{t.score}</b>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        )}
+        <Card title="Against the crowd" wide>
+          {s.crowd.compared ? (
+            <div className="stats-crowd">
+              <p className="stats-crowd-figure">
+                <strong>{s.crowd.meanDiff > 0 ? "+" : ""}{s.crowd.meanDiff}</strong>
+                <span>average gap from AniList, out of 10</span>
+              </p>
+              <p className="stats-crowd-note">
+                You score {fmt(s.crowd.above)} titles above the AniList average and {fmt(s.crowd.below)} below it.
+              </p>
+              <ol className="stats-top">
+                {s.crowd.top.map((t) => (
+                  <li key={t.id}>
+                    {t.cover && <img src={t.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+                    <span>{t.title}</span>
+                    <b className="stats-gap">+{t.diff}</b>
+                    <small>you {t.score} · avg {t.average}</small>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            <p className="stats-empty">Rate a few titles to compare your scores with the AniList average.</p>
+          )}
+        </Card>
       </div>
     </section>
+  );
+}
+
+// Sidebar page. Signed-out visitors are asked to sign in with AniList.
+export function StatsView({ account, onSignIn }) {
+  const { auth, entries, listLoading, listError } = account;
+  if (auth.loading) return <div className="stats-page stats-state" role="status">Checking your AniList connection…</div>;
+  if (!auth.user) {
+    return (
+      <div className="stats-page stats-state">
+        <p>Sign in with AniList to see statistics for your titles.</p>
+        <button className="soft-button" onClick={onSignIn}>Go to Profile</button>
+      </div>
+    );
+  }
+  return (
+    <div className="stats-page">
+      {listError && !entries.length ? (
+        <div className="stats-state" role="alert"><p>{listError}</p></div>
+      ) : (
+        <StatsPanel entries={entries} loading={listLoading} />
+      )}
+    </div>
   );
 }
