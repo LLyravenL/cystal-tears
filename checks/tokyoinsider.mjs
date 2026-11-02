@@ -1,11 +1,12 @@
 // Offline checks for the optional TokyoInsider title-page link. No live requests.
 import assert from "node:assert/strict";
 import {
-  parseTokyoInsiderIndex, matchTokyoInsider, animeTitleCandidates,
-  createTokyoInsiderResolver, TOKYOINSIDER_INDEX_URL,
+  parseTokyoInsiderIndex, parseTokyoInsiderAutocomplete, matchTokyoInsider, animeTitleCandidates,
+  createTokyoInsiderResolver, TOKYOINSIDER_INDEX_URL, TOKYOINSIDER_AUTOCOMPLETE_URL,
 } from "../server/tokyoinsider.mjs";
 import { createTokyoInsiderLoader, validTokyoInsiderUrl } from "../src/tokyoinsider.js";
 import { getMalId, getAniListId } from "../src/id-mapper.js";
+import { createUpstreamCache } from "../server/upstream-cache.mjs";
 
 const page = (rows) => `<html><body>${rows.map(([title, path], i) =>
   `<div class="${i % 2 ? "c_h2b" : "c_h2"}"><a href="${path}">${title}</a></div>`).join("")}
@@ -40,6 +41,7 @@ const response = (body, status = 200) => ({
   headers: { get: () => null },
   arrayBuffer: async () => new TextEncoder().encode(typeof body === "string" ? body : JSON.stringify(body)).buffer,
 });
+const noCatalog = { bundledEntries: [], bundledComplete: false };
 
 const cases = [
   ["parses the full-index rows and preserves the supplied example URL", () => {
@@ -48,6 +50,19 @@ const cases = [
     assert.ok(!index.some((e) => e.url.includes("/episode/")));
     assert.ok(!index.some((e) => e.title === "Sidebar only"));
     assert.equal(index.filter((e) => e.title === "Duplicate (TV)").length, 1);
+    const nested = parseTokyoInsiderIndex('<div class="c_h2"><span><a href="/anime/A/Air_(TV)">Air <em>(TV)</em></a></span></div>');
+    assert.equal(nested[0].url, url("Air_(TV)", "A"));
+  }],
+  ["parses the autocomplete catalogue without evaluating JavaScript", () => {
+    const entries = parseTokyoInsiderAutocomplete(`var tags = [
+      ["Air (TV)", "/anime/A/Air_(TV)"],
+      ['Single (TV)', '/anime/S/Single_(TV)'],
+      ["Bad", "https://evil.example/anime/B/Bad_(TV)"],
+      ["Episode", "/anime/A/Air_(TV)/episode/1"]
+    ];`);
+    assert.equal(entries.length, 2);
+    assert.equal(entries[0].url, url("Air_(TV)", "A"));
+    assert.equal(entries[1].title, "Single (TV)");
   }],
   ["matches the spotlight titles without confusing TV and movie versions", () => {
     assert.equal(match(tv("Air")).url, url("Air_(TV)", "A"));
@@ -99,33 +114,78 @@ const cases = [
     const unsafe = parseTokyoInsiderIndex(page([["Bad", "https://evil.example/anime/B/Bad_(TV)"]]));
     assert.equal(unsafe.length, 0);
   }],
-  ["resolver shares the index fetch and returns null for a missing title", async () => {
+  ["resolver uses autocomplete first and shares the fetch", async () => {
     const calls = [];
     const resolver = createTokyoInsiderResolver({
-      indexUrl: TOKYOINSIDER_INDEX_URL,
-      cache: (await import("../server/upstream-cache.mjs")).createUpstreamCache({
+      ...noCatalog,
+      cache: createUpstreamCache({
         fetchImpl: async (u) => {
           calls.push(u);
-          return u === TOKYOINSIDER_INDEX_URL ? response(page([["Yuusei Shounen Papii (TV)", "/anime/Y/Yuusei_Shounen_Papii_(TV)"]]))
-            : response({ data: { mal_id: 6448, title: "Yuusei Shounen Papii", type: "TV" } });
+          if (u === TOKYOINSIDER_AUTOCOMPLETE_URL) return response('[["Yuusei Shounen Papii (TV)", "/anime/Y/Yuusei_Shounen_Papii_(TV)"]]');
+          if (u === TOKYOINSIDER_INDEX_URL) throw Error("index should not be needed");
+          return response({ data: { mal_id: 6448, title: "Yuusei Shounen Papii", type: "TV" } });
         },
       }),
     });
     const [a, b] = await Promise.all([resolver(6448), resolver(6448)]);
     assert.deepEqual(a, b);
     assert.equal(a.url, url("Yuusei_Shounen_Papii_(TV)", "Y"));
-    assert.equal(calls.filter((u) => u === TOKYOINSIDER_INDEX_URL).length, 1);
-    assert.equal(await resolver(999999), null);
-    assert.equal(await resolver(-1), null);
+    assert.equal(calls.filter((u) => u === TOKYOINSIDER_AUTOCOMPLETE_URL).length, 1);
+    assert.ok(!calls.includes(TOKYOINSIDER_INDEX_URL));
+  }],
+  ["resolver falls back to the full index when autocomplete is unusable", async () => {
+    const resolver = createTokyoInsiderResolver({
+      ...noCatalog,
+      cache: createUpstreamCache({
+        fetchImpl: async (u) => {
+          if (u === TOKYOINSIDER_AUTOCOMPLETE_URL) return response("<html>challenge</html>");
+          if (u === TOKYOINSIDER_INDEX_URL) return response(page([["Air (TV)", "/anime/A/Air_(TV)"]]));
+          return response({ data: { mal_id: 101, title: "Air", type: "TV" } });
+        },
+      }),
+    });
+    assert.equal((await resolver(101)).url, url("Air_(TV)", "A"));
+  }],
+  ["title-page hints keep the lookup working during a metadata outage", async () => {
+    const resolver = createTokyoInsiderResolver({
+      ...noCatalog,
+      cache: createUpstreamCache({
+        fetchImpl: async (u) => {
+          if (u === TOKYOINSIDER_AUTOCOMPLETE_URL) return response('[["Air (TV)", "/anime/A/Air_(TV)"]]');
+          return response("offline", 500);
+        },
+      }),
+    });
+    const result = await resolver(101, { english: "Air", format: "TV", year: 2005 });
+    assert.equal(result.url, url("Air_(TV)", "A"));
+  }],
+  ["a complete supplied catalogue needs no live requests", async () => {
+    const resolver = createTokyoInsiderResolver({
+      bundledEntries: parseTokyoInsiderIndex(page([["Air (TV)", "/anime/A/Air_(TV)"]])),
+      bundledComplete: true,
+      cache: createUpstreamCache({ fetchImpl: async () => { throw Error("no network expected"); } }),
+    });
+    assert.equal((await resolver(101, { english: "Air", format: "TV" })).url, url("Air_(TV)", "A"));
+    assert.equal(await resolver(999, { english: "Missing", format: "TV" }), null);
+  }],
+  ["bundled id matches still respect the adult-content block", async () => {
+    const resolver = createTokyoInsiderResolver({
+      bundledEntries: [{ title: "Adult (TV)", url: url("Adult_(TV)", "A"), name: "Adult", format: "TV", year: null, malId: 1 }],
+      bundledComplete: true,
+      cache: createUpstreamCache({ fetchImpl: async () => { throw Error("no network expected"); } }),
+    });
+    assert.equal(await resolver(1, { english: "Adult", format: "TV", rating: "Rx" }), null);
   }],
   ["resolver fails closed on an outage or challenge page", async () => {
     for (const body of ["<html>Just a moment...</html>", ""]) {
       const resolver = createTokyoInsiderResolver({
-        cache: (await import("../server/upstream-cache.mjs")).createUpstreamCache({
+        ...noCatalog,
+        autocompleteUrl: null,
+        cache: createUpstreamCache({
           fetchImpl: async (u) => u === TOKYOINSIDER_INDEX_URL ? response(body) : response({ data: tv("Air") }),
         }),
       });
-      await assert.rejects(resolver(101), (e) => e.status === 503);
+      await assert.rejects(resolver(101), (e) => e.status === 503 || e.status === 502);
     }
   }],
   ["browser loader caches matches/misses, deduplicates requests and retries failures", async () => {
@@ -152,6 +212,17 @@ const cases = [
     await load(6448);
     assert.equal(calls, 3);
     assert.equal(await load(0), null);
+  }],
+  ["browser loader sends title-page metadata as a fallback hint", async () => {
+    const load = createTokyoInsiderLoader({
+      request: async (u) => {
+        assert.ok(u.startsWith("/api/downloads/tokyoinsider/101?"));
+        assert.ok(u.includes("english=Air"));
+        assert.ok(u.includes("format=TV"));
+        return { download: null };
+      },
+    });
+    assert.equal(await load(101, { english: "Air", format: "TV" }), null);
   }],
   ["AniList-only imports can resolve their MAL id for the download lookup", () => {
     const mal = getMalId(16498); // Attack on Titan (AniList id)

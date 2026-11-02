@@ -14,16 +14,31 @@ export function validTokyoInsiderUrl(value) {
   } catch { return false; }
 }
 
+function lookupUrl(malId, hints) {
+  const base = `/api/downloads/tokyoinsider/${malId}`;
+  const params = [];
+  const add = (key, value) => {
+    if (value === undefined || value === null || value === "") return;
+    params.push(`${key}=${encodeURIComponent(String(value).slice(0, 500))}`);
+  };
+  add("english", hints?.english);
+  add("romaji", hints?.romaji);
+  add("native", hints?.native);
+  add("format", hints?.format);
+  add("year", hints?.year);
+  return params.length ? `${base}?${params.join("&")}` : base;
+}
+
 /** Session cache; failures are not cached, so reopening the title can retry. */
 export function createTokyoInsiderLoader({ request = apiJson, now = () => Date.now() } = {}) {
   const cache = new Map();
   const pending = new Map();
-  return function loadTokyoInsider(malId) {
+  return function loadTokyoInsider(malId, hints = null) {
     if (!Number.isSafeInteger(malId) || malId < 1) return Promise.resolve(null);
     const hit = cache.get(malId);
     if (hit && now() - hit.at < TTL) return Promise.resolve(hit.download);
     if (pending.has(malId)) return pending.get(malId);
-    const work = request(`/api/downloads/tokyoinsider/${malId}`, { timeout: 25000 })
+    const work = request(lookupUrl(malId, hints), { timeout: 25000 })
       .then((response) => {
         const match = response?.download;
         const download = match && typeof match.title === "string" && validTokyoInsiderUrl(match.url)

@@ -221,7 +221,13 @@ export default function TitlePage({
   useEffect(() => {
     let cancel = false;
     setDownload(null);
-    if (malId) loadTokyoInsider(Number(malId)).then((match) => {
+    if (malId) loadTokyoInsider(Number(malId), {
+      english: d.title?.english || anime.title?.english,
+      romaji: d.title?.romaji || anime.title?.romaji,
+      native: d.title?.native || anime.title?.native,
+      format: d.format || anime.format,
+      year: d.seasonYear || anime.seasonYear,
+    }).then((match) => {
       if (!cancel) setDownload(match);
     });
     return () => { cancel = true; };
