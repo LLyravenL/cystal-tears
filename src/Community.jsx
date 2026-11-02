@@ -5,10 +5,11 @@ import {
   ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
   Copy, ExternalLink, Heart, Leaf, Link, LoaderCircle, LogIn, LogOut,
   MessageCircle, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
-  ShieldCheck, Sparkles, Users, Video, X, User
+  ShieldCheck, Sparkles, Users, Video, X, User, Maximize
 } from "lucide-react";
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { getAniListId } from "./id-mapper.js";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
@@ -924,7 +925,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
 
   async function leave() { try { await send("room:leave", {}); } catch {} setRoom(null); roomCode.current = ""; history.replaceState(null, "", location.pathname); }
   async function choose(data) { try { await send("room:select", data); setError(""); setResults([]); } catch (e) { setError(e.message); } }
-  function selectAnime(a) { const sp = special[a.id]; if (sp?.type === "youtube" || sp?.type === "list") { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: a.id, title: title(a), cover: cover(a), episode: 1, episodes: a.episodes || null, variant: "sub", provider: "mclaren" }); }
+  function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || sp?.type === "list") { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: a.episodes || null, variant: "sub", provider: "mclaren" }); }
   async function find(e) { e.preventDefault(); if (!query.trim()) return; setSearchBusy(true); setError(""); try { setResults(await searchAnime(query.trim())); } catch (e) { setError(e.message); } finally { setSearchBusy(false); } }
   async function chat(e) { e.preventDefault(); if (!text.trim()) return; try { await send("room:chat", { text }); setText(""); } catch (e) { setError(e.message); } }
 
@@ -933,7 +934,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const selection = room?.selection;
   const playerRef = useRef(null);
   // Full screen button only for YouTube and Ferrari selections — other servers keep their own controls.
-  const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] : null;
+  const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
   const roomFullscreenable = !!selection && (selection.type === "youtube" || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
 
   return (
@@ -983,7 +984,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               </div>
               <div className="room-mode">
                 <span>
-                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
+                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] && !special[getAniListId(selection.animeId)] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
                   {roomFullscreenable && canFullscreen() && <button className="soft-button room-fullscreen" onClick={() => enterFullscreen(playerRef.current)}><Maximize size={14} />Full screen</button>}
                 </span>
                 {selection?.type === "anime" && <strong>{selection.title} · EP {selection.episode}</strong>}
