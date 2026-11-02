@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import PlayerFullscreen from "./PlayerFullscreen.jsx";
+import { supportsPlayerFullscreen } from "./player-fullscreen.js";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
@@ -921,6 +923,9 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const isHost = room?.hostId === socket.current?.id;
   const invite = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
   const selection = room?.selection;
+  const fullscreenEnabled = supportsPlayerFullscreen(selection, special);
+  const fullscreenLabel = selection?.type === "youtube" || (selection?.type === "anime" && special?.[selection.animeId] && special[selection.animeId].type !== "bilibili")
+    ? "YouTube" : providers[selection?.provider]?.label || "Video";
 
   return (
     <>
@@ -958,7 +963,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
           <div className="invite-line"><Link size={12} /><input readOnly value={invite} aria-label="Room invite link" onFocus={(e) => e.target.select()} /></div>
           <div className="room-layout">
             <section className="room-main">
-              <div className="room-player">
+              <PlayerFullscreen className="room-player" enabled={fullscreenEnabled} label={fullscreenLabel}>
                 {selection?.type === "youtube" ? (
                   <SyncedYouTube key={`${selection.videoId}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", data).catch(() => {}); }} />
                 ) : selection?.type === "anime" ? (
@@ -966,7 +971,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                 ) : (
                   <div className="party-player-overlay"><Users size={43} /><h2>{isHost ? "What are we watching?" : "Your host is choosing a story."}</h2><p>{isHost ? "Add a YouTube video or select an anime below." : "Stay here. The selection will appear for everyone."}</p></div>
                 )}
-              </div>
+              </PlayerFullscreen>
               <div className="room-mode">
                 <span>
                   {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}

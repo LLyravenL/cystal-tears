@@ -1,0 +1,135 @@
+/* Shared Ferrari/YouTube control. The wrapper is also the fullscreen element,
+   so the exit control stays visible even when a provider blocks its own button. */
+.fullscreen-player {
+  position: relative;
+}
+.player-fullscreen-controls {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+.player-fullscreen-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 13px;
+  border: 1px solid rgba(220, 246, 255, 0.48);
+  border-radius: 999px;
+  background: rgba(6, 26, 36, 0.76);
+  color: #effcfc;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.2);
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.player-fullscreen-button:hover {
+  background: rgba(12, 53, 67, 0.92);
+  border-color: rgba(220, 246, 255, 0.85);
+}
+.player-fullscreen-button:focus-visible {
+  outline: 2px solid #8ee8f5;
+  outline-offset: 3px;
+}
+.player-fullscreen-notice {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(6, 26, 36, 0.88);
+  color: #effcfc;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: right;
+  pointer-events: auto;
+}
+
+/* State classes also cover older WebKit, whose unprefixed :fullscreen selector
+   is unavailable. Both modes keep the exact same iframe mounted. */
+.fullscreen-player.fullscreen-player--native,
+.fullscreen-player.fullscreen-player--expanded {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  aspect-ratio: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.fullscreen-player.fullscreen-player--native {
+  z-index: 2147483647;
+}
+.fullscreen-player.fullscreen-player--expanded {
+  z-index: 2000;
+}
+.fullscreen-player--native > iframe,
+.fullscreen-player--expanded > iframe,
+.fullscreen-player--native > .synced-youtube,
+.fullscreen-player--expanded > .synced-youtube {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+}
+.fullscreen-player--native .synced-youtube iframe,
+.fullscreen-player--expanded .synced-youtube iframe {
+  width: 100%;
+  height: 100%;
+}
+
+/* The fallback stays inside the app. Lift its workspace above the mobile drawer
+   and floating controls without moving/reloading the player in the DOM. */
+body.ct-player-expanded {
+  overflow: hidden;
+}
+body.ct-player-expanded .workspace {
+  z-index: 1500;
+  overflow: hidden;
+}
+/* watch-main is an isolated stacking context; lift it above the mobile topbar
+   (z-index 110) and episode panel so chrome cannot cover the fixed fallback. */
+body.ct-player-expanded .watch-main {
+  z-index: 120;
+}
+body.ct-player-expanded .floating-bubbles {
+  visibility: hidden;
+}
+
+@media (max-width: 760px) {
+  .player-fullscreen-controls {
+    top: 10px;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: 10px;
+    right: calc(env(safe-area-inset-right, 0px) + 10px);
+  }
+  .player-fullscreen-button {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-fullscreen-button { transition: none; }
+}
