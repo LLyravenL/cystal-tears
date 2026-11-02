@@ -54,7 +54,7 @@ The password gate is application-level, protecting APIs and room connections—n
 - `src/Community.jsx`, `src/community.css`, `src/AniLinkRoom.jsx`: account, feeds, schedule and rooms
 - `src/EpisodeMedia.jsx`, `server/episode-art.mjs`, `server/episode-images.mjs`: metadata, attribution and protected image delivery
 - `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
-- `server/tokyoinsider.mjs`, `src/tokyoinsider.js`: optional title-page Download link, resolved against TokyoInsider's live full series index and hidden when no exact catalogue match exists (`npm run test:downloads`)
+- `server/tokyoinsider.mjs`, `src/tokyoinsider.js`, `data/tokyoinsider-catalog.json`: optional title-page Download link, resolved against a supplied/verified TokyoInsider catalogue first, then TokyoInsider's autocomplete catalogue and full series index; hidden when no exact catalogue match exists (`npm run test:downloads`)
 - `src/xhr.js`: XMLHttpRequest wrapper used for Tenrai, TMDB and title-page recommendations, so older Android WebViews do not depend on `fetch`
 - `server/index.mjs`: Node API, AniList OAuth and Socket.IO
 - `netlify.toml`, `render.yaml`, `scripts/netlify-build.mjs`: split-host deployment configuration
@@ -71,6 +71,17 @@ Desktop: `Air-Cover.png`, `Clannad-Cover.jpg`, `Kanon-Cover.jpg`, `Angel Beats!-
 Mobile: `Air-Mobile.jpg`, `Clannad-Mobile.jpg`, `Kanon-Mobile.jpg`, `Angel Beats!-Mobile.jpg`, `Little Busters!-Mobile.jpg`.
 
 Audio: `Air (TV), Kanon (2006), Clannad After Story - Key anime piano medley.mp3`.
+
+## TokyoInsider download catalogue
+
+The title page only shows **Download · TokyoInsider** when a verified series URL exists. To use a supplied full index without depending on a live scrape, save the index HTML or TokyoInsider `autocomplete.js` file and run:
+
+```sh
+npm run update:tokyoinsider -- ./tokyoinsider-index.html
+# or: npm run update:tokyoinsider -- ./autocomplete.js
+```
+
+This writes `data/tokyoinsider-catalog.json` with `complete: true`; the backend then uses that bundled catalogue authoritatively. `npm run update:tokyoinsider -- --live` refreshes from TokyoInsider when the host is reachable. The file must contain the actual series links; title text alone is not enough to guarantee correct URLs.
 
 ## Single-server production alternative
 

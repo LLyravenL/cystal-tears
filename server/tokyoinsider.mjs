@@ -1,10 +1,12 @@
-// Resolve title-page downloads against TokyoInsider's actual series index.
+// Resolve title-page downloads against TokyoInsider's actual series catalogue.
 // No fuzzy/substring matching and no invented slugs: an uncertain match must not
 // send a sequel, remake or movie to the original series' download page.
+import { readFileSync } from "node:fs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
 
 export const TOKYOINSIDER_ORIGIN = "https://www.tokyoinsider.com";
 export const TOKYOINSIDER_INDEX_URL = `${TOKYOINSIDER_ORIGIN}/anime/list`;
+export const TOKYOINSIDER_AUTOCOMPLETE_URL = `${TOKYOINSIDER_ORIGIN}/upload/autocomplete.js`;
 
 const FORMATS = new Set(["TV", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC"]);
 const ORDINALS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
@@ -27,7 +29,7 @@ function textContent(html) {
 function seriesUrl(href) {
   try {
     const url = new URL(entities(href), TOKYOINSIDER_ORIGIN);
-    // Keep the href supplied by the index, including punctuation and its letter bucket.
+    // Keep the href supplied by the catalogue, including punctuation and its letter bucket.
     if (url.protocol !== "https:" || url.origin !== TOKYOINSIDER_ORIGIN || url.search || url.hash || url.username || url.password) return null;
     if (!/^\/anime\/[a-z0-9#@_-]+\/[^/]+\/?$/i.test(url.pathname)) return null;
     const slug = url.pathname.split("/")[3];
@@ -37,23 +39,78 @@ function seriesUrl(href) {
   } catch { return null; }
 }
 
-/** Parse the full HTML index, not search results or the episode links in its sidebar. */
+function catalogEntry(title, url, extra = {}) {
+  const safeUrl = seriesUrl(url);
+  const name = String(title || "").normalize("NFKC").trim();
+  if (!safeUrl || !name || name.length > 500) return null;
+  const info = titleInfo(name);
+  return { title: name, url: safeUrl, name: info.title, format: info.format, year: info.year, ...extra };
+}
+
+/** Parse the full HTML index rows, not episode links in the sidebar. */
 export function parseTokyoInsiderIndex(html) {
   const entries = [];
   const seen = new Set();
-  // The index puts each series anchor directly inside a c_h2 / c_h2b row.
-  const row = /<div\b[^>]*class\s*=\s*["'][^"']*\bc_h2b?\b[^"']*["'][^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  // The index puts each series anchor inside a c_h2 / c_h2b row. Allow nested
+  // inline markup and whitespace instead of requiring the anchor to be first.
+  const row = /<div\b[^>]*class\s*=\s*["'][^"']*\bc_h2(?:b)?\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi;
   for (const match of String(html || "").matchAll(row)) {
-    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[1]);
-    const url = seriesUrl(href?.[1] ?? href?.[2] ?? href?.[3] ?? "");
-    const title = textContent(match[2]);
-    if (!url || !title || title.length > 500 || seen.has(url)) continue;
-    seen.add(url);
-    const info = titleInfo(title);
-    entries.push({ title, url, name: info.title, format: info.format, year: info.year });
+    const anchor = /<a\b([^>]*)>([\s\S]*?)<\/a>/i.exec(match[1]);
+    if (!anchor) continue;
+    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(anchor[1]);
+    const entry = catalogEntry(textContent(anchor[2]), href?.[1] ?? href?.[2] ?? href?.[3] ?? "");
+    if (!entry || seen.has(entry.url)) continue;
+    seen.add(entry.url);
+    entries.push(entry);
   }
   return entries;
 }
+
+function decodeJsString(raw) {
+  if (!raw) return null;
+  if (raw[0] === '"') {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  if (raw[0] !== "'") return null;
+  return raw.slice(1, -1).replace(/\\(u[0-9a-f]{4}|x[0-9a-f]{2}|[\s\S])/gi, (_, esc) => {
+    if (esc[0] === "u" || esc[0] === "x") {
+      const code = parseInt(esc.slice(1), 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : esc;
+    }
+    return ({ n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", "0": "\0" })[esc] ?? esc;
+  });
+}
+
+/** Parse TokyoInsider's own autocomplete catalogue: [title, seriesPath] pairs. */
+export function parseTokyoInsiderAutocomplete(script) {
+  const entries = [];
+  const seen = new Set();
+  const pair = /\[\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*,\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*\]/g;
+  for (const match of String(script || "").matchAll(pair)) {
+    const title = decodeJsString(match[1]);
+    const path = decodeJsString(match[2]);
+    const entry = catalogEntry(title, path || "");
+    if (!entry || seen.has(entry.url)) continue;
+    seen.add(entry.url);
+    entries.push(entry);
+  }
+  return entries;
+}
+
+function loadBundledCatalog() {
+  try {
+    const raw = JSON.parse(readFileSync(new URL("../data/tokyoinsider-catalog.json", import.meta.url), "utf8"));
+    const entries = (Array.isArray(raw.entries) ? raw.entries : [])
+      .map((e) => catalogEntry(e?.title, e?.url, Number.isSafeInteger(e?.malId) ? { malId: e.malId } : {}))
+      .filter(Boolean);
+    return { complete: raw.complete === true && entries.length > 0, entries };
+  } catch {
+    return { complete: false, entries: [] };
+  }
+}
+const bundled = loadBundledCatalog();
+export const BUNDLED_TOKYOINSIDER_ENTRIES = bundled.entries;
+export const BUNDLED_TOKYOINSIDER_COMPLETE = bundled.complete;
 
 function titleInfo(value) {
   let title = String(value || "").normalize("NFKC").trim();
@@ -157,30 +214,85 @@ export function matchTokyoInsider(anime, entries) {
   return null;
 }
 
+function hintToAnime(hint) {
+  if (!hint || typeof hint !== "object") return null;
+  const clean = (v, max = 500) => typeof v === "string" ? v.trim().slice(0, max) : "";
+  const anime = {
+    title: clean(hint.title || hint.romaji),
+    title_english: clean(hint.english || hint.title_english),
+    title_japanese: clean(hint.native || hint.title_japanese),
+    type: clean(hint.format || hint.type, 30),
+    year: Number(hint.year) || null,
+    rating: clean(hint.rating, 20),
+    genres: Array.isArray(hint.genres) ? hint.genres : undefined,
+  };
+  return animeTitleCandidates(anime).length ? anime : null;
+}
+
 /** Shared index/metadata caches and single-flight requests across all visitors. */
-export function createTokyoInsiderResolver({ cache = createUpstreamCache(), indexUrl = TOKYOINSIDER_INDEX_URL } = {}) {
+export function createTokyoInsiderResolver({
+  cache = createUpstreamCache(),
+  indexUrl = TOKYOINSIDER_INDEX_URL,
+  autocompleteUrl = TOKYOINSIDER_AUTOCOMPLETE_URL,
+  bundledEntries = BUNDLED_TOKYOINSIDER_ENTRIES,
+  bundledComplete = BUNDLED_TOKYOINSIDER_COMPLETE,
+} = {}) {
   async function read(upstream, url, ttl, staleTtl, accept) {
     const result = await cache.get({
       upstream, url, ttl, staleTtl,
-      limiterOptions: upstream === "tokyoinsider-index" ? { concurrency: 1, minIntervalMs: 1000 } : { concurrency: 2, minIntervalMs: 300 },
+      limiterOptions: upstream === "tenrai-api" ? { concurrency: 2, minIntervalMs: 300 } : { concurrency: 1, minIntervalMs: 1000 },
       headers: { Accept: accept, "User-Agent": "CrystalTears/1.0 (anime catalogue link resolver)" },
     });
     if (result.status === 404) return null;
     return Buffer.from(result.body).toString("utf8");
   }
 
-  return async function resolveTokyoInsider(malId) {
+  async function remoteEntries() {
+    let firstError = null;
+    if (autocompleteUrl) {
+      try {
+        const script = await read("tokyoinsider-autocomplete", autocompleteUrl, 86400, 604800, "application/javascript");
+        const entries = parseTokyoInsiderAutocomplete(script || "");
+        if (entries.length) return entries;
+      } catch (error) { firstError = error; }
+    }
+    try {
+      const html = await read("tokyoinsider-index", indexUrl, 86400, 604800, "text/html");
+      const entries = parseTokyoInsiderIndex(html || "");
+      if (entries.length) return entries;
+    } catch (error) { firstError ??= error; }
+    throw firstError || Object.assign(new Error("TokyoInsider returned no usable series catalogue."), { status: 503 });
+  }
+
+  async function resolveAnime(malId, hint) {
+    const fallback = hintToAnime(hint);
+    let metadata = null;
+    try {
+      const body = await read("tenrai-api", `https://api.tenrai.org/v1/anime/${malId}/full`, 21600, 259200, "application/json");
+      if (body !== null) metadata = JSON.parse(body)?.data || null;
+    } catch (error) {
+      if (!fallback) throw error;
+    }
+    if (metadata?.mal_id && Number(metadata.mal_id) !== malId) return null;
+    const anime = metadata ? { ...fallback, ...metadata } : fallback;
+    return anime && animeTitleCandidates(anime).length ? anime : null;
+  }
+
+  return async function resolveTokyoInsider(malId, hint = null) {
     if (!Number.isSafeInteger(malId) || malId < 1 || malId > 10000000) return null;
-    const [index, metadata] = await Promise.all([
-      read("tokyoinsider-index", indexUrl, 86400, 604800, "text/html"),
-      read("tenrai-api", `https://api.tenrai.org/v1/anime/${malId}/full`, 21600, 259200, "application/json"),
-    ]);
-    if (index === null || metadata === null) return null;
-    const anime = JSON.parse(metadata)?.data;
-    if (!anime || (anime.mal_id && Number(anime.mal_id) !== malId)) return null;
-    const entries = parseTokyoInsiderIndex(index);
-    // Never turn an outage/challenge page into a successful "not in catalogue" answer.
-    if (!entries.length) throw Object.assign(new Error("TokyoInsider returned no usable series index."), { status: 503 });
+    const anime = await resolveAnime(malId, hint);
+    if (!anime) return null;
+    if (anime.rating === "Rx" || anime.genres?.some((g) => /^(hentai|erotica)$/i.test(g.name || g))) return null;
+
+    const byId = bundledEntries.find((entry) => entry.malId === malId);
+    if (byId) return { title: byId.title, url: byId.url };
+    const local = matchTokyoInsider(anime, bundledEntries);
+    if (local) return local;
+    // A complete supplied catalogue is authoritative: absent titles stay hidden
+    // without needing a live scrape. An incomplete seed catalogue still refreshes.
+    if (bundledComplete) return null;
+
+    const entries = await remoteEntries();
     return matchTokyoInsider(anime, entries);
   };
 }
