@@ -1,0 +1,120 @@
+/* Title-page controls: quiet frosted glass that sits inside the Aero palette. */
+
+/* Banner back control: a soft pill, closer to the account chip than a dark CTA. */
+.simple-title .title-toolbar .title-back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  min-height: 38px;
+  padding: 8px 15px 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(238, 251, 251, 0.4));
+  color: #33697a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 4px 14px rgba(18, 64, 80, 0.08);
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.simple-title .title-toolbar .title-back-button svg {
+  opacity: 0.82;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+.simple-title .title-toolbar .title-back-button:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(240, 252, 252, 0.6));
+  border-color: rgba(255, 255, 255, 0.92);
+  color: #1d5262;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 18px rgba(18, 64, 80, 0.1);
+}
+.simple-title .title-toolbar .title-back-button:hover svg {
+  opacity: 1;
+  transform: translateX(-1px);
+}
+.simple-title .title-toolbar .title-back-button:active {
+  transform: translateY(0.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 8px rgba(18, 64, 80, 0.08);
+}
+.simple-title .title-toolbar .title-back-button:focus-visible {
+  outline: 2px solid #2791a8;
+  outline-offset: 3px;
+}
+
+/* Download: a secondary glass action, not a provider badge. */
+.simple-title .simple-title-actions .tokyoinsider-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(232, 248, 248, 0.66));
+  color: #1d5666;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 12px rgba(22, 72, 88, 0.08);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.simple-title .simple-title-actions .tokyoinsider-download svg {
+  color: #2791a8;
+}
+.simple-title .simple-title-actions .tokyoinsider-download:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(235, 251, 251, 0.82));
+  border-color: rgba(126, 205, 217, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 6px 16px rgba(0, 140, 170, 0.12);
+  transform: translateY(-1px);
+}
+.simple-title .simple-title-actions .tokyoinsider-download:active {
+  transform: translateY(0);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 8px rgba(22, 72, 88, 0.08);
+}
+.simple-title .simple-title-actions .tokyoinsider-download:focus-visible {
+  outline: 2px solid #2791a8;
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .simple-title .title-toolbar .title-back-button {
+    min-height: 44px;
+    padding: 10px 16px 10px 13px;
+    font-size: 13px;
+  }
+  .simple-title .simple-title-actions .tokyoinsider-download {
+    gap: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .simple-title .title-toolbar .title-back-button,
+  .simple-title .title-toolbar .title-back-button svg,
+  .simple-title .simple-title-actions .tokyoinsider-download {
+    transition: none;
+  }
+  .simple-title .title-toolbar .title-back-button:hover svg,
+  .simple-title .simple-title-actions .tokyoinsider-download:hover,
+  .simple-title .simple-title-actions .tokyoinsider-download:active {
+    transform: none;
+  }
+}

@@ -5,7 +5,7 @@ import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
-import './tokyoinsider.css';
+import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { loadEditorsChoice } from "./editors-choice.js";
 
@@ -285,19 +285,9 @@ export default function TitlePage({
       
       <div className="title-toolbar">
         {menuControl}
-        <button 
-          className="back-link" 
-          onClick={onBack}
-          style={{
-            padding: '9px 18px', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '8px',
-            fontSize: '13px', fontWeight: '600', color: '#a7e5ed', margin: 0,
-            background: 'rgba(6, 45, 67, 0.45)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(167, 229, 237, 0.3)', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.2)', 
-            cursor: 'pointer', transition: 'all 0.2s ease'
-          }}
-        >
-          <ArrowLeft size={16} strokeWidth={2.5} />
-          Back
+        <button className="back-link title-back-button" onClick={onBack}>
+          <ArrowLeft size={15} strokeWidth={2} aria-hidden="true" />
+          <span>Back</span>
         </button>
         {accountControl}
       </div>
@@ -366,11 +356,11 @@ export default function TitlePage({
                   href={download.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Download ${title(d)} on TokyoInsider (opens in a new tab)`}
-                  title={`TokyoInsider: ${download.title}`}
+                  aria-label={`Download ${title(d)} (opens in a new tab)`}
+                  title={`Download ${download.title}`}
                 >
                   <Download size={15} aria-hidden="true" />
-                  <span>Download<small>TokyoInsider</small></span>
+                  <span>Download</span>
                 </a>
               )}
               <div className="minimal-database-links">
