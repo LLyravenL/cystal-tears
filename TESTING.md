@@ -19,6 +19,8 @@
 - Mock AniList OAuth state/callback/session rotation preserves site entrance; token stays server-side; library imports require consent; import disable works; AniList logout preserves site entrance; site lock blocks API access.
 - Two browser clients with controlled AniLink iframe events test manual catch-up URL behavior. No full AniLink synchronization is claimed.
 - Two browser clients with a mock YouTube SDK test play/pause/seek propagation and host migration after the new ticket-based connection setup.
+- Fullscreen policy/API unit checks (`npm run test:fullscreen`) cover Ferrari/YouTube-only eligibility, all YouTube special forms, Bilibili/other-provider exclusion, native and legacy WebKit calls, permission rejection and safe exit ownership.
+- Controlled fullscreen browser checks (`npm run test:fullscreen:ui`) cover the regular watch page and real two-client rooms: native enter/button/Escape exit, denied/missing-API mobile expanded fallback, Ferrari host+guest, YouTube sync without SDK/iframe restart, remote host changes exiting excluded fullscreen, and no new control on other servers or Bilibili. Run with the dev server configured with `SITE_PASSWORD` and a test `VITE_TMDB_API_KEY`; external embeds/catalogue responses are mocked.
 
 ## Deployment checks
 

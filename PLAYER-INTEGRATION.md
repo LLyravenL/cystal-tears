@@ -34,3 +34,13 @@ If AniLink later publishes real playback-control commands, add a versioned adapt
 ## Other anime providers
 
 Anime/episode/server/audio selection is shared; native iframe controls are independent. No supported, verified remote-control adapter has been implemented for those providers.
+
+Ferrari is accepted by the room backend as a shared selection. Its TMDB-resolved iframe plays independently in each participant's browser; it is not remote-controlled or synchronized.
+
+## App-level fullscreen (Ferrari and YouTube only)
+
+The regular watch page and Watch Together share one eligibility policy and one player wrapper. The app-level **Full screen** control is shown only for Ferrari and YouTube (single videos, collections and playlists). It is not added to McLaren/AniLink, Koenigsegg, Bugatti, Aston Martin, Pagani, Hennessey, Porsche or Bilibili; those providers keep their existing embedded controls.
+
+The wrapper itself enters native element fullscreen, so an exit control remains inside the fullscreen surface even when the provider's own button is blocked. The same iframe/YouTube SDK instance stays mounted while entering or leaving, avoiding playback restarts and preserving room synchronization. If the browser lacks the Fullscreen API or denies the request, the wrapper switches to a labeled viewport-expanded fallback with its own exit control, Escape handling and scroll lock. This fallback is not represented as OS-level fullscreen.
+
+In rooms, each participant controls their own fullscreen. If the host changes the selection to a provider outside the policy, any open app-level fullscreen exits and the control disappears.

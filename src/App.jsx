@@ -4,7 +4,7 @@ import {
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
-  Users, LogIn, Music, Trash2, Maximize
+  Users, LogIn, Music, Trash2
 } from "lucide-react";
 import "./App.css";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
@@ -16,6 +16,8 @@ import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
+import PlayerFullscreen from "./PlayerFullscreen.jsx";
+import { supportsPlayerFullscreen } from "./player-fullscreen.js";
 import {
   useAniListAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
 } from "./Community.jsx";
@@ -877,14 +879,6 @@ function EpisodeThumbnail({ entry, number, animeId, fallback }) {
   );
 }
 
-// Fullscreen for the whole player box (works where the embed’s own button does not, e.g. Ferrari).
-function enterFullscreen(el) {
-  const go = el && (el.requestFullscreen || el.webkitRequestFullscreen);
-  if (go) go.call(el);
-}
-const canFullscreen = () =>
-  typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-
 // Ferrari server: the embed URL is found from the TMDB match and season numbering first.
 function FerrariFrame({ title, episode, iframeTitle }) {
   const [result, setResult] = useState({ key: "", url: "" });
@@ -1245,7 +1239,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const [detail, setDetail] = useState(anime);
   const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "" };
   const extraArt = useEpisodeImages(anime.id, artMeta);
-  const frameRef = useRef(null);
   // TMDB banner for episodes that have no picture of their own.
   const [tmdbBanner, setTmdbBanner] = useState("");
   useEffect(() => {
@@ -1300,6 +1293,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
   const playerId = anime.idAniList || anime.id;
   const special = SPECIAL[playerId], p = PROVIDERS[provider];
+  const fullscreenEnabled = detail?.status !== "NOT_YET_RELEASED" && supportsPlayerFullscreen({ type: "anime", animeId: playerId, provider }, SPECIAL);
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
@@ -1326,7 +1320,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
       <div className="watch-layout">
         <section className="watch-main glass" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
-          <div className="player-frame" ref={frameRef}>
+          <PlayerFullscreen className="player-frame" enabled={fullscreenEnabled} label={special && special.type !== "bilibili" ? "YouTube" : p.label}>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
             ) : !special && p.sdk ? (
@@ -1336,7 +1330,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             ) : (
               <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
             )}
-          </div>
+          </PlayerFullscreen>
           <div className="playback-controls">
             {episodeEnabled && (
               <>
@@ -1345,7 +1339,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
               </>
             )}
-            {!special && p.ferrari && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
             {!special && p.variant && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
