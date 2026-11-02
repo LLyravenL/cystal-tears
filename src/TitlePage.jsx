@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Share2, Award } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
-import { getAniListId } from './id-mapper.js';
+import { getAniListId, getMalId } from './id-mapper.js';
+import { loadTokyoInsider } from './tokyoinsider.js';
+import './tokyoinsider.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { loadEditorsChoice } from "./editors-choice.js";
 
@@ -212,6 +214,18 @@ export default function TitlePage({
     "/aero-world.jpg";
 
   const alId = getAniListId(d.id) || d.idAniList;
+  // Imported AniList-only titles use their AniList id as `id`; resolve the MAL
+  // id explicitly rather than sending that number to the MAL-keyed catalogue.
+  const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
+  const [download, setDownload] = useState(null);
+  useEffect(() => {
+    let cancel = false;
+    setDownload(null);
+    if (malId) loadTokyoInsider(Number(malId)).then((match) => {
+      if (!cancel) setDownload(match);
+    });
+    return () => { cancel = true; };
+  }, [malId]);
 
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
@@ -340,6 +354,19 @@ export default function TitlePage({
                 {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
                 {shareNote || "Share"}
               </button>
+              {download && (
+                <a
+                  className="soft-button tokyoinsider-download"
+                  href={download.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Download ${title(d)} on TokyoInsider (opens in a new tab)`}
+                  title={`TokyoInsider: ${download.title}`}
+                >
+                  <Download size={15} aria-hidden="true" />
+                  <span>Download<small>TokyoInsider</small></span>
+                </a>
+              )}
               <div className="minimal-database-links">
                 <a href={`https://myanimelist.net/anime/${d.id}`} target="_blank" rel="noreferrer">
                   MyAnimeList
