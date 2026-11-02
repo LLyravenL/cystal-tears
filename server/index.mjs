@@ -540,7 +540,7 @@ const io = new Server(http, {
 siteAccess.attach(io);
 const rooms = new Map();
 const allowedProviders = new Set([
-  "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche",
+  "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
 ]);
 const roomId = () => randomBytes(5).toString("hex").toUpperCase();
 function member(socket, name) {
