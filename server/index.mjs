@@ -747,8 +747,17 @@ const resolveTokyoInsider = createTokyoInsiderResolver({ cache: upstreamCache })
 // cross-origin request to TokyoInsider, and only an indexed series URL is returned.
 app.get("/api/downloads/tokyoinsider/:malId", asyncRoute(async (req, res) => {
   if (!/^\d+$/.test(req.params.malId)) return res.status(400).json({ error: "Invalid anime id." });
+  // The title page already has catalogue metadata. Send it as a fallback so a
+  // Tenrai outage does not hide a download link for a title the user can see.
+  const hint = {
+    english: req.query.english,
+    romaji: req.query.romaji,
+    native: req.query.native,
+    format: req.query.format,
+    year: req.query.year,
+  };
   try {
-    const download = await resolveTokyoInsider(Number(req.params.malId));
+    const download = await resolveTokyoInsider(Number(req.params.malId), hint);
     res.json({ download });
   } catch {
     // An unavailable index is not evidence that a title is absent. Fail closed:
