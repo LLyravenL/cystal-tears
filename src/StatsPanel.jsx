@@ -235,6 +235,11 @@ export function StatsView({ account, onSignIn }) {
   if (!auth.user) {
     return (
       <div className="stats-page">
+        <div className="page-title">
+          <span className="eyebrow">Statistics</span>
+          <h1>Your anime, by the numbers<span>.</span></h1>
+          <p>Sign in with AniList to see statistics for the titles on your list.</p>
+        </div>
         <div className="stats-state">
           <p>Sign in with AniList to see statistics for your titles.</p>
           <button className="soft-button" onClick={onSignIn}>Go to Profile</button>
