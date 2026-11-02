@@ -842,6 +842,16 @@ function youtubeId(value) {
   return "";
 }
 
+// Fullscreen for the whole room player box (works where the embed's own button does not, e.g. Ferrari / YouTube).
+function enterFullscreen(el) {
+  const go = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+  if (go) go.call(el);
+}
+const canFullscreen = () =>
+  typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+// YouTube-backed specials (single video, video list, playlist).
+const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
+
 // 🟢 WATCH TOGETHER PAGE
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
@@ -921,6 +931,10 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const isHost = room?.hostId === socket.current?.id;
   const invite = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
   const selection = room?.selection;
+  const playerRef = useRef(null);
+  // Full screen button only for YouTube and Ferrari selections — other servers keep their own controls.
+  const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] : null;
+  const roomFullscreenable = !!selection && (selection.type === "youtube" || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
 
   return (
     <>
@@ -958,7 +972,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
           <div className="invite-line"><Link size={12} /><input readOnly value={invite} aria-label="Room invite link" onFocus={(e) => e.target.select()} /></div>
           <div className="room-layout">
             <section className="room-main">
-              <div className="room-player">
+              <div className="room-player" ref={playerRef}>
                 {selection?.type === "youtube" ? (
                   <SyncedYouTube key={`${selection.videoId}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", data).catch(() => {}); }} />
                 ) : selection?.type === "anime" ? (
@@ -970,6 +984,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               <div className="room-mode">
                 <span>
                   {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
+                  {roomFullscreenable && canFullscreen() && <button className="soft-button room-fullscreen" onClick={() => enterFullscreen(playerRef.current)}><Maximize size={14} />Full screen</button>}
                 </span>
                 {selection?.type === "anime" && <strong>{selection.title} · EP {selection.episode}</strong>}
               </div>
