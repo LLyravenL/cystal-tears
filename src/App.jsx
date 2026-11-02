@@ -482,7 +482,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   }
   
   function hostParty() {
-    const playerId = selected.idAniList || selected.id;
+    const playerId = selected.idAniList || getAniListId(selected.id) || selected.id;
     const sp = SPECIAL[playerId];
     const selection = sp?.type === "youtube" || sp?.type === "list" ? { type: "youtube", videoId: sp.id || sp.ids[0] } : { type: "anime", animeId: playerId, title: titleOf(selected), cover: coverOf(selected), episode, episodes: selected.episodes || null, provider, variant };
     setPartySeed(selection);
@@ -906,7 +906,7 @@ function FerrariFrame({ title, episode, iframeTitle }) {
 
 function RoomAnimePlayer({ selection, ...roomProps }) {
   const { animeId: id, episode, variant, provider } = selection;
-  const special = SPECIAL[id], p = PROVIDERS[provider] || PROVIDERS.mclaren;
+  const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
   if (!special && provider === "mclaren") return <AniLinkRoom selection={selection} {...roomProps} />;
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
@@ -1301,7 +1301,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
     return () => { cancel = true; };
   }, [anime.id]);
 
-  const playerId = anime.idAniList || anime.id;
+  const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
   const special = SPECIAL[playerId], p = PROVIDERS[provider];
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
