@@ -16,6 +16,7 @@ import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
+import { createTokyoInsiderResolver } from "./tokyoinsider.mjs";
 
 const app = express();
 const http = createServer(app);
@@ -741,6 +742,20 @@ const catalogueLimit = rateLimit({
 // JSON catalogue APIs go through the shared cache (server/upstream-cache.mjs).
 // Tenrai allows about 4 requests a second per IP, so its limiter keeps well under that.
 const upstreamCache = createUpstreamCache();
+const resolveTokyoInsider = createTokyoInsiderResolver({ cache: upstreamCache });
+// Protected by the existing /api entrance gate. The browser never needs a
+// cross-origin request to TokyoInsider, and only an indexed series URL is returned.
+app.get("/api/downloads/tokyoinsider/:malId", asyncRoute(async (req, res) => {
+  if (!/^\d+$/.test(req.params.malId)) return res.status(400).json({ error: "Invalid anime id." });
+  try {
+    const download = await resolveTokyoInsider(Number(req.params.malId));
+    res.json({ download });
+  } catch {
+    // An unavailable index is not evidence that a title is absent. Fail closed:
+    // the title page hides the optional link rather than guessing a destination.
+    res.status(503).json({ error: "The download catalogue is unavailable right now." });
+  }
+}));
 const CATALOGUE_UPSTREAMS = {
   "/tenrai-api": {
     base: "https://api.tenrai.org/v1",
