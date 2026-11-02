@@ -59,6 +59,9 @@ const SPECIAL = {
   3313: { type: "playlist", id: "PLUHVcfItK_SfynG3c8H3TNr0_KykT9QNf", note: "Full series on YouTube" },
   19899: { type: "bilibili", id: "BV19s411o7Ud", groups: ["EP 1–2", "EP 3–4", "EP 5–6", "EP 7–8", "EP 9–11"] },
 };
+// YouTube-backed specials (single video, video list, playlist). Along with Ferrari these are the
+// only embeds that get the player-box fullscreen button, because their own button doesn't work here.
+const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
 
 const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
 const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url || WORLD;
@@ -1345,7 +1348,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
               </>
             )}
-            {!special && p.ferrari && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
+            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
             {!special && p.variant && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
