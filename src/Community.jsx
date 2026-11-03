@@ -10,6 +10,9 @@ import {
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
+import {
+  accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount,
+} from "./account-provider.js";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
@@ -89,7 +92,70 @@ function isRetryableLoginError(e) {
   return !e.status || e.status === 429 || e.status >= 500;
 }
 
-export function useAniListAccount() {
+async function loadAniListAccount(username) {
+  // One AniList request for the profile and the list together. Every request counts
+  // against the shared server budget, so login sends one instead of two.
+  const accountQuery = `
+    query ($name: String) {
+      User(name: $name) { id name avatar { large medium } bannerImage siteUrl statistics { anime { count episodesWatched minutesWatched } } }
+      MediaListCollection(userName: $name, type: ANIME) {
+        lists {
+          name
+          status
+          entries {
+            id
+            status
+            score(format: POINT_10_DECIMAL)
+            progress
+            repeat
+            completedAt { year }
+            media {
+              id
+              idMal
+              title { english romaji }
+              coverImage { large medium }
+              bannerImage
+              episodes
+              duration
+              format
+              season
+              seasonYear
+              averageScore
+              genres
+              studios(isMain: true) { nodes { name } }
+            }
+          }
+        }
+      }
+    }
+  `;
+  const accountJson = await apiJson('/api/anilist', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Fresh': '1' },
+    body: JSON.stringify({ query: accountQuery, variables: { name: username } }),
+    timeout: 30000,
+  });
+  if (!accountJson.data?.User) {
+    const missing = Error(`No AniList profile named "${username}".`);
+    missing.status = 404;
+    throw missing;
+  }
+  const lists = accountJson.data.MediaListCollection?.lists;
+  const rawEntries = (lists || []).flatMap((list) => list.entries || []);
+  return {
+    user: { ...accountJson.data.User, provider: "anilist" },
+    entries: Array.from(new Map(rawEntries.map((item) => [item.id, item])).values()),
+    listError: accountJson.data.MediaListCollection ? "" : "Your AniList list is private or unavailable.",
+  };
+}
+
+async function loadMalAccount(username) {
+  const account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
+  if (!account.user || !Array.isArray(account.entries)) throw Error("MyAnimeList returned an unreadable profile. Please try again.");
+  return { user: account.user, entries: account.entries, listError: "" };
+}
+
+export function useAnimeAccount() {
   const [auth, setAuth] = useState({ user: null, loading: true, error: "" });
   const [entries, setEntries] = useState([]);
   const [listLoading, setListLoading] = useState(false);
@@ -98,6 +164,7 @@ export function useAniListAccount() {
   const retryTimer = useRef(null);
   const retryDelay = useRef(LOGIN_RETRY_FIRST);
   const loadedAt = useRef(0);
+  const requestSerial = useRef(0);
 
   const clearRetry = () => {
     clearTimeout(retryTimer.current);
@@ -105,93 +172,45 @@ export function useAniListAccount() {
   };
 
   const refresh = async () => {
-    const savedUsername = localStorage.getItem("ct-anilist-username");
-    if (!savedUsername) {
+    const serial = ++requestSerial.current;
+    const saved = readSavedAccount(localStorage);
+    if (!saved) {
       clearRetry();
       retryDelay.current = LOGIN_RETRY_FIRST;
+      loadedAt.current = 0;
       setAuth({ user: null, loading: false, error: "" });
       setEntries([]);
+      setListError("");
+      setListUpdated(null);
+      setListLoading(false);
       return;
     }
 
-    setAuth(prev => ({ ...prev, loading: true, error: "" }));
+    setAuth((prev) => ({ ...prev, loading: true, error: "" }));
     setListLoading(true);
     setListError("");
 
     try {
-      // One AniList request for the profile and the list together. Every request counts against
-      // the shared server budget, so login sends one instead of two. The request goes through
-      // apiJson, which rejects with the server's own message and re-opens the site gate if needed.
-      const accountQuery = `
-        query ($name: String) {
-          User(name: $name) { id name avatar { large medium } bannerImage siteUrl statistics { anime { count episodesWatched minutesWatched } } }
-          MediaListCollection(userName: $name, type: ANIME) {
-            lists {
-              name
-              status
-              entries {
-                id
-                status
-                score(format: POINT_10_DECIMAL)
-                progress
-                repeat
-                completedAt { year }
-                media {
-                  id
-                  idMal
-                  title { english romaji }
-                  coverImage { large medium }
-                  bannerImage
-                  episodes
-                  duration
-                  format
-                  season
-                  seasonYear
-                  averageScore
-                  genres
-                  studios(isMain: true) { nodes { name } }
-                }
-              }
-            }
-          }
-        }
-      `;
-      const accountJson = await apiJson('/api/anilist', {
-        method: 'POST',
-        // X-Fresh asks the server for a new copy of the profile list (it still limits how often).
-        headers: { 'Content-Type': 'application/json', 'X-Fresh': '1' },
-        body: JSON.stringify({ query: accountQuery, variables: { name: savedUsername } }),
-        timeout: 30000
-      });
-      if (!accountJson.data?.User) {
-        const missing = Error(`No AniList profile named "${savedUsername}".`);
-        missing.status = 404;
-        throw missing;
-      }
+      const result = saved.provider === "mal"
+        ? await loadMalAccount(saved.username)
+        : await loadAniListAccount(saved.username);
+      // A slower request for a previous provider/account must never replace a
+      // newer login, logout, or refresh.
+      if (serial !== requestSerial.current) return;
       clearRetry();
       retryDelay.current = LOGIN_RETRY_FIRST;
-      setAuth({ user: accountJson.data.User, loading: false, error: "" });
-      if (!accountJson.data.MediaListCollection) {
-        setEntries([]);
-        setListError("Your AniList list is private or unavailable.");
-        return;
-      }
-
-      const rawEntries = (accountJson.data.MediaListCollection.lists || []).flatMap(list => list.entries || []);
-      const uniqueEntries = Array.from(new Map(rawEntries.map(item => [item.id, item])).values());
-
-      setEntries(uniqueEntries);
-      setListUpdated(Date.now());
-      loadedAt.current = Date.now();
-
+      setAuth({ user: result.user, loading: false, error: "" });
+      setEntries(result.entries);
+      setListError(result.listError);
+      setListUpdated(result.listError ? null : Date.now());
+      loadedAt.current = result.listError ? 0 : Date.now();
     } catch (e) {
-      // Still logged in (username saved): retry automatically once AniList is free, so the user
-      // does not have to refresh or guess when to try again.
-      const stillSaved = !!localStorage.getItem("ct-anilist-username");
+      if (serial !== requestSerial.current) return;
+      const stillSaved = !!readSavedAccount(localStorage);
       const retrying = stillSaved && isRetryableLoginError(e);
       setAuth({ user: null, loading: false, error: retrying ? `${e.message} Trying again automatically.` : e.message });
       setListError(e.message);
-      if (e.status === 404) localStorage.removeItem("ct-anilist-username");
+      if (e.status === 404) clearSavedAccount(localStorage);
       if (retrying) {
         clearRetry();
         const wait = retryDelay.current;
@@ -199,7 +218,7 @@ export function useAniListAccount() {
         retryTimer.current = setTimeout(() => { retryTimer.current = null; refresh(); }, wait);
       }
     } finally {
-      setListLoading(false);
+      if (serial === requestSerial.current) setListLoading(false);
     }
   };
 
@@ -207,29 +226,37 @@ export function useAniListAccount() {
     refresh();
     // Retry right away when the tab comes back, if a retry is waiting.
     // Coming back to the tab reloads the profile if the copy is over two minutes old,
-    // so changes made on AniList show up without a full page reload.
+    // so changes made on either provider show up without a full page reload.
     const onVisible = () => {
       if (document.hidden) return;
       if (retryTimer.current) { clearRetry(); refresh(); return; }
-      if (loadedAt.current && Date.now() - loadedAt.current > 120000 && localStorage.getItem("ct-anilist-username")) refresh();
+      if (loadedAt.current && Date.now() - loadedAt.current > 120000 && readSavedAccount(localStorage)) refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => { document.removeEventListener("visibilitychange", onVisible); clearRetry(); };
   }, []);
 
-  const login = (username) => {
+  const login = (provider, username) => {
     clearRetry();
     retryDelay.current = LOGIN_RETRY_FIRST;
-    localStorage.setItem("ct-anilist-username", username.trim());
+    saveSavedAccount(localStorage, provider, username);
+    setAuth({ user: null, loading: true, error: "" });
+    setEntries([]);
+    setListUpdated(null);
     refresh();
   };
 
   const logout = () => {
+    requestSerial.current++;
     clearRetry();
     retryDelay.current = LOGIN_RETRY_FIRST;
-    localStorage.removeItem("ct-anilist-username");
+    loadedAt.current = 0;
+    clearSavedAccount(localStorage);
     setAuth({ user: null, loading: false, error: "" });
     setEntries([]);
+    setListError("");
+    setListUpdated(null);
+    setListLoading(false);
   };
 
   return {
@@ -246,6 +273,7 @@ export function AccountPage({ account, onWatch }) {
   } = account;
   
   const [usernameInput, setUsernameInput] = useState("");
+  const [loginProvider, setLoginProvider] = useState("anilist");
   const [status, setStatus] = useState("CURRENT");
   const [filter, setFilter] = useState("");
 
@@ -253,7 +281,7 @@ export function AccountPage({ account, onWatch }) {
     (e) => e.status === status && title(e.media).toLowerCase().includes(filter.toLowerCase())
   );
 
-  if (auth.loading) return <Loading text="Checking your AniList connection…" />;
+  if (auth.loading) return <Loading text="Checking your profile connection…" />;
   
   if (!auth.user) {
     return (
@@ -367,29 +395,35 @@ export function AccountPage({ account, onWatch }) {
         `}</style>
 
         <Heading eyebrow="ONE PROFILE. ALL YOUR STORIES." title="A place of your own">
-          Connect your AniList profile via username.
+          Connect your AniList or MyAnimeList profile via username.
         </Heading>
         
         <div className="premium-login-layout">
           <section className="login-card glass">
-            <span className="anilist-logo">A<span>L</span></span>
-            <h2>Your AniList.<br />Your Crystal Tears.</h2>
-            <p>Enter your AniList username to pull in your profile stats and public watchlist.</p>
-            
-            <form onSubmit={(e) => { e.preventDefault(); if(usernameInput.trim()) login(usernameInput); }} style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '20px' }}>
+            <div className="login-provider-picker" role="group" aria-label="Profile provider">
+              <button type="button" aria-pressed={loginProvider === "anilist"} onClick={() => setLoginProvider("anilist")}>AniList</button>
+              <button type="button" aria-pressed={loginProvider === "mal"} onClick={() => setLoginProvider("mal")}>MyAnimeList</button>
+            </div>
+            <span className={`anilist-logo${loginProvider === "mal" ? " myanimelist-logo" : ""}`}>{loginProvider === "mal" ? "M" : "A"}<span>{loginProvider === "mal" ? "AL" : "L"}</span></span>
+            <h2>Your {accountProviderName(loginProvider)}.<br />Your Crystal Tears.</h2>
+            <p>Enter your {accountProviderName(loginProvider)} username to pull in your profile stats and public anime list.</p>
+
+            <form onSubmit={(e) => { e.preventDefault(); if (usernameInput.trim()) login(loginProvider, usernameInput); }} style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '20px' }}>
               <label className="field-label" style={{ textAlign: 'left' }}>
-                AniList Username
-                <input 
-                  value={usernameInput} 
-                  onChange={(e) => setUsernameInput(e.target.value)} 
-                  placeholder="e.g. Lenoirmystere" 
-                  required 
+                {accountProviderName(loginProvider)} Username
+                <input
+                  value={usernameInput}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  placeholder={loginProvider === "mal" ? "Your MAL username" : "e.g. Lenoirmystere"}
+                  autoComplete="username"
+                  required
                 />
               </label>
               <button type="submit" className="primary login-action">
-                <LogIn size={17} /> Continue with Username
+                <LogIn size={17} /> Continue with {accountProviderName(loginProvider)}
               </button>
             </form>
+            <small>Read-only username connection. No password is requested, and only one provider stays connected at a time.</small>
 
             {auth.error && <ErrorBox error={auth.error} />}
           </section>
@@ -416,6 +450,7 @@ export function AccountPage({ account, onWatch }) {
 
   const u = auth.user;
   const stats = u.statistics?.anime;
+  const providerName = accountProviderName(u.provider);
 
   return (
     <>
@@ -425,13 +460,13 @@ export function AccountPage({ account, onWatch }) {
           <div>
             <span className="eyebrow">YOUR OWN LITTLE WORLD</span>
             <h1>{u.name}</h1>
-            <a href={u.siteUrl || `https://anilist.co/user/${u.name}`} target="_blank" rel="noreferrer">View AniList profile</a>
+            <a href={u.siteUrl || (u.provider === "mal" ? `https://myanimelist.net/profile/${encodeURIComponent(u.name)}` : `https://anilist.co/user/${u.name}`)} target="_blank" rel="noreferrer">View {providerName} profile</a>
           </div>
         </div>
         <button className="soft-button" onClick={logout}><LogOut size={15} /> Sign out</button>
         
         <div className="profile-stats">
-          <span><strong>{stats?.count ?? "—"}</strong>Anime on AniList</span>
+          <span><strong>{stats?.count ?? "—"}</strong>Anime on {providerName}</span>
           <span><strong>{stats?.episodesWatched ?? "—"}</strong>Episodes watched</span>
           <span><strong>{stats?.minutesWatched != null ? Math.round(stats.minutesWatched / 60) : "—"}</strong>Hours watched</span>
         </div>
@@ -467,7 +502,7 @@ export function AccountPage({ account, onWatch }) {
       </div>
 
       {listLoading ? (
-        <Loading text="Bringing your AniList library into view…" />
+        <Loading text={`Bringing your ${providerName} library into view…`} />
       ) : listError ? (
         <ErrorBox error={listError} retry={reloadList} />
       ) : currentList.length ? (
@@ -507,10 +542,10 @@ export function AccountPage({ account, onWatch }) {
         <div className="profile-no-import glass">
           <BookIcon />
           <h3>No titles in this list yet.</h3>
-          <p>Your public AniList library appears to be empty or private.</p>
+          <p>Your public {providerName} library appears to be empty or private.</p>
         </div>
       )}
-      {listUpdated && <p className="sync-time">Read from AniList · {new Date(listUpdated).toLocaleString()}</p>}
+      {listUpdated && <p className="sync-time">Read from {providerName} · {new Date(listUpdated).toLocaleString()}</p>}
     </>
   );
 }
@@ -945,7 +980,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
           <section className="party-lobby-card glass">
             <span className="party-orb"><Users size={37} /></span>
             <h2>Save a seat for your friends.</h2>
-            {initialSelection && <div className="party-seed"><strong>{initialSelection.type === "anime" ? initialSelection.title : "YouTube video"}</strong><span>{initialSelection.type === "anime" ? `Episode ${initialSelection.episode} · ${providers[initialSelection.provider]?.label} · ${initialSelection.variant.toUpperCase()}` : "Synchronized YouTube"}</span><small>Your room will start with this selection.</small></div>}
+            {initialSelection && <div className="party-seed"><strong>{initialSelection.type === "anime" ? initialSelection.title : "YouTube video"}</strong><span>{initialSelection.type === "anime" ? `Episode ${initialSelection.episode} · ${providers[initialSelection.provider]?.label}${providers[initialSelection.provider]?.variant ? ` · ${(initialSelection.variant || "sub").toUpperCase()}` : ""}` : "Synchronized YouTube"}</span><small>Your room will start with this selection.</small></div>}
             <p>Private-by-link rooms, live chat, and host-controlled YouTube synchronization. No account required to join.</p>
             <label className="field-label">Your display name<input value={user?.name || name} disabled={!!user} onChange={(e) => setName(e.target.value)} maxLength={28} placeholder="What should we call you?" /></label>
             <button className="primary" disabled={!connected || busy} onClick={() => enter(true)}><Users size={17} /> Create a room</button>
@@ -1001,7 +1036,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                       <span>Episode {selection.episode}</span>
                       <button className="soft-button" disabled={!!selection.episodes && selection.episode >= selection.episodes} onClick={() => choose({ ...selection, episode: selection.episode + 1 })}>Next<ChevronRight size={15} /></button>
                       <select aria-label="Room server" value={selection.provider} onChange={(e) => choose({ ...selection, provider: e.target.value })}>{Object.entries(providers).map(([id, p]) => (<option key={id} value={id}>{p.label}</option>))}</select>
-                      <select aria-label="Room audio" value={selection.variant} onChange={(e) => choose({ ...selection, variant: e.target.value })}><option value="sub">Sub</option><option value="dub">Dub</option></select>
+                      {!roomSpecial && providers[selection.provider]?.variant && <select aria-label="Room audio" value={selection.variant} onChange={(e) => choose({ ...selection, variant: e.target.value })}><option value="sub">Sub</option><option value="dub">Dub</option></select>}
                     </div>
                   )}
                   <div className="host-anime-picker">
@@ -1015,7 +1050,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <aside className="room-chat glass">
               <div className="room-people">
                 <h2><Users size={16} />In the room <span>{room.members.length}/12</span></h2>
-                <div>{room.members.map((m) => (<span key={m.id} title={m.authenticated ? "AniList member" : "Guest"}>{m.avatar ? <img src={m.avatar} alt="" /> : <i>{m.name[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <span className="host-dot" role="img" aria-label="Room host" />}</span>))}</div>
+                <div>{room.members.map((m) => (<span key={m.id} title={m.authenticated ? "Connected member" : "Guest"}>{m.avatar ? <img src={m.avatar} alt="" /> : <i>{m.name[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <span className="host-dot" role="img" aria-label="Room host" />}</span>))}</div>
               </div>
               <div className="chat-heading"><MessageCircle size={15} />Room chat</div>
               <div className="chat-messages" aria-live="polite" aria-relevant="additions">

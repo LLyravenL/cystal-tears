@@ -1,4 +1,4 @@
-// Statistics over the titles on the Profile page: the signed-in user's AniList entries.
+// Statistics over the titles on the Profile page: the signed-in user's entries.
 // Every title counts once, whatever its status. Pure functions, no I/O.
 
 export const STATUS_ORDER = [
@@ -14,6 +14,19 @@ const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
 
 const titleOf = (m) => m?.title?.english || m?.title?.romaji || "Untitled";
 const round1 = (n) => Math.round(n * 10) / 10;
+
+// "Watched" means there is actual viewing activity, not merely a list entry.
+// Completed and rewatching titles count even when their current progress is zero;
+// other statuses need progress. Planning never counts as watched.
+export function hasWatchActivity(entry) {
+  if (!entry || entry.status === "PLANNING") return false;
+  return entry.status === "COMPLETED" || entry.status === "REPEATING" || Number(entry.progress) > 0;
+}
+
+export function selectProfileStatsEntries(entries, scope = "watched") {
+  const list = Array.isArray(entries) ? entries : [];
+  return scope === "all" ? list : list.filter(hasWatchActivity);
+}
 
 function median(values) {
   if (!values.length) return null;
@@ -81,7 +94,7 @@ export function buildProfileStats(entries) {
   for (const e of titles) if (SEASONS.includes(e.media.season)) seasonMap.set(e.media.season, (seasonMap.get(e.media.season) || 0) + 1);
   const seasons = SEASONS.map((s) => ({ label: s[0] + s.slice(1).toLowerCase(), count: seasonMap.get(s) || 0 }));
 
-  // Titles finished per year, from AniList completion dates.
+  // Titles finished per year, from the provider's completion dates.
   const yearMap = new Map();
   for (const e of titles) {
     const y = e.completedAt?.year;
@@ -91,10 +104,13 @@ export function buildProfileStats(entries) {
 
   const episodesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0), 0);
   const minutesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0) * (Number(e.media.duration) || 0), 0);
+  // MAL's public list rows do not expose runtime. Never turn missing runtimes into
+  // a confident "0 hours"; a partial total would also silently undercount time.
+  const runtimesKnown = titles.length > 0 && titles.every((e) => Number(e.media.duration) > 0);
   const completed = statusCounts.get("COMPLETED") || 0;
 
-  // Against the crowd: your score compared with the AniList average for the same title.
-  // Differences are on the 10-point scale (AniList averages are 0-100 and are divided by 10).
+  // Against the crowd: your score compared with the provider average for the same title.
+  // Differences are on the 10-point scale (averages are 0-100 and are divided by 10).
   const compared = rated
     .filter((e) => Number.isFinite(e.media.averageScore) && e.media.averageScore > 0)
     .map((e) => ({ entry: e, diff: e.score - e.media.averageScore / 10 }));
@@ -128,7 +144,7 @@ export function buildProfileStats(entries) {
       medianScore: median(scores),
       ratedCount: rated.length,
       episodesWatched,
-      hoursWatched: Math.round(minutesWatched / 60),
+      hoursWatched: runtimesKnown ? Math.round(minutesWatched / 60) : null,
     },
     statuses,
     histogram,
