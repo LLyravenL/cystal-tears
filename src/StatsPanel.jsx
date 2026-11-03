@@ -1,5 +1,6 @@
-import React from "react";
-import { buildProfileStats } from "./profile-stats.js";
+import React, { useState } from "react";
+import { buildProfileStats, selectProfileStatsEntries } from "./profile-stats.js";
+import { accountProviderName } from "./account-provider.js";
 import "./stats.css";
 
 const SHADES = ["#00aaca", "#164858", "#5fc8dc", "#2b7f93", "#9be3ee", "#3c6e7a", "#c9f1f7"];
@@ -106,12 +107,16 @@ function Donut({ rows }) {
   );
 }
 
-// Statistics for the signed-in user's AniList titles (every status, each title once).
-export function StatsPanel({ entries, loading, listError }) {
-  if (loading && !entries.length) {
+// Statistics for the signed-in user's titles. Watched activity is the default;
+// the Entire list option also includes Planning and entries with no viewing progress.
+export function StatsPanel({ entries = [], loading, listError, profileName, provider = "anilist" }) {
+  const [scope, setScope] = useState("watched");
+  const providerName = accountProviderName(provider);
+  const sourceEntries = Array.isArray(entries) ? entries : [];
+  if (loading && !sourceEntries.length) {
     return <div className="stats-state" role="status">Working out your statistics…</div>;
   }
-  const s = buildProfileStats(entries);
+  const s = buildProfileStats(selectProfileStatsEntries(sourceEntries, scope));
   const sum = s.summary;
   const crowd = s.crowd;
   // Same heading pattern as the other pages (eyebrow, title with accent dot, subtitle).
@@ -120,14 +125,28 @@ export function StatsPanel({ entries, loading, listError }) {
       <div className="page-title">
         <span className="eyebrow">Statistics</span>
         <h1>Your anime, by the numbers<span>.</span></h1>
-        <p>Built from the titles on your AniList list. Each title counts once, whatever its status.</p>
+        <p>
+          {profileName ? <>Statistics for <strong>@{profileName}</strong> on {providerName}. </> : `Built from your ${providerName} list. `}
+          Each title counts once.
+        </p>
+      </div>
+      <div className="stats-controls">
+        <div className="stats-scope" role="group" aria-label="Titles included in statistics">
+          <button type="button" aria-pressed={scope === "watched"} onClick={() => setScope("watched")}>Watched</button>
+          <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>Entire list</button>
+        </div>
+        <p>
+          {scope === "watched"
+            ? "Only completed or rewatching titles and titles with episode progress. Planning is excluded."
+            : "Every status, including Planning and titles with no episode progress."}
+        </p>
       </div>
       {s.hasData && (
         <div className="stats-kpis glass">
           <div className="stats-kpi">
             <span>Titles</span>
             <strong>{fmt(sum.titles)}</strong>
-            <small>on your list</small>
+            <small>{scope === "watched" ? "with viewing activity" : "on your list"}</small>
           </div>
           <div className="stats-kpi">
             <span>Completed</span>
@@ -148,38 +167,41 @@ export function StatsPanel({ entries, loading, listError }) {
           <div className="stats-kpi">
             <span>Hours watched</span>
             <strong>{fmt(sum.hoursWatched)}</strong>
-            <small>progress × runtime</small>
+            <small>{sum.hoursWatched === null ? "runtime unavailable" : "progress × runtime"}</small>
           </div>
         </div>
       )}
     </header>
   );
 
-  if (listError && !s.hasData) {
+  if (listError && !sourceEntries.length) {
     return <div className="stats-page">{header}<div className="stats-state" role="alert"><p>{listError}</p></div></div>;
   }
   if (!s.hasData) {
-    return <div className="stats-page">{header}<div className="stats-state"><p>Statistics appear here once your AniList list has titles.</p></div></div>;
+    const message = scope === "watched" && sourceEntries.length
+      ? "No watched titles yet. Choose Entire list to include Planning and titles without episode progress."
+      : `Statistics appear here once your ${providerName} list has titles.`;
+    return <div className="stats-page">{header}<div className="stats-state"><p>{message}</p></div></div>;
   }
 
   return (
     <div className="stats-page" aria-label="Your statistics">
       {header}
       <div className="stats-grid">
-        <Card index={1} title="Status" hint="Where every title on your list sits right now." span={4}>
+        <Card index={1} title="Status" hint={scope === "watched" ? "Where your watched titles sit right now." : "Where every title on your list sits right now."} span={4}>
           <Donut rows={s.statuses} />
         </Card>
         <Card index={2} title="Your scores" hint="How many titles you gave each score, from 1 to 10." span={8}>
           <Columns rows={s.histogram} />
         </Card>
 
-        <Card index={3} title="Genres" hint="Titles per genre, with your average score for that genre." span={7}>
+        <Card index={3} title="Genres" hint="Titles per genre; one title can have several genres. ‘avg’ is your mean score." span={7}>
           <Bars rows={s.genres} aside={(r) => (r.mean ? `avg ${r.mean}` : "")} />
         </Card>
         <Card
           index={4}
           title="Against the crowd"
-          hint="Your score minus the AniList average for the same title. Above zero means you rate it more generously than AniList users."
+          hint={`Your score minus the ${providerName} average for the same title. Above zero means you rate it more generously than ${providerName} users.`}
           span={5}
         >
           {crowd.compared ? (
@@ -189,7 +211,7 @@ export function StatsPanel({ entries, loading, listError }) {
                 <span>average difference, out of 10</span>
               </div>
               <p className="stats-crowd-note">
-                {fmt(crowd.above)} titles above the AniList average, {fmt(crowd.below)} below it.
+                {fmt(crowd.above)} titles above the {providerName} average, {fmt(crowd.below)} below it.
               </p>
               <ol className="stats-top">
                 {crowd.top.map((t) => (
@@ -197,30 +219,30 @@ export function StatsPanel({ entries, loading, listError }) {
                     {t.cover ? <img src={t.cover} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="stats-top-noimg" />}
                     <span className="stats-top-title">{t.title}</span>
                     <b className="stats-gap">{signed(t.diff)}</b>
-                    <small>you {t.score} · AniList {t.average}</small>
+                    <small>you {t.score} · {providerName} {t.average}</small>
                   </li>
                 ))}
               </ol>
             </div>
           ) : (
-            <p className="stats-empty">Rate a few titles to compare your scores with the AniList average.</p>
+            <p className="stats-empty">Rate a few titles to compare your scores with the {providerName} average.</p>
           )}
         </Card>
 
         <Card index={5} title="Finished per year" hint="Titles you completed, by the year you finished them." span={6}>
           {s.finishedByYear.length ? <Columns rows={s.finishedByYear} /> : <p className="stats-empty">No completion dates yet.</p>}
         </Card>
-        <Card index={6} title="Release decade" hint="When the titles on your list first aired." span={6}>
+        <Card index={6} title="Release decade" hint={`When the ${scope === "watched" ? "watched" : "listed"} titles first aired.`} span={6}>
           <Columns rows={s.decades} />
         </Card>
 
-        <Card index={7} title="Season of release" hint="The season each title premiered in." span={4}>
+        <Card index={7} title="Season of release" hint={`The season each ${scope === "watched" ? "watched" : "listed"} title premiered in.`} span={4}>
           <Columns rows={s.seasons} />
         </Card>
         <Card index={8} title="Formats" hint="TV, movies, OVAs and so on." span={4}>
           <Bars rows={s.formats} />
         </Card>
-        <Card index={9} title="Top studios" hint="Studios behind the most titles on your list." span={4} className="tablet-full">
+        <Card index={9} title="Top studios" hint={`Studios behind the most ${scope === "watched" ? "watched" : "listed"} titles.`} span={4} className="tablet-full">
           <Bars rows={s.studios} />
         </Card>
       </div>
@@ -228,19 +250,19 @@ export function StatsPanel({ entries, loading, listError }) {
   );
 }
 
-// Sidebar page. Signed-out visitors are asked to sign in with AniList.
+// Sidebar page. Signed-out visitors can connect either supported provider on Profile.
 export function StatsView({ account, onSignIn }) {
   const { auth, entries, listLoading, listError } = account;
-  if (auth.loading) return <div className="stats-page"><div className="stats-state" role="status">Checking your AniList connection…</div></div>;
+  if (auth.loading) return <div className="stats-page"><div className="stats-state" role="status">Checking your profile connection…</div></div>;
   if (!auth.user) {
     return (
       <div className="stats-page">
         <div className="stats-state">
-          <p>Sign in with AniList to see statistics for your titles.</p>
+          <p>Sign in with AniList or MyAnimeList to see statistics for your titles.</p>
           <button className="soft-button" onClick={onSignIn}>Go to Profile</button>
         </div>
       </div>
     );
   }
-  return <StatsPanel entries={entries} loading={listLoading} listError={listError} />;
+  return <StatsPanel entries={entries} loading={listLoading} listError={listError} profileName={auth.user.name} provider={auth.user.provider} />;
 }

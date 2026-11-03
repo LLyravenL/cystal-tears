@@ -17,8 +17,9 @@ import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import {
-  useAniListAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
+  useAnimeAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
 } from "./Community.jsx";
+import { accountProviderName } from "./account-provider.js";
 import "./v5.css";
 import "./v6.css";
 import "./v7.css";
@@ -42,12 +43,12 @@ const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v}`, variant: true },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
-  astonmartin: { label: "Aston Martin", url: (id, ep) => `https://megavid.buzz/ani/${id}/${ep}/dub`, note: "Dub only" },
+  astonmartin: { label: "Aston Martin", url: (id, ep) => `https://megavid.buzz/ani/${id}/${ep}/dub`, note: "Dub only", variant: false },
   pagani: { label: "Pagani", sdk: true, variant: true },
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://aniflow-api-production-c0b0.up.railway.app/embed/ani/${id}/${ep}/${v}?server=flow`, variant: true },
-  porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1` },
+  porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
-  ferrari: { label: "Ferrari", ferrari: true },
+  ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
 const SPECIAL = {
   19533: { type: "list", ids: ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"], note: "YouTube video collection" },
@@ -115,7 +116,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   useEffect(() => { announceScene(view); }, [view]);
   
-  const account = useAniListAccount();
+  const account = useAnimeAccount();
+  const accountProviderKey = account.auth.user?.provider || "anilist";
+  const accountProvider = accountProviderName(accountProviderKey);
   const [section, setSection] = useState("Popular");
   const [discoverSearch, setDiscoverSearch] = useState(true);
   const [genre, setGenre] = useState("All");
@@ -193,9 +196,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => write("watchlist", manualList), [manualList]);
   useEffect(() => write("ct-aero-history", history), [history]);
   useEffect(() => write("ct-anilist-sync-enabled", syncEnabled), [syncEnabled]);
-  // Keep imported titles in step with the latest AniList list: progress and score follow AniList,
-  // and imported titles that are no longer rated 7-10 (or were removed) leave the list.
-  // Manual titles are never touched. An empty or failed list changes nothing.
+  // Keep imported titles in step with the connected provider: progress and score follow
+  // that account, and titles no longer rated 7-10 (or removed) leave the list. Manual
+  // titles and imports belonging to the other provider are never touched.
   useEffect(() => {
     if (!syncEnabled || !account.entries || account.entries.length === 0) return;
     const byMal = new Map();
@@ -204,7 +207,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       let changed = false;
       const next = { ...prev };
       for (const [id, item] of Object.entries(prev)) {
-        if (!item?.isImported) continue;
+        if (!item?.isImported || (item.importProvider || "anilist") !== accountProviderKey) continue;
         const e = byMal.get(Number(id));
         if (!e || !(e.score >= 7 && e.score <= 10)) {
           delete next[id];
@@ -218,17 +221,17 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       }
       return changed ? next : prev;
     });
-  }, [account.entries, syncEnabled]);
+  }, [account.entries, syncEnabled, accountProviderKey]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(""), 3200); return () => clearTimeout(t); }, [notice]);
 
   const handleSyncToggle = () => {
     if (!syncEnabled) {
       if (!account?.auth?.user) {
-        setNotice("Please connect your AniList profile in the Profile tab first.");
+        setNotice("Please connect your AniList or MyAnimeList profile in the Profile tab first.");
         return;
       }
       if (!account.entries || account.entries.length === 0) {
-        setNotice("No AniList data found. Try refreshing your profile.");
+        setNotice(`No ${accountProvider} data found. Try refreshing your profile.`);
         return;
       }
 
@@ -255,7 +258,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             importedScore: entry.score,
             progress: entry.progress,
             bannerImage: media.bannerImage,
-            isImported: true
+            isImported: true,
+            importProvider: accountProviderKey
           };
           count++;
         }
@@ -264,15 +268,17 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       setWatchlist(newItems);
       setSyncEnabled(true);
       const skippedNote = skippedNoMal ? ` ${skippedNoMal} without a MAL id were skipped.` : "";
-      if (count > 0) setNotice(`Successfully imported ${count} titles rated 7-10 from AniList!${skippedNote}`);
-      else setNotice(`No titles rated 7-10 found on your AniList.${skippedNote}`);
+      if (count > 0) setNotice(`Successfully imported ${count} titles rated 7-10 from ${accountProvider}!${skippedNote}`);
+      else setNotice(`No titles rated 7-10 found on your ${accountProvider}.${skippedNote}`);
       
     } else {
       const newItems = { ...manualList };
       let count = 0;
       
       Object.keys(newItems).forEach(id => {
-        if (newItems[id].isImported === true) {
+        const item = newItems[id];
+        const sameProvider = !account.auth.user || (item.importProvider || "anilist") === accountProviderKey;
+        if (item.isImported === true && sameProvider) {
           delete newItems[id];
           count++;
         }
@@ -471,9 +477,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
   }
   
-  function openTitle(anime, ep = 1, v = "sub") { 
+  function openTitle(anime, ep = 1, v = "sub") {
     if (view !== "title") setReturnView(view);
-    const aniListId = getAniListId(anime.id);
+    const aniListId = anime.idAniList || getAniListId(anime.idMal || anime.id);
     const enrichedAnime = { ...anime, idAniList: aniListId || anime.id };
     setSelected(enrichedAnime); 
     setEpisode(ep); 
@@ -489,8 +495,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     nav("together");
   }
   
-  function watch(anime, ep = 1, v = "sub") { 
-    const aniListId = getAniListId(anime.id);
+  function watch(anime, ep = 1, v = "sub") {
+    const aniListId = anime.idAniList || getAniListId(anime.idMal || anime.id);
     const enrichedAnime = { ...anime, idAniList: aniListId || anime.id };
     setSelected(enrichedAnime); 
     setEpisode(ep); 
@@ -507,7 +513,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
-    <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? "Open AniList profile" : "Sign in with AniList"}>
+    <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? `Open ${accountProvider} profile` : "Sign in with AniList or MyAnimeList"}>
       {account.auth.user ? (<><img src={account.auth.user.avatar?.medium || WORLD} alt="" /><span>{account.auth.user.name}</span></>) : (<><span className="account-button-icon"><LogIn size={17} /></span><span>Sign in</span></>)}
     </button>
   );
@@ -714,9 +720,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               
               <div className="glass list-action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderRadius: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)' }}>
                 <div className="list-action-intro">
-                  <h2 style={{ fontSize: '20px', margin: '0 0 6px', color: '#164858', fontFamily: '"Manrope", sans-serif' }}>AniList Sync</h2>
-                  {/* 🟢 Updated text to mention 7-10 ratings */}
-                  <p className="muted" style={{ fontSize: '13px', margin: 0 }}>Toggle to import your AniList titles rated 7-10.</p>
+                  <h2 style={{ fontSize: '20px', margin: '0 0 6px', color: '#164858', fontFamily: '"Manrope", sans-serif' }}>{account.auth.user ? `${accountProvider} Sync` : "Profile Sync"}</h2>
+                  <p className="muted" style={{ fontSize: '13px', margin: 0 }}>Toggle to import titles rated 7-10 from your connected profile.</p>
                 </div>
                 <div className="list-action-controls" style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                   <button className="soft-button" onClick={clearWatchlist} style={{ color: '#d9534f', borderColor: 'rgba(217, 83, 79, 0.3)', background: 'rgba(255, 255, 255, 0.5)' }}>
@@ -725,11 +730,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                   <button
                     role="switch"
                     aria-checked={syncEnabled}
-                    aria-label="Enable AniList library sync"
+                    aria-label={account.auth.user ? `Enable ${accountProvider} library sync` : "Enable profile library sync"}
                     className={`toggle-switch ${syncEnabled ? "on" : ""}`}
                     onClick={handleSyncToggle}
                     disabled={!account?.auth?.user}
-                    title={!account?.auth?.user ? "Sign in to AniList in the Profile tab first" : "Sync AniList library"}
+                    title={!account?.auth?.user ? "Sign in to AniList or MyAnimeList in the Profile tab first" : `Sync ${accountProvider} library`}
                   >
                     <span />
                   </button>
@@ -1140,7 +1145,7 @@ function AnimeCard({ anime, saved, onWatch, onSave }) {
         {anime.status === "NOT_YET_RELEASED" && <span className="coming-tag">UPCOMING</span>}
       </div>
       <button className="card-name" onClick={() => onWatch(anime)}>{titleOf(anime)}</button>
-      {anime.importManaged && <span className="import-rating">AniList · {anime.importedScore}/10</span>}
+      {anime.importManaged && <span className="import-rating">{anime.importProvider === "mal" ? "MyAnimeList" : "AniList"} · {anime.importedScore}/10</span>}
       <div className="card-meta">{cardMeta(anime)}{anime.seasonYear && <><span>·</span> {anime.seasonYear}</>}</div>
     </article>
   );
@@ -1363,7 +1368,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               <div className="detail-actions">
                 <button className="primary" onClick={onSave}>{saved ? <Check size={16} /> : <Heart size={16} />} {saved ? "In My List" : "My List"}</button>
                 {detail?.idMal && <a target="_blank" rel="noreferrer" href={`https://myanimelist.net/anime/${detail.idMal}`}>MAL</a>}
-                {(getAniListId(anime.id) || anime.idAniList) && <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${getAniListId(anime.id) || anime.idAniList}`}>AniList</a>}
+                {(anime.idAniList || getAniListId(anime.idMal || anime.id)) && <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${anime.idAniList || getAniListId(anime.idMal || anime.id)}`}>AniList</a>}
               </div>
             </div>
           </div>
