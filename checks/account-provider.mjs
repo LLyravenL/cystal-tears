@@ -1,0 +1,84 @@
+// Provider persistence and mutual-exclusion checks. No browser or network needed.
+import assert from "node:assert/strict";
+import {
+  ACCOUNT_PROVIDER_KEY,
+  ACCOUNT_USERNAME_KEYS,
+  accountProviderName,
+  clearSavedAccount,
+  readSavedAccount,
+  saveSavedAccount,
+} from "../src/account-provider.js";
+
+function memoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    getItem: (key) => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+    has: (key) => values.has(key),
+  };
+}
+
+const cases = [
+  ["an empty browser has no saved account", () => {
+    assert.equal(readSavedAccount(memoryStorage()), null);
+  }],
+  ["an existing AniList-only login survives the provider migration", () => {
+    const storage = memoryStorage({ [ACCOUNT_USERNAME_KEYS.anilist]: "  ExistingUser  " });
+    assert.deepEqual(readSavedAccount(storage), { provider: "anilist", username: "ExistingUser" });
+  }],
+  ["saving MAL removes every trace of the AniList login", () => {
+    const storage = memoryStorage({
+      [ACCOUNT_PROVIDER_KEY]: "anilist",
+      [ACCOUNT_USERNAME_KEYS.anilist]: "AniUser",
+    });
+    assert.deepEqual(saveSavedAccount(storage, "mal", "  MalUser  "), { provider: "mal", username: "MalUser" });
+    assert.equal(storage.has(ACCOUNT_USERNAME_KEYS.anilist), false);
+    assert.deepEqual(readSavedAccount(storage), { provider: "mal", username: "MalUser" });
+  }],
+  ["switching back to AniList removes the MAL login", () => {
+    const storage = memoryStorage();
+    saveSavedAccount(storage, "mal", "MalUser");
+    saveSavedAccount(storage, "anilist", "AniUser");
+    assert.equal(storage.has(ACCOUNT_USERNAME_KEYS.mal), false);
+    assert.deepEqual(readSavedAccount(storage), { provider: "anilist", username: "AniUser" });
+  }],
+  ["logout clears both providers so both login choices can return", () => {
+    const storage = memoryStorage();
+    saveSavedAccount(storage, "mal", "MalUser");
+    clearSavedAccount(storage);
+    assert.equal(storage.has(ACCOUNT_PROVIDER_KEY), false);
+    assert.equal(storage.has(ACCOUNT_USERNAME_KEYS.anilist), false);
+    assert.equal(storage.has(ACCOUNT_USERNAME_KEYS.mal), false);
+    assert.equal(readSavedAccount(storage), null);
+  }],
+  ["unknown providers and inherited object keys are rejected", () => {
+    const storage = memoryStorage();
+    assert.throws(() => saveSavedAccount(storage, "other", "User"), /Unknown account provider/);
+    assert.throws(() => saveSavedAccount(storage, "toString", "User"), /Unknown account provider/);
+    assert.equal(readSavedAccount(storage), null);
+  }],
+  ["blank usernames do not erase a working connection", () => {
+    const storage = memoryStorage();
+    saveSavedAccount(storage, "anilist", "AniUser");
+    assert.throws(() => saveSavedAccount(storage, "mal", "   "), /Enter a username/);
+    assert.deepEqual(readSavedAccount(storage), { provider: "anilist", username: "AniUser" });
+  }],
+  ["provider names are consistent across Profile and Statistics", () => {
+    assert.equal(accountProviderName("anilist"), "AniList");
+    assert.equal(accountProviderName("mal"), "MyAnimeList");
+  }],
+];
+
+let failed = 0;
+for (const [name, fn] of cases) {
+  try {
+    fn();
+    console.log("ok   -", name);
+  } catch (error) {
+    failed++;
+    console.log("FAIL -", name, "\n     ", error.message);
+  }
+}
+console.log(`${cases.length - failed}/${cases.length} passed`);
+process.exit(failed ? 1 : 0);
