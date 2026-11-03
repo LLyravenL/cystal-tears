@@ -17,6 +17,7 @@ import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
 import { createTokyoInsiderResolver } from "./tokyoinsider.mjs";
+import { createMalAccountResolver } from "./mal-account.mjs";
 
 const app = express();
 const http = createServer(app);
@@ -743,6 +744,19 @@ const catalogueLimit = rateLimit({
 // Tenrai allows about 4 requests a second per IP, so its limiter keeps well under that.
 const upstreamCache = createUpstreamCache();
 const resolveTokyoInsider = createTokyoInsiderResolver({ cache: upstreamCache });
+const resolveMalAccount = createMalAccountResolver({ cache: upstreamCache });
+// Public, read-only MAL username profiles. No MAL password or OAuth token is requested.
+app.get("/api/mal/account/:username", asyncRoute(async (req, res) => {
+  try {
+    res.json(await resolveMalAccount(req.params.username));
+  } catch (error) {
+    if (error.publicMessage) throw error;
+    const message = error.status === 429
+      ? "MyAnimeList is busy right now. Please try again in a moment."
+      : "MyAnimeList is temporarily unavailable. Please try again shortly.";
+    throw Object.assign(new Error(message), { status: error.status || 502, publicMessage: message });
+  }
+}));
 // Protected by the existing /api entrance gate. The browser never needs a
 // cross-origin request to TokyoInsider, and only an indexed series URL is returned.
 app.get("/api/downloads/tokyoinsider/:malId", asyncRoute(async (req, res) => {
