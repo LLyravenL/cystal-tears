@@ -1,0 +1,53 @@
+// Regression checks for individually selectable YouTube-backed episodes.
+import assert from "node:assert/strict";
+import {
+  SPECIAL,
+  isYouTubeSpecial,
+  specialEpisodesSelectable,
+  specialEpisodeTotal,
+  specialYoutubeId,
+} from "../src/specials.js";
+
+const mumako = SPECIAL[19533];
+const expected = ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"];
+const cases = [
+  ["Fujiko Fujio A no Mumako keeps the three supplied videos in episode order", () => {
+    assert.equal(mumako.type, "list");
+    assert.deepEqual(mumako.ids, expected);
+  }],
+  ["episode numbers 1, 2 and 3 select their own YouTube video", () => {
+    assert.deepEqual([1, 2, 3].map((episode) => specialYoutubeId(mumako, episode)), expected);
+  }],
+  ["the special advertises exactly three selectable episodes", () => {
+    assert.equal(specialEpisodeTotal(mumako, 1), 3);
+    assert.equal(specialEpisodesSelectable(mumako), true);
+    assert.equal(isYouTubeSpecial(mumako), true);
+  }],
+  ["stale episode numbers cannot produce an empty YouTube iframe", () => {
+    assert.equal(specialYoutubeId(mumako, 0), expected[0]);
+    assert.equal(specialYoutubeId(mumako, 4), expected[2]);
+    assert.equal(specialYoutubeId(mumako, "2"), expected[1]);
+  }],
+  ["single videos and playlists keep their existing non-episode behavior", () => {
+    assert.equal(specialEpisodesSelectable(SPECIAL[126891]), false);
+    assert.equal(specialEpisodesSelectable(SPECIAL[2075]), false);
+    assert.equal(specialYoutubeId(SPECIAL[126891], 1), "");
+  }],
+  ["ordinary anime and Bilibili specials retain episode controls", () => {
+    assert.equal(specialEpisodesSelectable(null), true);
+    assert.equal(specialEpisodesSelectable(SPECIAL[9391]), true);
+  }],
+];
+
+let failed = 0;
+for (const [name, fn] of cases) {
+  try {
+    fn();
+    console.log("ok   -", name);
+  } catch (error) {
+    failed++;
+    console.log("FAIL -", name, "\n     ", error.message);
+  }
+}
+console.log(`${cases.length - failed}/${cases.length} passed`);
+process.exit(failed ? 1 : 0);
