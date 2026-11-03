@@ -36,6 +36,9 @@ import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./for
 const forYouCache = (() => { try { return createRecCache(window.localStorage); } catch { return null; } })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
+import {
+  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
+} from "./specials.js";
 
 const WORLD = "/aero-world.jpg";
 
@@ -50,19 +53,6 @@ const PROVIDERS = {
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
-const SPECIAL = {
-  19533: { type: "list", ids: ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"], note: "YouTube video collection" },
-  2075: { type: "playlist", id: "PL5RvzGDGVr-tHCjje6DVG6u37Dnl6aVGe", note: "Full series on YouTube" },
-  126891: { type: "youtube", id: "R_F0p6HTn_s" },
-  9391: { type: "bilibili", id: "BV11kJH6XEwj", count: 26, note: "Bilibili (fan sub)" },
-  13517: { type: "youtube", id: "PWViJ1S8J0Q" },
-  116054: { type: "youtube", id: "w9D8ORrEtsE" },
-  3313: { type: "playlist", id: "PLUHVcfItK_SfynG3c8H3TNr0_KykT9QNf", note: "Full series on YouTube" },
-  19899: { type: "bilibili", id: "BV19s411o7Ud", groups: ["EP 1–2", "EP 3–4", "EP 5–6", "EP 7–8", "EP 9–11"] },
-};
-// YouTube-backed specials (single video, video list, playlist). Along with Ferrari these are the
-// only embeds that get the player-box fullscreen button, because their own button doesn't work here.
-const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
 
 const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
 const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url || WORLD;
@@ -490,7 +480,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function hostParty() {
     const playerId = selected.idAniList || getAniListId(selected.id) || selected.id;
     const sp = SPECIAL[playerId];
-    const selection = sp?.type === "youtube" || sp?.type === "list" ? { type: "youtube", videoId: sp.id || sp.ids[0] } : { type: "anime", animeId: playerId, title: titleOf(selected), cover: coverOf(selected), episode, episodes: selected.episodes || null, provider, variant };
+    const selection = sp?.type === "youtube" || sp?.type === "list" ? { type: "youtube", videoId: sp.id || specialYoutubeId(sp, episode) } : { type: "anime", animeId: playerId, title: titleOf(selected), cover: coverOf(selected), episode, episodes: selected.episodes || null, provider, variant };
     setPartySeed(selection);
     nav("together");
   }
@@ -915,7 +905,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   if (!special && provider === "mclaren") return <AniLinkRoom selection={selection} {...roomProps} />;
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
-  else if (special?.type === "list") src = `https://www.youtube.com/embed/${special.ids[0]}?playlist=${special.ids.slice(1).join(",")}`;
+  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
@@ -1311,11 +1301,11 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
-  else if (special?.type === "list") src = `https://www.youtube.com/embed/${special.ids[0]}?playlist=${special.ids.slice(1).join(",")}&autoplay=1`;
+  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
-  const episodeEnabled = !special || special.type === "bilibili";
-  const total = special?.groups?.length || special?.count || detail?.episodes || 0;
+  const episodeEnabled = specialEpisodesSelectable(special);
+  const total = specialEpisodeTotal(special, detail?.episodes || 0);
   
   const episodeArtwork = useMemo(() => {
     const map = new Map(extraArt.items.map((e) => [e.number, e]));
