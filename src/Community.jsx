@@ -5,7 +5,7 @@ import {
   ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
   Copy, ExternalLink, Heart, Leaf, Link, LoaderCircle, LogIn, LogOut,
   MessageCircle, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
-  ShieldCheck, Sparkles, Users, Video, X, User, Maximize, Globe
+  ShieldCheck, Sparkles, Users, Video, X, User, Maximize
 } from "lucide-react";
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
@@ -853,167 +853,11 @@ const canFullscreen = () =>
 // YouTube-backed specials (single video, video list, playlist).
 const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
 
-// 🟢 VIRTUAL BROWSER (experimental) — server-side headless Chromium screencast.
-// Frames arrive as "room:screen" (binary JPEG), cursors as "room:cursor".
-const VB_W = 1280, VB_H = 720;
-const VK_MAP = {
-  Enter: 13, Backspace: 8, Tab: 9, Escape: 27, " ": 32, Shift: 16, Control: 17, Alt: 18,
-  Meta: 91, CapsLock: 20, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
-  Home: 36, End: 35, PageUp: 33, PageDown: 34, Insert: 45, Delete: 46,
-};
-for (let i = 1; i <= 12; i++) VK_MAP["F" + i] = 111 + i;
-
-function VirtualBrowser({ room, send, socketRef }) {
-  const canvasRef = useRef(null);
-  const wrapRef = useRef(null);
-  const latestFrame = useRef(null);
-  const rafId = useRef(0);
-  const cursorsRef = useRef({});
-  const [cursors, setCursors] = useState([]);
-  const lastMove = useRef(0);
-  const myId = socketRef.current?.id;
-  const controlling = !!(myId && room?.controllers?.includes(myId));
-
-  // Screencast frames -> canvas (rAF-throttled, keeps only the newest frame).
-  useEffect(() => {
-    const s = socketRef.current;
-    if (!s) return;
-    const draw = () => {
-      rafId.current = 0;
-      const buf = latestFrame.current;
-      latestFrame.current = null;
-      if (!buf) return;
-      createImageBitmap(new Blob([buf], { type: "image/jpeg" }))
-        .then((bmp) => {
-          const c = canvasRef.current;
-          if (!c) { bmp.close(); return; }
-          if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
-          c.getContext("2d").drawImage(bmp, 0, 0);
-          bmp.close();
-        })
-        .catch(() => {});
-    };
-    const onFrame = (buf) => {
-      latestFrame.current = buf;
-      if (!rafId.current) rafId.current = requestAnimationFrame(draw);
-    };
-    const onCursor = (c) => {
-      cursorsRef.current[c.id] = { ...c, at: Date.now() };
-      setCursors(Object.values(cursorsRef.current));
-    };
-    s.on("room:screen", onFrame);
-    s.on("room:cursor", onCursor);
-    return () => { s.off("room:screen", onFrame); s.off("room:cursor", onCursor); cancelAnimationFrame(rafId.current); };
-  }, [socketRef]);
-
-  // Drop cursors of members who left + stale cursors.
-  useEffect(() => {
-    const ids = new Set((room?.members || []).map((m) => m.id));
-    for (const id of Object.keys(cursorsRef.current)) if (!ids.has(id)) delete cursorsRef.current[id];
-    setCursors(Object.values(cursorsRef.current));
-    const t = setInterval(() => {
-      const now = Date.now();
-      let changed = false;
-      for (const [id, c] of Object.entries(cursorsRef.current)) if (now - c.at > 4000) { delete cursorsRef.current[id]; changed = true; }
-      if (changed) setCursors(Object.values(cursorsRef.current));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [room?.members]);
-
-  const viewPos = (e) => {
-    const r = wrapRef.current?.getBoundingClientRect();
-    if (!r || !r.width) return { x: 0, y: 0 };
-    return {
-      x: Math.max(0, Math.min(VB_W, Math.round(((e.clientX - r.left) / r.width) * VB_W))),
-      y: Math.max(0, Math.min(VB_H, Math.round(((e.clientY - r.top) / r.height) * VB_H))),
-    };
-  };
-  const btnName = (b) => (b === 2 ? "right" : b === 1 ? "middle" : "left");
-  const btnMask = (b) => (b === 0 ? 1 : b === 2 ? 2 : b === 1 ? 4 : 0);
-  const emitInput = (data) => { send("room:input", data).catch(() => {}); };
-
-  const onMouseDown = (e) => {
-    if (!controlling) return;
-    e.preventDefault();
-    wrapRef.current?.focus();
-    const p = viewPos(e);
-    emitInput({ kind: "mouse", type: "mousePressed", button: btnName(e.button), buttons: btnMask(e.button), clickCount: e.detail >= 2 ? 2 : 1, ...p });
-  };
-  const onMouseUp = (e) => {
-    if (!controlling) return;
-    e.preventDefault();
-    const p = viewPos(e);
-    emitInput({ kind: "mouse", type: "mouseReleased", button: btnName(e.button), buttons: 0, clickCount: e.detail >= 2 ? 2 : 1, ...p });
-  };
-  const onMouseMove = (e) => {
-    if (!controlling) return;
-    const p = viewPos(e);
-    const now = Date.now();
-    if (now - lastMove.current < 120) return; // throttle cursor spam
-    lastMove.current = now;
-    emitInput({ kind: "mouse", type: "mouseMoved", button: "none", buttons: e.buttons, ...p });
-  };
-  const onContextMenu = (e) => {
-    if (!controlling) return;
-    e.preventDefault();
-    const p = viewPos(e);
-    emitInput({ kind: "mouse", type: "mousePressed", button: "right", buttons: 2, clickCount: 1, ...p });
-    emitInput({ kind: "mouse", type: "mouseReleased", button: "right", buttons: 0, clickCount: 1, ...p });
-  };
-  const onWheel = (e) => {
-    if (!controlling) return;
-    e.preventDefault();
-    emitInput({ kind: "wheel", deltaX: Math.round(e.deltaX), deltaY: Math.round(e.deltaY), ...viewPos(e) });
-  };
-  const onKeyDown = (e) => {
-    if (!controlling) return;
-    const mods = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      emitInput({ kind: "key", keyType: "char", key: e.key, code: e.code || "", text: e.key, modifiers: mods, vk: e.key.toUpperCase().charCodeAt(0) });
-      return;
-    }
-    e.preventDefault();
-    const vk = VK_MAP[e.key] ?? e.keyCode ?? 0;
-    emitInput({ kind: "key", keyType: "rawKeyDown", key: e.key, code: e.code || "", modifiers: mods, vk });
-    emitInput({ kind: "key", keyType: "keyUp", key: e.key, code: e.code || "", modifiers: mods, vk });
-  };
-
-  return (
-    <div className="vb-wrap">
-      <canvas ref={canvasRef} className="vb-canvas" />
-      <div
-        ref={wrapRef}
-        className={`vb-input${controlling ? " controlling" : ""}`}
-        tabIndex={0}
-        role="application"
-        aria-label={`Virtual browser screen — ${controlling ? "you have control" : "view only"}`}
-        onMouseDown={onMouseDown}
-        onMouseUp={onMouseUp}
-        onMouseMove={onMouseMove}
-        onContextMenu={onContextMenu}
-        onWheel={onWheel}
-        onKeyDown={onKeyDown}
-      />
-      {cursors.filter((c) => c.id !== myId && typeof c.x === "number").map((c) => {
-        const hue = [...String(c.name)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
-        return (
-          <div key={c.id} className="vb-cursor" style={{ left: `${(c.x / VB_W) * 100}%`, top: `${(c.y / VB_H) * 100}%` }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill={`hsl(${hue} 90% 60%)`} stroke="#062a3a" strokeWidth="1.5"><path d="M4 2l16 8-7 2-3 7z" /></svg>
-            <span style={{ background: `hsl(${hue} 80% 30%)` }}>{c.name}</span>
-          </div>
-        );
-      })}
-      <div className="vb-hint">{controlling ? "You are driving the virtual browser" : "View only — the host can grant you control"}</div>
-    </div>
-  );
-}
-
 // 🟢 WATCH TOGETHER PAGE
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
-  const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false), [burl, setBurl] = useState("https://en.wikipedia.org");
+  const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false);
   const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null);
   const nameRef = useRef(name);
   nameRef.current = user?.name || name;
@@ -1091,19 +935,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const playerRef = useRef(null);
   // Full screen button only for YouTube and Ferrari selections — other servers keep their own controls.
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
-  const roomFullscreenable = !!selection && (selection.type === "youtube" || selection.type === "browser" || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
-  const mySocketId = socket.current?.id;
-  const hasControl = !!(mySocketId && room?.controllers?.includes(mySocketId));
-  async function browse(e) {
-    e.preventDefault();
-    const url = burl.trim();
-    if (!url) return;
-    try {
-      if (selection?.type === "browser") await send("room:navigate", { url });
-      else await choose({ type: "browser", url });
-    } catch (err) { setError(err.message); }
-  }
-  const toggleControl = (memberId, grant) => send("room:control", { memberId, grant }).catch((err) => setError(err.message));
+  const roomFullscreenable = !!selection && (selection.type === "youtube" || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
 
   return (
     <>
@@ -1142,9 +974,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
           <div className="room-layout">
             <section className="room-main">
               <div className="room-player" ref={playerRef}>
-                {selection?.type === "browser" ? (
-                  <VirtualBrowser key={selection.url} room={room} send={send} socketRef={socket} />
-                ) : selection?.type === "youtube" ? (
+                {selection?.type === "youtube" ? (
                   <SyncedYouTube key={`${selection.videoId}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", data).catch(() => {}); }} />
                 ) : selection?.type === "anime" ? (
                   renderAnime(selection, { isHost, telemetry: room.telemetry, onTelemetry: (data) => send("room:telemetry", data).catch(() => {}) })
@@ -1154,8 +984,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               </div>
               <div className="room-mode">
                 <span>
-                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "browser" ? (<><span className="synced-badge">VIRTUAL BROWSER · EXPERIMENTAL</span>{hasControl ? "You are driving the shared browser." : "The host is driving; control can be shared."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] && !special[getAniListId(selection.animeId)] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
-                  {selection?.type === "browser" && hasControl && !isHost && <button className="soft-button" onClick={() => send("room:control", { release: true }).catch((e) => setError(e.message))}>Release control</button>}
+                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] && !special[getAniListId(selection.animeId)] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
                   {roomFullscreenable && canFullscreen() && <button className="soft-button room-fullscreen" onClick={() => enterFullscreen(playerRef.current)}><Maximize size={14} />Full screen</button>}
                 </span>
                 {selection?.type === "anime" && <strong>{selection.title} · EP {selection.episode}</strong>}
@@ -1165,9 +994,6 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                   <div className="section-heading"><h2>Host controls</h2><span>Only you can change the selection</span></div>
                   <form className="youtube-form" onSubmit={(e) => { e.preventDefault(); const id = youtubeId(video); if (!/^[\w-]{11}$/.test(id)) { setError("Enter a valid YouTube video link or 11-character ID."); return; } choose({ type: "youtube", videoId: id }); }}>
                     <Video size={18} /><input value={video} onChange={(e) => setVideo(e.target.value)} placeholder="Paste a YouTube video link…" aria-label="YouTube video link" /><button className="soft-button">Watch</button>
-                  </form>
-                  <form className="youtube-form" onSubmit={browse}>
-                    <Globe size={18} /><input value={burl} onChange={(e) => setBurl(e.target.value)} placeholder="Open a site in the shared virtual browser…" aria-label="Virtual browser address" /><button className="soft-button">{selection?.type === "browser" ? "Go" : "Browse"}</button>
                   </form>
                   {selection?.type === "anime" && (
                     <div className="room-anime-controls">
@@ -1189,7 +1015,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <aside className="room-chat glass">
               <div className="room-people">
                 <h2><Users size={16} />In the room <span>{room.members.length}/12</span></h2>
-                <div>{room.members.map((m) => (<span key={m.id} title={m.authenticated ? "AniList member" : "Guest"}>{m.avatar ? <img src={m.avatar} alt="" /> : <i>{m.name[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <span className="host-dot" role="img" aria-label="Room host" />}{selection?.type === "browser" && room.controllers?.includes(m.id) && m.id !== room.hostId && <span className="vb-dot" role="img" aria-label="Has browser control" />}{isHost && selection?.type === "browser" && m.id !== room.hostId && <button className="vb-grant" onClick={() => toggleControl(m.id, !room.controllers?.includes(m.id))}>{room.controllers?.includes(m.id) ? "Revoke" : "Control"}</button>}</span>))}</div>
+                <div>{room.members.map((m) => (<span key={m.id} title={m.authenticated ? "AniList member" : "Guest"}>{m.avatar ? <img src={m.avatar} alt="" /> : <i>{m.name[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <span className="host-dot" role="img" aria-label="Room host" />}</span>))}</div>
               </div>
               <div className="chat-heading"><MessageCircle size={15} />Room chat</div>
               <div className="chat-messages" aria-live="polite" aria-relevant="additions">

@@ -17,10 +17,6 @@ import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
 import { createTokyoInsiderResolver } from "./tokyoinsider.mjs";
-import {
-  normalizeBrowserUrl, validateInput, ensureBrowser, navigateBrowser, inputBrowser,
-  closeBrowser, hasBrowser, browserCount, MAX_BROWSER_ROOMS,
-} from "./browser.mjs";
 
 const app = express();
 const http = createServer(app);
@@ -565,7 +561,6 @@ function stateFor(room) {
     playback: room.playback,
     messages: room.messages,
     telemetry: room.telemetry || null,
-    controllers: [...(room.controllers || [])],
     serverTime: Date.now(),
   };
 }
@@ -578,12 +573,6 @@ function normalizeSelection(value) {
     if (!/^[a-zA-Z0-9_-]{11}$/.test(id))
       throw new Error("Use a valid YouTube video URL or ID.");
     return { type: "youtube", videoId: id, title: "YouTube watch party" };
-  }
-  if (value?.type === "browser") {
-    const url = normalizeBrowserUrl(value.url);
-    let host = url;
-    try { host = new URL(url).hostname; } catch {}
-    return { type: "browser", url, title: smallText(value.title, 180) || host };
   }
   const id = Number(value?.animeId),
     ep = Number(value?.episode);
@@ -609,12 +598,9 @@ function depart(socket) {
   if (room.hostId === socket.id) {
     room.hostId = room.members.keys().next().value || null;
     room.telemetry = null;
-    if (room.hostId) room.controllers.add(room.hostId); // new host takes over control
   }
-  room.controllers.delete(socket.id);
   if (!room.members.size) {
     room.emptyAt = Date.now();
-    closeBrowser(code); // nobody left — free the virtual browser immediately
   } else broadcast(room);
 }
 io.on("connection", (socket) => {
@@ -632,10 +618,9 @@ io.on("connection", (socket) => {
         if (socket.data.events.length >= 60)
           throw new Error("Please slow down.");
         socket.data.events.push(now);
-        const reply = (result) => {
+        fn(data, (result) => {
           if (typeof ack === "function") ack(result);
-        };
-        Promise.resolve(fn(data, reply)).catch((e) => reply({ error: e.message }));
+        });
       } catch (e) {
         if (typeof ack === "function") ack({ error: e.message });
       }
@@ -647,7 +632,7 @@ io.on("connection", (socket) => {
     const room = {
       code, hostId: socket.id, members: new Map([[socket.id, member(socket, data.name)]]),
       selection: null, playback: { playing: false, time: 0, updatedAt: Date.now() },
-      messages: [], createdAt: Date.now(), controllers: new Set([socket.id]),
+      messages: [], createdAt: Date.now(),
     };
     rooms.set(code, room);
     socket.join(code);
@@ -674,78 +659,13 @@ io.on("connection", (socket) => {
     depart(socket);
     ack({ ok: true });
   });
-  event("room:select", async (data, ack) => {
+  event("room:select", (data, ack) => {
     const room = rooms.get(socket.data.room);
     if (!room || room.hostId !== socket.id)
       throw new Error("Only the room host can choose what to watch.");
-    const sel = normalizeSelection(data);
-    if (sel.type === "browser" && !hasBrowser(socket.data.room) && browserCount() >= MAX_BROWSER_ROOMS)
-      throw new Error("All virtual browsers are busy right now. Try again shortly.");
-    const wasBrowser = room.selection?.type === "browser";
-    room.selection = sel;
+    room.selection = normalizeSelection(data);
     room.telemetry = null;
     room.playback = { playing: false, time: 0, updatedAt: Date.now() };
-    if (sel.type === "browser") {
-      try {
-        await ensureBrowser(socket.data.room, sel.url, (frame) => {
-          io.to(room.code).emit("room:screen", frame);
-        });
-      } catch (e) {
-        room.selection = null;
-        broadcast(room);
-        throw e;
-      }
-    } else if (wasBrowser) {
-      closeBrowser(socket.data.room);
-    }
-    broadcast(room);
-    ack({ ok: true });
-  });
-  event("room:navigate", async (data, ack) => {
-    const room = rooms.get(socket.data.room);
-    if (!room || room.hostId !== socket.id)
-      throw new Error("Only the room host can navigate the virtual browser.");
-    if (room.selection?.type !== "browser")
-      throw new Error("Start a virtual browser session first.");
-    const url = normalizeBrowserUrl(data.url);
-    await navigateBrowser(socket.data.room, url);
-    room.selection = { ...room.selection, url };
-    broadcast(room);
-    ack({ ok: true, url });
-  });
-  event("room:input", (data, ack) => {
-    const room = rooms.get(socket.data.room);
-    if (!room) throw new Error("Join a room first.");
-    if (room.selection?.type !== "browser") throw new Error("No virtual browser is active.");
-    if (!room.controllers.has(socket.id))
-      throw new Error("You don't have control of the virtual browser right now.");
-    const ev = validateInput(data);
-    if ((ev.kind === "mouse" || ev.kind === "wheel") && typeof ev.x === "number") {
-      const m = room.members.get(socket.id);
-      io.to(room.code).emit("room:cursor", { id: socket.id, name: m?.name || "?", x: ev.x, y: ev.y });
-    }
-    inputBrowser(socket.data.room, ev)
-      .then(() => ack({ ok: true }))
-      .catch((e) => ack({ error: e.message }));
-  });
-  event("room:control", (data, ack) => {
-    const room = rooms.get(socket.data.room);
-    if (!room) throw new Error("Join a room first.");
-    if (room.selection?.type !== "browser") throw new Error("No virtual browser is active.");
-    if (data.release) {
-      // A controller can always release themselves; only the host can take control away from others.
-      if (socket.id !== room.hostId) room.controllers.delete(socket.id);
-      broadcast(room);
-      ack({ ok: true });
-      return;
-    }
-    if (room.hostId !== socket.id)
-      throw new Error("Only the host can hand out control of the virtual browser.");
-    const target = String(data.memberId || "");
-    if (!room.members.has(target)) throw new Error("That member is not in the room.");
-    if (target === room.hostId && data.grant === false) { ack({ ok: true }); return; } // host always keeps control
-    if (data.grant === false) room.controllers.delete(target);
-    else room.controllers.add(target);
     broadcast(room);
     ack({ ok: true });
   });
@@ -806,7 +726,6 @@ setInterval(() => {
       io.to(code).emit("room:expired");
       io.in(code).socketsLeave(code);
       rooms.delete(code);
-      closeBrowser(code);
     }
   }
 }, 30000).unref();
