@@ -1,6 +1,6 @@
 // Checks for src/profile-stats.js. Pure data, no network.
 import assert from "node:assert/strict";
-import { buildProfileStats } from "../src/profile-stats.js";
+import { buildProfileStats, selectProfileStatsEntries } from "../src/profile-stats.js";
 
 const entry = (id, status, score, progress, extra = {}) => ({
   id: id * 10,
@@ -84,6 +84,25 @@ const cases = [
     assert.deepEqual(s.decades, [{ label: "2000s", count: 1 }, { label: "2010s", count: 3 }, { label: "2020s", count: 1 }]);
     assert.equal(s.seasons.find((x) => x.label === "Spring").count, 3);
   }],
+  ["watched scope uses viewing activity instead of Planning or untouched entries", () => {
+    const activity = [
+      entry(10, "PLANNING", 0, 12), // even inconsistent progress does not make Planning watched
+      entry(11, "CURRENT", 0, 0),
+      entry(12, "PAUSED", 0, 2),
+      entry(13, "DROPPED", 0, 0),
+      entry(14, "COMPLETED", 0, 0),
+      entry(15, "REPEATING", 0, 0),
+    ];
+    assert.deepEqual(selectProfileStatsEntries(activity).map((e) => e.media.id), [12, 14, 15]);
+    assert.equal(selectProfileStatsEntries(activity, "all").length, 6);
+  }],
+  ["watched scope removes Planning from genres, decades and seasons", () => {
+    const watched = buildProfileStats(selectProfileStatsEntries(entries));
+    assert.equal(watched.total, 4);
+    assert.equal(watched.genres.some((g) => g.label === "Comedy"), false);
+    assert.deepEqual(watched.decades, [{ label: "2000s", count: 1 }, { label: "2010s", count: 3 }]);
+    assert.equal(watched.seasons.find((x) => x.label === "Spring").count, 2);
+  }],
   ["finished per year counts completed titles with a date", () => {
     assert.deepEqual(s.finishedByYear, [{ label: "2023", count: 2 }], "titles 1 and 5");
   }],
@@ -106,6 +125,17 @@ const cases = [
     assert.equal(c.crowd.compared, 0);
     assert.equal(c.crowd.meanDiff, null);
     assert.deepEqual(c.crowd.top, []);
+  }],
+  ["missing MAL runtimes produce unknown hours instead of a false zero or partial total", () => {
+    const malEntries = [
+      entry(20, "COMPLETED", 8, 12, { media: { duration: null } }),
+      entry(21, "CURRENT", 7, 3, { media: { duration: null } }),
+    ];
+    const stats = buildProfileStats(malEntries);
+    assert.equal(stats.summary.episodesWatched, 15);
+    assert.equal(stats.summary.hoursWatched, null);
+    const partial = buildProfileStats([...malEntries, entry(22, "CURRENT", 7, 3)]);
+    assert.equal(partial.summary.hoursWatched, null);
   }],
   ["no entries gives empty stats without NaN", () => {
     const e = buildProfileStats([]);

@@ -168,6 +168,20 @@ const cases = [
     assert.equal((await resolver(101, { english: "Air", format: "TV" })).url, url("Air_(TV)", "A"));
     assert.equal(await resolver(999, { english: "Missing", format: "TV" }), null);
   }],
+  ["Initial D First Stage uses its verified bundled series page without scraping another stage", async () => {
+    const resolver = createTokyoInsiderResolver({
+      cache: createUpstreamCache({
+        fetchImpl: async (u) => {
+          assert.equal(u, "https://api.tenrai.org/v1/anime/185/full", "only metadata is fetched; the MAL id match needs no live catalogue");
+          return response({ data: { mal_id: 185, title: "Initial D First Stage", title_english: "Initial D First Stage", type: "TV", year: 1998 } });
+        },
+      }),
+    });
+    assert.deepEqual(await resolver(185), {
+      title: "Initial D (TV)",
+      url: "https://www.tokyoinsider.com/anime/I/Initial_D_(TV)",
+    });
+  }],
   ["bundled id matches still respect the adult-content block", async () => {
     const resolver = createTokyoInsiderResolver({
       bundledEntries: [{ title: "Adult (TV)", url: url("Adult_(TV)", "A"), name: "Adult", format: "TV", year: null, malId: 1 }],
