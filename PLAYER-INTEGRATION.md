@@ -34,13 +34,3 @@ If AniLink later publishes real playback-control commands, add a versioned adapt
 ## Other anime providers
 
 Anime/episode/server/audio selection is shared; native iframe controls are independent. No supported, verified remote-control adapter has been implemented for those providers.
-
-## Virtual browser (experimental)
-
-Rooms can start a `type: "browser"` selection: the server launches one headless Chromium per room (`server/browser.mjs`, via `puppeteer-core` + `CHROME_PATH`; max `MAX_BROWSER_ROOMS`, default 3) and streams CDP screencast JPEGs to members as `room:screen` over the existing Socket.IO channel. Members render frames on a canvas.
-
-- Input (`room:input`) is accepted only from sockets in the room's `controllers` set (the host by default). Mouse left/right/middle, double-click, drag, wheel and keyboard are dispatched through CDP; cursor positions are relayed to everyone as `room:cursor`.
-- The host can grant/revoke control per member (`room:control`); a controller can release itself; host migration moves control to the new host. The host alone navigates (`room:navigate`).
-- Sandboxing: fresh incognito context per room, only public http(s) documents, no `file:`/`chrome:`/devtools, downloads denied, popups closed, local/private/link-local hosts rejected (SSRF), virtual-browser URL fields validated by `normalizeBrowserUrl`. Pure validation logic is covered by `checks/virtual-browser.mjs`.
-- The browser process is closed when the selection changes away from browser mode or the room empties/expires.
-- Deployment note: the server needs a Chrome/Chromium binary (e.g. Render's Chromium buildpack) and `CHROME_PATH` set; without one, selecting a browser fails gracefully with a clear error.
