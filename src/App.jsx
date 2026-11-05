@@ -13,6 +13,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
+import ListSyncModal from "./ListSyncModal.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
@@ -35,7 +36,7 @@ import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./for
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
 const forYouCache = (() => { try { return createRecCache(window.localStorage); } catch { return null; } })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
-import { getAniListId } from './id-mapper.js';
+import { getAniListId, getMalId } from './id-mapper.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -1258,6 +1259,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const [similar, setSimilar] = useState([]);
   const [tab, setTab] = useState("Episodes");
   const [poster, setPoster] = useState("");
+  const [syncOpen, setSyncOpen] = useState(false);
 
   useEffect(() => { setEpisodePage(Math.floor((episode - 1) / 24)); }, [episode, anime.id]);
 
@@ -1297,6 +1299,10 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   }, [anime.id]);
 
   const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
+  const syncAniListId =
+    anime.idAniList || getAniListId(detail?.idMal || anime.idMal || anime.id);
+  const syncMalId =
+    detail?.idMal || anime.idMal || getMalId(syncAniListId || anime.id);
   const special = SPECIAL[playerId], p = PROVIDERS[provider];
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
@@ -1357,6 +1363,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               <div className="tag-row">{detail?.genres?.map((g) => <span key={g}>{g}</span>)}</div>
               <div className="detail-actions">
                 <button className="primary" onClick={onSave}>{saved ? <Check size={16} /> : <Heart size={16} />} {saved ? "In My List" : "My List"}</button>
+                <button className="soft-button" onClick={() => setSyncOpen(true)} aria-label="Sync lists with AniList and MyAnimeList"><RefreshCw size={15} /> Sync lists</button>
                 {detail?.idMal && <a target="_blank" rel="noreferrer" href={`https://myanimelist.net/anime/${detail.idMal}`}>MAL</a>}
                 {(anime.idAniList || getAniListId(anime.idMal || anime.id)) && <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${anime.idAniList || getAniListId(anime.idMal || anime.id)}`}>AniList</a>}
               </div>
@@ -1401,6 +1408,14 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
           {tab === "Similar" && <div className="mini-list">{similar.length ? similar.map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
         </aside>
       </div>
+      <ListSyncModal
+        open={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        anime={detail}
+        anilistId={syncAniListId}
+        malId={syncMalId}
+        episodes={detail?.episodes || anime.episodes}
+      />
     </div>
   );
 }

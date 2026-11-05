@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connection complete · Crystal Tears</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #0d1114;
+        color: #eef4f4;
+        font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .card {
+        width: min(420px, 100%);
+        padding: 26px;
+        border: 1px solid #2b363a;
+        border-radius: 16px;
+        background: #161b1f;
+        text-align: center;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+      }
+      h1 { margin: 0 0 8px; font-size: 20px; }
+      p { margin: 0 0 18px; color: #a9b8bd; }
+      a {
+        display: inline-block;
+        padding: 10px 16px;
+        border-radius: 9px;
+        background: #e8f4f3;
+        color: #142b33;
+        font-weight: 700;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Connection complete</h1>
+      <p>This window will close itself. If it does not, return to Crystal Tears.</p>
+      <a href="/">Return to Crystal Tears</a>
+    </div>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var provider = params.get("provider") === "mal" ? "mal" : "anilist";
+        var status = params.get("status") === "success" ? "success" : "cancelled";
+        var message = { source: "crystal-tears-sync", provider: provider, status: status };
+        try {
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage(message, window.location.origin);
+          }
+        } catch (error) {}
+        try {
+          if (typeof BroadcastChannel !== "undefined") {
+            var channel = new BroadcastChannel("crystal-tears-sync");
+            channel.postMessage(message);
+            channel.close();
+          }
+        } catch (error) {}
+        setTimeout(function () {
+          try { window.close(); } catch (error) {}
+        }, 250);
+      })();
+    </script>
+  </body>
+</html>

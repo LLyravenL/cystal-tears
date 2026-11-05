@@ -12,6 +12,15 @@ import Parser from "rss-parser";
 import { episodeArt } from "./episode-art.mjs";
 import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
+import {
+  installListSync,
+  syncConnections,
+  snapshotSession,
+  applySessionSnapshot,
+  regenerateSession,
+  saveSession,
+  authPopupRedirect,
+} from "./list-sync.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
@@ -37,28 +46,63 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 // 🟢 CORS CONFIGURATION
-const corsOptions = {
-  origin: function (origin, callback) {
-    const allowedOrigins = [
-      "http://localhost:5173",
-      "http://localhost:3000",
-      "http://192.168.1.38:5173",
-      process.env.PUBLIC_ORIGIN,
-      "https://cystal-tears-1.onrender.com"
-    ].filter(Boolean);
+// Only explicit deployment origins or genuine same-origin browser requests may
+// use credentialed API calls. Sec-Fetch-Site is a forbidden header, so a page
+// on another origin cannot forge it; Referer/X-Forwarded-Host cover older
+// WebViews and same-origin requests behind a preview proxy.
+const explicitOrigins = [
+  "http://localhost:5173",
+  "http://localhost:3000",
+  "http://192.168.1.38:5173",
+  process.env.PUBLIC_ORIGIN,
+  "https://cystal-tears-1.onrender.com",
+].filter(Boolean);
 
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
+function requestOriginIsAllowed(req) {
+  const origin = req.get("Origin");
+  if (!origin || explicitOrigins.includes(origin)) return true;
+  const site = String(req.get("Sec-Fetch-Site") || "").toLowerCase();
+  if (site === "same-origin" || site === "none") return true;
+  const referer = req.get("Referer");
+  if (referer) {
+    try {
+      if (new URL(referer).origin === origin) return true;
+    } catch {
+      // An unparseable Referer is not evidence of a same-origin request.
     }
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "Accept"]
-};
+  }
+  const forwardedHost = String(req.get("X-Forwarded-Host") || "")
+    .split(",")[0]
+    .trim();
+  const forwardedProto =
+    String(req.get("X-Forwarded-Proto") || "")
+      .split(",")[0]
+      .trim() || "https";
+  return (
+    !!forwardedHost && `${forwardedProto}://${forwardedHost}` === origin
+  );
+}
 
-app.use(cors(corsOptions));
+app.use((req, res, next) => {
+  if (!requestOriginIsAllowed(req))
+    return res.status(403).json({ error: "Not allowed by CORS" });
+  next();
+});
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-CSRF-Token",
+      "Accept",
+      "Cache-Control",
+      "X-Fresh",
+    ],
+  }),
+);
 // 🟢 REMOVED: app.options("*", cors(corsOptions)); - Caused Express 5 crash. cors() handles this automatically.
 
 app.use(express.json({ limit: "24kb" }));
@@ -203,6 +247,14 @@ app.post(
   }),
 );
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
+installListSync(app, {
+  csrf,
+  asyncRoute,
+  anilist,
+  safeEqual,
+  publicOrigin,
+  configuredAnilist: configured,
+});
 app.get("/api/discover/studio/:id", rateLimit({windowMs:60000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many studio requests. Please wait a minute before retrying."}}), asyncRoute(async(req,res)=>{
   const id=Number(req.params.id);
   if(!Number.isInteger(id)||id<1||id>1000000)return res.status(400).json({error:"Invalid studio ID."});
@@ -312,6 +364,10 @@ app.get("/api/auth/me", (req, res) => {
     csrf: req.session.csrf,
     configured,
     redirectUri,
+    // Write-capable OAuth connections. These are independent of the read-only
+    // username profiles used by the Profile page.
+    connections: syncConnections(req),
+    oauth: { anilist: configured, mal: !!process.env.MAL_CLIENT_ID },
   });
 });
 app.get("/api/auth/login", (req, res) => {
@@ -320,7 +376,11 @@ app.get("/api/auth/login", (req, res) => {
       .status(503)
       .json({ error: "AniList OAuth is not configured. Follow SETUP.md." });
   const state = randomBytes(32).toString("hex");
-  req.session.oauth = { state, created: Date.now() };
+  req.session.oauth = {
+    state,
+    created: Date.now(),
+    popup: req.query.popup === "1",
+  };
   req.session.save((err) => {
     if (err) return res.status(500).send("Could not begin login.");
     const url = new URL("https://anilist.co/api/v2/oauth/authorize");
@@ -338,7 +398,18 @@ app.get(
   asyncRoute(async (req, res) => {
     const attempt = req.session.oauth;
     delete req.session.oauth;
-    if (req.query.error) return res.redirect(publicOrigin + "/?auth=cancelled");
+    const finish = (status) =>
+      attempt?.popup
+        ? authPopupRedirect(res, "anilist", status)
+        : res.redirect(
+            publicOrigin +
+              (status === "success"
+                ? "/?auth=success"
+                : status === "cancelled"
+                  ? "/?auth=cancelled"
+                  : "/?auth=failed"),
+          );
+    if (req.query.error) return finish("cancelled");
     if (
       !attempt ||
       Date.now() - attempt.created > 600000 ||
@@ -366,18 +437,17 @@ app.get(
       signal: AbortSignal.timeout(20000),
     });
     const result = await response.json();
-    if (!response.ok || !result.access_token)
-      return res.redirect(publicOrigin + "/?auth=failed");
+    if (!response.ok || !result.access_token) return finish("failed");
     const { Viewer } = await anilist(
       "{Viewer{id name avatar{large medium} bannerImage siteUrl statistics{anime{count minutesWatched episodesWatched meanScore}}}}",
       {},
       result.access_token,
     );
-    const enteredSite = req.session.siteAccess;
-    await new Promise((resolve, reject) =>
-      req.session.regenerate((e) => (e ? reject(e) : resolve())),
-    );
-    req.session.siteAccess = enteredSite;
+    // Keep the entrance and any MyAnimeList connection through the session
+    // rotation. A popup login must not silently disconnect the other provider.
+    const snapshot = snapshotSession(req);
+    await regenerateSession(req.session);
+    applySessionSnapshot(req, snapshot);
     req.session.token = result.access_token;
     req.session.tokenExpires =
       Date.now() +
@@ -385,10 +455,8 @@ app.get(
     req.session.viewer = Viewer;
     req.session.importEnabled = false;
     req.session.csrf = randomBytes(24).toString("hex");
-    await new Promise((resolve, reject) =>
-      req.session.save((e) => (e ? reject(e) : resolve())),
-    );
-    res.redirect(publicOrigin + "/?auth=success");
+    await saveSession(req.session);
+    finish("success");
   }),
 );
 app.post("/api/auth/imports", csrf, authenticated, (req, res) => {
@@ -397,10 +465,14 @@ app.post("/api/auth/imports", csrf, authenticated, (req, res) => {
   res.json({ enabled: req.session.importEnabled });
 });
 app.post("/api/auth/logout", csrf, (req, res, next) => {
+  // Legacy AniList logout. It forgets the AniList token but keeps the site
+  // entrance and an independently connected MyAnimeList account.
   const entered = req.session.siteAccess;
+  const malConnection = req.session.malConnection;
   req.session.regenerate((e) => {
     if (e) return next(e);
     req.session.siteAccess = entered;
+    if (malConnection) req.session.malConnection = malConnection;
     req.session.csrf = randomBytes(24).toString("hex");
     req.session.save((e) => (e ? next(e) : res.json({ ok: true })));
   });

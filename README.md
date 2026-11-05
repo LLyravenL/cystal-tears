@@ -41,6 +41,8 @@ Read **[NETLIFY-SETUP.md](NETLIFY-SETUP.md)**. The chosen architecture is Netlif
 
 Light-only; exact five spotlight titles and 11-second rotation; Home-only Continue Watching/For You; local My List; discovery and search; news/RSS attribution; airing schedule; mobile drawer; episode range selection; server folder; tribute; AniList OAuth with optional read-only imports; real rooms/chat and host migration.
 
+**List sync:** the **Sync lists** dialog on a title or watch page connects AniList and MyAnimeList with OAuth and can read *and write* status, progress, score, rewatches and notes to both. It is separate from the Profile tab's read-only username connection and from the local My List heart. Nothing in the dialog is saved to browser storage; tokens stay in the server session and are lost on restart. MyAnimeList only stores whole-number scores, so decimal scores are rounded there while AniList keeps the exact value. See [SETUP.md](SETUP.md) for client IDs and callback URLs.
+
 YouTube has API-driven synchronization. AniLink/McLaren can share reported host position and offer an explicit **Catch up to host** reload; it has no documented remote play/pause/seek interface. Other embeds play independently. See PLAYER-INTEGRATION.md. Do not interpret “watch party” as guaranteed synchronization of every external player.
 
 Continue Watching records selected episode/audio, not actual completion or timestamps. AniList data, news and providers can fail or rate-limit. Episode pictures are only available where metadata sources supply them. The app uses AniList plus conservatively matched TVmaze metadata; see METADATA-LICENSE.md.
@@ -50,13 +52,14 @@ The password gate is application-level, protecting APIs and room connections—n
 ## Files and setup
 
 - `src/App.jsx`, `src/App.css`, `src/v5.css`: main UI and current styling
-- `src/TitlePage.jsx`, `src/Biography.jsx`, `src/AccessGate.jsx`: simplified title page, biography and entrance
+- `src/TitlePage.jsx`, `src/ListSyncModal.jsx`, `src/list-sync-api.js`, `src/list-sync.css`: simplified title page and the write-capable AniList/MyAnimeList sync dialog
+- `src/Biography.jsx`, `src/AccessGate.jsx`: biography and entrance
 - `src/Community.jsx`, `src/community.css`, `src/AniLinkRoom.jsx`: account, feeds, schedule and rooms
 - `src/EpisodeMedia.jsx`, `server/episode-art.mjs`, `server/episode-images.mjs`: metadata, attribution and protected image delivery
 - `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
 - `server/tokyoinsider.mjs`, `src/tokyoinsider.js`, `data/tokyoinsider-catalog.json`: optional title-page Download link, resolved against a supplied/verified TokyoInsider catalogue first, then TokyoInsider's autocomplete catalogue and full series index; hidden when no exact catalogue match exists (`npm run test:downloads`)
 - `src/xhr.js`: XMLHttpRequest wrapper used for Tenrai, TMDB and title-page recommendations, so older Android WebViews do not depend on `fetch`
-- `server/index.mjs`: Node API, AniList OAuth and Socket.IO
+- `server/index.mjs`, `server/list-sync.mjs`: Node API, AniList/MyAnimeList OAuth, real list writes, popup bridge and Socket.IO
 - `netlify.toml`, `render.yaml`, `scripts/netlify-build.mjs`: split-host deployment configuration
 - `SETUP.md`: local and AniList setup
 - `NETLIFY-SETUP.md`: step-by-step cloud hosting guide
