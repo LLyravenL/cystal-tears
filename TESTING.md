@@ -34,6 +34,8 @@ This is not a complete security/accessibility/performance audit. No physical-pho
 
 Episode artwork sources can lack images, fail or change numbering. The app distinguishes missing metadata from failed delivery and offers retry rather than fabricated episode art. The browser also has a direct-image fallback if backend delivery fails.
 
+Filler highlighting uses the community-maintained `filler` flags from the MAL-backed Jikan/Tenrai `anime/{id}/episodes` catalogue, not the official MAL v2 API. Those flags can be missing or imperfect, and grouped specials are deliberately skipped because their numbers are not one-to-one with MAL episodes. If the upstream is unavailable, episode cards simply keep their normal appearance.
+
 Sessions/tickets/rooms remain in-memory and single-instance. Restarting the backend loses access sessions and rooms. The gate does not make static Netlify assets private, provide per-person accounts or prevent invite/password sharing.
 
 ## Re-run
@@ -44,6 +46,7 @@ Configure `SITE_PASSWORD` in `.env` and start the app with `npm run dev`, then i
 npx playwright install chromium
 # Linux runners may need: npx playwright install-deps chromium
 npm test
+npm run test:filler
 npm run build
 ```
 

@@ -3779,3 +3779,62 @@ svg {
   gap: 12px;
   align-items: center;
 }
+/* Filler episodes (MAL/Jikan flags): a light cyan-green wash and a small badge. */
+.episode-panel .episode-art-card.filler {
+  background: linear-gradient(90deg, rgba(126, 232, 207, 0.28), rgba(126, 232, 207, 0.10));
+  box-shadow: inset 3px 0 0 #4fcab0, inset 0 0 0 1px rgba(79, 202, 176, 0.28);
+  border-radius: 8px;
+  border-bottom-color: transparent;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.episode-panel .episode-art-card.filler:hover {
+  background: linear-gradient(90deg, rgba(126, 232, 207, 0.40), rgba(126, 232, 207, 0.16));
+}
+.episode-panel .episode-art-card.filler.active {
+  background: linear-gradient(90deg, rgba(126, 232, 207, 0.42), rgba(209, 240, 244, 0.58));
+  box-shadow: inset 3px 0 0 #36bfa2, inset 0 0 0 1px rgba(54, 191, 162, 0.45);
+}
+.episode-panel .episode-art-card.filler .episode-cover {
+  box-shadow: 0 0 0 1px rgba(79, 202, 176, 0.45);
+}
+.episode-panel .filler-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(79, 202, 176, 0.55);
+  background: rgba(214, 250, 240, 0.9);
+  color: #1c7d6b;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.episode-panel .filler-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  font-size: 10px;
+  color: #3c776c;
+}
+.episode-panel .filler-swatch {
+  width: 14px;
+  height: 8px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(126, 232, 207, 0.7), rgba(126, 232, 207, 0.2));
+  border-left: 3px solid #4fcab0;
+  flex-shrink: 0;
+}
+@media (prefers-contrast: more) {
+  .episode-panel .episode-art-card.filler {
+    box-shadow: inset 4px 0 0 #0b8f73, inset 0 0 0 2px #0b8f73;
+  }
+  .episode-panel .filler-badge {
+    color: #0b5f4f;
+    border-color: #0b8f73;
+    background: #e7fff8;
+  }
+}
