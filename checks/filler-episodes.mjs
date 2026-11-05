@@ -87,7 +87,7 @@ const cases = [
     });
     assert.deepEqual([...malformed], []);
   }],
-  ["WatchPage uses only a jade sea-glass wash for fillers", async () => {
+  ["WatchPage gives fillers a full glossy green card without a left rail", async () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
     assert.match(app, /import \{ fetchFillerEpisodes \} from "\.\/filler-episodes\.js"/);
@@ -96,9 +96,10 @@ const cases = [
     assert.doesNotMatch(app, /filler-badge|filler-legend|filler-swatch/);
     assert.doesNotMatch(css, /filler-badge|filler-legend|filler-swatch/);
     assert.match(css, /\.episode-panel \.episode-art-card\.filler/);
-    assert.match(css, /#2fae94/);
-    assert.match(css, /#1f9d83/);
-    assert.match(css, /inset 3px 0 0/);
+    assert.match(css, /--episode-highlight-top: #95db6a/);
+    assert.match(css, /--episode-highlight-bottom: #65c5a5/);
+    assert.match(css, /linear-gradient\(180deg, var\(--episode-highlight-top\), var\(--episode-highlight-bottom\)\)/);
+    assert.doesNotMatch(css, /inset 3px 0 0|inset 4px 0 0|radial-gradient\(120% 160% at 0% 50%/);
   }],
 ];
 

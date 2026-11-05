@@ -1,4 +1,4 @@
-// Unit checks for locally remembered episode visits and their WatchPage marker.
+// Unit checks for locally remembered episode visits and their full-card highlight.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -72,25 +72,26 @@ const cases = [
       delete globalThis.window;
     }
   }],
-  ["WatchPage marks visited cards with only a real bronze diagonal thread", async () => {
+  ["WatchPage marks visited cards with a full yellow highlight and no extra marker", async () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
     assert.match(app, /import \{ loadVisitedEpisodes, markVisitedEpisode \} from "\.\/visited-episodes\.js"/);
     assert.match(app, /visitedEpisodes\.has\(number\)/);
     assert.match(app, /isVisited \? " visited" : ""/);
     assert.match(app, /data-visited=/);
-    assert.match(app, /className="episode-visited-string" aria-hidden="true"/);
+    assert.doesNotMatch(app, /episode-visited-string/);
     assert.doesNotMatch(app, /visited-legend|visited-swatch|episode-legend-row|filler-badge/);
     assert.doesNotMatch(css, /visited-legend|visited-swatch|episode-legend-row|filler-badge/);
-    // A real element is used because ::before on <button> is unreliable in some browsers.
-    assert.doesNotMatch(css, /\.episode-art-card\.visited::before/);
-    assert.match(css, /\.episode-visited-string/);
-    assert.match(css, /\.episode-art-card\.filler \.episode-visited-string/);
-    assert.match(css, /#a97c57/);
-    assert.match(css, /#8a6b36/);
-    assert.match(css, /isolation: isolate/);
-    // Filler and visited markers are independent class names on the same card.
+    assert.doesNotMatch(css, /episode-visited-string|\.episode-art-card\.visited::before|#a97c57|#8a6b36/);
+    assert.match(css, /\.episode-panel \.episode-art-card\.visited/);
+    assert.match(css, /--episode-highlight-top: #fff2b8/);
+    assert.match(css, /--episode-highlight-bottom: #efd184/);
+    assert.match(css, /linear-gradient\(180deg, var\(--episode-highlight-top\), var\(--episode-highlight-bottom\)\)/);
+    // Filler and visited remain independent classes; visited rules win when both apply.
     assert.match(app, /isFiller \? " filler" : ""/);
+    assert.ok(css.indexOf("--episode-highlight-top: #fff2b8") > css.indexOf("--episode-highlight-top: #95db6a"));
+    assert.ok(css.indexOf(".episode-panel .episode-art-card.visited.active") > css.indexOf(".episode-panel .episode-art-card.filler.active"));
+    assert.match(css, /\.episode-panel \.episode-art-card\.visited\.active/);
   }],
 ];
 

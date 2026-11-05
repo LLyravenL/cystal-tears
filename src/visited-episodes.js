@@ -1,7 +1,6 @@
 // Remembers which episodes of a title the visitor has opened. Stored locally
 // per MAL id; no account sync and no external requests. The UI shows these as a
-// small diagonal bronze thread on the left edge of an episode card, rendered as
-// a real element so it also appears in browsers that skip button pseudo-elements.
+// full soft-yellow episode card, with no extra marker element on the left edge.
 
 const STORE = "ct-visited-episodes-v1";
 export const MAX_TITLES = 30;
