@@ -34,9 +34,9 @@ This is not a complete security/accessibility/performance audit. No physical-pho
 
 Episode artwork sources can lack images, fail or change numbering. The app distinguishes missing metadata from failed delivery and offers retry rather than fabricated episode art. The browser also has a direct-image fallback if backend delivery fails.
 
-Filler highlighting uses the community-maintained `filler` flags from the MAL-backed Jikan/Tenrai `anime/{id}/episodes` catalogue, not the official MAL v2 API. Those flags can be missing or imperfect, and grouped specials are deliberately skipped because their numbers are not one-to-one with MAL episodes. If the upstream is unavailable, episode cards simply keep their normal appearance.
+Filler highlighting uses the community-maintained `filler` flags from the MAL-backed Jikan/Tenrai `anime/{id}/episodes` catalogue, not the official MAL v2 API. Those flags can be missing or imperfect, and grouped specials are deliberately skipped because their numbers are not one-to-one with MAL episodes. If the upstream is unavailable, episode cards simply keep their normal appearance. The filler state is a light cyan-green wash only — no pill, badge, legend or swatch.
 
-Previously viewed episodes are remembered locally per MAL id in `localStorage` (capped at 30 titles / 2000 episodes per title). They are shown as a small muted-bronze diagonal stitch on the left edge of the card, with a white halo so it stays distinct from the green filler wash. This is device-local only; it is not synced to an account or watch party.
+Previously viewed episodes are remembered locally per MAL id in `localStorage` (capped at 30 titles / 2000 episodes per title). They are shown only as a small muted-bronze diagonal string on the left edge of the card, with a white halo so it stays distinct from the green filler wash. No badge, logo, legend or swatch is rendered for either state; hover/accessible text is kept on the card itself. This is device-local only; it is not synced to an account or watch party.
 
 Sessions/tickets/rooms remain in-memory and single-instance. Restarting the backend loses access sessions and rooms. The gate does not make static Netlify assets private, provide per-person accounts or prevent invite/password sharing.
 

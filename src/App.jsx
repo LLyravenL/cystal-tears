@@ -1321,20 +1321,16 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   // Grouped specials use group numbers, not one-to-one MAL episode numbers.
   const fillerEnabled = !special?.groups;
   const [fillerEpisodes, setFillerEpisodes] = useState(() => new Set());
-  const [fillerLoading, setFillerLoading] = useState(false);
 
   useEffect(() => {
     let cancel = false;
     setFillerEpisodes(new Set());
     if (!fillerEnabled || !Number.isSafeInteger(malId) || malId < 1) {
-      setFillerLoading(false);
       return () => { cancel = true; };
     }
-    setFillerLoading(true);
     fetchFillerEpisodes(malId)
       .then((numbers) => { if (!cancel) setFillerEpisodes(numbers); })
-      .catch(() => {})
-      .finally(() => { if (!cancel) setFillerLoading(false); });
+      .catch(() => {});
     return () => { cancel = true; };
   }, [malId, fillerEnabled]);
 
@@ -1347,7 +1343,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
 
-  // A small bronze diagonal stitch marks episodes already opened on this device.
+  // A small bronze diagonal string marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
   useEffect(() => {
     setVisitedEpisodes(loadVisitedEpisodes(malId));
@@ -1435,24 +1431,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
           {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">Episodes will be available after release.</p> : episodeEnabled ? (
             <>
               <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note">Episode artwork</span></div>
-              {(fillerEnabled && (fillerLoading || fillerEpisodes.size > 0)) || visitedEpisodes.size > 0 ? (
-                <div className="episode-legend-row">
-                  {fillerEnabled && (fillerLoading || fillerEpisodes.size > 0) && (
-                    <p className="filler-legend" title="Filler flags come from MyAnimeList episode data">
-                      <span className="filler-swatch" aria-hidden="true" />
-                      {fillerLoading
-                        ? "Checking MyAnimeList for filler episodes…"
-                        : `Filler episodes are softly highlighted (${fillerEpisodes.size} on MAL).`}
-                    </p>
-                  )}
-                  {visitedEpisodes.size > 0 && (
-                    <p className="visited-legend" title="Episodes you open are remembered on this device">
-                      <span className="visited-swatch" aria-hidden="true" />
-                      Bronze diagonal stitch = previously viewed
-                    </p>
-                  )}
-                </div>
-              ) : null}
               <div className="episode-pagination">
                 <button className="soft-button" disabled={episodePage === 0} aria-label="Previous episode group" onClick={() => setEpisodePage((p) => Math.max(0, p - 1))}><ChevronLeft size={15} /></button>
                 <select aria-label="Episode range" value={episodePage} onChange={(e) => setEpisodePage(Number(e.target.value))}>{Array.from({ length: pageCount }, (_, i) => <option value={i} key={i}>{i * 24 + 1}–{Math.min((i + 1) * 24, episodeCount)}</option>)}</select>
@@ -1475,10 +1453,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                     </span>
                     <span className="episode-art-info">
                       <strong>{special?.groups?.[number - 1] || episodeTitle(episodeArtwork.get(number)?.title, number)}</strong>
-                      <small>
-                        {episode === number ? "Selected episode" : `Episode ${number}`}
-                        {isFiller && <span className="filler-badge">Filler</span>}
-                      </small>
+                      <small>{episode === number ? "Selected episode" : `Episode ${number}`}</small>
                     </span>
                     {episode === number && <Check className="episode-selected-check" size={15} />}
                   </button>

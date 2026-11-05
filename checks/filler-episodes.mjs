@@ -87,14 +87,14 @@ const cases = [
     });
     assert.deepEqual([...malformed], []);
   }],
-  ["WatchPage uses the filler set and the cyan-green styles", async () => {
+  ["WatchPage uses only the cyan-green wash for fillers", async () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
     assert.match(app, /import \{ fetchFillerEpisodes \} from "\.\/filler-episodes\.js"/);
     assert.match(app, /fillerEpisodes\.has\(number\)/);
     assert.match(app, /isFiller \? " filler" : ""/);
-    assert.match(app, /filler-badge/);
-    assert.match(app, /filler-legend/);
+    assert.doesNotMatch(app, /filler-badge|filler-legend|filler-swatch/);
+    assert.doesNotMatch(css, /filler-badge|filler-legend|filler-swatch/);
     assert.match(css, /\.episode-panel \.episode-art-card\.filler/);
     assert.match(css, /#4fcab0/);
   }],

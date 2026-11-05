@@ -3779,7 +3779,7 @@ svg {
   gap: 12px;
   align-items: center;
 }
-/* Filler episodes (MAL/Jikan flags): a light cyan-green wash and a small badge. */
+/* Filler episodes (MAL/Jikan flags): light cyan-green wash only, no badge. */
 .episode-panel .episode-art-card.filler {
   background: linear-gradient(90deg, rgba(126, 232, 207, 0.28), rgba(126, 232, 207, 0.10));
   box-shadow: inset 3px 0 0 #4fcab0, inset 0 0 0 1px rgba(79, 202, 176, 0.28);
@@ -3798,75 +3798,13 @@ svg {
 .episode-panel .episode-art-card.filler .episode-cover {
   box-shadow: 0 0 0 1px rgba(79, 202, 176, 0.45);
 }
-.episode-panel .filler-badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid rgba(79, 202, 176, 0.55);
-  background: rgba(214, 250, 240, 0.9);
-  color: #1c7d6b;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  vertical-align: 1px;
-}
-.episode-panel .filler-legend {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 8px;
-  font-size: 10px;
-  color: #3c776c;
-}
-.episode-panel .filler-swatch {
-  width: 14px;
-  height: 8px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, rgba(126, 232, 207, 0.7), rgba(126, 232, 207, 0.2));
-  border-left: 3px solid #4fcab0;
-  flex-shrink: 0;
-}
 @media (prefers-contrast: more) {
   .episode-panel .episode-art-card.filler {
     box-shadow: inset 4px 0 0 #0b8f73, inset 0 0 0 2px #0b8f73;
   }
-  .episode-panel .filler-badge {
-    color: #0b5f4f;
-    border-color: #0b8f73;
-    background: #e7fff8;
-  }
 }
 
-/* Visited episodes: a muted bronze diagonal stitch, kept clear of the filler wash. */
-.episode-panel .episode-legend-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  margin: 0 0 8px;
-}
-.episode-panel .episode-legend-row .filler-legend,
-.episode-panel .visited-legend {
-  margin: 0;
-}
-.episode-panel .visited-legend {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  color: #8a6b36;
-}
-.episode-panel .visited-swatch {
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(193, 149, 111, 0.2), #c1956f 35%, #a97c57 75%, rgba(193, 149, 111, 0.2));
-  transform: rotate(-35deg);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65);
-  flex-shrink: 0;
-}
+/* Visited episodes: a muted bronze diagonal string only, no badge or legend. */
 .episode-panel .episode-art-card.visited::before {
   content: "";
   position: absolute;
@@ -3889,8 +3827,5 @@ svg {
   .episode-panel .episode-art-card.visited::before {
     background: #8a6b36;
     box-shadow: 0 0 0 2px #fff, 0 1px 2px rgba(22, 72, 88, 0.35);
-  }
-  .episode-panel .visited-legend {
-    color: #6d5327;
   }
 }
