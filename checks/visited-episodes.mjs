@@ -72,7 +72,7 @@ const cases = [
       delete globalThis.window;
     }
   }],
-  ["WatchPage marks visited cards with a full yellow highlight and no extra marker", async () => {
+  ["WatchPage marks visited cards with a full green glass highlight and no extra marker", async () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
     assert.match(app, /import \{ loadVisitedEpisodes, markVisitedEpisode \} from "\.\/visited-episodes\.js"/);
@@ -84,12 +84,13 @@ const cases = [
     assert.doesNotMatch(css, /visited-legend|visited-swatch|episode-legend-row|filler-badge/);
     assert.doesNotMatch(css, /episode-visited-string|\.episode-art-card\.visited::before|#a97c57|#8a6b36/);
     assert.match(css, /\.episode-panel \.episode-art-card\.visited/);
-    assert.match(css, /--episode-highlight-top: #fff2b8/);
-    assert.match(css, /--episode-highlight-bottom: #efd184/);
-    assert.match(css, /linear-gradient\(180deg, var\(--episode-highlight-top\), var\(--episode-highlight-bottom\)\)/);
+    assert.match(css, /--episode-highlight-top: rgba\(149, 219, 106, 0\.62\)/);
+    assert.match(css, /--episode-highlight-bottom: rgba\(101, 197, 165, 0\.52\)/);
+    assert.match(css, /--episode-highlight-glass: linear-gradient\(/);
+    assert.match(css, /var\(--episode-highlight-glass\),\s*linear-gradient\(180deg, var\(--episode-highlight-top\), var\(--episode-highlight-bottom\)\)/);
     // Filler and visited remain independent classes; visited rules win when both apply.
     assert.match(app, /isFiller \? " filler" : ""/);
-    assert.ok(css.indexOf("--episode-highlight-top: #fff2b8") > css.indexOf("--episode-highlight-top: #95db6a"));
+    assert.ok(css.indexOf("--episode-highlight-top: rgba(149, 219, 106, 0.62)") > css.indexOf("--episode-highlight-top: rgba(255, 242, 184, 0.78)"));
     assert.ok(css.indexOf(".episode-panel .episode-art-card.visited.active") > css.indexOf(".episode-panel .episode-art-card.filler.active"));
     assert.match(css, /\.episode-panel \.episode-art-card\.visited\.active/);
   }],
