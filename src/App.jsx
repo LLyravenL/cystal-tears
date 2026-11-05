@@ -42,6 +42,9 @@ import {
 
 const WORLD = "/aero-world.jpg";
 
+// Keep the episode panel's Similar tab compact: at most 11 recommendations.
+const SIMILAR_LIMIT = 11;
+
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v}`, variant: true },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
@@ -1288,7 +1291,21 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
       if (cancel) return;
       const mappedDetail = mapJikanAnime(fullData.data);
       setDetail({ ...mappedDetail, idAniList: anime.idAniList });
-      setSimilar(recData.data.map(r => mapJikanAnime(r.entry)).filter(a => a && a.id !== anime.id));
+      // Jikan can return a long recommendations list (and occasional duplicate
+      // entries). Keep the first 11 unique titles other than the current anime.
+      const recommendations = Array.isArray(recData.data) ? recData.data : [];
+      const seen = new Set();
+      const limitedSimilar = [];
+      for (const item of recommendations) {
+        const mapped = mapJikanAnime(item.entry);
+        if (!mapped || !mapped.id) continue;
+        const key = String(mapped.id);
+        if (key === String(anime.id) || seen.has(key)) continue;
+        seen.add(key);
+        limitedSimilar.push(mapped);
+        if (limitedSimilar.length >= SIMILAR_LIMIT) break;
+      }
+      setSimilar(limitedSimilar);
       onLoaded({ ...mappedDetail, idAniList: anime.idAniList });
     })
     .catch((e) => { if (!cancel) setError(e.message); });
@@ -1398,7 +1415,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
-          {tab === "Similar" && <div className="mini-list">{similar.length ? similar.map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
+          {tab === "Similar" && <div className="mini-list">{similar.length ? similar.slice(0, SIMILAR_LIMIT).map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
         </aside>
       </div>
     </div>
