@@ -77,6 +77,15 @@ Render supplies `PORT`; do not hard-code a different exposed port. AniList OAuth
 - `ANILIST_CLIENT_ID`
 - `ANILIST_CLIENT_SECRET`
 
+For write-capable list sync, also add on Render:
+
+| Variable | What to enter |
+|---|---|
+| `ANILIST_CLIENT_ID` | From the AniList developer settings in step 5 |
+| `ANILIST_CLIENT_SECRET` | From the AniList developer settings in step 5 |
+| `MAL_CLIENT_ID` | From https://myanimelist.net/apiconfig/create |
+| `MAL_CLIENT_SECRET` | From MAL, if your app type has one; otherwise leave it empty |
+
 Deploy the service. Wait for its health check to pass, then copy its HTTPS origin, e.g. `https://your-service.onrender.com`.
 
 Alternatively, the included `render.yaml` can be used as a Blueprint. Review the environment values and plan before confirming. It explicitly starts with a free plan; a paid always-on instance is recommended for reliable private watch parties. Free services can sleep/restart and cause delays or disconnects. No purchase is made by this code.
@@ -97,19 +106,18 @@ Trigger a fresh Netlify deployment. The build will generate the API rewrite and 
 
 The built `dist` can also be uploaded manually to Netlify, but first run the special Netlify build locally with `BACKEND_ORIGIN` set. Uploading `src` or a normal Vite-only build will not generate the needed proxy.
 
-## 5. Configure AniList login, if wanted
+## 5. Configure AniList and MyAnimeList login, if wanted
 
-Register an OAuth client at https://anilist.co/settings/developer.
-
-The exact redirect URI is:
+Register an OAuth client at https://anilist.co/settings/developer and one at https://myanimelist.net/apiconfig/create. Register these exact redirect URIs on the respective provider:
 
 ```text
 https://YOUR-ACTUAL-NETLIFY-DOMAIN/api/auth/callback
+https://YOUR-ACTUAL-NETLIFY-DOMAIN/api/auth/mal/callback
 ```
 
-It is **not** the Render URL. Add the client ID and secret to Render, then redeploy/restart Render. The callback goes through Netlify's `/api` proxy, preserving the first-party session cookie.
+They are **not** the Render URL. Add the client IDs/secrets to Render, then redeploy/restart Render. Both callbacks go through Netlify's `/api` proxy, preserving the first-party session cookie. The sync dialog opens these logins in a popup and returns to a same-origin `/sync-connected.html` bridge, so the page you were on is not reloaded.
 
-Imports remain off by default and read-only. The site password gate and AniList login are separate: logging out of AniList does not lock the site; **Lock the entrance** does.
+Imports remain off by default and read-only. Write-capable list sync is a separate OAuth connection from the username-only Profile page; the sync dialog keeps no local copy of an entry. The site password gate and provider logins are separate: disconnecting a provider does not lock the site; **Lock the entrance** does.
 
 ## 6. Verify after deployment
 
@@ -119,7 +127,7 @@ Imports remain off by default and read-only. The site password gate and AniList 
 4. Open News and Schedule to confirm the HTTP API proxy works.
 5. Host a room, then join from a second browser/device using the Netlify invite URL. That second browser must also know the site password.
 6. Confirm chat and room selection changes arrive. YouTube uses its playback API; AniLink has only manual catch-up, not continuous synchronization.
-7. Test AniList sign-in only after registering/configuring the OAuth client.
+7. After registering/configuring both OAuth clients, open a title, click **Sync lists**, connect AniList and MyAnimeList, then save a status change and confirm it appears on both provider sites.
 8. Click **Lock the entrance** and confirm protected API access stops.
 
 ## Important operational limits
