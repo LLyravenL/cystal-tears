@@ -2722,7 +2722,7 @@ svg {
   background: transparent;
   border-bottom: 1px solid var(--line);
   position: relative;
-  /* Keep the visited thread and its halo above the cover in every browser. */
+  /* Keep artwork and selection controls in their own stacking context. */
   isolation: isolate;
 }
 .episode-art-card.active {
@@ -3781,103 +3781,99 @@ svg {
   gap: 12px;
   align-items: center;
 }
-/* Filler episodes (MAL/Jikan flags): a jade sea-glass wash, no badge. */
-.episode-panel .episode-art-card.filler {
-  background:
-    radial-gradient(120% 160% at 0% 50%, rgba(149, 219, 106, 0.20), transparent 58%),
-    linear-gradient(96deg,
-      rgba(47, 174, 148, 0.36) 0%,
-      rgba(84, 199, 176, 0.24) 38%,
-      rgba(212, 242, 246, 0.12) 100%);
+/* Episode highlights: full glossy pills in the same vertical-gloss language as
+   the sidebar buttons. No left rail, horizontal fade or extra marker element. */
+.episode-panel .episode-art-card.filler,
+.episode-panel .episode-art-card.visited {
+  background: linear-gradient(180deg, var(--episode-highlight-top), var(--episode-highlight-bottom));
+  border: 1px solid var(--episode-highlight-border);
+  border-radius: 12px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin: 3px 0;
+  color: var(--ink);
   box-shadow:
-    inset 3px 0 0 #2fae94,
-    inset 4px 0 0 rgba(255, 255, 255, 0.28),
-    inset 0 0 0 1px rgba(47, 174, 148, 0.40),
-    inset 0 1px 0 rgba(255, 255, 255, 0.58),
-    0 3px 12px rgba(22, 72, 88, 0.09);
-  border-radius: 8px;
-  border-bottom-color: transparent;
-  padding-left: 6px;
-  padding-right: 6px;
+    inset 0 1px 0 #fff9,
+    0 3px 10px var(--episode-highlight-shadow);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
-.episode-panel .episode-art-card.filler:hover {
-  background:
-    radial-gradient(120% 160% at 0% 50%, rgba(149, 219, 106, 0.26), transparent 58%),
-    linear-gradient(96deg,
-      rgba(47, 174, 148, 0.48) 0%,
-      rgba(84, 199, 176, 0.32) 38%,
-      rgba(212, 242, 246, 0.16) 100%);
+.episode-panel .episode-art-card.filler:hover,
+.episode-panel .episode-art-card.visited:hover {
+  border-color: #fff;
   box-shadow:
-    inset 3px 0 0 #2aa88e,
-    inset 4px 0 0 rgba(255, 255, 255, 0.32),
-    inset 0 0 0 1px rgba(42, 168, 142, 0.50),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 5px 16px rgba(22, 72, 88, 0.12);
+    inset 0 1px 0 #fff9,
+    0 5px 14px var(--episode-highlight-shadow);
 }
-.episode-panel .episode-art-card.filler.active {
-  background:
-    radial-gradient(120% 160% at 0% 50%, rgba(149, 219, 106, 0.22), transparent 58%),
-    linear-gradient(96deg,
-      rgba(47, 174, 148, 0.50) 0%,
-      rgba(120, 214, 196, 0.34) 34%,
-      rgba(209, 240, 244, 0.66) 100%);
+.episode-panel .episode-art-card.filler.active,
+.episode-panel .episode-art-card.visited.active {
+  border-color: #fff;
   box-shadow:
-    inset 3px 0 0 #1f9d83,
-    inset 4px 0 0 rgba(255, 255, 255, 0.34),
-    inset 0 0 0 1px rgba(31, 157, 131, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.70),
-    0 4px 15px rgba(22, 72, 88, 0.13);
+    inset 0 1px 0 #fff,
+    inset 0 0 0 1px #ffffff80,
+    0 4px 13px var(--episode-highlight-shadow);
 }
-.episode-panel .episode-art-card.filler .episode-cover {
+.episode-panel .episode-art-card.filler .episode-art-info small,
+.episode-panel .episode-art-card.visited .episode-art-info small,
+.episode-panel .episode-art-card.filler .episode-selected-check,
+.episode-panel .episode-art-card.visited .episode-selected-check {
+  color: var(--ink);
+}
+.episode-panel .episode-art-card.filler .episode-cover,
+.episode-panel .episode-art-card.visited .episode-cover {
   box-shadow:
-    0 0 0 1px rgba(47, 174, 148, 0.55),
+    0 0 0 1px var(--episode-highlight-border),
     0 2px 8px rgba(22, 72, 88, 0.14);
 }
-@media (prefers-contrast: more) {
-  .episode-panel .episode-art-card.filler {
-    background: linear-gradient(96deg, rgba(11, 127, 106, 0.42), rgba(212, 242, 246, 0.16));
-    box-shadow:
-      inset 4px 0 0 #0b7f6a,
-      inset 0 0 0 2px #0b7f6a,
-      inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  }
+
+/* Filler: the site's leaf green, carried across the whole card. */
+.episode-panel .episode-art-card.filler {
+  --episode-highlight-top: #95db6a;
+  --episode-highlight-bottom: #65c5a5;
+  --episode-highlight-border: #d9ffc4;
+  --episode-highlight-shadow: rgba(69, 175, 159, 0.24);
 }
 
-/* Visited episodes: a real bronze diagonal thread, not a button pseudo-element.
-   Pseudo-elements on form controls are unreliable in some browsers. */
-.episode-panel .episode-art-card .episode-visited-string {
-  display: block;
-  position: absolute;
-  left: 2px;
-  top: 50%;
-  width: 20px;
-  height: 3px;
-  transform: translateY(-50%) rotate(-35deg);
-  transform-origin: center;
-  border-radius: 999px;
-  background: linear-gradient(90deg,
-    rgba(193, 149, 111, 0) 0%,
-    #a97c57 14%,
-    #e8cdaa 46%,
-    #8a6b36 78%,
-    rgba(193, 149, 111, 0) 100%);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.82),
-    0 1px 3px rgba(22, 72, 88, 0.30),
-    0 0 7px rgba(138, 107, 54, 0.28);
-  z-index: 4;
-  pointer-events: none;
+/* Visited: a complete honey-yellow wash. These rules follow filler so a visited
+   filler stays yellow while selected or hovered; both flags remain in the DOM. */
+.episode-panel .episode-art-card.visited {
+  --episode-highlight-top: #fff2b8;
+  --episode-highlight-bottom: #efd184;
+  --episode-highlight-border: #fff9dc;
+  --episode-highlight-shadow: rgba(191, 149, 64, 0.22);
 }
-.episode-panel .episode-art-card.filler .episode-visited-string {
-  left: 3px;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.95),
-    0 1px 3px rgba(22, 72, 88, 0.36),
-    0 0 8px rgba(138, 107, 54, 0.32);
+.episode-panel .episode-art-card.visited:hover {
+  --episode-highlight-top: #fff7cf;
+  --episode-highlight-bottom: #f4da96;
+}
+.episode-panel .episode-art-card.visited.active {
+  --episode-highlight-top: #fff2b8;
+  --episode-highlight-bottom: #efd184;
+}
+
+@media (max-width: 760px) {
+  .episode-panel .episode-art-card.filler,
+  .episode-panel .episode-art-card.visited {
+    padding-left: 8px;
+    padding-right: 10px;
+  }
 }
 @media (prefers-contrast: more) {
-  .episode-panel .episode-art-card .episode-visited-string {
-    background: #8a6b36;
-    box-shadow: 0 0 0 2px #fff, 0 1px 2px rgba(22, 72, 88, 0.40);
+  .episode-panel .episode-art-card.filler,
+  .episode-panel .episode-art-card.filler:hover,
+  .episode-panel .episode-art-card.filler.active {
+    --episode-highlight-top: #c8f0b8;
+    --episode-highlight-bottom: #c8f0b8;
+    --episode-highlight-border: #164858;
+    --episode-highlight-shadow: transparent;
+  }
+  .episode-panel .episode-art-card.visited,
+  .episode-panel .episode-art-card.visited:hover,
+  .episode-panel .episode-art-card.visited.active {
+    --episode-highlight-top: #fff0b3;
+    --episode-highlight-bottom: #fff0b3;
+    --episode-highlight-border: #665a35;
+    --episode-highlight-shadow: transparent;
   }
 }
