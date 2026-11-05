@@ -30,6 +30,7 @@ import "./watch-performance.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl } from "./catalogue.js";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
+import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 
@@ -1345,7 +1346,29 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
-  
+
+  // A small bronze diagonal stitch marks episodes already opened on this device.
+  const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
+  useEffect(() => {
+    setVisitedEpisodes(loadVisitedEpisodes(malId));
+  }, [malId]);
+  useEffect(() => {
+    const current = Number(episode);
+    if (
+      !Number.isSafeInteger(malId) || malId < 1 ||
+      !Number.isSafeInteger(current) || current < 1 ||
+      (total && current > total) ||
+      detail?.status === "NOT_YET_RELEASED"
+    ) return;
+    setVisitedEpisodes((prev) => {
+      if (prev.has(current)) return prev;
+      const next = new Set(prev);
+      next.add(current);
+      return next;
+    });
+    markVisitedEpisode(malId, current);
+  }, [malId, episode, total, detail?.status]);
+
   const episodeArtwork = useMemo(() => {
     const map = new Map(extraArt.items.map((e) => [e.number, e]));
     return map;
@@ -1412,14 +1435,24 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
           {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">Episodes will be available after release.</p> : episodeEnabled ? (
             <>
               <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note">Episode artwork</span></div>
-              {fillerEnabled && (fillerLoading || fillerEpisodes.size > 0) && (
-                <p className="filler-legend" title="Filler flags come from MyAnimeList episode data">
-                  <span className="filler-swatch" aria-hidden="true" />
-                  {fillerLoading
-                    ? "Checking MyAnimeList for filler episodes…"
-                    : `Filler episodes are softly highlighted (${fillerEpisodes.size} on MAL).`}
-                </p>
-              )}
+              {(fillerEnabled && (fillerLoading || fillerEpisodes.size > 0)) || visitedEpisodes.size > 0 ? (
+                <div className="episode-legend-row">
+                  {fillerEnabled && (fillerLoading || fillerEpisodes.size > 0) && (
+                    <p className="filler-legend" title="Filler flags come from MyAnimeList episode data">
+                      <span className="filler-swatch" aria-hidden="true" />
+                      {fillerLoading
+                        ? "Checking MyAnimeList for filler episodes…"
+                        : `Filler episodes are softly highlighted (${fillerEpisodes.size} on MAL).`}
+                    </p>
+                  )}
+                  {visitedEpisodes.size > 0 && (
+                    <p className="visited-legend" title="Episodes you open are remembered on this device">
+                      <span className="visited-swatch" aria-hidden="true" />
+                      Bronze diagonal stitch = previously viewed
+                    </p>
+                  )}
+                </div>
+              ) : null}
               <div className="episode-pagination">
                 <button className="soft-button" disabled={episodePage === 0} aria-label="Previous episode group" onClick={() => setEpisodePage((p) => Math.max(0, p - 1))}><ChevronLeft size={15} /></button>
                 <select aria-label="Episode range" value={episodePage} onChange={(e) => setEpisodePage(Number(e.target.value))}>{Array.from({ length: pageCount }, (_, i) => <option value={i} key={i}>{i * 24 + 1}–{Math.min((i + 1) * 24, episodeCount)}</option>)}</select>
@@ -1428,8 +1461,13 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               <div className="episode-art-list">
                 {visibleEpisodes.map((number) => {
                   const isFiller = fillerEnabled && fillerEpisodes.has(number);
+                  const isVisited = visitedEpisodes.has(number);
+                  const markerTitle = [
+                    isFiller ? "Filler episode according to MyAnimeList" : null,
+                    isVisited ? "Previously viewed on this device" : null,
+                  ].filter(Boolean).join(" · ") || undefined;
                   return (
-                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} title={isFiller ? "Filler episode according to MyAnimeList" : undefined}>
+                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
                       <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
