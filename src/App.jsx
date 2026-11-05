@@ -29,6 +29,8 @@ import "./polish.css";
 import "./watch-performance.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl } from "./catalogue.js";
+import { fetchFillerEpisodes } from "./filler-episodes.js";
+import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 
@@ -1315,6 +1317,23 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
   const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
   const special = SPECIAL[playerId], p = PROVIDERS[provider];
+  const malId = Number(anime.idMal || anime.id);
+  // Grouped specials use group numbers, not one-to-one MAL episode numbers.
+  const fillerEnabled = !special?.groups;
+  const [fillerEpisodes, setFillerEpisodes] = useState(() => new Set());
+
+  useEffect(() => {
+    let cancel = false;
+    setFillerEpisodes(new Set());
+    if (!fillerEnabled || !Number.isSafeInteger(malId) || malId < 1) {
+      return () => { cancel = true; };
+    }
+    fetchFillerEpisodes(malId)
+      .then((numbers) => { if (!cancel) setFillerEpisodes(numbers); })
+      .catch(() => {});
+    return () => { cancel = true; };
+  }, [malId, fillerEnabled]);
+
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
@@ -1323,7 +1342,29 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
-  
+
+  // A small bronze diagonal string marks episodes already opened on this device.
+  const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
+  useEffect(() => {
+    setVisitedEpisodes(loadVisitedEpisodes(malId));
+  }, [malId]);
+  useEffect(() => {
+    const current = Number(episode);
+    if (
+      !Number.isSafeInteger(malId) || malId < 1 ||
+      !Number.isSafeInteger(current) || current < 1 ||
+      (total && current > total) ||
+      detail?.status === "NOT_YET_RELEASED"
+    ) return;
+    setVisitedEpisodes((prev) => {
+      if (prev.has(current)) return prev;
+      const next = new Set(prev);
+      next.add(current);
+      return next;
+    });
+    markVisitedEpisode(malId, current);
+  }, [malId, episode, total, detail?.status]);
+
   const episodeArtwork = useMemo(() => {
     const map = new Map(extraArt.items.map((e) => [e.number, e]));
     return map;
@@ -1396,8 +1437,15 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 <button className="soft-button" disabled={!!total && episodePage >= pageCount - 1} aria-label="Next episode group" onClick={() => setEpisodePage((p) => p + 1)}><ChevronRight size={15} /></button>
               </div>
               <div className="episode-art-list">
-                {visibleEpisodes.map((number) => (
-                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}`} aria-pressed={episode === number}>
+                {visibleEpisodes.map((number) => {
+                  const isFiller = fillerEnabled && fillerEpisodes.has(number);
+                  const isVisited = visitedEpisodes.has(number);
+                  const markerTitle = [
+                    isFiller ? "Filler episode according to MyAnimeList" : null,
+                    isVisited ? "Previously viewed on this device" : null,
+                  ].filter(Boolean).join(" · ") || undefined;
+                  return (
+                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
                       <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
@@ -1409,7 +1457,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                     </span>
                     {episode === number && <Check className="episode-selected-check" size={15} />}
                   </button>
-                ))}
+                  );
+                })}
               </div>
               <EpisodeSources art={extraArt} />
             </>
