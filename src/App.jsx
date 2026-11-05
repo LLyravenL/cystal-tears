@@ -29,6 +29,7 @@ import "./polish.css";
 import "./watch-performance.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl } from "./catalogue.js";
+import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { apiJson } from "./network.js";
 import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
 
@@ -1315,6 +1316,27 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
   const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
   const special = SPECIAL[playerId], p = PROVIDERS[provider];
+  const malId = Number(anime.idMal || anime.id);
+  // Grouped specials use group numbers, not one-to-one MAL episode numbers.
+  const fillerEnabled = !special?.groups;
+  const [fillerEpisodes, setFillerEpisodes] = useState(() => new Set());
+  const [fillerLoading, setFillerLoading] = useState(false);
+
+  useEffect(() => {
+    let cancel = false;
+    setFillerEpisodes(new Set());
+    if (!fillerEnabled || !Number.isSafeInteger(malId) || malId < 1) {
+      setFillerLoading(false);
+      return () => { cancel = true; };
+    }
+    setFillerLoading(true);
+    fetchFillerEpisodes(malId)
+      .then((numbers) => { if (!cancel) setFillerEpisodes(numbers); })
+      .catch(() => {})
+      .finally(() => { if (!cancel) setFillerLoading(false); });
+    return () => { cancel = true; };
+  }, [malId, fillerEnabled]);
+
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
@@ -1390,14 +1412,24 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
           {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">Episodes will be available after release.</p> : episodeEnabled ? (
             <>
               <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note">Episode artwork</span></div>
+              {fillerEnabled && (fillerLoading || fillerEpisodes.size > 0) && (
+                <p className="filler-legend" title="Filler flags come from MyAnimeList episode data">
+                  <span className="filler-swatch" aria-hidden="true" />
+                  {fillerLoading
+                    ? "Checking MyAnimeList for filler episodes…"
+                    : `Filler episodes are softly highlighted (${fillerEpisodes.size} on MAL).`}
+                </p>
+              )}
               <div className="episode-pagination">
                 <button className="soft-button" disabled={episodePage === 0} aria-label="Previous episode group" onClick={() => setEpisodePage((p) => Math.max(0, p - 1))}><ChevronLeft size={15} /></button>
                 <select aria-label="Episode range" value={episodePage} onChange={(e) => setEpisodePage(Number(e.target.value))}>{Array.from({ length: pageCount }, (_, i) => <option value={i} key={i}>{i * 24 + 1}–{Math.min((i + 1) * 24, episodeCount)}</option>)}</select>
                 <button className="soft-button" disabled={!!total && episodePage >= pageCount - 1} aria-label="Next episode group" onClick={() => setEpisodePage((p) => p + 1)}><ChevronRight size={15} /></button>
               </div>
               <div className="episode-art-list">
-                {visibleEpisodes.map((number) => (
-                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}`} aria-pressed={episode === number}>
+                {visibleEpisodes.map((number) => {
+                  const isFiller = fillerEnabled && fillerEpisodes.has(number);
+                  return (
+                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} title={isFiller ? "Filler episode according to MyAnimeList" : undefined}>
                     <span className="episode-cover">
                       <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
@@ -1405,11 +1437,15 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                     </span>
                     <span className="episode-art-info">
                       <strong>{special?.groups?.[number - 1] || episodeTitle(episodeArtwork.get(number)?.title, number)}</strong>
-                      <small>{episode === number ? "Selected episode" : `Episode ${number}`}</small>
+                      <small>
+                        {episode === number ? "Selected episode" : `Episode ${number}`}
+                        {isFiller && <span className="filler-badge">Filler</span>}
+                      </small>
                     </span>
                     {episode === number && <Check className="episode-selected-check" size={15} />}
                   </button>
-                ))}
+                  );
+                })}
               </div>
               <EpisodeSources art={extraArt} />
             </>
