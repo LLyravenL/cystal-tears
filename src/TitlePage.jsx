@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, ListChecks } from "lucide-react";
 import "./revision.css";
+import { createPortal } from "react-dom";
+import ListEditor from "./ListEditor.jsx";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
 import { getAniListId, getMalId } from './id-mapper.js';
@@ -51,6 +53,8 @@ export default function TitlePage({
   initialEpisode = 1,
   variant = "sub",
 }) {
+  const [progressOpen, setProgressOpen] = useState(false);
+  const closeProgress = useCallback(() => setProgressOpen(false), []);
   const [detail, setDetail] = useState(anime);
   const [characters, setCharacters] = useState([]);
   const [relations, setRelations] = useState([]);
@@ -213,7 +217,7 @@ export default function TitlePage({
     anime.cover || 
     "/aero-world.jpg";
 
-  const alId = getAniListId(d.id) || d.idAniList;
+  const alId = d.idAniList || anime.idAniList || getAniListId(d.id);
   // Imported AniList-only titles use their AniList id as `id`; resolve the MAL
   // id explicitly rather than sending that number to the MAL-keyed catalogue.
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
@@ -281,6 +285,7 @@ export default function TitlePage({
 
       `}</style>
 
+      {progressOpen && createPortal(<ListEditor mediaId={alId} title={title(d)} account={account} onClose={closeProgress} />, document.body)}
       <div className="simple-title-backdrop" aria-hidden="true" />
       
       <div className="title-toolbar">
@@ -346,6 +351,7 @@ export default function TitlePage({
                 {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
                 {saved ? "In My List" : "Add to list"}
               </button>
+              <button className="soft-button" onClick={() => setProgressOpen(true)}><ListChecks size={15} /> Sync progress</button>
               <button className="soft-button" onClick={() => shareTitle(d)}>
                 {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
                 {shareNote || "Share"}
