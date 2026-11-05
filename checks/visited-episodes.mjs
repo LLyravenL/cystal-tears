@@ -72,14 +72,15 @@ const cases = [
       delete globalThis.window;
     }
   }],
-  ["WatchPage marks visited cards with a bronze diagonal stitch", async () => {
+  ["WatchPage marks visited cards with only a bronze diagonal stitch", async () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
     assert.match(app, /import \{ loadVisitedEpisodes, markVisitedEpisode \} from "\.\/visited-episodes\.js"/);
     assert.match(app, /visitedEpisodes\.has\(number\)/);
     assert.match(app, /isVisited \? " visited" : ""/);
     assert.match(app, /data-visited=/);
-    assert.match(app, /visited-legend/);
+    assert.doesNotMatch(app, /visited-legend|visited-swatch|episode-legend-row|filler-badge/);
+    assert.doesNotMatch(css, /visited-legend|visited-swatch|episode-legend-row|filler-badge/);
     assert.match(css, /\.episode-art-card\.visited::before/);
     assert.match(css, /\.episode-art-card\.filler\.visited::before/);
     assert.match(css, /#c1956f/);
