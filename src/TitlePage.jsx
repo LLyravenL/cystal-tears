@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, RefreshCw } from "lucide-react";
-import ListSyncModal from "./ListSyncModal.jsx";
+import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
@@ -63,7 +62,6 @@ export default function TitlePage({
   const [tab, setTab] = useState("Characters");
   const [shareNote, setShareNote] = useState("");
   const [editorsChoice, setEditorsChoice] = useState(false);
-  const [syncOpen, setSyncOpen] = useState(false);
   useEffect(() => {
     let cancel = false;
     loadEditorsChoice().then((ids) => {
@@ -348,13 +346,6 @@ export default function TitlePage({
                 {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
                 {saved ? "In My List" : "Add to list"}
               </button>
-              <button
-                className="soft-button title-sync-button"
-                onClick={() => setSyncOpen(true)}
-                aria-label={`Sync ${title(d)} with AniList and MyAnimeList`}
-              >
-                <RefreshCw size={15} /> Sync lists
-              </button>
               <button className="soft-button" onClick={() => shareTitle(d)}>
                 {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
                 {shareNote || "Share"}
@@ -524,14 +515,6 @@ export default function TitlePage({
           <p className="simple-title-source">Information & artwork from MyAnimeList (via Tenrai) and AniList.</p>
         </div>
       </div>
-      <ListSyncModal
-        open={syncOpen}
-        onClose={() => setSyncOpen(false)}
-        anime={d}
-        anilistId={alId}
-        malId={malId}
-        episodes={d.episodes || anime.episodes}
-      />
     </article>
   );
 }
