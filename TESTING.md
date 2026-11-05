@@ -17,6 +17,7 @@
 
 - Production-mode server with HTTPS forwarded-proto header emits Secure cookies; gate CSRF validation works.
 - Mock AniList OAuth state/callback/session rotation preserves site entrance; token stays server-side; library imports require consent; import disable works; AniList logout preserves site entrance; site lock blocks API access.
+- `npm run test:sync` starts a production-mode server with fixture upstreams and checks popup OAuth for both providers, MAL PKCE, session rotation preserving both connections, MAL refresh-token retry, CSRF, explicit confirmation, real AniList `SaveMediaListEntry` and MAL `PUT my_list_status` writes, rewatch/score mapping, stale-entry conflicts, per-provider disconnect and no browser-storage use in the sync code.
 - Two browser clients with controlled AniLink iframe events test manual catch-up URL behavior. No full AniLink synchronization is claimed.
 - Two browser clients with a mock YouTube SDK test play/pause/seek propagation and host migration after the new ticket-based connection setup.
 
@@ -43,6 +44,7 @@ Configure `SITE_PASSWORD` in `.env` and start the app with `npm run dev`, then i
 ```sh
 npx playwright install chromium
 # Linux runners may need: npx playwright install-deps chromium
+npm run test:sync
 npm test
 npm run build
 ```
