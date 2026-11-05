@@ -36,6 +36,8 @@ Episode artwork sources can lack images, fail or change numbering. The app disti
 
 Filler highlighting uses the community-maintained `filler` flags from the MAL-backed Jikan/Tenrai `anime/{id}/episodes` catalogue, not the official MAL v2 API. Those flags can be missing or imperfect, and grouped specials are deliberately skipped because their numbers are not one-to-one with MAL episodes. If the upstream is unavailable, episode cards simply keep their normal appearance.
 
+Previously viewed episodes are remembered locally per MAL id in `localStorage` (capped at 30 titles / 2000 episodes per title). They are shown as a small muted-bronze diagonal stitch on the left edge of the card, with a white halo so it stays distinct from the green filler wash. This is device-local only; it is not synced to an account or watch party.
+
 Sessions/tickets/rooms remain in-memory and single-instance. Restarting the backend loses access sessions and rooms. The gate does not make static Netlify assets private, provide per-person accounts or prevent invite/password sharing.
 
 ## Re-run
@@ -47,6 +49,7 @@ npx playwright install chromium
 # Linux runners may need: npx playwright install-deps chromium
 npm test
 npm run test:filler
+npm run test:visited
 npm run build
 ```
 
