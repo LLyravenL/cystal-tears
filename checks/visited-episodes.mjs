@@ -72,18 +72,23 @@ const cases = [
       delete globalThis.window;
     }
   }],
-  ["WatchPage marks visited cards with only a bronze diagonal stitch", async () => {
+  ["WatchPage marks visited cards with only a real bronze diagonal thread", async () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
     assert.match(app, /import \{ loadVisitedEpisodes, markVisitedEpisode \} from "\.\/visited-episodes\.js"/);
     assert.match(app, /visitedEpisodes\.has\(number\)/);
     assert.match(app, /isVisited \? " visited" : ""/);
     assert.match(app, /data-visited=/);
+    assert.match(app, /className="episode-visited-string" aria-hidden="true"/);
     assert.doesNotMatch(app, /visited-legend|visited-swatch|episode-legend-row|filler-badge/);
     assert.doesNotMatch(css, /visited-legend|visited-swatch|episode-legend-row|filler-badge/);
-    assert.match(css, /\.episode-art-card\.visited::before/);
-    assert.match(css, /\.episode-art-card\.filler\.visited::before/);
-    assert.match(css, /#c1956f/);
+    // A real element is used because ::before on <button> is unreliable in some browsers.
+    assert.doesNotMatch(css, /\.episode-art-card\.visited::before/);
+    assert.match(css, /\.episode-visited-string/);
+    assert.match(css, /\.episode-art-card\.filler \.episode-visited-string/);
+    assert.match(css, /#a97c57/);
+    assert.match(css, /#8a6b36/);
+    assert.match(css, /isolation: isolate/);
     // Filler and visited markers are independent class names on the same card.
     assert.match(app, /isFiller \? " filler" : ""/);
   }],
