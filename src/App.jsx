@@ -1343,7 +1343,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
 
-  // A full soft-yellow card marks episodes already opened on this device.
+  // A full soft-green glass card marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
   useEffect(() => {
     setVisitedEpisodes(loadVisitedEpisodes(malId));
