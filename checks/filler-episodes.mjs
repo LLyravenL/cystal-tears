@@ -87,7 +87,7 @@ const cases = [
     });
     assert.deepEqual([...malformed], []);
   }],
-  ["WatchPage uses only the cyan-green wash for fillers", async () => {
+  ["WatchPage uses only a jade sea-glass wash for fillers", async () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
     assert.match(app, /import \{ fetchFillerEpisodes \} from "\.\/filler-episodes\.js"/);
@@ -96,7 +96,9 @@ const cases = [
     assert.doesNotMatch(app, /filler-badge|filler-legend|filler-swatch/);
     assert.doesNotMatch(css, /filler-badge|filler-legend|filler-swatch/);
     assert.match(css, /\.episode-panel \.episode-art-card\.filler/);
-    assert.match(css, /#4fcab0/);
+    assert.match(css, /#2fae94/);
+    assert.match(css, /#1f9d83/);
+    assert.match(css, /inset 3px 0 0/);
   }],
 ];
 

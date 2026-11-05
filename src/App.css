@@ -2722,6 +2722,8 @@ svg {
   background: transparent;
   border-bottom: 1px solid var(--line);
   position: relative;
+  /* Keep the visited thread and its halo above the cover in every browser. */
+  isolation: isolate;
 }
 .episode-art-card.active {
   background: #d1f0f466;
@@ -3779,53 +3781,103 @@ svg {
   gap: 12px;
   align-items: center;
 }
-/* Filler episodes (MAL/Jikan flags): light cyan-green wash only, no badge. */
+/* Filler episodes (MAL/Jikan flags): a jade sea-glass wash, no badge. */
 .episode-panel .episode-art-card.filler {
-  background: linear-gradient(90deg, rgba(126, 232, 207, 0.28), rgba(126, 232, 207, 0.10));
-  box-shadow: inset 3px 0 0 #4fcab0, inset 0 0 0 1px rgba(79, 202, 176, 0.28);
+  background:
+    radial-gradient(120% 160% at 0% 50%, rgba(149, 219, 106, 0.20), transparent 58%),
+    linear-gradient(96deg,
+      rgba(47, 174, 148, 0.36) 0%,
+      rgba(84, 199, 176, 0.24) 38%,
+      rgba(212, 242, 246, 0.12) 100%);
+  box-shadow:
+    inset 3px 0 0 #2fae94,
+    inset 4px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(47, 174, 148, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.58),
+    0 3px 12px rgba(22, 72, 88, 0.09);
   border-radius: 8px;
   border-bottom-color: transparent;
   padding-left: 6px;
   padding-right: 6px;
 }
 .episode-panel .episode-art-card.filler:hover {
-  background: linear-gradient(90deg, rgba(126, 232, 207, 0.40), rgba(126, 232, 207, 0.16));
+  background:
+    radial-gradient(120% 160% at 0% 50%, rgba(149, 219, 106, 0.26), transparent 58%),
+    linear-gradient(96deg,
+      rgba(47, 174, 148, 0.48) 0%,
+      rgba(84, 199, 176, 0.32) 38%,
+      rgba(212, 242, 246, 0.16) 100%);
+  box-shadow:
+    inset 3px 0 0 #2aa88e,
+    inset 4px 0 0 rgba(255, 255, 255, 0.32),
+    inset 0 0 0 1px rgba(42, 168, 142, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 5px 16px rgba(22, 72, 88, 0.12);
 }
 .episode-panel .episode-art-card.filler.active {
-  background: linear-gradient(90deg, rgba(126, 232, 207, 0.42), rgba(209, 240, 244, 0.58));
-  box-shadow: inset 3px 0 0 #36bfa2, inset 0 0 0 1px rgba(54, 191, 162, 0.45);
+  background:
+    radial-gradient(120% 160% at 0% 50%, rgba(149, 219, 106, 0.22), transparent 58%),
+    linear-gradient(96deg,
+      rgba(47, 174, 148, 0.50) 0%,
+      rgba(120, 214, 196, 0.34) 34%,
+      rgba(209, 240, 244, 0.66) 100%);
+  box-shadow:
+    inset 3px 0 0 #1f9d83,
+    inset 4px 0 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 0 1px rgba(31, 157, 131, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.70),
+    0 4px 15px rgba(22, 72, 88, 0.13);
 }
 .episode-panel .episode-art-card.filler .episode-cover {
-  box-shadow: 0 0 0 1px rgba(79, 202, 176, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(47, 174, 148, 0.55),
+    0 2px 8px rgba(22, 72, 88, 0.14);
 }
 @media (prefers-contrast: more) {
   .episode-panel .episode-art-card.filler {
-    box-shadow: inset 4px 0 0 #0b8f73, inset 0 0 0 2px #0b8f73;
+    background: linear-gradient(96deg, rgba(11, 127, 106, 0.42), rgba(212, 242, 246, 0.16));
+    box-shadow:
+      inset 4px 0 0 #0b7f6a,
+      inset 0 0 0 2px #0b7f6a,
+      inset 0 1px 0 rgba(255, 255, 255, 0.65);
   }
 }
 
-/* Visited episodes: a muted bronze diagonal string only, no badge or legend. */
-.episode-panel .episode-art-card.visited::before {
-  content: "";
+/* Visited episodes: a real bronze diagonal thread, not a button pseudo-element.
+   Pseudo-elements on form controls are unreliable in some browsers. */
+.episode-panel .episode-art-card .episode-visited-string {
+  display: block;
   position: absolute;
-  left: 5px;
+  left: 2px;
   top: 50%;
-  width: 15px;
+  width: 20px;
   height: 3px;
   transform: translateY(-50%) rotate(-35deg);
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(193, 149, 111, 0.15), #c1956f 35%, #a97c57 75%, rgba(193, 149, 111, 0.15));
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65), 0 1px 2px rgba(22, 72, 88, 0.22);
-  z-index: 3;
+  transform-origin: center;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    rgba(193, 149, 111, 0) 0%,
+    #a97c57 14%,
+    #e8cdaa 46%,
+    #8a6b36 78%,
+    rgba(193, 149, 111, 0) 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.82),
+    0 1px 3px rgba(22, 72, 88, 0.30),
+    0 0 7px rgba(138, 107, 54, 0.28);
+  z-index: 4;
   pointer-events: none;
 }
-.episode-panel .episode-art-card.filler.visited::before {
-  left: 6px;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), 0 1px 3px rgba(22, 72, 88, 0.25);
+.episode-panel .episode-art-card.filler .episode-visited-string {
+  left: 3px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.95),
+    0 1px 3px rgba(22, 72, 88, 0.36),
+    0 0 8px rgba(138, 107, 54, 0.32);
 }
 @media (prefers-contrast: more) {
-  .episode-panel .episode-art-card.visited::before {
+  .episode-panel .episode-art-card .episode-visited-string {
     background: #8a6b36;
-    box-shadow: 0 0 0 2px #fff, 0 1px 2px rgba(22, 72, 88, 0.35);
+    box-shadow: 0 0 0 2px #fff, 0 1px 2px rgba(22, 72, 88, 0.40);
   }
 }
