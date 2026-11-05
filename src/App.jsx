@@ -1343,7 +1343,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
 
-  // A small bronze diagonal string marks episodes already opened on this device.
+  // A full soft-yellow card marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
   useEffect(() => {
     setVisitedEpisodes(loadVisitedEpisodes(malId));
@@ -1446,7 +1446,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   ].filter(Boolean).join(" · ") || undefined;
                   return (
                   <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
-                    {isVisited && <span className="episode-visited-string" aria-hidden="true" />}
                     <span className="episode-cover">
                       <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
