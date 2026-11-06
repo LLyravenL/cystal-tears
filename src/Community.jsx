@@ -888,6 +888,42 @@ const canFullscreen = () =>
 // YouTube-backed specials (single video, video list, playlist).
 const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
 
+// Slim, foil-inked arrow that lifts toward the display-name field. It draws itself once,
+// then keeps a slow loop alive: a highlight runs up the shaft while the whole mark drifts a
+// breath toward the field, and the nib stamps in behind the stroke. One hairline, one
+// gradient, no sketchiness — the point is a quiet, expensive-feeling cue.
+// pathLength="100" keeps the dash timings independent of the rendered size.
+function NameHintArrow() {
+  const shaft = "M12 64 C 8.5 47 11 29 20.94 18.23";
+  return (
+    <svg className="name-hint-arrow" viewBox="0 0 34 70" width="34" height="70" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="ct-name-arrow-ink" gradientUnits="userSpaceOnUse" x1="2" y1="66" x2="26" y2="12">
+          <stop offset="0" stopColor="#8a4560" />
+          <stop offset="0.5" stopColor="#ad6379" />
+          <stop offset="1" stopColor="#c9879d" />
+        </linearGradient>
+      </defs>
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path
+          className="name-hint-arrow-shaft"
+          d={shaft}
+          pathLength="100"
+          stroke="url(#ct-name-arrow-ink)"
+          strokeWidth="1.9"
+        />
+        <path className="name-hint-arrow-shimmer" d={shaft} pathLength="100" strokeWidth="2.3" />
+        <polygon
+          className="name-hint-arrow-head"
+          points="25.74 13.03 22.87 20.7 21.48 17.65 18.33 16.5"
+          fill="url(#ct-name-arrow-ink)"
+          stroke="none"
+        />
+      </g>
+    </svg>
+  );
+}
+
 // 🟢 WATCH TOGETHER PAGE
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
@@ -1003,10 +1039,13 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               aria-describedby={nameWarning ? "room-name-warning" : undefined}
             /></label>
             {!user && !name.trim() && !nameWarning && (
-              <p className="name-hint">
-                <strong>Write your display name</strong>
-                <small>So friends know who&rsquo;s watching with them.</small>
-              </p>
+              <div className="name-hint">
+                <NameHintArrow />
+                <span className="name-hint-copy">
+                  <strong>Write your display name</strong>
+                  <small>So friends know who&rsquo;s watching with them.</small>
+                </span>
+              </div>
             )}
             {nameWarning && (
               <p className="name-warning" id="room-name-warning" role="alert">{nameWarning}</p>

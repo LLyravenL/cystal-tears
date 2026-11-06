@@ -1686,10 +1686,55 @@
 
 .name-hint {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -6px 0 17px;
+  text-align: left;
+}
+
+/* ---------- the arrow ----------
+   One hairline shaft plus a stamped nib, inked with a plum-to-blush gradient and a
+   whisper of shadow so it reads as foil rather than pencil. Three motions, all quiet:
+   the stroke draws in, the nib stamps behind it, then a highlight climbs the shaft on a
+   slow loop while the mark drifts two pixels toward the field. Nothing loops from zero,
+   so the cue never visibly restarts. */
+.name-hint-arrow {
+  flex: 0 0 auto;
+  width: 27px;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 3px 8px rgba(138, 69, 96, 0.2));
+  will-change: transform;
+  animation: nameArrowBreathe 3.6s cubic-bezier(0.45, 0, 0.3, 1) 1.4s infinite;
+}
+
+.name-hint-arrow-shaft {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: nameArrowDraw 0.9s cubic-bezier(0.55, 0.06, 0.3, 1) 0.08s forwards;
+}
+
+.name-hint-arrow-head {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 8% 92%;
+  animation: nameArrowNib 0.46s cubic-bezier(0.2, 0.8, 0.28, 1) 0.66s forwards;
+}
+
+/* a short, bright segment that climbs the shaft and fades out before it can wrap */
+.name-hint-arrow-shimmer {
+  stroke: #f2cdd7;
+  stroke-dasharray: 13 87;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  animation: nameArrowShimmer 3.6s cubic-bezier(0.55, 0.05, 0.45, 0.95) 1.7s infinite;
+}
+
+.name-hint-copy {
+  display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: -4px 0 17px;
-  text-align: left;
+  min-width: 0;
 }
 
 .name-hint strong {
@@ -1704,6 +1749,54 @@
   font-size: 10px;
   line-height: 1.65;
   color: var(--plum-soft);
+}
+
+@keyframes nameArrowDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nameArrowNib {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nameArrowBreathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes nameArrowShimmer {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  88% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
 }
 
 .name-warning {
@@ -1745,7 +1838,11 @@
 
 @media (max-width: 560px) {
   .name-hint {
+    gap: 9px;
     margin: -2px 0 14px;
+  }
+  .name-hint-arrow {
+    width: 22px;
   }
   .name-hint strong {
     font-size: 10px;
@@ -1764,5 +1861,20 @@
 @media (prefers-reduced-motion: reduce) {
   .name-warning {
     animation: none;
+  }
+  .name-hint-arrow {
+    animation: none;
+  }
+  .name-hint-arrow-shaft {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .name-hint-arrow-head {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .name-hint-arrow-shimmer {
+    display: none;
   }
 }
