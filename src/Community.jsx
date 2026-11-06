@@ -893,9 +893,6 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
   const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false);
-  // Shown only after Create/Join is pressed with an empty display name, so nobody is
-  // scolded before they have had a chance to type.
-  const [nameWarning, setNameWarning] = useState("");
   const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null), nameField = useRef(null);
   const nameRef = useRef(name);
   nameRef.current = user?.name || name;
@@ -950,14 +947,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   });
 
   async function enter(create) {
+    // No room without a name: send the caret to the field instead of printing a message.
     if (!user && !name.trim()) {
-      setNameWarning(create
-        ? "Enter your display name first to create a room."
-        : "Enter your display name first to join a room.");
       nameField.current?.focus();
       return;
     }
-    setNameWarning("");
     setBusy(true); setError("");
     try {
       sessionStorage.setItem("ct-room-name", name);
@@ -996,15 +990,10 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               ref={nameField}
               value={user?.name || name}
               disabled={!!user}
-              onChange={(e) => { setName(e.target.value); if (nameWarning && e.target.value.trim()) setNameWarning(""); }}
+              onChange={(e) => setName(e.target.value)}
               maxLength={28}
               placeholder="What should we call you?"
-              aria-invalid={nameWarning ? "true" : undefined}
-              aria-describedby={nameWarning ? "room-name-warning" : undefined}
             /></label>
-            {nameWarning && (
-              <p className="name-warning" id="room-name-warning" role="alert">{nameWarning}</p>
-            )}
             <button className="primary" disabled={!connected || busy} onClick={() => enter(true)}><Users size={17} /> Create a room</button>
             <div className="join-divider"><span>or join a friend</span></div>
             <form className="join-room" onSubmit={(e) => { e.preventDefault(); enter(false); }}><input value={code} maxLength={10} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Room code" aria-label="Room code" /><button className="soft-button" disabled={!connected || busy || !code}>Join <ChevronRight size={16} /></button></form>
