@@ -888,32 +888,15 @@ const canFullscreen = () =>
 // YouTube-backed specials (single video, video list, playlist).
 const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
 
-// Hand-drawn spiral arrow for the Watch2Gether lobby, redrawn from the reference sketch.
-// The silhouette is exact (traced and re-fitted from the artwork), split into a tapered
-// brush stroke and the hooked nib so the whole thing can be revealed like a pen stroke.
-function SpiralArrowSvg({ className }) {
-  return (
-    <svg
-      className={className}
-      viewBox="-2 -2 255.3 178.0"
-      width="255.3"
-      height="178.0"
-      fill="currentColor"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M237.5 36.1 C235 38.9 226 46.7 221.4 50.4 C216.9 54.1 214.5 56 210.3 58.5 C206.1 61.1 201.3 63.6 196.3 65.7 C191.3 67.8 185 69.9 180.3 71.2 C175.6 72.4 172.8 72.9 168 73.3 C163.1 73.7 157.8 73.8 151.2 73.6 C144.5 73.4 134.9 72.7 128.4 72 C121.8 71.2 116.8 70.4 111.7 69.2 C106.7 68 102 66.3 98 64.6 C94 63 90.9 61.8 87.6 59.3 C84.3 56.8 80.7 53 78.2 49.7 C75.7 46.3 73.8 42.7 72.5 39 C71.3 35.2 70.8 31.1 70.9 27.2 C71.1 23.4 72.2 19.3 73.6 16 C74.9 12.7 76.5 10.1 79 7.2 C81.5 4.4 86 0.8 88.7 -1 C91.4 -2.9 92.9 -3.1 95.3 -3.9 C97.7 -4.7 100.6 -5.3 102.9 -5.6 C105.2 -6 107.1 -6.1 109.3 -6 C111.4 -5.8 113.6 -5.5 115.7 -4.9 C117.7 -4.4 119.5 -3.6 121.4 -2.6 C123.3 -1.6 125.2 -0.4 127 1.1 C128.8 2.7 130.8 4.6 132.4 6.4 C134 8.3 135.4 10.3 136.6 12.4 C137.8 14.4 138.6 16.4 139.4 18.7 C140.2 20.9 140.9 22.3 141.3 26.1 C141.8 29.8 142.6 35.7 142.2 41.2 C141.8 46.6 140.7 53.1 139.1 58.9 C137.4 64.7 134.8 71 132.3 76 C129.8 81.1 127.7 84.4 124.2 89.2 C120.6 94.1 115.3 100.5 111 105.2 C106.7 110 103 113.5 98.3 117.8 C93.5 122.1 90.2 125.8 82.5 130.8 C74.7 135.8 62.5 142.4 51.7 147.7 C40.9 153.1 26.4 158.5 17.8 162.8 C9.2 167.2 1.7 173.1 0.1 173.7 C-1.4 174.3 5 169.3 8.8 166.6 C12.5 163.9 16.1 161.4 22.4 157.5 C28.7 153.7 37.6 148.2 46.4 143.3 C55.3 138.4 68.8 132.2 75.6 128.3 C82.4 124.4 83.2 123.2 87.2 120.1 C91.2 117 95.9 113.1 99.5 109.8 C103.2 106.4 105.8 103.7 109 100.1 C112.2 96.5 115.9 92 118.7 88.1 C121.5 84.2 123.6 81.3 125.9 76.7 C128.2 72.1 130.9 66 132.6 60.7 C134.2 55.3 135.3 49.5 135.8 44.6 C136.3 39.6 136.2 35.5 135.5 31 C134.8 26.6 132.7 21 131.4 17.9 C130.2 14.9 129.5 14.3 128.2 12.6 C126.9 10.9 125.2 9.1 123.6 7.7 C122.1 6.3 120.6 5.2 118.9 4.2 C117.3 3.3 115.6 2.6 113.9 2 C112.1 1.4 110.3 1 108.4 0.9 C106.5 0.7 104.7 0.7 102.5 1 C100.4 1.2 97.7 1.7 95.6 2.3 C93.6 2.9 92.6 2.9 90.3 4.5 C88 6.1 83.8 9.3 81.6 11.8 C79.4 14.4 78.2 16.9 77.2 19.8 C76.2 22.7 75.6 26 75.7 29.2 C75.8 32.4 76.6 35.8 77.8 38.8 C79 41.8 80.8 44.5 83.1 47.2 C85.4 50 88.2 52.9 91.5 55.1 C94.8 57.2 99 58.6 103 60 C106.9 61.4 110.3 62.5 115.3 63.5 C120.3 64.6 126.6 65.5 133.2 66.2 C139.8 67 148.8 67.8 154.7 68.2 C160.5 68.5 164.2 68.5 168.1 68.2 C172.1 68 174.2 67.8 178.4 66.7 C182.6 65.7 188.5 64 193.3 62.1 C198.1 60.2 203.3 57.6 207.3 55.2 C211.3 52.9 212.9 51.7 217.4 48 C221.9 44.4 231.2 35.6 234.3 33.2 C237.4 30.9 235.5 33.2 236 33.7 C236.5 34.2 239.9 33.3 237.5 36.1 Z" />
-      <path d="M251.2 28.4 C251.5 24.9 251 24.6 250.5 22.6 C250 20.6 249.1 18.2 248.1 16.6 C247.2 15 246.1 13.9 244.8 13.1 C243.6 12.3 242.1 12 240.5 11.8 C238.8 11.6 236.8 11.6 234.8 11.6 C232.8 11.7 232.8 11.5 228.4 12.2 C224 12.9 212.3 14.9 208.3 15.8 C204.2 16.8 204.8 17.4 204 18 C203.1 18.6 203.3 18.7 203.1 19.2 C202.9 19.8 202.7 20 202.8 21.2 C202.9 22.4 203.2 25 203.6 26.6 C203.9 28.2 204.4 29.6 205 30.8 C205.5 32 205.9 32.7 206.8 33.7 C207.6 34.6 208.6 36.1 210 36.6 C211.4 37.2 212.8 37.3 215.3 36.8 C217.9 36.4 223.6 34.5 225.5 34.1 C227.4 33.6 226.3 33.8 226.9 34 C227.5 34.3 228.4 34.2 229.2 35.5 C229.9 36.7 230.5 36.3 231.3 41.4 C232.2 46.5 233.4 61.5 234 66.2 C234.6 70.8 234.6 68.4 235 69.2 C235.4 69.9 235.9 70.6 236.5 70.8 C237 71 237.6 70.7 238.2 70.3 C238.9 69.8 239.4 70 240.4 68.1 C241.5 66.1 243.1 62.7 244.4 58.7 C245.8 54.7 247.5 49.1 248.7 44 C249.8 39 250.9 32 251.2 28.4 Z" />
-    </svg>
-  );
-}
-
 // 🟢 WATCH TOGETHER PAGE
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
   const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false);
-  const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null);
+  // Shown only after Create/Join is pressed with an empty display name, so nobody is
+  // scolded before they have had a chance to type.
+  const [nameWarning, setNameWarning] = useState("");
+  const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null), nameField = useRef(null);
   const nameRef = useRef(name);
   nameRef.current = user?.name || name;
   
@@ -967,9 +950,16 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   });
 
   async function enter(create) {
+    if (!user && !name.trim()) {
+      setNameWarning(create
+        ? "Enter your display name first to create a room."
+        : "Enter your display name first to join a room.");
+      nameField.current?.focus();
+      return;
+    }
+    setNameWarning("");
     setBusy(true); setError("");
     try {
-      if (!user && !name.trim()) throw new Error("Choose a display name first.");
       sessionStorage.setItem("ct-room-name", name);
       const d = await send(create ? "room:create" : "room:join", { code, name });
       setRoom(normalizeRoom(d.room)); roomCode.current = d.room.code; setCode(d.room.code);
@@ -1002,15 +992,24 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <h2>Save a seat for your friends.</h2>
             {initialSelection && <div className="party-seed"><strong>{initialSelection.type === "anime" ? initialSelection.title : "YouTube video"}</strong><span>{initialSelection.type === "anime" ? `Episode ${initialSelection.episode} · ${providers[initialSelection.provider]?.label}${providers[initialSelection.provider]?.variant ? ` · ${(initialSelection.variant || "sub").toUpperCase()}` : ""}` : "Synchronized YouTube"}</span><small>Your room will start with this selection.</small></div>}
             <p>Private-by-link rooms, live chat, and host-controlled YouTube synchronization. No account required to join.</p>
-            <label className="field-label">Your display name<input value={user?.name || name} disabled={!!user} onChange={(e) => setName(e.target.value)} maxLength={28} placeholder="What should we call you?" /></label>
-            {!user && !name.trim() && (
-              <div className="name-hint" aria-hidden="true">
-                <SpiralArrowSvg className="name-hint-arrow" />
-                <span className="name-hint-copy">
-                  <strong>Write your display name</strong>
-                  <small>So friends know who&rsquo;s watching with them.</small>
-                </span>
-              </div>
+            <label className="field-label">Your display name<input
+              ref={nameField}
+              value={user?.name || name}
+              disabled={!!user}
+              onChange={(e) => { setName(e.target.value); if (nameWarning && e.target.value.trim()) setNameWarning(""); }}
+              maxLength={28}
+              placeholder="What should we call you?"
+              aria-invalid={nameWarning ? "true" : undefined}
+              aria-describedby={nameWarning ? "room-name-warning" : undefined}
+            /></label>
+            {!user && !name.trim() && !nameWarning && (
+              <p className="name-hint">
+                <strong>Write your display name</strong>
+                <small>So friends know who&rsquo;s watching with them.</small>
+              </p>
+            )}
+            {nameWarning && (
+              <p className="name-warning" id="room-name-warning" role="alert">{nameWarning}</p>
             )}
             <button className="primary" disabled={!connected || busy} onClick={() => enter(true)}><Users size={17} /> Create a room</button>
             <div className="join-divider"><span>or join a friend</span></div>
