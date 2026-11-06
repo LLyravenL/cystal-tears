@@ -1672,3 +1672,103 @@
     transform: none;
   }
 }
+
+/* ---------- Watch Together · name hint ----------
+   A hand-drawn spiral arrow, redrawn from the reference sketch, in a muted plum ink.
+   Plum sits beside the aero palette without borrowing its blue, green or yellow, and
+   stays legible on the frosted lobby card. It points up into the display-name field and
+   is uncovered from the tail forward, so the doodle looks like it is being drawn. */
+.name-hint {
+  --plum: #9c4d64;
+  --plum-soft: #b0657a;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin: -8px 0 17px;
+  text-align: left;
+}
+.name-hint-arrow {
+  display: block;
+  width: 140px;
+  height: auto;
+  flex: 0 0 auto;
+  color: var(--plum);
+  opacity: 0.95;
+  overflow: visible;
+  /* the wipe runs from the tail (left) to the nib (right), like a pen stroke */
+  animation: nameHintInk 1.05s cubic-bezier(0.4, 0.15, 0.35, 1) 0.1s both;
+}
+.name-hint-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 27px;
+  min-width: 0;
+}
+.name-hint-copy strong {
+  font-family: "Manrope", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+  color: var(--plum);
+  animation: nameHintText 0.5s ease 0.62s both;
+}
+.name-hint-copy small {
+  font-size: 10px;
+  line-height: 1.65;
+  color: var(--plum-soft);
+  animation: nameHintText 0.5s ease 0.74s both;
+}
+@keyframes nameHintInk {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes nameHintText {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 900px) {
+  .name-hint-arrow {
+    width: 118px;
+  }
+  .name-hint-copy {
+    padding-top: 22px;
+  }
+}
+@media (max-width: 560px) {
+  .name-hint {
+    gap: 9px;
+    margin: -6px 0 14px;
+  }
+  .name-hint-arrow {
+    width: 92px;
+  }
+  .name-hint-copy {
+    padding-top: 15px;
+  }
+  .name-hint-copy strong {
+    font-size: 10px;
+  }
+  .name-hint-copy small {
+    font-size: 9px;
+    line-height: 1.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .name-hint-arrow,
+  .name-hint-copy strong,
+  .name-hint-copy small {
+    animation: none;
+  }
+}
