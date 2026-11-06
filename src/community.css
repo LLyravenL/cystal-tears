@@ -1673,102 +1673,208 @@
   }
 }
 
-/* ---------- Watch Together · name hint ----------
-   A hand-drawn spiral arrow, redrawn from the reference sketch, in a muted plum ink.
-   Plum sits beside the aero palette without borrowing its blue, green or yellow, and
-   stays legible on the frosted lobby card. It points up into the display-name field and
-   is uncovered from the tail forward, so the doodle looks like it is being drawn. */
-.name-hint {
+/* ---------- Watch Together · display name guidance ----------
+   Plain guidance under the display-name field, in a muted plum ink that sits beside
+   the aero palette without borrowing its blue, green or yellow. The warning only
+   appears after Create/Join is pressed with the field empty, so the lobby never
+   scolds anyone before they have tried. */
+.name-hint,
+.name-warning {
   --plum: #9c4d64;
   --plum-soft: #b0657a;
-  position: relative;
+}
+
+.name-hint {
   display: flex;
-  align-items: flex-start;
-  gap: 13px;
-  margin: -8px 0 17px;
+  align-items: center;
+  gap: 12px;
+  margin: -6px 0 17px;
   text-align: left;
 }
+
+/* ---------- the arrow ----------
+   One hairline shaft plus a stamped nib, inked with a plum-to-blush gradient and a
+   whisper of shadow so it reads as foil rather than pencil. Three motions, all quiet:
+   the stroke draws in, the nib stamps behind it, then a highlight climbs the shaft on a
+   slow loop while the mark drifts two pixels toward the field. Nothing loops from zero,
+   so the cue never visibly restarts. */
 .name-hint-arrow {
-  display: block;
-  width: 140px;
-  height: auto;
   flex: 0 0 auto;
-  color: var(--plum);
-  opacity: 0.95;
+  width: 27px;
+  height: auto;
   overflow: visible;
-  /* the wipe runs from the tail (left) to the nib (right), like a pen stroke */
-  animation: nameHintInk 1.05s cubic-bezier(0.4, 0.15, 0.35, 1) 0.1s both;
+  filter: drop-shadow(0 3px 8px rgba(138, 69, 96, 0.2));
+  will-change: transform;
+  animation: nameArrowBreathe 3.6s cubic-bezier(0.45, 0, 0.3, 1) 1.4s infinite;
 }
+
+.name-hint-arrow-shaft {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: nameArrowDraw 0.9s cubic-bezier(0.55, 0.06, 0.3, 1) 0.08s forwards;
+}
+
+.name-hint-arrow-head {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 8% 92%;
+  animation: nameArrowNib 0.46s cubic-bezier(0.2, 0.8, 0.28, 1) 0.66s forwards;
+}
+
+/* a short, bright segment that climbs the shaft and fades out before it can wrap */
+.name-hint-arrow-shimmer {
+  stroke: #f2cdd7;
+  stroke-dasharray: 13 87;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  animation: nameArrowShimmer 3.6s cubic-bezier(0.55, 0.05, 0.45, 0.95) 1.7s infinite;
+}
+
 .name-hint-copy {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding-top: 27px;
+  gap: 4px;
   min-width: 0;
 }
-.name-hint-copy strong {
+
+.name-hint strong {
   font-family: "Manrope", sans-serif;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1px;
   color: var(--plum);
-  animation: nameHintText 0.5s ease 0.62s both;
 }
-.name-hint-copy small {
+
+.name-hint small {
   font-size: 10px;
   line-height: 1.65;
   color: var(--plum-soft);
-  animation: nameHintText 0.5s ease 0.74s both;
 }
-@keyframes nameHintInk {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
+
+@keyframes nameArrowDraw {
   to {
-    clip-path: inset(0 0 0 0);
+    stroke-dashoffset: 0;
   }
 }
-@keyframes nameHintText {
+
+@keyframes nameArrowNib {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nameArrowBreathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes nameArrowShimmer {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  88% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+.name-warning {
+  margin: -4px 0 17px;
+  padding: 9px 12px;
+  border: 1px solid #e3b4a0;
+  border-radius: 9px;
+  background: #fff3ec;
+  color: #8a4a3b;
+  font-family: "Manrope", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  letter-spacing: 0.1px;
+  text-align: left;
+  animation: nameWarningIn 0.22s ease both;
+}
+
+.field-label input[aria-invalid="true"] {
+  border-color: #e3b4a0;
+  background: #fff7f2;
+}
+
+.field-label input[aria-invalid="true"]:focus-visible {
+  outline: 2px solid #c98975;
+  outline-offset: 1px;
+}
+
+@keyframes nameWarningIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
-@media (max-width: 900px) {
-  .name-hint-arrow {
-    width: 118px;
-  }
-  .name-hint-copy {
-    padding-top: 22px;
-  }
-}
+
 @media (max-width: 560px) {
   .name-hint {
     gap: 9px;
-    margin: -6px 0 14px;
+    margin: -2px 0 14px;
   }
   .name-hint-arrow {
-    width: 92px;
+    width: 22px;
   }
-  .name-hint-copy {
-    padding-top: 15px;
-  }
-  .name-hint-copy strong {
+  .name-hint strong {
     font-size: 10px;
   }
-  .name-hint-copy small {
+  .name-hint small {
     font-size: 9px;
     line-height: 1.55;
   }
+  .name-warning {
+    margin: -2px 0 14px;
+    padding: 8px 10px;
+    font-size: 10px;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .name-hint-arrow,
-  .name-hint-copy strong,
-  .name-hint-copy small {
+  .name-warning {
     animation: none;
+  }
+  .name-hint-arrow {
+    animation: none;
+  }
+  .name-hint-arrow-shaft {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .name-hint-arrow-head {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .name-hint-arrow-shimmer {
+    display: none;
   }
 }
