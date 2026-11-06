@@ -1673,102 +1673,96 @@
   }
 }
 
-/* ---------- Watch Together · name hint ----------
-   A hand-drawn spiral arrow, redrawn from the reference sketch, in a muted plum ink.
-   Plum sits beside the aero palette without borrowing its blue, green or yellow, and
-   stays legible on the frosted lobby card. It points up into the display-name field and
-   is uncovered from the tail forward, so the doodle looks like it is being drawn. */
-.name-hint {
+/* ---------- Watch Together · display name guidance ----------
+   Plain guidance under the display-name field, in a muted plum ink that sits beside
+   the aero palette without borrowing its blue, green or yellow. The warning only
+   appears after Create/Join is pressed with the field empty, so the lobby never
+   scolds anyone before they have tried. */
+.name-hint,
+.name-warning {
   --plum: #9c4d64;
   --plum-soft: #b0657a;
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 13px;
-  margin: -8px 0 17px;
-  text-align: left;
 }
-.name-hint-arrow {
-  display: block;
-  width: 140px;
-  height: auto;
-  flex: 0 0 auto;
-  color: var(--plum);
-  opacity: 0.95;
-  overflow: visible;
-  /* the wipe runs from the tail (left) to the nib (right), like a pen stroke */
-  animation: nameHintInk 1.05s cubic-bezier(0.4, 0.15, 0.35, 1) 0.1s both;
-}
-.name-hint-copy {
+
+.name-hint {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding-top: 27px;
-  min-width: 0;
+  gap: 4px;
+  margin: -4px 0 17px;
+  text-align: left;
 }
-.name-hint-copy strong {
+
+.name-hint strong {
   font-family: "Manrope", sans-serif;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1px;
   color: var(--plum);
-  animation: nameHintText 0.5s ease 0.62s both;
 }
-.name-hint-copy small {
+
+.name-hint small {
   font-size: 10px;
   line-height: 1.65;
   color: var(--plum-soft);
-  animation: nameHintText 0.5s ease 0.74s both;
 }
-@keyframes nameHintInk {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
+
+.name-warning {
+  margin: -4px 0 17px;
+  padding: 9px 12px;
+  border: 1px solid #e3b4a0;
+  border-radius: 9px;
+  background: #fff3ec;
+  color: #8a4a3b;
+  font-family: "Manrope", sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  letter-spacing: 0.1px;
+  text-align: left;
+  animation: nameWarningIn 0.22s ease both;
 }
-@keyframes nameHintText {
+
+.field-label input[aria-invalid="true"] {
+  border-color: #e3b4a0;
+  background: #fff7f2;
+}
+
+.field-label input[aria-invalid="true"]:focus-visible {
+  outline: 2px solid #c98975;
+  outline-offset: 1px;
+}
+
+@keyframes nameWarningIn {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(-3px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
-@media (max-width: 900px) {
-  .name-hint-arrow {
-    width: 118px;
-  }
-  .name-hint-copy {
-    padding-top: 22px;
-  }
-}
+
 @media (max-width: 560px) {
   .name-hint {
-    gap: 9px;
-    margin: -6px 0 14px;
+    margin: -2px 0 14px;
   }
-  .name-hint-arrow {
-    width: 92px;
-  }
-  .name-hint-copy {
-    padding-top: 15px;
-  }
-  .name-hint-copy strong {
+  .name-hint strong {
     font-size: 10px;
   }
-  .name-hint-copy small {
+  .name-hint small {
     font-size: 9px;
     line-height: 1.55;
   }
+  .name-warning {
+    margin: -2px 0 14px;
+    padding: 8px 10px;
+    font-size: 10px;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .name-hint-arrow,
-  .name-hint-copy strong,
-  .name-hint-copy small {
+  .name-warning {
     animation: none;
   }
 }
