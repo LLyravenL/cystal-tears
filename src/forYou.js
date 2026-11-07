@@ -36,7 +36,7 @@ import { mapTenraiRecommendations } from "./recommendations.js";
 
 // Lean fields for the recommendation edges: enough to rank roughly, cheap enough to ask about
 // forty seeds in one request. Tags and relations are fetched later, for the shortlist only.
-const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 12) {
+const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 15) {
         nodes {
           mediaRecommendation {
             id
@@ -84,9 +84,9 @@ export const FOR_YOU_TENRAI_SEEDS = 10;
  * edges are the expensive part (one lookup per title), so only the strongest-rated ones are
  * crawled; the rest still steer the ranking through their genres and tags.
  */
-export const FOR_YOU_EDGE_SEEDS = 40;
+export const FOR_YOU_EDGE_SEEDS = 60;
 /** Shortlist that gets the expensive second look (tags, prequels, popularity). */
-export const FOR_YOU_CANDIDATES = 60;
+export const FOR_YOU_CANDIDATES = 80;
 /** List titles per taste request. Fifty aliased lookups fit one request comfortably. */
 export const TASTE_CHUNK = 50;
 // Titles read for the taste model per run (the tail of the weakest picks is dropped past this),
@@ -97,9 +97,12 @@ export const TASTE_CONCURRENCY = 3;
 // Anything below this is treated as filler unless it is genuinely popular.
 const QUALITY_FLOOR = 62;
 const POPULARITY_FLOOR = 2000;
-const OBSCURE_FLOOR = 800;
+const OBSCURE_FLOOR = 700;
 // A side format (OVA/ONA/special) needs this much popularity to reach a TV-shaped profile.
-const SIDE_FORMAT_POPULARITY = 5000;
+const SIDE_FORMAT_POPULARITY = 3000;
+// A title this far above the list's own median popularity is a blockbuster; it survives only on
+// a real match with what the list is actually about.
+const MAINSTREAM_CUTOFF = 0.55;
 // A candidate this close to the dropped/on-hold pile, with almost no taste overlap, is a no.
 const NEGATIVE_VETO = 0.6;
 const NEGATIVE_TOLERANCE = 0.15;
@@ -215,6 +218,7 @@ export function tasteBatchQuery(ids) {
     format
     episodes
     seasonYear
+    popularity
   }`);
   return `query { ${parts.join(" ")} }`;
 }
@@ -243,6 +247,7 @@ export function tasteInfo(payload) {
       format: media.format || "",
       episodes: Number(media.episodes) || 0,
       seasonYear: Number(media.seasonYear) || 0,
+      popularity: Number(media.popularity) || 0,
     });
   }
   return out;
@@ -274,7 +279,9 @@ export function buildTasteProfile(seeds, weights, infoById) {
   const formats = new Map();
   const lengths = [];
   const years = [];
+  const popularities = [];
   let counted = 0;
+  let tagged = 0;
 
   for (const raw of seeds || []) {
     const id = Number(raw);
@@ -288,6 +295,7 @@ export function buildTasteProfile(seeds, weights, infoById) {
     for (const genre of genreList) genres.set(genre, (genres.get(genre) || 0) + weight);
 
     if (!Array.isArray(info)) {
+      if (Array.isArray(info.tags) && info.tags.length) tagged += 1;
       for (const tag of info.tags || []) {
         const share = weight * ((Number(tag.rank) || 50) / 100);
         tags.set(tag.name, (tags.get(tag.name) || 0) + share);
@@ -296,6 +304,7 @@ export function buildTasteProfile(seeds, weights, infoById) {
       if (info.format) formats.set(info.format, (formats.get(info.format) || 0) + weight);
       if (info.episodes > 0) lengths.push(info.episodes);
       if (info.seasonYear > 0) years.push(info.seasonYear);
+      if (info.popularity > 0) popularities.push(info.popularity);
     }
   }
 
@@ -317,9 +326,12 @@ export function buildTasteProfile(seeds, weights, infoById) {
   return {
     genres: normalise(genres),
     tags: weightedTags,
+    tagCounts,
+    tagged,
     formats: normalise(formats),
     medianEpisodes: median(lengths),
     medianYear: median(years),
+    medianPopularity: median(popularities),
     count: counted,
   };
 }
@@ -400,6 +412,60 @@ export function topGenres(profile, count = 3, minimum = 0.35) {
     .map(([genre]) => genre);
 }
 
+/**
+ * The tags that *define* the list, as opposed to tags that merely appear in it. A defining tag has
+ * to be both heavy (a big share of the rating-weighted tag mass) and widespread (carried by most
+ * of the titles), so "Female Protagonist" in 60% of someone's list outranks a niche tag that one
+ * favourite happens to have. These are what the shelf is steered by.
+ */
+export function signatureTags(profile, count = 4, { minWeight = 0.45, minCoverage = 0.34 } = {}) {
+  const map = profile?.tags;
+  if (!map?.size) return [];
+  const tagged = Number(profile?.tagged) || 0;
+  const counts = profile?.tagCounts;
+  const scored = [];
+  for (const [name, weight] of map) {
+    const seen = counts?.get?.(name) || 0;
+    const coverage = tagged > 0 ? seen / tagged : 0;
+    // Three titles is the minimum evidence before a tag may steer the whole shelf.
+    if (seen < 3 || coverage < minCoverage || weight < minWeight) continue;
+    scored.push([name, weight * Math.sqrt(coverage)]);
+  }
+  return scored.sort((a, b) => b[1] - a[1]).slice(0, count).map(([name]) => name);
+}
+
+/**
+ * How much of the candidate is the *defining* part of the list: the fraction of signature tags it
+ * carries centrally (rank 50+). 0 when there are no signature tags, so small lists are unaffected.
+ */
+export function signatureMatch(card, profile) {
+  const signature = profile?.signature;
+  if (!signature?.length) return 0;
+  const tags = card?.tagRanks || [];
+  if (!tags.length) return 0;
+  let hits = 0;
+  for (const name of signature) {
+    const found = tags.find((tag) => tag.name === name);
+    if (found && (Number(found.rank) || 0) >= 50) hits += 1;
+  }
+  return hits / signature.length;
+}
+
+/**
+ * Marks a profile with the tags that define it and how strongly they do. Kept as one helper so
+ * the engine and the tests always agree on what "signature" means.
+ */
+export function steeredProfile(profile) {
+  if (!profile) return profile;
+  profile.signature = signatureTags(profile, 4);
+  // How much of the list the strongest defining tag covers (0..1): the harder the list leans on
+  // it, the harder a title that lacks it is pushed down.
+  profile.signatureStrength = profile.signature.length && profile.tagged
+    ? Math.min(1, (profile.tagCounts?.get?.(profile.signature[0]) || 0) / profile.tagged)
+    : 0;
+  return profile;
+}
+
 /** The strongest few tags in a profile — the precise version of topGenres. */
 export function topTags(profile, count = 3, minimum = 0.45) {
   const map = profile?.tags;
@@ -416,6 +482,17 @@ export function topTags(profile, count = 3, minimum = 0.45) {
 // ---------------------------------------------------------------------------------------------
 
 const DISCOVERY_FIELDS = `id idMal title { english romaji native } coverImage { large } format episodes seasonYear averageScore popularity genres isAdult tags { name rank }`;
+
+/**
+ * Discovery for one *defining* tag. Sorted by favourites rather than score: the question is
+ * "what do people who love this tag actually keep", not "what has the highest average rating".
+ * `minimumTagRank: 75` keeps the tag central to the result instead of incidental.
+ */
+export function tagDiscoveryQuery(tag, perPage = 30) {
+  const name = String(tag || "").trim();
+  if (!name) return "";
+  return `query { Page(perPage: ${perPage}) { media(tag_in: [${JSON.stringify(name)}], type: ANIME, isAdult: false, minimumTagRank: 75, sort: FAVOURITES_DESC) { ${DISCOVERY_FIELDS} } } }`;
+}
 
 /**
  * Discovery query: the best-scoring anime inside the tags the whole list loves. Tags are used
@@ -485,6 +562,29 @@ export function candidateBatchQuery(ids) {
  * episodes, seasonYear }). Prequel ids include PARENT relations, because a movie or special
  * usually needs its series first.
  */
+/** Titles per details request. AniList dislikes very large aliased queries. */
+export const DETAIL_CHUNK = 25;
+
+/**
+ * Fetch tag/prequel/popularity details for candidate ids, merging into `into` when supplied.
+ * Chunked so a shortlist of eighty never becomes one enormous query.
+ */
+async function loadCandidateDetails(ids, loaders, into = null) {
+  const out = into || new Map();
+  const list = [...new Set(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+  const missing = list.filter((id) => !out.has(id));
+  if (!missing.length || typeof loaders.details !== "function") return out;
+  for (let i = 0; i < missing.length; i += DETAIL_CHUNK) {
+    const batch = missing.slice(i, i + DETAIL_CHUNK);
+    try {
+      for (const [id, info] of candidateInfo(await loaders.details(batch), batch)) out.set(id, info);
+    } catch {
+      // The shelf still works without the second look, just less precisely.
+    }
+  }
+  return out;
+}
+
 export function candidateInfo(payload, ids = null) {
   const data = payload?.data;
   const out = new Map();
@@ -650,7 +750,7 @@ export function passesQualityGate(card, info = null) {
   const popularity = Number(info?.popularity || card.popularity || 0);
   if (score && score < QUALITY_FLOOR && popularity < POPULARITY_FLOOR) return false;
   // Nobody streams a title only a few hundred people have scored, unless it is genuinely loved.
-  if (popularity && popularity < OBSCURE_FLOOR && score && score < 80) return false;
+  if (popularity && popularity < OBSCURE_FLOOR && score && score < 74) return false;
   return true;
 }
 
@@ -670,7 +770,12 @@ export function blockBySequel(card, info, listIds) {
 /** Normalised 0..1 quality, ignoring the bottom of AniList's scale. */
 const qualityOf = (score) => Math.max(0, Math.min(1, ((Number(score) || 0) - 55) / 35));
 /** Normalised 0..1 popularity on a log scale: ~100k+ saturates. */
-const popularityOf = (value) => Math.max(0, Math.min(1, Math.log10(1 + (Number(value) || 0)) / 5));
+// Popularity saturates at ~20k: past "people have heard of it", being bigger earns nothing.
+export const popularityOf = (value) => {
+  const pop = Number(value) || 0;
+  if (pop <= 0) return 0;
+  return Math.max(0, Math.min(1, Math.log10(1 + pop) / Math.log10(1 + 20000)));
+};
 
 /** How well a candidate's length and era match the list's own habits, 0..1. */
 // Explicit sequel wording, used only when the relations could not be fetched at all: a card we
@@ -703,6 +808,20 @@ export function fitOf(card, info, profile) {
 
 /** Side formats: rarely what someone means by "what should I watch next". */
 export const SIDE_FORMATS = new Set(["OVA", "ONA", "SPECIAL", "TV_SHORT", "MUSIC"]);
+/**
+ * How "mainstream" a title is *for this list*: how many times more watched it is than the median
+ * title the owner actually likes. A shounen blockbuster is normal for a shounen list and mainstream
+ * for an iyashikei list — this is what lets the shelf judge that.
+ */
+export function mainstreamness(card, info, profile) {
+  const pop = Number(info?.popularity || card?.popularity || 0);
+  if (!pop) return 0;
+  const baseline = Math.max(Number(profile?.medianPopularity) || 0, 25000);
+  const ratio = pop / baseline;
+  if (ratio < 3) return 0;
+  return Math.min(1, (ratio - 3) / 17); // 20x the list's median counts as fully mainstream
+}
+
 /** True when the profile is built mostly from TV series, so side content should be demoted. */
 export function prefersTv(profile) {
   const tv = Number(profile?.formats?.get?.("TV")) || 0;
@@ -738,7 +857,7 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const skip = excluded instanceof Set ? excluded : new Set(Object.keys(excluded || {}));
   const {
     weights = null, profile = null, negative = null, details = null, listIds = null,
-    seedIds = null, seedTitles = null, discovery = [],
+    seedIds = null, seedTitles = null, discovery = [], allowMainstream = false,
   } = options;
   const normalised = normaliseProfile(profile);
   const tvViewer = prefersTv(normalised);
@@ -798,14 +917,21 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       const popularity = popularityOf(entry.card.popularity);
       const fit = fitOf(entry.card, detail, normalised);
       const negativeMatch = negativeAffinity(entry.card, negative);
-      const score = 0.42 * taste
-        + 0.24 * votes
-        + 0.14 * quality
-        + 0.08 * popularity
+      const signature = signatureMatch(entry.card, normalised);
+      const mainstream = mainstreamness(entry.card, detail, normalised);
+      // Taste leads by a wide margin; popularity only separates titles that are already watchable,
+      // and the signature term is what keeps a "Female Protagonist" list from drowning in shows
+      // that are merely popular.
+      const score = 0.44 * taste
+        + 0.15 * votes
+        + 0.11 * quality
+        + 0.04 * popularity
         + 0.06 * fit
+        + 0.20 * signature
         + 0.06 * (normalised ? 0 : votes)
-        - 0.3 * negativeMatch;
-      return { ...entry, detail, score, taste, negativeMatch, votesNorm: votes };
+        - 0.3 * negativeMatch
+        - 0.18 * mainstream;
+      return { ...entry, detail, score, taste, signature, mainstream, negativeMatch, votesNorm: votes };
     })
     .filter((entry) => passesQualityGate(entry.card, entry.detail))
     .filter((entry) => {
@@ -818,6 +944,20 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
     })
     .filter((entry) => !(listIds && blockBySequel(entry.card, entry.detail, listIds)))
     .filter((entry) => !(entry.negativeMatch >= NEGATIVE_VETO && entry.taste <= NEGATIVE_TOLERANCE))
+    // The one-in-everyone-already-watched tier is removed outright unless it genuinely carries the
+    // list's defining tags: a "female protagonist" shelf has no business showing the big shounen.
+    .filter((entry) => allowMainstream
+      || !(entry.mainstream >= MAINSTREAM_CUTOFF && entry.taste < 0.55 && entry.signature < 0.5))
+    // If the list is defined by a tag (say, female protagonists) a title without it is only worth
+    // showing when it is otherwise excellent — and never ahead of one that has it.
+    .map((entry) => {
+      if (!normalised?.signature?.length || entry.signature > 0) return entry;
+      const strength = Number(normalised.signatureStrength) || 0;
+      // A tag that covers most of the list (female protagonists, iyashikei, whatever it is) makes
+      // a title without it a weak suggestion even when AniList likes that title a lot.
+      const penalty = 0.10 + 0.14 * strength;
+      return { ...entry, score: entry.score - penalty };
+    })
     .sort((a, b) => b.score - a.score
       || b.votesNorm - a.votesNorm
       || (b.card.averageScore || 0) - (a.card.averageScore || 0));
@@ -857,9 +997,13 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   return chosen.map((entry) => {
     const strongest = entry.sources.slice().sort((a, b) => b.weight - a.weight)[0];
     const seedTitle = strongest && seedTitles?.get?.(strongest.seedId);
-    const tag = entry.discovery?.tag || null;
     const genre = entry.discovery?.genre || null;
-    const why = reasonFor(entry.card, { seedTitle, tag, genre, voted: entry.sources.length > 0 });
+    // The most useful reason is the defining tag the title carries — that is the bit of the list
+    // it was actually chosen for.
+    const defining = (normalised?.signature || [])
+      .find((name) => (entry.card.tagRanks || []).some((tag) => tag.name === name && (Number(tag.rank) || 0) >= 50));
+    const tag = defining || entry.discovery?.tag || null;
+    const why = reasonFor(entry.card, { seedTitle: defining ? "" : seedTitle, tag, genre, voted: entry.sources.length > 0 });
     return why ? { ...entry.card, why } : entry.card;
   });
 }
@@ -978,6 +1122,7 @@ async function loadTasteProfile(allSeeds, loaders, options = {}) {
   profile.infoById = infoById;
   profile.scanned = seeds.length;
   profile.requested = allSeeds.length;
+  steeredProfile(profile);
   return profile;
 }
 
@@ -1019,19 +1164,27 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   //    their favourites points at. One request, skipped when the profile is empty.
   const discovery = [];
   if (profile && typeof loaders.discovery === "function") {
-    const tag = topTags(profile, 1, 0.4)[0] || "";
-    const genre = tag ? "" : topGenres(profile, 1, 0.35)[0] || "";
-    // Two angles, both cheap: tags find "more of exactly this", genres find the neighbourhood
-    // that no single favourite recommends. Together they cover the long tail of a big list.
-    const queries = [discoveryQuery(profile), genreDiscoveryQuery(topGenres(profile, 2, 0.3))];
+    const signature = profile.signature?.length ? profile.signature : topTags(profile, 3, 0.4);
+    const topGenre = topGenres(profile, 1, 0.35)[0] || "";
+    // One request per defining tag — "more anime where this is central" — plus one genre sweep
+    // for the neighbourhood no single favourite recommends. This is what pulls a niche taste
+    // (female protagonists, iyashikei, whatever the list actually is) out of the mainstream.
+    const queries = signature.slice(0, 3).map((tag) => ({ query: tagDiscoveryQuery(tag), tag, genre: "" }));
+    if (!queries.length) queries.push({ query: discoveryQuery(profile), tag: "", genre: topGenre });
+    queries.push({ query: genreDiscoveryQuery(topGenres(profile, 2, 0.3)), tag: "", genre: topGenre });
+
     const seenIds = new Set();
-    for (const query of queries) {
-      if (!query) continue;
+    for (const job of queries) {
+      if (!job.query) continue;
       try {
-        for (const card of discoveryCards(await loaders.discovery(query))) {
+        for (const card of discoveryCards(await loaders.discovery(job.query))) {
           if (seenIds.has(card.id)) continue;
           seenIds.add(card.id);
-          discovery.push({ card, tag, genre });
+          // Say which of the list's defining tags this title actually carries.
+          const carried = (card.tagRanks || [])
+            .map((tag) => tag.name)
+            .filter((name) => signature.includes(name));
+          discovery.push({ card, tag: carried[0] || job.tag, genre: carried.length ? "" : job.genre });
         }
       } catch {
         // Discovery is a bonus; the recommendation graph still fills the shelf.
@@ -1092,11 +1245,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
 
   let details = null;
   if (detailIds.length && typeof loaders.details === "function") {
-    try {
-      details = candidateInfo(await loaders.details(detailIds), detailIds);
-    } catch {
-      details = null; // The shelf still works without the second look, just less precisely.
-    }
+    details = await loadCandidateDetails(detailIds, loaders);
   }
 
   // A pooled shelf is drawn from a wider, already-filtered list; the shuffle only reorders
@@ -1111,21 +1260,39 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
       .map((card) => Number(card.id))
       .filter((id) => Number.isInteger(id) && id > 0 && !(details && details.has(id)));
     if (unchecked.length) {
-      try {
-        const more = candidateInfo(await loaders.details(unchecked), unchecked);
-        details = details || new Map();
-        for (const [id, info] of more) details.set(id, info);
-        ranked = rankCards(seedLists, excluded, pool, { ...rankOptions, details });
-      } catch {
-        // Verification is a bonus: without it the shelf is the same, just less certain.
-      }
+      const before = details?.size || 0;
+      details = await loadCandidateDetails(unchecked, loaders, details || new Map());
+      // Verification is a bonus: without new data the shelf is the same, just less certain.
+      if (details.size > before) ranked = rankCards(seedLists, excluded, pool, { ...rankOptions, details });
     }
     if (details) {
       ranked = ranked.filter((card) => details.has(Number(card.id)) || !unverifiedSequel(card));
     }
   }
 
+  // A full row beats a purist row: if the mainstream rule (or the sequel guard) left the shelf
+  // short, the best mainstream titles are appended at the very end rather than shown first.
+  if (ranked.length < limit) {
+    const relaxed = rankCards(seedLists, excluded, pool, { ...rankOptions, details, allowMainstream: true });
+    const have = new Set(ranked.map((card) => card.id));
+    const isMainstream = (card) => mainstreamness(card, null, profile) >= MAINSTREAM_CUTOFF
+      && signatureMatch(card, profile) < 0.5;
+    // Anything the mainstream rule removed goes to the very back of the queue, so a niche title
+    // is never pushed below a blockbuster just because the row was short.
+    const tail = relaxed
+      .filter((card) => !have.has(card.id))
+      .filter((card) => !(details && !(details.has(Number(card.id)) || !unverifiedSequel(card))))
+      .sort((a, b) => Number(isMainstream(a)) - Number(isMainstream(b)));
+    for (const card of tail) {
+      if (ranked.length >= limit) break;
+      have.add(card.id);
+      ranked.push(card);
+    }
+  }
+
   const analysis = {
+    // The tags that define the list, shown in the heading so the model's reading is visible.
+    signature: profile?.signature || [],
     titles: profile?.scanned ?? tasteSeeds.length,
     watchlist: ordered.length,
     genres: profile?.genres?.size || 0,
