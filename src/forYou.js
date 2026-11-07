@@ -160,6 +160,99 @@ export function tasteGenres(payload) {
  * @param {Map<number, string[]>} genresById
  * @returns {Map<string, number>}
  */
+/**
+ * Build a shelf that walks through the genres on the owner's list instead of stacking the
+ * strongest one. Cards are bucketed by the first genre they share with the taste profile, the
+ * best half of each bucket is shuffled (so the order still changes daily without dropping the
+ * good ones), and the shelf is filled one pick per genre at a time.
+ */
+// How many of the list's genres the rotation walks through. Enough for real variety, few enough
+// that the shelf still reads as one person's taste.
+export const SPREAD_GENRES = 7;
+
+export function spreadByGenre(cards, profile, limit = 24, random = Math.random) {
+  const list = (cards || []).filter(Boolean);
+  if (!list.length) return [];
+  const map = profile instanceof Map ? profile : new Map(Object.entries(profile || {}));
+  if (!map.size) return shuffled(list, random).slice(0, limit);
+
+  const buckets = new Map();
+  const loose = [];
+  for (const card of list) {
+    const primary = (card.genres || []).find((genre) => map.has(genre));
+    if (!primary) {
+      loose.push(card);
+      continue;
+    }
+    if (!buckets.has(primary)) buckets.set(primary, []);
+    buckets.get(primary).push(card);
+  }
+
+  // Strongest genres first, so the shelf still leads with what the list loves most. Only the
+  // strongest few steer the rotation; the long tail of rare genres fills the gaps afterwards.
+  const order = [...buckets.keys()]
+    .sort((a, b) => (map.get(b) || 0) - (map.get(a) || 0))
+    .slice(0, SPREAD_GENRES);
+  for (const genre of [...buckets.keys()]) {
+    if (order.includes(genre)) continue;
+    loose.push(...buckets.get(genre));
+    buckets.delete(genre);
+  }
+  const queues = new Map(order.map((genre) => {
+    const bucket = buckets.get(genre);
+    const headSize = Math.min(bucket.length, Math.max(3, Math.ceil(bucket.length / 2)));
+    const head = shuffled(bucket.slice(0, headSize), random);
+    return [genre, [...head, ...bucket.slice(headSize)]];
+  }));
+
+  // No genre may take more than its fair share of the row.
+  const cap = Math.max(2, Math.ceil(limit / Math.max(2, order.length)) + 1);
+  const chosen = [];
+  const used = new Map();
+  while (chosen.length < limit) {
+    let placed = 0;
+    for (const genre of order) {
+      if (chosen.length >= limit) break;
+      const queue = queues.get(genre);
+      if (!queue.length || (used.get(genre) || 0) >= cap) continue;
+      chosen.push(queue.shift());
+      used.set(genre, (used.get(genre) || 0) + 1);
+      placed += 1;
+    }
+    if (!placed) break;
+  }
+  if (chosen.length < limit) {
+    for (const card of [...loose, ...order.flatMap((genre) => queues.get(genre))]) {
+      if (chosen.length >= limit) break;
+      chosen.push(card);
+    }
+  }
+  return chosen;
+}
+
+/**
+ * The line under the "For You" heading: what the shelf was actually built from.
+ */
+export function forYouSubtitle(manualList) {
+  const items = Object.values(manualList || {});
+  const imported = items.filter((item) => item && item.isImported === true);
+  const saved = items.length - imported.length;
+  if (!items.length) return "";
+  if (imported.length) {
+    const providers = new Set(imported.map((item) => item.importProvider || "anilist"));
+    const provider = providers.size === 1
+      ? (imported[0].importProvider === "mal" ? "MyAnimeList" : "AniList")
+      : "";
+    const origin = provider ? `your imported ${provider} list` : "your imported list";
+    const count = `${imported.length} ${imported.length === 1 ? "title" : "titles"}`;
+    return saved > 0
+      ? `Based on ${origin} · ${count} · ${saved} saved here`
+      : `Based on ${origin} · ${count}`;
+  }
+  if (saved > 0) return `Based on the ${saved} ${saved === 1 ? "title" : "titles"} you saved`;
+  return "";
+}
+
 export function buildTasteProfile(seeds, weights, genresById) {
   const totals = new Map();
   for (const raw of seeds || []) {
@@ -330,16 +423,42 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const entries = Array.from(tally.values());
   const peakVotes = entries.reduce((max, x) => Math.max(max, x.votes), 0) || 1;
 
-  return entries
+  const ranked = entries
     .map((entry) => ({
       ...entry,
       score: 0.4 * (entry.votes / peakVotes)
         + 0.45 * genreAffinity(entry.card, profile)
         + 0.15 * Math.min(1, (entry.card.averageScore || 0) / 100),
     }))
-    .sort((a, b) => b.score - a.score || b.votes - a.votes || (b.card.averageScore || 0) - (a.card.averageScore || 0))
-    .slice(0, limit)
-    .map((x) => x.card);
+    .sort((a, b) => b.score - a.score || b.votes - a.votes || (b.card.averageScore || 0) - (a.card.averageScore || 0));
+
+  // The pool is kept genre-diverse on the way out: without this, a list that leans on one genre
+  // fills the whole pool with it and the daily shuffle has nothing else to draw from.
+  const genres = profile instanceof Map ? profile.size : 0;
+  if (!genres) return ranked.slice(0, limit).map((x) => x.card);
+  const strongest = [...profile.entries()].sort((a, b) => b[1] - a[1]).slice(0, SPREAD_GENRES).map(([genre]) => genre);
+  const perGenrePool = Math.max(3, Math.ceil(limit / Math.max(2, Math.min(genres, SPREAD_GENRES))) + 2);
+  const kept = [];
+  const deferred = [];
+  const genreCount = new Map();
+  for (const entry of ranked) {
+    if (kept.length >= limit) {
+      deferred.push(entry);
+      continue;
+    }
+    const primary = (entry.card.genres || []).find((genre) => strongest.includes(genre));
+    if (primary && (genreCount.get(primary) || 0) >= perGenrePool) {
+      deferred.push(entry);
+      continue;
+    }
+    if (primary) genreCount.set(primary, (genreCount.get(primary) || 0) + 1);
+    kept.push(entry);
+  }
+  for (const entry of deferred) {
+    if (kept.length >= limit) break;
+    kept.push(entry);
+  }
+  return kept.map((x) => x.card);
 }
 
 /** Convenience for AniList payloads only (kept for callers and tests). */
@@ -436,11 +555,12 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const ordered = seeds.slice().sort((a, b) => a - b);
   const cache = loaders.cache || null;
   const weights = options.weights || null;
-  // A shuffled shelf is drawn from a wider pool, so the order can change without the quality
-  // falling off a cliff.
-  const pool = random ? Math.max(limit, limit * 2) : limit;
+  // A shuffled shelf is drawn from a wide pool, so it can walk through the list's genres without
+  // the quality falling off a cliff.
+  const pool = random ? Math.max(limit, limit * 3) : limit;
   const weightOf = (id) => Math.max(0.1, Number(weights?.get?.(id) ?? 1) || 1);
-  const finish = (cards) => (random ? shuffled(cards, random).slice(0, limit) : cards.slice(0, limit));
+  // The daily hand is spread across the genres on the list, not just the strongest one.
+  const finish = (cards) => (random ? spreadByGenre(cards, profile, limit, random) : cards.slice(0, limit));
 
   const profile = await loadTasteProfile(ordered, loaders, options);
 
