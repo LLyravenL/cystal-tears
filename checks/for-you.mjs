@@ -5,7 +5,8 @@ import {
   candidateInfo, createRecCache, dailyRandom, dayNumber, discoveryCards, discoveryQuery,
   FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, forYouBatchQuery, forYouSeeds, franchiseKey, genreAffinity,
   genreDiscoveryQuery, listFingerprint, loadForYou, negativeAffinity, negativeProfile,
-  passesQualityGate, prefersTv, profileMediaIds, rankCards, rankForYou, shelfSeed, shuffled, SIDE_FORMATS, splitBatch,
+  mainstreamness, passesQualityGate, popularityOf, prefersTv, profileMediaIds, rankCards, rankForYou, shelfSeed, shuffled,
+  SIDE_FORMATS, signatureMatch, signatureTags, splitBatch, steeredProfile, tagDiscoveryQuery,
   tagAffinity, TASTE_CHUNK, TASTE_CONCURRENCY, TASTE_MAX, tasteBatchQuery, tasteGenres, tasteInfo, tenrainCards,
   topGenres, topTags,
 } from "../src/forYou.js";
@@ -74,8 +75,9 @@ const cases = [
   }],
   ["a title almost nobody has scored is not suggested unless it is outstanding", () => {
     assert.equal(passesQualityGate({ id: 1, averageScore: 70, popularity: 300 }), false);
-    assert.equal(passesQualityGate({ id: 4, averageScore: 79, popularity: 300 }), false, "mediocre obscurity is out");
-    assert.equal(passesQualityGate({ id: 2, averageScore: 88, popularity: 300 }), true, "an exceptional hidden gem may stay");
+    assert.equal(passesQualityGate({ id: 4, averageScore: 72, popularity: 300 }), false, "mediocre obscurity is out");
+    assert.equal(passesQualityGate({ id: 2, averageScore: 88, popularity: 300 }), true, "a loved hidden gem may stay");
+    assert.equal(passesQualityGate({ id: 5, averageScore: 78, popularity: 300 }), true, "a niche 7.8 does not need a crowd");
     assert.equal(passesQualityGate({ id: 3, averageScore: 70, popularity: 30000 }), true);
   }],
   ["music videos and adult titles never reach the shelf", () => {
@@ -442,7 +444,7 @@ const forYouCases = [
     tasteCalls.length = 0;
     await loadForYou(seeds, new Set(), loaders, 100, null, { tasteCache });
     assert.equal(tasteCalls.length, 0, "genres are reused from the cache");
-    assert.deepEqual(tasteStore.get(1), { id: 1, genres: ["Action"], tags: [], format: "", episodes: 0, seasonYear: 0 });
+    assert.deepEqual(tasteStore.get(1), { id: 1, genres: ["Action"], tags: [], format: "", episodes: 0, seasonYear: 0, popularity: 0 });
   }],
   ["a broken taste request never takes the shelf down", async () => {
     const res = await loadForYou([1, 2], new Set(), {
@@ -617,6 +619,151 @@ const forYouCases = [
     assert.equal(withDetails.cards[0].id, 61, "the tag match wins once the tags are known");
     assert.equal(withDetails.cards[0].why, "Because you loved Clannad");
   }],
+  ["the defining tags of a list are found by weight *and* coverage", () => {
+    const titles = (tag, rank, n) => Array.from({ length: n }, (_, i) => ({
+      id: i + 1,
+      genres: ["Drama"],
+      tags: [{ name: "Female Protagonist", rank }, { name: tag, rank: 40 }],
+    }));
+    const info = new Map();
+    titles("One-Off Tag", 100, 6).forEach((entry, i) => info.set(i + 1, entry));
+    // A tag carried by everything beats a heavy tag carried by one title.
+    const profile = steeredProfile(buildTasteProfile([...info.keys()], null, info));
+    assert.deepEqual(profile.signature, ["Female Protagonist"]);
+    assert.ok(profile.signatureStrength >= 0.99, "coverage is reported");
+
+    const oneOff = new Map([
+      [1, { id: 1, genres: ["Drama"], tags: [{ name: "Female Protagonist", rank: 90 }] }],
+      [2, { id: 2, genres: ["Drama"], tags: [{ name: "Female Protagonist", rank: 80 }] }],
+      [3, { id: 3, genres: ["Drama"], tags: [{ name: "Female Protagonist", rank: 70 }] }],
+      [4, { id: 4, genres: ["Drama"], tags: [{ name: "Rare Thing", rank: 100 }] }],
+    ]);
+    const small = steeredProfile(buildTasteProfile([1, 2, 3, 4], null, oneOff));
+    assert.deepEqual(small.signature, ["Female Protagonist"], "three of four titles is a defining tag");
+    assert.deepEqual(steeredProfile(buildTasteProfile([4], null, oneOff)).signature, [], "one title is not");
+  }],
+  ["a female-protagonist list is not handed mainstream male-lead blockbusters", () => {
+    const listInfo = new Map(Array.from({ length: 8 }, (_, i) => [i + 1, {
+      id: i + 1,
+      genres: ["Drama", "Slice of Life"],
+      tags: [{ name: "Female Protagonist", rank: 90 }, { name: "Coming of Age", rank: 60 }],
+      format: "TV",
+      episodes: 12,
+      seasonYear: 2016,
+    }]));
+    const profile = steeredProfile(buildTasteProfile([...listInfo.keys()], null, listInfo));
+
+    const mainstream = Array.from({ length: 6 }, (_, i) => rec(900 + i, {
+      title: { english: `Blockbuster ${i}` },
+      genres: ["Action", "Fantasy"],
+      averageScore: 88,
+      popularity: 800000,
+    }));
+    const niche = Array.from({ length: 3 }, (_, i) => rec(950 + i, {
+      title: { english: `Quiet Drama ${i}` },
+      genres: ["Drama"],
+      averageScore: 80,
+      popularity: 6000,
+    }));
+
+    // Both groups carry their tags only after the details pass, as in the real pipeline.
+    const details = new Map();
+    mainstream.forEach((r, i) => details.set(900 + i, { tags: [{ name: "Male Protagonist", rank: 90 }, { name: "Shounen", rank: 80 }], popularity: 800000, averageScore: 88, format: "TV", episodes: 24, seasonYear: 2018, prequelIds: [] }));
+    niche.forEach((r, i) => details.set(950 + i, { tags: [{ name: "Female Protagonist", rank: 85 }], popularity: 6000, averageScore: 80, format: "TV", episodes: 12, seasonYear: 2016, prequelIds: [] }));
+
+    const nodes = [...mainstream, ...niche].map((item) => ({ mediaRecommendation: item.mediaRecommendation }));
+    const cards = anilistCards({ data: { Media: { recommendations: { nodes } } } });
+    const out = rankCards([cards], new Set(), 6, { profile, details });
+    // The blockbusters are removed outright, not merely ranked lower.
+    assert.deepEqual(out.map((c) => c.id).sort(), [950, 951, 952]);
+    assert.equal(out[0].why, "Because you love Female Protagonist");
+  }],
+  ["how big a show is no longer a score of its own past the point of being known", () => {
+    const profile = steeredProfile(buildTasteProfile([1, 2, 3], null, new Map(Array.from({ length: 3 }, (_, i) => [i + 1, {
+      id: i + 1, genres: ["Drama"], tags: [{ name: "Female Protagonist", rank: 90 }], format: "TV", episodes: 12, seasonYear: 2016,
+    }]))));
+    const details = new Map([
+      [700, { tags: [{ name: "Female Protagonist", rank: 90 }], popularity: 25000, averageScore: 82, format: "TV", episodes: 12, seasonYear: 2016, prequelIds: [] }],
+      [701, { tags: [{ name: "Female Protagonist", rank: 90 }], popularity: 1500000, averageScore: 82, format: "TV", episodes: 12, seasonYear: 2016, prequelIds: [] }],
+    ]);
+    const cards = anilistCards(payload(rec(700, { genres: ["Drama"] }), rec(701, { genres: ["Drama"] })));
+    const out = rankCards([cards], new Set(), 2, { profile, details });
+    assert.equal(out.length, 2);
+    // Past "people have heard of it", size buys nothing: 25k and 1.5M score the same.
+    assert.equal(popularityOf(25000), popularityOf(1500000));
+    assert.equal(popularityOf(25000), 1);
+    assert.ok(popularityOf(600) < popularityOf(6000), "but a genuinely unknown title is still behind");
+  }],
+  ["mainstream is judged against the list, not in the abstract", () => {
+    const niche = { medianPopularity: 40000 };
+    const big = { medianPopularity: 700000 };
+    assert.equal(mainstreamness({ popularity: 90000 }, null, niche), 0, "twice the median is normal");
+    assert.ok(mainstreamness({ popularity: 1500000 }, null, niche) >= 0.9, "a shounen giant is mainstream here");
+    assert.equal(mainstreamness({ popularity: 1500000 }, null, big), 0, "on a blockbuster list it is just a title");
+    assert.equal(mainstreamness({ popularity: 0 }, null, niche), 0, "unknown popularity is not judged");
+  }],
+  ["a blockbuster that does carry the defining tag is still allowed", () => {
+    const info = new Map(Array.from({ length: 6 }, (_, i) => [i + 1, {
+      id: i + 1,
+      genres: ["Drama"],
+      tags: [{ name: "Female Protagonist", rank: 90 }],
+      format: "TV",
+      episodes: 12,
+      seasonYear: 2016,
+      popularity: 40000,
+    }]));
+    const profile = steeredProfile(buildTasteProfile([...info.keys()], null, info));
+    const details = new Map([[700, { tags: [{ name: "Female Protagonist", rank: 90 }], popularity: 1200000, averageScore: 86, format: "TV", episodes: 24, seasonYear: 2015, prequelIds: [] }]]);
+    const cards = anilistCards(payload(rec(700, { genres: ["Drama"] })));
+    const out = rankCards([cards], new Set(), 3, { profile, details });
+    assert.deepEqual(out.map((c) => c.id), [700], "a famous title that matches the list is kept");
+  }],
+  ["the shelf is topped up rather than left short, but only at the end", async () => {
+    // Every candidate is a blockbuster the list does not resemble: the mainstream rule removes
+    // them, yet the row must still be filled, from the weakest end.
+    const taste = (ids) => ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, {
+      idMal: id, genres: ["Slice of Life"], tags: [{ name: "Iyashikei", rank: 90 }], format: "TV", episodes: 12, seasonYear: 2016, popularity: 40000,
+    }])) });
+    const cards = Array.from({ length: 4 }, (_, i) => rec(1200 + i, {
+      genres: ["Action"], averageScore: 88, popularity: 1500000,
+    }));
+    const res = await loadForYou([1, 2, 3], new Set(), {
+      anilistBatch: (ids) => ok(batchOf(ids, [media(...cards), media(...cards), media(...cards)])),
+      taste,
+      tenrai: () => ok({ data: [] }),
+    }, 4);
+    assert.equal(res.cards.length, 4, "a full row, not an empty one");
+  }],
+  ["discovery asks for each defining tag by favourites, not by score", () => {
+    const q = tagDiscoveryQuery("Female Protagonist");
+    assert.ok(q.includes('tag_in: ["Female Protagonist"]'));
+    assert.ok(q.includes("minimumTagRank: 75"), "the tag has to be central");
+    assert.ok(q.includes("sort: FAVOURITES_DESC"), "what people keep beats what critics score");
+    assert.ok(q.includes("isAdult: false"));
+    assert.equal(tagDiscoveryQuery(""), "");
+  }],
+  ["loadForYou makes one discovery request per defining tag", async () => {
+    const asked = [];
+    const taste = (ids) => ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, {
+      idMal: id,
+      genres: ["Drama"],
+      tags: [{ name: "Female Protagonist", rank: 90 }, { name: "Coming of Age", rank: 80 }],
+      format: "TV",
+      episodes: 12,
+      seasonYear: 2016,
+    }])) });
+    const res = await loadForYou([1, 2, 3], new Set(), {
+      anilistBatch: (ids) => ok(batchOf(ids, [media(rec(11)), media(rec(12)), media(rec(13))])),
+      taste,
+      discovery: (query) => { asked.push(query); return ok({ data: { Page: { media: [] } } }); },
+      tenrai: () => ok({ data: [] }),
+    }, 10);
+    assert.deepEqual(res.analysis.signature, ["Female Protagonist", "Coming of Age"].slice(0, res.analysis.signature.length));
+    assert.ok(res.analysis.signature.includes("Female Protagonist"), "the heading can name the defining tag");
+    assert.ok(asked.length >= 2, "more than one angle");
+    assert.ok(asked.some((q) => q.includes('tag_in: ["Female Protagonist"]')), "the defining tag gets its own request");
+    assert.ok(res.cards.length > 0, "the shelf still fills from the recommendation graph");
+  }],
   ["a TV-shaped profile is not offered stray OVAs and specials", () => {
     const info = new Map([
       [1, { id: 1, genres: ["Drama"], tags: [], format: "TV", episodes: 12, seasonYear: 2015 }],
@@ -776,6 +923,8 @@ const forYouCases = [
     assert.equal(res.analysis.analysed, 2);
     assert.equal(res.analysis.tags, 1);
     assert.equal(res.analysis.dropped, 1);
+    // Two titles is not enough evidence for a defining tag; the heading stays quiet.
+    assert.deepEqual(res.analysis.signature, []);
     assert.ok(res.cards.every((c) => typeof c.why === "string" && c.why.length));
   }],
   ["the list fingerprint only changes when the list changes", () => {

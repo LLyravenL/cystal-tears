@@ -42,7 +42,7 @@ import {
 const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v3-" }); } catch { return null; } })();
 // Per-title genres for the whole-list taste profile (a month is plenty; genres do not change).
 const forYouTasteCache = (() => {
-  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v2-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
+  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v3-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
@@ -1189,8 +1189,10 @@ function Empty({ title = "Nothing here just yet", text, action }) {
 function forYouSubtitle(analysis) {
   if (!analysis || !analysis.titles) return "Ranked by your whole list, reshuffled each day or when it changes.";
   const parts = [`Read ${analysis.titles} ${analysis.titles === 1 ? "title" : "titles"}`];
-  if (analysis.tags) parts.push(`${analysis.tags} tags`);
-  if (analysis.genres) parts.push(`${analysis.genres} genres`);
+  // The defining tags are the most useful thing to show: they are what the shelf is steered by.
+  const signature = (analysis.signature || []).slice(0, 3);
+  if (signature.length) parts.push(signature.join(", "));
+  else if (analysis.tags) parts.push(`${analysis.tags} tags`);
   if (analysis.dropped) parts.push(`${analysis.dropped} dropped`);
   return `${parts.join(" · ")}. A new shelf each day, or the moment your list changes.`;
 }
