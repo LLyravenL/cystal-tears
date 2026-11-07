@@ -746,7 +746,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={forYouSubtitle(recAnalysis)} items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle={recLoading && !recommendations.length
+          ? "Reading every title on your list — genres, tags, ratings — then checking each suggestion."
+          : forYouSubtitle(recAnalysis)} items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>A little more you. Stories inspired by your favourites.</p></div><Sparkles size={20} /></div>

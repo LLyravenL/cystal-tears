@@ -647,8 +647,8 @@ export function passesQualityGate(card, info = null) {
   const score = Number(info?.averageScore || card.averageScore || 0);
   const popularity = Number(info?.popularity || card.popularity || 0);
   if (score && score < QUALITY_FLOOR && popularity < POPULARITY_FLOOR) return false;
-  // Nobody streams a title a few hundred people have scored, unless it is exceptional.
-  if (popularity && popularity < OBSCURE_FLOOR && score && score < 75) return false;
+  // Nobody streams a title only a few hundred people have scored, unless it is genuinely loved.
+  if (popularity && popularity < OBSCURE_FLOOR && score && score < 80) return false;
   return true;
 }
 
