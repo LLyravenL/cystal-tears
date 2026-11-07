@@ -5,7 +5,7 @@ import {
   candidateInfo, createRecCache, dailyRandom, dayNumber, discoveryCards, discoveryQuery,
   FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, forYouBatchQuery, forYouSeeds, franchiseKey, genreAffinity,
   genreDiscoveryQuery, listFingerprint, loadForYou, negativeAffinity, negativeProfile,
-  passesQualityGate, profileMediaIds, rankCards, rankForYou, shelfSeed, shuffled, splitBatch,
+  passesQualityGate, prefersTv, profileMediaIds, rankCards, rankForYou, shelfSeed, shuffled, SIDE_FORMATS, splitBatch,
   tagAffinity, TASTE_CHUNK, TASTE_CONCURRENCY, TASTE_MAX, tasteBatchQuery, tasteGenres, tasteInfo, tenrainCards,
   topGenres, topTags,
 } from "../src/forYou.js";
@@ -71,6 +71,11 @@ const cases = [
       new Set(),
     );
     assert.deepEqual(out.map((a) => a.id), [8], "an obscure 4.8/10 is not a suggestion");
+  }],
+  ["a title almost nobody has scored is not suggested unless it is outstanding", () => {
+    assert.equal(passesQualityGate({ id: 1, averageScore: 70, popularity: 300 }), false);
+    assert.equal(passesQualityGate({ id: 2, averageScore: 88, popularity: 300 }), true, "an exceptional hidden gem may stay");
+    assert.equal(passesQualityGate({ id: 3, averageScore: 70, popularity: 30000 }), true);
   }],
   ["music videos and adult titles never reach the shelf", () => {
     const out = rankForYou(
@@ -610,6 +615,29 @@ const forYouCases = [
     }, 10, null, { seedTitles });
     assert.equal(withDetails.cards[0].id, 61, "the tag match wins once the tags are known");
     assert.equal(withDetails.cards[0].why, "Because you loved Clannad");
+  }],
+  ["a TV-shaped profile is not offered stray OVAs and specials", () => {
+    const info = new Map([
+      [1, { id: 1, genres: ["Drama"], tags: [], format: "TV", episodes: 12, seasonYear: 2015 }],
+      [2, { id: 2, genres: ["Drama"], tags: [], format: "TV", episodes: 24, seasonYear: 2016 }],
+      [3, { id: 3, genres: ["Drama"], tags: [], format: "TV", episodes: 13, seasonYear: 2017 }],
+    ]);
+    const profile = buildTasteProfile([1, 2, 3], null, info);
+    assert.equal(prefersTv(profile), true);
+    const cards = anilistCards(payload(
+      rec(600, { genres: ["Drama"], format: "OVA", popularity: 900, averageScore: 78 }),
+      rec(601, { genres: ["Drama"], format: "SPECIAL", popularity: 40000, averageScore: 78 }),
+      rec(602, { genres: ["Drama"], format: "TV", popularity: 40000, averageScore: 78 }),
+    ));
+    const out = rankCards([cards], new Set(), 10, { profile });
+    assert.deepEqual(out.map((c) => c.id).sort(), [601, 602], "the unknown OVA is dropped, the famous special stays");
+  }],
+  ["an OVA-only profile still gets its OVAs", () => {
+    const info = new Map([[1, { id: 1, genres: ["Comedy"], tags: [], format: "OVA" }], [2, { id: 2, genres: ["Comedy"], tags: [], format: "OVA" }]]);
+    const profile = buildTasteProfile([1, 2], null, info);
+    assert.equal(prefersTv(profile), false);
+    const cards = anilistCards(payload(rec(610, { genres: ["Comedy"], format: "OVA", popularity: 900, averageScore: 78 })));
+    assert.deepEqual(rankCards([cards], new Set(), 5, { profile }).map((c) => c.id), [610]);
   }],
   ["a show with two prequels is allowed when one of them is on the list", () => {
     const card = anilistCards(payload(rec(44, { averageScore: 85, popularity: 60000 })))[0];
