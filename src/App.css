@@ -3890,3 +3890,16 @@ svg {
     --episode-highlight-shadow: transparent;
   }
 }
+
+/* For You cards say why they are on the shelf ("Because you loved Clannad"). */
+.card-why {
+  margin-top: 4px;
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: 0.15px;
+  color: #5f96a5;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

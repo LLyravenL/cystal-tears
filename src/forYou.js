@@ -1,12 +1,42 @@
 // src/forYou.js
-// "For You" on the home page. AniList recommendations are the primary source; if they
-// yield nothing usable (error, rate limit, empty), the same seeds are tried on Tenrai.
-// Pure helpers, with the network loaders injected, so they can be tested without a browser.
+// "For You" — the home shelf, and the reason this site exists. Everything here is built around
+// one idea: read the owner's *whole* list, describe their taste as precisely as AniList allows,
+// and only then go looking for titles.
+//
+// The pipeline, in order:
+//
+//   1. TASTE. Every saved, imported and connected-profile title is looked up (chunks of 50, three
+//      requests in flight, cached for a month) for genres, tags (with rank), format, episode count
+//      and year. Ratings weight the whole thing: a 10/10 counts far more than a 7/10, and a tag
+//      carried by one title counts for less than one carried by many. The result is a profile of
+//      genres, tags, typical length, era and format — not just "you like Action".
+//   2. NEGATIVES. Titles the connected profile lists as dropped or on-hold, and that were never
+//      saved here, teach the opposite: their genres are pushed down, and a candidate that
+//      matches them strongly is thrown out.
+//   3. CANDIDATES. The strongest-rated list titles supply AniList's recommendation edges, and one
+//      discovery request asks for high-scoring titles inside the owner's top tags — that is what
+//      finds things no single favourite links to.
+//   4. DETAILS. The best 60 candidates get one more request for their tags, prequel/parent ids
+//      and popularity; then the shelf itself is checked the same way, so what is finally shown
+//      has been verified rather than assumed.
+//   5. FILTER + RANK. Adult titles, music videos, junk-quality entries, sequels of shows the
+//      owner has never seen, and near-matches of dropped titles are all removed. What is left is
+//      scored on taste affinity, seed consensus, quality, popularity and fit, then diversified so
+//      one franchise or one genre cannot fill the shelf.
+//   6. PRESENT. The order is shuffled only inside small quality bands, once a day (or the moment
+//      the list changes), so a better title never loses its place to randomness.
+//
+// Pure helpers with the network loaders injected, so every step can be tested without a browser.
 import { mapAniListAnime } from "./catalogue.js";
 import { mapTenraiRecommendations } from "./recommendations.js";
 
-// Only the fields the cards use. A smaller query keeps AniList complexity low.
-const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 10) {
+// ---------------------------------------------------------------------------------------------
+// Queries
+// ---------------------------------------------------------------------------------------------
+
+// Lean fields for the recommendation edges: enough to rank roughly, cheap enough to ask about
+// forty seeds in one request. Tags and relations are fetched later, for the shortlist only.
+const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 12) {
         nodes {
           mediaRecommendation {
             id
@@ -14,6 +44,7 @@ const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 10) {
             title { english romaji native }
             coverImage { large }
             format
+            episodes
             seasonYear
             averageScore
             popularity
@@ -51,9 +82,33 @@ export const FOR_YOU_TENRAI_SEEDS = 10;
 /**
  * Titles that supply recommendation edges. Every title on the list feeds the taste profile, but
  * edges are the expensive part (one lookup per title), so only the strongest-rated ones are
- * crawled; the rest still steer the ranking through their genres.
+ * crawled; the rest still steer the ranking through their genres and tags.
  */
 export const FOR_YOU_EDGE_SEEDS = 40;
+/** Shortlist that gets the expensive second look (tags, prequels, popularity). */
+export const FOR_YOU_CANDIDATES = 60;
+/** List titles per taste request. Fifty aliased lookups fit one request comfortably. */
+export const TASTE_CHUNK = 50;
+// Titles read for the taste model per run (the tail of the weakest picks is dropped past this),
+// and how many of those requests may be in flight at once.
+export const TASTE_MAX = 900;
+export const TASTE_CONCURRENCY = 3;
+
+// Anything below this is treated as filler unless it is genuinely popular.
+const QUALITY_FLOOR = 62;
+const POPULARITY_FLOOR = 2000;
+const OBSCURE_FLOOR = 800;
+// A side format (OVA/ONA/special) needs this much popularity to reach a TV-shaped profile.
+const SIDE_FORMAT_POPULARITY = 5000;
+// A candidate this close to the dropped/on-hold pile, with almost no taste overlap, is a no.
+const NEGATIVE_VETO = 0.6;
+const NEGATIVE_TOLERANCE = 0.15;
+// Formats that are never what someone means by "anime to watch".
+const DEAD_FORMATS = new Set(["MUSIC"]);
+
+// ---------------------------------------------------------------------------------------------
+// Deterministic randomness: same day + same list = same shelf, a change = a new shelf
+// ---------------------------------------------------------------------------------------------
 
 /** Fisher-Yates shuffle. Returns a new array; `random` returns numbers in [0, 1). */
 export function shuffled(items, random = Math.random) {
@@ -65,12 +120,24 @@ export function shuffled(items, random = Math.random) {
   return out;
 }
 
+/**
+ * Shuffles inside small bands instead of across the whole list: the top four trade places among
+ * themselves, then the next four, and so on. The shelf still looks different every day, but a
+ * strong match is never pushed below a weak one by luck.
+ */
+export function bandShuffle(items, random = Math.random, band = 4) {
+  const out = [];
+  const size = Math.max(1, Math.floor(band) || 1);
+  for (let i = 0; i < items.length; i += size) out.push(...shuffled(items.slice(i, i + size), random));
+  return out;
+}
+
 /** Whole days since the epoch. For You is re-shuffled once per day from this number. */
 export const dayNumber = (date = Date.now()) => Math.floor(date / 86400000);
 
 /**
  * Deterministic PRNG (mulberry32) seeded by the day, so the same day always presents the
- * same hand and tomorrow brings a new one. Falls back to nothing random outside a browser.
+ * same hand and tomorrow brings a new one.
  * @param {number} day
  * @returns {() => number} numbers in [0, 1)
  */
@@ -129,80 +196,250 @@ export function shelfSeed(day, fingerprint = 0) {
   return (((d * 2654435761) >>> 0) ^ ((f * 40503) >>> 0)) >>> 0;
 }
 
-/** List titles per taste request. Fifty ids fit one AniList Page query comfortably. */
-export const TASTE_CHUNK = 50;
+// ---------------------------------------------------------------------------------------------
+// Reading the list: genres, tags, length, era
+// ---------------------------------------------------------------------------------------------
 
 /**
- * One AniList request for the genres of up to TASTE_CHUNK list titles at once. Aliased Media
- * lookups are used rather than a Page filter: they are the same shape the recommendation batch
- * already relies on, so the whole list costs a couple of requests instead of one per title.
+ * One AniList request for the taste of up to TASTE_CHUNK list titles at once. Aliased Media
+ * lookups are used rather than a Page filter: the whole list costs a couple of requests instead
+ * of one per title. Tags are what make the profile precise — "Iyashikei" and "Time Skip" say far
+ * more about taste than "Drama" does.
  */
 export function tasteBatchQuery(ids) {
   const list = (ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
-  const parts = list.map((id, i) => `s${i}: Media(idMal: ${id}, type: ANIME) { idMal genres }`);
+  const parts = list.map((id, i) => `s${i}: Media(idMal: ${id}, type: ANIME) {
+    idMal
+    genres
+    tags { name rank }
+    format
+    episodes
+    seasonYear
+  }`);
   return `query { ${parts.join(" ")} }`;
 }
 
-/** Taste payload -> [{ id, genres }], skipping titles AniList does not know. */
+/** Taste payload -> [{ id, genres }]. Kept for callers that only want the genres. */
 export function tasteGenres(payload) {
-  const data = payload?.data;
-  if (!data || typeof data !== "object") return [];
-  return Object.values(data)
-    .filter((m) => m && Number.isInteger(Number(m.idMal)) && Number(m.idMal) > 0)
-    .map((m) => ({ id: Number(m.idMal), genres: Array.isArray(m.genres) ? m.genres.filter(Boolean) : [] }));
+  return tasteInfo(payload).map(({ id, genres }) => ({ id, genres }));
 }
 
+/** Taste payload -> [{ id, genres, tags, format, episodes, seasonYear }], skipping unknowns. */
+export function tasteInfo(payload) {
+  const data = payload?.data;
+  if (!data || typeof data !== "object") return [];
+  const out = [];
+  for (const media of Object.values(data)) {
+    const idMal = Number(media?.idMal);
+    if (!Number.isInteger(idMal) || idMal < 1) continue;
+    out.push({
+      id: idMal,
+      genres: Array.isArray(media.genres) ? media.genres.filter(Boolean) : [],
+      tags: Array.isArray(media.tags)
+        ? media.tags
+            .filter((tag) => tag && typeof tag.name === "string")
+            .map((tag) => ({ name: tag.name, rank: Math.max(1, Math.min(100, Number(tag.rank) || 50)) }))
+        : [],
+      format: media.format || "",
+      episodes: Number(media.episodes) || 0,
+      seasonYear: Number(media.seasonYear) || 0,
+    });
+  }
+  return out;
+}
+
+const median = (values) => {
+  const list = values.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  if (!list.length) return 0;
+  const mid = Math.floor(list.length / 2);
+  return list.length % 2 ? list[mid] : Math.round((list[mid - 1] + list[mid]) / 2);
+};
+
 /**
- * Whole-list taste profile: how strongly each genre is represented on the list, weighted by
- * how much the owner rated that title. The strongest genre is 1, everything else scales under it.
+ * Whole-list taste profile.
+ *
+ * Genres and tags are accumulated with the owner's rating as the weight; tags are additionally
+ * scaled by how central AniList says the tag is to that title (rank/100), so a show that is
+ * "Iyashikei 100" counts more than one that merely brushes against it. Everything is normalised
+ * so the strongest genre/tag is 1.
+ *
  * @param {number[]} seeds  Every list id that was looked up.
  * @param {Map<number, number>|null} weights  id -> rating weight (default 1).
- * @param {Map<number, string[]>} genresById
- * @returns {Map<string, number>}
+ * @param {Map<number, string[]|object>} infoById  genres array (legacy) or full taste object.
  */
-export function buildTasteProfile(seeds, weights, genresById) {
-  const totals = new Map();
+export function buildTasteProfile(seeds, weights, infoById) {
+  const genres = new Map();
+  const tags = new Map();
+  const tagCounts = new Map();
+  const formats = new Map();
+  const lengths = [];
+  const years = [];
+  let counted = 0;
+
   for (const raw of seeds || []) {
     const id = Number(raw);
-    const genres = genresById?.get?.(id);
-    if (!Array.isArray(genres) || !genres.length) continue;
+    const info = infoById?.get?.(id);
+    if (!info) continue;
+    const genreList = Array.isArray(info) ? info : info.genres;
+    if (!Array.isArray(genreList) || !genreList.length) continue;
     const weight = Math.max(0.1, Number(weights?.get?.(id) ?? 1) || 1);
-    for (const genre of genres) totals.set(genre, (totals.get(genre) || 0) + weight);
+    counted += 1;
+
+    for (const genre of genreList) genres.set(genre, (genres.get(genre) || 0) + weight);
+
+    if (!Array.isArray(info)) {
+      for (const tag of info.tags || []) {
+        const share = weight * ((Number(tag.rank) || 50) / 100);
+        tags.set(tag.name, (tags.get(tag.name) || 0) + share);
+        tagCounts.set(tag.name, (tagCounts.get(tag.name) || 0) + 1);
+      }
+      if (info.format) formats.set(info.format, (formats.get(info.format) || 0) + weight);
+      if (info.episodes > 0) lengths.push(info.episodes);
+      if (info.seasonYear > 0) years.push(info.seasonYear);
+    }
   }
-  const peak = Math.max(0, ...totals.values());
-  if (!peak) return new Map();
-  return new Map([...totals].map(([genre, weight]) => [genre, weight / peak]));
+
+  const normalise = (map) => {
+    const peak = Math.max(0, ...map.values());
+    if (!peak) return new Map();
+    return new Map([...map].map(([key, value]) => [key, value / peak]));
+  };
+
+  // Evidence scaling: a tag carried by a single title should not define taste. Three or more
+  // titles carrying it count in full; one title counts for just over half.
+  const scaledTags = new Map();
+  for (const [name, value] of normalise(tags)) {
+    const seen = tagCounts.get(name) || 1;
+    scaledTags.set(name, value * (0.5 + 0.5 * Math.min(1, seen / 3)));
+  }
+  const weightedTags = normalise(scaledTags);
+
+  return {
+    genres: normalise(genres),
+    tags: weightedTags,
+    formats: normalise(formats),
+    medianEpisodes: median(lengths),
+    medianYear: median(years),
+    count: counted,
+  };
+}
+
+/** A profile from any source, or null. Accepts the old Map-of-genres shape too. */
+function normaliseProfile(profile) {
+  if (!profile) return null;
+  if (profile instanceof Map) {
+    if (!profile.size) return null;
+    return { genres: profile, tags: new Map(), formats: new Map(), medianEpisodes: 0, medianYear: 0, count: profile.size };
+  }
+  if (!profile.genres?.size && !profile.tags?.size) return null;
+  return profile;
 }
 
 /** How much of a candidate's genre mix the profile already loves, 0..1. */
 export function genreAffinity(card, profile) {
   const genres = card?.genres || [];
-  if (!profile?.size || !genres.length) return 0;
+  const map = profile instanceof Map ? profile : profile?.genres;
+  if (!map?.size || !genres.length) return 0;
   let sum = 0;
-  for (const genre of genres) sum += profile.get(genre) || 0;
+  for (const genre of genres) sum += map.get(genre) || 0;
+  return sum / genres.length;
+}
+
+/**
+ * Tag affinity: the precise half of the match. Each candidate tag contributes the profile's
+ * weight for it, scaled by how central that tag is to the candidate, averaged over the tags we
+ * used — so a title that is *really* an Iyashikei scores higher than one carrying the tag loosely.
+ */
+export function tagAffinity(card, profile) {
+  const tags = card?.tagRanks || [];
+  const map = profile?.tags;
+  if (!map?.size || !tags.length) return 0;
+  let sum = 0;
+  let used = 0;
+  for (const tag of tags) {
+    const weight = map.get(tag.name);
+    if (weight == null) continue;
+    sum += weight * ((Number(tag.rank) || 50) / 100);
+    used += 1;
+  }
+  if (!used) return 0;
+  // Reward breadth a little: matching four of your top tags beats matching one.
+  const breadth = Math.min(1, used / 4);
+  return Math.min(1, (sum / used) * (0.6 + 0.4 * breadth));
+}
+
+/** Combined taste affinity: tags lead, genres confirm. 0..1. */
+export function affinity(card, profile) {
+  const normalised = normaliseProfile(profile);
+  if (!normalised) return 0;
+  const tag = tagAffinity(card, normalised);
+  const genre = genreAffinity(card, normalised);
+  // Without tags (older cached titles) the genre signal carries the whole weight.
+  if (!normalised.tags?.size) return genre;
+  return 0.58 * tag + 0.42 * genre;
+}
+
+/** How strongly a candidate matches genres the owner dropped or put on hold. 0..1. */
+export function negativeAffinity(card, negative) {
+  const map = negative?.genres;
+  const genres = card?.genres || [];
+  if (!map?.size || !genres.length) return 0;
+  let sum = 0;
+  for (const genre of genres) sum += map.get(genre) || 0;
   return sum / genres.length;
 }
 
 /** The strongest few genres in a profile, used to look outside the recommendation graph. */
 export function topGenres(profile, count = 3, minimum = 0.35) {
-  if (!profile?.size) return [];
-  return [...profile.entries()]
+  const map = profile instanceof Map ? profile : profile?.genres;
+  if (!map?.size) return [];
+  return [...map.entries()]
     .filter(([, weight]) => weight >= minimum)
     .sort((a, b) => b[1] - a[1])
     .slice(0, count)
     .map(([genre]) => genre);
 }
 
+/** The strongest few tags in a profile — the precise version of topGenres. */
+export function topTags(profile, count = 3, minimum = 0.45) {
+  const map = profile?.tags;
+  if (!map?.size) return [];
+  return [...map.entries()]
+    .filter(([, weight]) => weight >= minimum)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, count)
+    .map(([tag]) => tag);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Looking outside the recommendation graph
+// ---------------------------------------------------------------------------------------------
+
+const DISCOVERY_FIELDS = `id idMal title { english romaji native } coverImage { large } format episodes seasonYear averageScore popularity genres isAdult tags { name rank }`;
+
 /**
- * Discovery query: the best-scoring anime in the genres the whole list already loves. This is
- * what finds titles no single one of your favourites is linked to, purely from the analysis.
+ * Discovery query: the best-scoring anime inside the tags the whole list loves. Tags are used
+ * before genres because they are the sharp version of the same question; genres are the fallback
+ * when a list is too small to produce a tag profile.
  */
+export function discoveryQuery(profile, perPage = 30) {
+  const tags = topTags(profile, 3, 0.4);
+  const genres = topGenres(profile, 2, 0.35);
+  if (tags.length) {
+    const list = tags.map((tag) => JSON.stringify(tag)).join(",");
+    return `query { Page(perPage: ${perPage}) { media(tag_in: [${list}], type: ANIME, isAdult: false, sort: SCORE_DESC, minimumTagRank: 60) { ${DISCOVERY_FIELDS} } } }`;
+  }
+  return genreDiscoveryQuery(genres, perPage);
+}
+
+/** Genre-only discovery, kept for the fallback path and for callers that pass genres directly. */
 export function genreDiscoveryQuery(genres, perPage = 24) {
   const list = (genres || [])
     .filter((genre) => typeof genre === "string" && genre.trim())
     .map((genre) => JSON.stringify(genre.trim()))
     .join(",");
-  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}], type: ANIME, isAdult: false, sort: SCORE_DESC) { id idMal title { english romaji native } coverImage { large } format seasonYear averageScore popularity genres isAdult } } }`;
+  if (!list) return "";
+  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}], type: ANIME, isAdult: false, sort: SCORE_DESC) { ${DISCOVERY_FIELDS} } } }`;
 }
 
 /** Discovery payload -> cards (adult titles and MAL-less entries removed). */
@@ -213,10 +450,74 @@ export function discoveryCards(payload) {
   for (const item of media) {
     if (!item || item.isAdult || !item.idMal) continue;
     const card = mapAniListAnime(item);
-    if (card) cards.push(card);
+    if (!card) continue;
+    card.popularity = Number(item.popularity) || 0;
+    card.tagRanks = Array.isArray(item.tags)
+      ? item.tags.filter((t) => t && t.name).map((t) => ({ name: t.name, rank: Number(t.rank) || 50 }))
+      : [];
+    cards.push(card);
   }
   return cards;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The second look: tags, prequels and popularity for the shortlist
+// ---------------------------------------------------------------------------------------------
+
+/** One request for the details that decide the final order. */
+export function candidateBatchQuery(ids) {
+  const list = (ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
+  const parts = list.map((id, i) => `c${i}: Media(idMal: ${id}, type: ANIME) {
+    idMal
+    popularity
+    averageScore
+    format
+    episodes
+    seasonYear
+    tags { name rank }
+    relations { edges { relationType node { idMal } } }
+  }`);
+  return `query { ${parts.join(" ")} }`;
+}
+
+/**
+ * Candidate payload -> Map(idMal -> { tags, prequelIds, popularity, averageScore, format,
+ * episodes, seasonYear }). Prequel ids include PARENT relations, because a movie or special
+ * usually needs its series first.
+ */
+export function candidateInfo(payload, ids = null) {
+  const data = payload?.data;
+  const out = new Map();
+  if (!data || typeof data !== "object") return out;
+  for (const media of Object.values(data)) {
+    const id = Number(media?.idMal);
+    if (!Number.isInteger(id) || id < 1) continue;
+    if (ids && !ids.includes(id)) continue;
+    const prequelIds = [];
+    for (const edge of media.relations?.edges || []) {
+      const type = String(edge?.relationType || "");
+      if (type !== "PREQUEL" && type !== "PARENT") continue;
+      const parent = Number(edge?.node?.idMal);
+      if (Number.isInteger(parent) && parent > 0) prequelIds.push(parent);
+    }
+    out.set(id, {
+      tags: Array.isArray(media.tags)
+        ? media.tags.filter((t) => t && t.name).map((t) => ({ name: t.name, rank: Number(t.rank) || 50 }))
+        : [],
+      prequelIds,
+      popularity: Number(media.popularity) || 0,
+      averageScore: Number(media.averageScore) || 0,
+      format: media.format || "",
+      episodes: Number(media.episodes) || 0,
+      seasonYear: Number(media.seasonYear) || 0,
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading the profile for exclusions and seeds
+// ---------------------------------------------------------------------------------------------
 
 /**
  * Every MAL id the connected profile already lists, in any status — watching, completed,
@@ -231,6 +532,34 @@ export function profileMediaIds(entries) {
     if (Number.isInteger(idMal) && idMal > 0) ids.add(String(idMal));
   }
   return ids;
+}
+
+/**
+ * The titles someone actively turned away from: dropped, and on-hold entries that were never
+ * saved here. Their genres become the negative profile — suggestions that look like them are
+ * demoted, and a candidate that is all-but-identical to them is removed.
+ * @param {Array<object>} entries  account.entries from either provider
+ * @param {Set<string>|Object} savedIds  My List ids, which always count as positive.
+ * @returns {{genres: Map<string, number>, titles: string[]}}
+ */
+export function negativeProfile(entries, savedIds) {
+  const skip = savedIds instanceof Set ? savedIds : new Set(Object.keys(savedIds || {}));
+  const totals = new Map();
+  const titles = [];
+  for (const entry of entries || []) {
+    const status = String(entry?.status || "").toUpperCase();
+    if (status !== "DROPPED" && status !== "PAUSED" && status !== "ON_HOLD") continue;
+    const idMal = Number(entry?.media?.idMal);
+    if (!Number.isInteger(idMal) || idMal < 1) continue;
+    if (skip.has(String(idMal))) continue; // A title they saved here is not a negative.
+    const genres = Array.isArray(entry?.media?.genres) ? entry.media.genres.filter(Boolean) : [];
+    if (!genres.length) continue;
+    titles.push(String(entry.media?.title?.english || entry.media?.title?.romaji || idMal));
+    for (const genre of genres) totals.set(genre, (totals.get(genre) || 0) + 1);
+  }
+  const peak = Math.max(0, ...totals.values());
+  const genres = peak ? new Map([...totals].map(([genre, n]) => [genre, n / peak])) : new Map();
+  return { genres, titles };
 }
 
 /**
@@ -269,6 +598,22 @@ export function forYouSeeds(list, max = Infinity, options = {}) {
   return fresh.concat(manual, imported).slice(0, max).map((x) => x.id);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Candidates
+// ---------------------------------------------------------------------------------------------
+
+/** Attach the extra fields the ranking needs, without losing what the card renders. */
+function decorate(media) {
+  const card = mapAniListAnime(media);
+  if (!card) return null;
+  card.popularity = Number(media.popularity) || 0;
+  card.episodes = Number(media.episodes) || card.episodes || 0;
+  card.tagRanks = Array.isArray(media.tags)
+    ? media.tags.filter((t) => t && t.name).map((t) => ({ name: t.name, rank: Number(t.rank) || 50 }))
+    : [];
+  return card;
+}
+
 /** AniList /api/anilist body -> title-page cards (adult-rated and MAL-less entries removed). */
 export function anilistCards(payload) {
   const nodes = payload?.data?.Media?.recommendations?.nodes || [];
@@ -276,7 +621,8 @@ export function anilistCards(payload) {
   for (const node of nodes) {
     const media = node?.mediaRecommendation;
     if (!media || media.isAdult || !media.idMal) continue;
-    cards.push(mapAniListAnime(media));
+    const card = decorate(media);
+    if (card) cards.push(card);
   }
   return cards;
 }
@@ -291,29 +637,119 @@ export function tenrainCards(payload) {
   return mapTenraiRecommendations(payload, 10).map((card) => ({ ...card, recommendedBy: votes.get(card.id) ?? 0 }));
 }
 
+// ---------------------------------------------------------------------------------------------
+// Gates and scoring
+// ---------------------------------------------------------------------------------------------
+
+/** Is this title something a real person would put on a watchlist? */
+export function passesQualityGate(card, info = null) {
+  if (!card || card.id == null) return false;
+  if (card.isAdult) return false;
+  if (DEAD_FORMATS.has(String(card.format || "").toUpperCase())) return false;
+  const score = Number(info?.averageScore || card.averageScore || 0);
+  const popularity = Number(info?.popularity || card.popularity || 0);
+  if (score && score < QUALITY_FLOOR && popularity < POPULARITY_FLOOR) return false;
+  // Nobody streams a title only a few hundred people have scored, unless it is genuinely loved.
+  if (popularity && popularity < OBSCURE_FLOOR && score && score < 80) return false;
+  return true;
+}
+
 /**
- * Merges per-seed card lists into one ranked list, using the whole-list taste profile.
+ * Would this be a sequel/parent of something the owner has not seen? Recommending "Season 3" to
+ * someone who has never watched Season 1 is the most common way a shelf feels wrong, so any
+ * candidate whose prequel is missing from the list is removed.
+ */
+export function blockBySequel(card, info, listIds) {
+  const prequels = info?.prequelIds || card?.prequelIds || [];
+  if (!prequels.length) return false;
+  const seen = listIds instanceof Set ? listIds : new Set(Object.keys(listIds || {}));
+  // "Season 3" carries both Season 1 and Season 2 as prequels; one of them on the list is enough.
+  return !prequels.some((id) => seen.has(String(id)));
+}
+
+/** Normalised 0..1 quality, ignoring the bottom of AniList's scale. */
+const qualityOf = (score) => Math.max(0, Math.min(1, ((Number(score) || 0) - 55) / 35));
+/** Normalised 0..1 popularity on a log scale: ~100k+ saturates. */
+const popularityOf = (value) => Math.max(0, Math.min(1, Math.log10(1 + (Number(value) || 0)) / 5));
+
+/** How well a candidate's length and era match the list's own habits, 0..1. */
+// Explicit sequel wording, used only when the relations could not be fetched at all: a card we
+// cannot verify is left off rather than risk offering "Season 2" of a show you never started.
+const SEQUEL_TITLE = /\b(season\s*\d+|part\s*\d+|\d+(?:st|nd|rd|th)\s+season|final season|next season|movie\s*\d+|ova\s*\d+|\bii+\b|\biii\b)\b/i;
+
+export function unverifiedSequel(card) {
+  const title = String(card?.title?.english || card?.title?.romaji || card?.title || "");
+  return SEQUEL_TITLE.test(title);
+}
+
+export function fitOf(card, info, profile) {
+  const episodes = Number(info?.episodes || card?.episodes || 0);
+  const medianEpisodes = Number(profile?.medianEpisodes || 0);
+  let lengthFit = 0.5;
+  if (episodes > 0 && medianEpisodes > 0) {
+    const ratio = episodes / medianEpisodes;
+    lengthFit = ratio <= 1 ? 1 : Math.max(0, 1 - Math.abs(Math.log(ratio)) / 2);
+  }
+  const year = Number(info?.seasonYear || card?.seasonYear || 0);
+  const medianYear = Number(profile?.medianYear || 0);
+  let eraFit = 0.5;
+  if (year > 0 && medianYear > 0) eraFit = Math.max(0, 1 - Math.abs(year - medianYear) / 25);
+  // Format fit: a TV viewer should mostly be offered TV, not a stray OVA.
+  const format = String(card?.format || info?.format || "").toUpperCase();
+  let formatFit = 0.5;
+  if (format && profile?.formats?.size) formatFit = Math.max(0.1, Number(profile.formats.get(format)) || 0.1);
+  return 0.45 * lengthFit + 0.3 * eraFit + 0.25 * formatFit;
+}
+
+/** Side formats: rarely what someone means by "what should I watch next". */
+export const SIDE_FORMATS = new Set(["OVA", "ONA", "SPECIAL", "TV_SHORT", "MUSIC"]);
+/** True when the profile is built mostly from TV series, so side content should be demoted. */
+export function prefersTv(profile) {
+  const tv = Number(profile?.formats?.get?.("TV")) || 0;
+  return tv >= 0.6;
+}
+
+/** The text under a For You card that says why it is there. */
+function reasonFor(card, source) {
+  if (source?.seedTitle) return `Because you loved ${source.seedTitle}`;
+  if (source?.tag) return `Because you love ${source.tag}`;
+  if (source?.genre) return `More ${source.genre}`;
+  if (source?.voted) return "Because it fits your list";
+  return "";
+}
+
+/**
+ * Merges per-seed card lists into one ranked, filtered, diversified list.
  *
- * Every seed votes for the titles it is connected to, and a seed the owner rated highly votes
- * louder than one they merely liked. Candidates are then re-weighted by how much of their genre
- * mix the profile already loves, with AniList's own score as a small quality nudge. That stops
- * the ranking from collapsing onto whichever blockbuster every seed happens to recommend.
- *
- * Anything already on the list (excluded) is skipped.
  * @param {Array<Array<object>>} perSeed  One card list per seed.
  * @param {Set<string>|Object} excluded  MAL ids already on the list.
  * @param {number} limit
- * @param {{weights?: number[]|Map<number, number>|null, profile?: Map<string, number>|null}} options
- *   `weights` is aligned with `perSeed` (or keyed by seed id); `profile` comes from buildTasteProfile.
+ * @param {object} options
+ * @param {Array<number>|number[]} [options.weights]  Aligned with perSeed, or keyed by seed id.
+ * @param {object|Map<string, number>|null} [options.profile]  From buildTasteProfile.
+ * @param {object|null} [options.negative]  From negativeProfile.
+ * @param {Map<number, object>|null} [options.details]  From candidateInfo, for the shortlist.
+ * @param {Set<string>|Object} [options.listIds]  Ids already on the list (for the sequel guard).
+ * @param {Array<number>} [options.seedIds]  Aligned with perSeed, used for the "because" line.
+ * @param {Map<number, string>} [options.seedTitles]  Seed id -> title, for the "because" line.
+ * @param {Array<{card: object, tag?: string, genre?: string}>} [options.discovery]  Extra cards.
  */
 export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const skip = excluded instanceof Set ? excluded : new Set(Object.keys(excluded || {}));
-  const { weights = null, profile = null } = options;
+  const {
+    weights = null, profile = null, negative = null, details = null, listIds = null,
+    seedIds = null, seedTitles = null, discovery = [],
+  } = options;
+  const normalised = normaliseProfile(profile);
+  const tvViewer = prefersTv(normalised);
   const tally = new Map();
   let seedIndex = 0;
 
+  const previous = (index) => (seedIds && seedIds[index] != null ? Number(seedIds[index]) : null);
+
   for (const cards of perSeed || []) {
-    const weight = Math.max(0.1, Number(weights?.[seedIndex]) || 1);
+    const seedId = previous(seedIndex);
+    const weight = Math.max(0.1, Number(weights?.[seedIndex] ?? (seedId != null ? weights?.get?.(seedId) : 1)) || 1);
     seedIndex += 1;
     const seenForSeed = new Set();
     for (const card of cards || []) {
@@ -322,36 +758,150 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       if (skip.has(key) || seenForSeed.has(key)) continue;
       seenForSeed.add(key);
       const hit = tally.get(key);
-      if (hit) hit.votes += weight;
-      else tally.set(key, { votes: weight, card });
+      if (hit) {
+        hit.votes += weight;
+        if (seedId != null) hit.sources.push({ seedId, weight });
+      } else {
+        tally.set(key, { votes: weight, card, sources: seedId != null ? [{ seedId, weight }] : [] });
+      }
     }
   }
 
-  const entries = Array.from(tally.values());
-  const peakVotes = entries.reduce((max, x) => Math.max(max, x.votes), 0) || 1;
+  for (const extra of discovery || []) {
+    const card = extra?.card;
+    if (!card || card.id == null) continue;
+    const key = String(card.id);
+    if (skip.has(key)) continue;
+    const hit = tally.get(key);
+    // Discovery is a weak vote: it widens the pool without outvoting a real favourite.
+    if (hit) hit.votes += 0.6;
+    else tally.set(key, { votes: 0.6, card, sources: [], discovery: extra });
+  }
 
-  return entries
-    .map((entry) => ({
-      ...entry,
-      score: 0.4 * (entry.votes / peakVotes)
-        + 0.45 * genreAffinity(entry.card, profile)
-        + 0.15 * Math.min(1, (entry.card.averageScore || 0) / 100),
-    }))
-    .sort((a, b) => b.score - a.score || b.votes - a.votes || (b.card.averageScore || 0) - (a.card.averageScore || 0))
-    .slice(0, limit)
-    .map((x) => x.card);
-}
+  const peakVotes = Math.max(0, ...[...tally.values()].map((x) => x.votes)) || 1;
 
-/** Convenience for AniList payloads only (kept for callers and tests). */
-export function rankForYou(payloads, excluded, limit = 24) {
-  return rankCards((payloads || []).map(anilistCards), excluded, limit);
+  const ranked = [...tally.values()]
+    .map((entry) => {
+      const detail = details?.get?.(Number(entry.card.id)) || null;
+      // The shortlist details are authoritative when we have them.
+      if (detail) {
+        entry.card.tagRanks = detail.tags.length ? detail.tags : entry.card.tagRanks;
+        entry.card.popularity = detail.popularity || entry.card.popularity;
+        if (detail.averageScore) entry.card.averageScore = detail.averageScore;
+        if (detail.episodes) entry.card.episodes = detail.episodes;
+        if (detail.seasonYear) entry.card.seasonYear = detail.seasonYear;
+        if (detail.format) entry.card.format = detail.format;
+      }
+      const votes = entry.votes / peakVotes;
+      const taste = affinity(entry.card, normalised);
+      const quality = qualityOf(entry.card.averageScore);
+      const popularity = popularityOf(entry.card.popularity);
+      const fit = fitOf(entry.card, detail, normalised);
+      const negativeMatch = negativeAffinity(entry.card, negative);
+      const score = 0.42 * taste
+        + 0.24 * votes
+        + 0.14 * quality
+        + 0.08 * popularity
+        + 0.06 * fit
+        + 0.06 * (normalised ? 0 : votes)
+        - 0.3 * negativeMatch;
+      return { ...entry, detail, score, taste, negativeMatch, votesNorm: votes };
+    })
+    .filter((entry) => passesQualityGate(entry.card, entry.detail))
+    .filter((entry) => {
+      if (!tvViewer) return true;
+      const format = String(entry.card.format || "").toUpperCase();
+      if (!SIDE_FORMATS.has(format)) return true;
+      // A TV-shaped profile still gets a side entry if it is genuinely well known.
+      const popularity = Number(entry.card.popularity || entry.detail?.popularity || 0);
+      return popularity >= SIDE_FORMAT_POPULARITY;
+    })
+    .filter((entry) => !(listIds && blockBySequel(entry.card, entry.detail, listIds)))
+    .filter((entry) => !(entry.negativeMatch >= NEGATIVE_VETO && entry.taste <= NEGATIVE_TOLERANCE))
+    .sort((a, b) => b.score - a.score
+      || b.votesNorm - a.votesNorm
+      || (b.card.averageScore || 0) - (a.card.averageScore || 0));
+
+  // Diversify: no franchise twice, no single genre owning the shelf.
+  const chosen = [];
+  const picked = new Set();
+  const fill = (franchiseMax, genreCap) => {
+    const franchiseCount = new Map();
+    const genreCount = new Map();
+    for (const entry of chosen) {
+      const key = franchiseKey(entry.card, entry.detail);
+      franchiseCount.set(key, (franchiseCount.get(key) || 0) + 1);
+      const primary = primaryGenre(entry.card);
+      if (primary) genreCount.set(primary, (genreCount.get(primary) || 0) + 1);
+    }
+    for (const entry of ranked) {
+      if (chosen.length >= limit) break;
+      const key = franchiseKey(entry.card, entry.detail);
+      if (picked.has(entry)) continue;
+      if ((franchiseCount.get(key) || 0) >= franchiseMax) continue;
+      const primary = primaryGenre(entry.card);
+      if (primary && (genreCount.get(primary) || 0) >= genreCap) continue;
+      franchiseCount.set(key, (franchiseCount.get(key) || 0) + 1);
+      if (primary) genreCount.set(primary, (genreCount.get(primary) || 0) + 1);
+      picked.add(entry);
+      chosen.push(entry);
+    }
+  };
+  // Strict caps first; if the shelf would come up short, widen them rather than hand back a
+  // half-empty row. Order is preserved, so only the tail is affected.
+  const genreCap = Math.max(3, Math.ceil(limit / 4));
+  fill(2, genreCap);
+  if (chosen.length < limit) fill(3, genreCap + 3);
+  if (chosen.length < limit) fill(Infinity, Infinity);
+
+  return chosen.map((entry) => {
+    const strongest = entry.sources.slice().sort((a, b) => b.weight - a.weight)[0];
+    const seedTitle = strongest && seedTitles?.get?.(strongest.seedId);
+    const tag = entry.discovery?.tag || null;
+    const genre = entry.discovery?.genre || null;
+    const why = reasonFor(entry.card, { seedTitle, tag, genre, voted: entry.sources.length > 0 });
+    return why ? { ...entry.card, why } : entry.card;
+  });
 }
 
 /**
- * Per-title cache of AniList recommendations, so a title is only fetched again after it expires.
+ * A franchise key, so "Kaguya-sama", "Kaguya-sama: Love is War" and "Kaguya-sama Movie" all count
+ * as one series. Subtitles after a colon or dash are dropped, as are season/part/movie suffixes;
+ * a known prequel chain is the most reliable key of all.
+ */
+export function franchiseKey(card, info = null) {
+  const prequel = info?.prequelIds?.[0];
+  if (prequel) return `p${prequel}`;
+  const raw = String(card?.title?.english || card?.title?.romaji || card?.title || "");
+  const root = raw
+    .split(/\s*[:–—-]\s*/)[0]
+    .toLowerCase()
+    .replace(/\b(season|part|cour|final|movie|the movie|ova|ona)\b.*$/i, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return root.split(" ").slice(0, 3).join(" ") || raw.toLowerCase();
+}
+
+/** The genre that best describes a card, used for the genre cap. */
+function primaryGenre(card) {
+  const genres = card?.genres || [];
+  return genres.length ? genres[0] : "";
+}
+
+/** Convenience for AniList payloads only (kept for callers and tests). */
+export function rankForYou(payloads, excluded, limit = 24, options = {}) {
+  return rankCards((payloads || []).map(anilistCards), excluded, limit, options);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Caching
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Per-title cache of AniList data, so a title is only fetched again after it expires.
  * `storage` is anything with getItem/setItem (localStorage in the app). Failures are ignored.
  */
-export function createRecCache(storage, { ttlMs = 7 * 24 * 3600 * 1000, now = Date.now, prefix = "ct-foryou-v1-" } = {}) {
+export function createRecCache(storage, { ttlMs = 7 * 24 * 3600 * 1000, now = Date.now, prefix = "ct-foryou-v3-" } = {}) {
   return {
     get(id) {
       try {
@@ -375,85 +925,121 @@ export function createRecCache(storage, { ttlMs = 7 * 24 * 3600 * 1000, now = Da
 }
 
 /**
- * Fetches the genres for every title on the list and turns them into a taste profile.
- * Titles are cached (options.tasteCache) so a genre is only looked up once; a failing chunk
- * simply leaves its titles out of the profile instead of taking the whole shelf down.
- * Without a `taste` loader the profile is null and ranking falls back to plain vote counts.
+ * Fetches the taste of every title on the list and turns it into a profile.
+ * Titles are cached (options.tasteCache) so nothing is looked up twice; a failing chunk simply
+ * leaves its titles out of the profile instead of taking the whole shelf down.
  */
-async function loadTasteProfile(seeds, loaders, options = {}) {
+async function loadTasteProfile(allSeeds, loaders, options = {}) {
   if (typeof loaders.taste !== "function") return null;
   const cache = options.tasteCache || null;
-  const genresById = new Map();
+  const weights = options.weights || null;
+  // A very large profile is still read, but the tail of the weakest-rated titles is left off
+  // first, so the request count stays bounded (and everything is cached for a month anyway).
+  let seeds = allSeeds;
+  if (seeds.length > TASTE_MAX) {
+    const weightOf = (id) => Number(weights?.get?.(id) ?? 1) || 1;
+    seeds = seeds
+      .slice()
+      .sort((a, b) => (weightOf(b) - weightOf(a)) || (a - b))
+      .slice(0, TASTE_MAX)
+      .sort((a, b) => a - b);
+  }
+  const infoById = new Map();
   const missing = [];
   for (const id of seeds) {
     const hit = cache ? cache.get(id) : null;
-    if (Array.isArray(hit)) genresById.set(id, hit);
+    if (hit && typeof hit === "object") infoById.set(id, hit);
     else missing.push(id);
   }
 
-  for (let i = 0; i < missing.length; i += TASTE_CHUNK) {
-    const ids = missing.slice(i, i + TASTE_CHUNK);
-    try {
-      for (const item of tasteGenres(await loaders.taste(ids))) {
-        genresById.set(item.id, item.genres);
-        if (cache) cache.set(item.id, item.genres);
+  const chunks = [];
+  for (let i = 0; i < missing.length; i += TASTE_CHUNK) chunks.push(missing.slice(i, i + TASTE_CHUNK));
+  // Three requests in flight: a 400-title first run takes seconds, not a minute, without
+  // hammering the proxy hard enough to be rate-limited.
+  let cursor = 0;
+  const drain = async () => {
+    while (cursor < chunks.length) {
+      const ids = chunks[cursor++];
+      try {
+        for (const item of tasteInfo(await loaders.taste(ids))) {
+          infoById.set(item.id, item);
+          if (cache) cache.set(item.id, item);
+        }
+        // Remember titles AniList has nothing for, so they are not asked about again.
+        for (const id of ids) if (!infoById.has(id) && cache) cache.set(id, { id, genres: [], tags: [], format: "", episodes: 0, seasonYear: 0 });
+      } catch {
+        // Taste is the heart of this feature, but one bad chunk must not empty the shelf.
       }
-      // Remember titles AniList has no genres for, so they are not asked about again.
-      for (const id of ids) if (!genresById.has(id) && cache) cache.set(id, []);
-    } catch {
-      // Taste is a bonus: one bad chunk must not empty the shelf.
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(TASTE_CONCURRENCY, Math.max(1, chunks.length)) }, drain));
 
-  return buildTasteProfile(seeds, options.weights || null, genresById);
+  const profile = buildTasteProfile(seeds, weights, infoById);
+  profile.infoById = infoById;
+  profile.scanned = seeds.length;
+  profile.requested = allSeeds.length;
+  return profile;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The whole thing
+// ---------------------------------------------------------------------------------------------
 
 /**
  * Loads For You from every seed (all saved and imported titles).
  *
- * 1. The whole list is read for genres (one request per TASTE_CHUNK titles, cached), and the
- *    owner's ratings weight each genre, so the profile describes the entire list.
- * 2. Each seed contributes its AniList recommendations, weighted by that rating.
- * 3. Candidates are re-ranked by genre affinity + votes + score.
- * 4. When a `random` source is given (the daily one), the best `limit * 2` titles are shuffled
- *    with it and cut to `limit`, so the shelf is stable within a day and fresh the next.
- *
- * Titles already in the cache (loaders.cache) are not requested again. The rest go to AniList
- * in chunks of FOR_YOU_CHUNK; a failing chunk is skipped, not fatal, and two failures in a row
- * stop the crawl so a rate limit is not hammered. If AniList gives nothing usable, the
- * heaviest seeds are tried on Tenrai.
  * @param {number[]} seeds
- * @param {Set<string>|Object} excluded  MAL ids already on the list.
- * @param {{anilistBatch: (ids:number[])=>Promise<any>, tenrai: (id:number)=>Promise<any>, taste?: (ids:number[])=>Promise<any>, cache?: {get:(id:number)=>any[]|null, set:(id:number, cards:object[])=>void}}} loaders
+ * @param {Set<string>|Object} excluded  MAL ids already on the list or the connected profile.
+ * @param {object} loaders  anilistBatch, taste, tenrai, discovery, cache
  * @param {number} limit
- * @param {(() => number)|null} random  When given, the returned cards are shuffled with it.
- * @param {{weights?: Map<number, number>|null, tasteCache?: {get:(id:number)=>any[]|null, set:(id:number, values:string[])=>void}|null}} options
- * @returns {Promise<{cards: object[], source: "anilist"|"tenrai"|null, error: string}>}
+ * @param {(() => number)|null} random  When given, the shelf is shuffled inside quality bands.
+ * @param {object} options  weights, tasteCache, negative, listIds, seedTitles
+ * @returns {Promise<{cards: object[], source: string|null, error: string, analysis: object}>}
  */
 export async function loadForYou(seeds, excluded, loaders, limit = 24, random = null, options = {}) {
-  if (!seeds || !seeds.length) return { cards: [], source: null, error: "" };
+  const empty = { cards: [], source: null, error: "", analysis: { titles: 0, genres: 0, tags: 0, dropped: 0 } };
+  if (!seeds || !seeds.length) return empty;
   // Sorted so the same set of seeds always makes the same requests.
   const ordered = seeds.slice().sort((a, b) => a - b);
   const cache = loaders.cache || null;
   const weights = options.weights || null;
-  // A shuffled shelf is drawn from a wider pool, so the order can change without the quality
-  // falling off a cliff.
-  const pool = random ? Math.max(limit, limit * 2) : limit;
   const weightOf = (id) => Math.max(0.1, Number(weights?.get?.(id) ?? 1) || 1);
-  const finish = (cards) => (random ? shuffled(cards, random).slice(0, limit) : cards.slice(0, limit));
+  // The taste model reads the whole connected profile — every status except dropped/on-hold,
+  // not only the titles that were imported into My List. Edges still come from `seeds`.
+  const tasteSeeds = Array.isArray(options.tasteSeeds) && options.tasteSeeds.length
+    ? [...new Set(options.tasteSeeds.map(Number).filter((id) => Number.isInteger(id) && id > 0))].sort((a, b) => a - b)
+    : ordered;
+  const profile = await loadTasteProfile(tasteSeeds, loaders, options);
+  const negative = options.negative || null;
+  const listIds = options.listIds instanceof Set
+    ? options.listIds
+    : new Set(Object.keys(options.listIds || {}).concat(ordered.map(String)));
 
-  const profile = await loadTasteProfile(ordered, loaders, options);
-
-  // Titles that match the whole-list taste but sit outside the recommendation graph of any
-  // single favourite. One request per load, skipped when the profile is empty.
-  let discovery = [];
-  const discoveryGenres = topGenres(profile);
-  if (typeof loaders.byGenre === "function" && discoveryGenres.length) {
-    try { discovery = discoveryCards(await loaders.byGenre(discoveryGenres)); } catch { discovery = []; }
+  // 1. Discovery from the profile itself: titles in the owner's strongest tags that none of
+  //    their favourites points at. One request, skipped when the profile is empty.
+  const discovery = [];
+  if (profile && typeof loaders.discovery === "function") {
+    const tag = topTags(profile, 1, 0.4)[0] || "";
+    const genre = tag ? "" : topGenres(profile, 1, 0.35)[0] || "";
+    // Two angles, both cheap: tags find "more of exactly this", genres find the neighbourhood
+    // that no single favourite recommends. Together they cover the long tail of a big list.
+    const queries = [discoveryQuery(profile), genreDiscoveryQuery(topGenres(profile, 2, 0.3))];
+    const seenIds = new Set();
+    for (const query of queries) {
+      if (!query) continue;
+      try {
+        for (const card of discoveryCards(await loaders.discovery(query))) {
+          if (seenIds.has(card.id)) continue;
+          seenIds.add(card.id);
+          discovery.push({ card, tag, genre });
+        }
+      } catch {
+        // Discovery is a bonus; the recommendation graph still fills the shelf.
+      }
+    }
   }
 
-  // Edges are limited to the titles the owner rated highest, so a big list does not turn into
-  // dozens of chunk requests against a shared rate limit. Their genres still count in full.
+  // 2. Edges from the strongest-rated titles.
   const edgeSeeds = ordered.length > FOR_YOU_EDGE_SEEDS
     ? ordered.slice().sort((a, b) => weightOf(b) - weightOf(a)).slice(0, FOR_YOU_EDGE_SEEDS).sort((a, b) => a - b)
     : ordered;
@@ -480,39 +1066,97 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
       failures = 0;
     } catch (e) {
       anilistError = anilistError || e;
-      // One failed chunk no longer throws away the chunks after it — but two in a row means
+      // One failed chunk does not throw away the chunks after it — but two in a row means
       // AniList is rate limiting, so the crawl stops instead of queuing doomed requests.
       if (++failures >= 2) break;
     }
   }
 
   const seedIds = edgeSeeds.filter((id) => perSeed.has(id));
-  const lists = seedIds.map((id) => perSeed.get(id));
+  const seedLists = seedIds.map((id) => perSeed.get(id));
   const seedWeights = seedIds.map(weightOf);
-  if (discovery.length) {
-    lists.push(discovery);
-    seedWeights.push(0.6);
+
+  const rankOptions = {
+    weights: seedWeights,
+    profile,
+    negative,
+    listIds,
+    seedIds,
+    seedTitles: options.seedTitles || null,
+    discovery,
+  };
+
+  // A first pass on the lean data decides which candidates deserve the second look.
+  const rough = rankCards(seedLists, excluded, FOR_YOU_CANDIDATES, rankOptions);
+  const detailIds = rough.map((card) => Number(card.id)).filter((id) => Number.isInteger(id) && id > 0);
+
+  let details = null;
+  if (detailIds.length && typeof loaders.details === "function") {
+    try {
+      details = candidateInfo(await loaders.details(detailIds), detailIds);
+    } catch {
+      details = null; // The shelf still works without the second look, just less precisely.
+    }
   }
-  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile });
-  if (fromAniList.length) return { cards: finish(fromAniList), source: "anilist", error: "" };
 
-  // Heaviest seeds first: those are the titles the owner actually rated highest. The fallback
-  // uses the list itself, since a failed AniList crawl leaves no cached cards to rank.
-  const tenraiSeeds = ordered
-    .slice()
-    .sort((a, b) => weightOf(b) - weightOf(a))
-    .slice(0, FOR_YOU_TENRAI_SEEDS);
-  const tenraiResults = await Promise.allSettled(tenraiSeeds.map((id) => loaders.tenrai(id)));
-  const tenraiLists = tenraiResults
-    .filter((r) => r.status === "fulfilled")
-    .map((r) => tenrainCards(r.value));
-  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile });
-  if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
+  // A pooled shelf is drawn from a wider, already-filtered list; the shuffle only reorders
+  // within quality bands, so nothing good is dropped for the sake of variety.
+  const pool = Math.min(FOR_YOU_CANDIDATES, Math.max(limit, Math.round(limit * 1.5)));
+  let ranked = rankCards(seedLists, excluded, pool, { ...rankOptions, details });
 
-  // Report an error only when every source failed.
-  const allTenraiFailed = tenraiResults.every((r) => r.status === "rejected");
-  const error = anilistError && allTenraiFailed
-    ? (anilistError.message || "Could not load recommendations right now.")
-    : "";
-  return { cards: [], source: null, error };
+  // Verify the shelf itself: anything that would be shown but missed the shortlist pass gets its
+  // relations and tags fetched too, so a sequel of an unseen show cannot slip through.
+  if (ranked.length && typeof loaders.details === "function") {
+    const unchecked = ranked
+      .map((card) => Number(card.id))
+      .filter((id) => Number.isInteger(id) && id > 0 && !(details && details.has(id)));
+    if (unchecked.length) {
+      try {
+        const more = candidateInfo(await loaders.details(unchecked), unchecked);
+        details = details || new Map();
+        for (const [id, info] of more) details.set(id, info);
+        ranked = rankCards(seedLists, excluded, pool, { ...rankOptions, details });
+      } catch {
+        // Verification is a bonus: without it the shelf is the same, just less certain.
+      }
+    }
+    if (details) {
+      ranked = ranked.filter((card) => details.has(Number(card.id)) || !unverifiedSequel(card));
+    }
+  }
+
+  const analysis = {
+    titles: profile?.scanned ?? tasteSeeds.length,
+    watchlist: ordered.length,
+    genres: profile?.genres?.size || 0,
+    tags: profile?.tags?.size || 0,
+    dropped: negative?.titles?.length || 0,
+    analysed: profile?.count || 0,
+  };
+
+  if (ranked.length) {
+    const cards = random ? bandShuffle(ranked, random).slice(0, limit) : ranked.slice(0, limit);
+    return { cards, source: "anilist", error: "", analysis };
+  }
+
+  // 3. Nothing usable from AniList: try the heaviest seeds on Tenrai.
+  if (typeof loaders.tenrai === "function") {
+    const tenraiSeeds = ordered
+      .slice()
+      .sort((a, b) => weightOf(b) - weightOf(a))
+      .slice(0, FOR_YOU_TENRAI_SEEDS);
+    const tenraiResults = await Promise.allSettled(tenraiSeeds.map((id) => loaders.tenrai(id)));
+    const tenraiLists = tenraiResults
+      .filter((r) => r.status === "fulfilled")
+      .map((r) => tenrainCards(r.value));
+    const fromTenrai = rankCards(tenraiLists, excluded, pool, { ...rankOptions, details });
+    if (fromTenrai.length) {
+      const cards = random ? bandShuffle(fromTenrai, random).slice(0, limit) : fromTenrai.slice(0, limit);
+      return { cards, source: "tenrai", error: "", analysis };
+    }
+    const allTenraiFailed = tenraiResults.every((r) => r.status === "rejected");
+    return { cards: [], source: null, error: anilistError && allTenraiFailed ? String(anilistError.message || anilistError) : "", analysis };
+  }
+
+  return { cards: [], source: null, error: anilistError ? String(anilistError.message || anilistError) : "", analysis };
 }
