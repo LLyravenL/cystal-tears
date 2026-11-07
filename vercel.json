@@ -30,8 +30,12 @@
       "destination": "https://cystal-tears-1.onrender.com/tenrai-api/:path*"
     },
     {
-      "source": "/tenor-api/:path*",
-      "destination": "https://tenor.googleapis.com/v2/:path*"
+      "source": "/klipy-api/:path*",
+      "destination": "https://api.klipy.com/:path*"
+    },
+    {
+      "source": "/giphy-api/:path*",
+      "destination": "https://api.giphy.com/:path*"
     }
   ]
 }

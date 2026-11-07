@@ -34,7 +34,7 @@ import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import {
   createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
-  loadForYou, profileMediaIds, tasteBatchQuery,
+  listFingerprint, loadForYou, profileMediaIds, shelfSeed, tasteBatchQuery,
 } from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
@@ -353,7 +353,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // for genres (one cached request per 50 titles) and weighted by the rating the owner gave it,
   // which builds a taste profile; recommendations are then ranked by how well they match that
   // profile, not just by how often a blockbuster is recommended. Titles already on the list are
-  // never suggested, and the shelf is reshuffled once a day from a daily-seeded PRNG.
+  // never suggested, and the shelf is reshuffled once a day from a daily-seeded PRNG, or right
+  // away when the list itself changes (a new heart, a new import, a removal).
   const forYouSeen = useRef(null);
   useEffect(() => {
     let cancel = false;
@@ -403,7 +404,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
       // Titles fetched in the last week are reused, so only new or expired titles cost AniList requests.
       cache: forYouCache,
-    }, 24, dailyRandom(dayNumber()), { weights, tasteCache: forYouTasteCache }).then((result) => {
+    }, 24, dailyRandom(shelfSeed(dayNumber(), listFingerprint(manualList))), { weights, tasteCache: forYouTasteCache }).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
       setRecError(result.error);
@@ -718,7 +719,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle="Ranked by your whole list, reshuffled each day." items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle="Ranked by your whole list, reshuffled each day or when it changes." items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>A little more you. Stories inspired by your favourites.</p></div><Sparkles size={20} /></div>
