@@ -10,10 +10,7 @@ import {
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
-import {
-  GIF_PROVIDERS, gifEnabled, gifNeedsKey, gifProvider, gifProviderInfo, gifUrl,
-  searchGifs, setGifKey, setGifProvider,
-} from "./gifs.js";
+import { GIF_PROVIDER, gifEnabled, gifKey, gifNeedsKey, gifUrl, searchGifs, setGifKey } from "./gifs.js";
 import {
   accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount,
 } from "./account-provider.js";
@@ -905,12 +902,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
   const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false);
-  // GIFs for the chat, from KLIPY or GIPHY. The button is always offered; without a key the panel
-  // asks for one, so the feature can be switched on without a redeploy.
+  // KLIPY GIFs for the chat. The button is always offered; without a key the panel asks for one,
+  // so the feature can be switched on without a redeploy.
   const [gifOpen, setGifOpen] = useState(false), [gifQuery, setGifQuery] = useState("");
   const [gifResults, setGifResults] = useState([]), [gifBusy, setGifBusy] = useState(false), [gifError, setGifError] = useState("");
   const [gifKeyDraft, setGifKeyDraft] = useState(""), [gifKeyVersion, setGifKeyVersion] = useState(0);
-  const [gifVendor, setGifVendor] = useState(() => gifProvider());
   const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null), nameField = useRef(null);
   // The connected profile travels with the join so the room can show a face instead of a
   // letter. Without one, the typed name is the whole identity.
@@ -973,20 +969,20 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [room?.messages?.length]);
 
   // Loads trending GIFs when the panel opens, and searches as you type (debounced).
-  // `gifKeyVersion` re-runs this the moment a key is saved or the provider is switched.
+  // `gifKeyVersion` re-runs this the moment a key is saved in the panel.
   useEffect(() => {
     if (!gifOpen || !gifEnabled()) return;
     let cancel = false;
     setGifBusy(true);
     setGifError("");
     const timer = setTimeout(() => {
-      searchGifs(gifQuery, { provider: gifVendor })
+      searchGifs(gifQuery)
         .then((gifs) => { if (!cancel) setGifResults(gifs); })
         .catch((e) => { if (!cancel) setGifError(e?.message || "Could not reach the GIF service right now."); })
         .finally(() => { if (!cancel) setGifBusy(false); });
     }, gifQuery.trim() ? 320 : 0);
     return () => { cancel = true; clearTimeout(timer); };
-  }, [gifOpen, gifQuery, gifKeyVersion, gifVendor]);
+  }, [gifOpen, gifQuery, gifKeyVersion]);
 
   const send = (event, data) => new Promise((resolve, reject) => {
     if (!socket.current?.connected) return reject(new Error("Reconnect to the room server first."));
@@ -1018,27 +1014,18 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || sp?.type === "list") { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: a.episodes || null, variant: "sub", provider: "mclaren" }); }
   async function find(e) { e.preventDefault(); if (!query.trim()) return; setSearchBusy(true); setError(""); try { setResults(await searchAnime(query.trim())); } catch (e) { setError(e.message); } finally { setSearchBusy(false); } }
   async function chat(e) { e.preventDefault(); if (!text.trim()) return; try { await send("room:chat", { text }); setText(""); } catch (e) { setError(e.message); } }
-  // Stores a pasted key for the chosen provider and loads the panel with it straight away.
+  // Stores a pasted KLIPY key for this browser and loads the panel with it straight away.
   function saveGifKey(event) {
     event.preventDefault();
     const key = gifKeyDraft.trim();
     if (!key) return;
-    if (!setGifKey(key, gifVendor)) {
+    if (!setGifKey(key)) {
       setGifError("This browser blocked storage, so the key could not be saved here.");
       return;
     }
     setGifKeyDraft("");
     setGifError("");
     setGifResults([]);
-    setGifKeyVersion((n) => n + 1);
-  }
-  // Switching provider keeps any key each one already has.
-  function chooseGifVendor(id) {
-    setGifVendor(id);
-    setGifProvider(id);
-    setGifResults([]);
-    setGifError("");
-    setGifKeyDraft("");
     setGifKeyVersion((n) => n + 1);
   }
   // A GIF is sent as its own message holding just the URL; the room protocol stays unchanged.
@@ -1062,7 +1049,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     <>
       <Heading eyebrow="GOOD STORIES. BETTER COMPANY." title="Watch2Gether">A shared little escape with your favourite people.</Heading>
       {!room ? (
-        <div className="party-lobby wt-lobby">
+        <div className="party-lobby">
           <section className="party-lobby-card glass">
             <span className="party-orb"><Users size={37} /></span>
             <h2>Save a seat for your friends.</h2>
@@ -1091,7 +1078,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
         </div>
       ) : (
         <>
-          <div className="room-toolbar wt-bar glass">
+          <div className="room-toolbar glass">
             <span className="room-label"><span className={`live-dot ${connected ? "" : "offline"}`} />{connected ? "ROOM IS LIVE" : "RECONNECTING"}<strong>{room.code}</strong></span>
             <div>
               <button className="soft-button" onClick={async () => { try { await navigator.clipboard.writeText(invite); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setError("Copy the invite link shown below."); } }}>{copied ? <Check size={14} /> : <Copy size={14} />}Invite friends</button>
@@ -1099,7 +1086,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             </div>
           </div>
           <div className="invite-line"><Link size={12} /><input readOnly value={invite} aria-label="Room invite link" onFocus={(e) => e.target.select()} /></div>
-          <div className="room-layout wt-room">
+          <div className="room-layout">
             <section className="room-main">
               <div className="room-player" ref={playerRef}>
                 {selection?.type === "youtube" ? (
@@ -1159,46 +1146,34 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                 <div className="gif-panel" role="dialog" aria-label="GIF search">
                   {gifNeedsKey() ? (
                     <form className="gif-setup" onSubmit={saveGifKey}>
-                      <p className="gif-setup-lead"><KeyRound size={13} />Add a GIF key to send GIFs</p>
-                      <div className="gif-vendors" role="group" aria-label="GIF provider">
-                        {Object.values(GIF_PROVIDERS).map((vendor) => (
-                          <button
-                            key={vendor.id}
-                            type="button"
-                            className={gifVendor === vendor.id ? "active" : ""}
-                            aria-pressed={gifVendor === vendor.id}
-                            onClick={() => chooseGifVendor(vendor.id)}
-                          >{vendor.label}</button>
-                        ))}
-                        <button type="button" onClick={() => setGifOpen(false)} aria-label="Close GIF search"><X size={14} /></button>
-                      </div>
+                      <p className="gif-setup-lead"><KeyRound size={13} />Add a KLIPY key to send GIFs</p>
                       <div className="gif-search">
                         <KeyRound size={13} />
                         <input
                           value={gifKeyDraft}
                           onChange={(e) => setGifKeyDraft(e.target.value)}
-                          placeholder={`Paste your ${gifProviderInfo(gifVendor).label} API key…`}
-                          aria-label="GIF API key"
+                          placeholder="Paste your KLIPY API key…"
+                          aria-label="KLIPY API key"
                           autoComplete="off"
                           spellCheck={false}
                         />
                         <button type="submit" disabled={!gifKeyDraft.trim()}>Use it</button>
+                        <button type="button" onClick={() => setGifOpen(false)} aria-label="Close GIF search"><X size={14} /></button>
                       </div>
                       {gifError && <p className="gif-note" role="alert">{gifError}</p>}
                       <p className="gif-note">
-                        Free key from <a href={gifProviderInfo(gifVendor).keyPage} target="_blank" rel="noreferrer">{gifProviderInfo(gifVendor).label}</a>. It is kept in this browser only.
+                        Free key from <a href={GIF_PROVIDER.keyPage} target="_blank" rel="noreferrer">KLIPY</a>. It is kept in this browser only.
                       </p>
                     </form>
                   ) : (
                     <>
                       <div className="gif-search">
                         <Search size={14} />
-                        <input value={gifQuery} onChange={(e) => setGifQuery(e.target.value)} maxLength={60} placeholder={`Search ${gifProviderInfo(gifVendor).label} GIFs…`} aria-label="Search GIFs" />
-                        <button type="button" className="gif-vendor-switch" onClick={() => chooseGifVendor(gifVendor === "klipy" ? "giphy" : "klipy")} title="Switch GIF provider">
-                          {gifProviderInfo(gifVendor).label}
-                        </button>
+                        <input value={gifQuery} onChange={(e) => setGifQuery(e.target.value)} maxLength={60} placeholder="Search KLIPY GIFs…" aria-label="Search GIFs" />
                         <button type="button" onClick={() => setGifOpen(false)} aria-label="Close GIF search"><X size={14} /></button>
                       </div>
+                      {/* Attribution sits above the grid so it never crowds the grid's bottom edge. */}
+                      <small className="gif-credit">{GIF_PROVIDER.credit}</small>
                       {gifError && <p className="gif-note" role="alert">{gifError}</p>}
                       {!gifError && gifBusy && gifResults.length === 0 && <p className="gif-note"><LoaderCircle className="gentle-spin" size={13} />Looking for GIFs…</p>}
                       {!gifError && !gifBusy && gifResults.length === 0 && <p className="gif-note">No GIFs found. Try another word.</p>}
@@ -1209,7 +1184,6 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                           </button>
                         ))}
                       </div>
-                      <small className="gif-credit">{gifProviderInfo(gifVendor).credit}</small>
                     </>
                   )}
                 </div>
