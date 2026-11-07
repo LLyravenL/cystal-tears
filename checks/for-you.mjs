@@ -5,7 +5,7 @@ import {
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
   topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
-  spreadByGenre, forYouSubtitle,
+  spreadByCluster, genreClusters, forYouSubtitle,
 } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
@@ -409,41 +409,110 @@ const forYouCases = [
     const sameDay = await loadForYou(seeds, new Set(), loaders, 2, dailyRandom(1234));
     assert.deepEqual(sameDay.cards.map((c) => c.idMal), daily.cards.map((c) => c.idMal), "stable within the day");
   }],
-  ["the daily hand walks through the genres on the list", () => {
-    // A pool where the list's strongest genre outnumbers everything else, as real pools do.
+  ["genres that travel together are grouped into one cluster", () => {
+    const titles = new Map([
+      [1, ["Comedy", "Slice of Life"]],
+      [2, ["Comedy", "Romance"]],
+      [3, ["Comedy", "Slice of Life", "Romance"]],
+      [4, ["Horror", "Mystery"]],
+      [5, ["Horror", "Thriller"]],
+      [6, ["Sports", "Drama"]],
+    ]);
+    const profile = buildTasteProfile([...titles.keys()], null, titles);
+    const clusters = genreClusters(profile);
+    assert.equal(clusters.length, 3, `expected three kinds of anime, got ${clusters.map((c) => c.label)}`);
+    const comic = clusters.find((cluster) => cluster.genres.has("Comedy"));
+    assert.ok(comic.genres.has("Slice of Life") && comic.genres.has("Romance"), "cute genres cluster together");
+    const scary = clusters.find((cluster) => cluster.genres.has("Horror"));
+    assert.ok(scary.genres.has("Mystery") && scary.genres.has("Thriller"), "horror cluster keeps its own");
+    assert.ok(!comic.genres.has("Horror"), "clusters do not merge everything");
+    // Without the per-title genres we can only fall back to one cluster per genre.
+    assert.equal(genreClusters(new Map([["Comedy", 1]])).length, 1);
+  }],
+  ["the shelf cannot be filled by one kind of anime, however many genre labels it carries", () => {
+    const titles = new Map([
+      [1, ["Comedy", "Slice of Life"]],
+      [2, ["Comedy", "Romance"]],
+      [3, ["Comedy", "Slice of Life", "Romance"]],
+      [4, ["Comedy", "Slice of Life"]],
+      [5, ["Horror", "Mystery"]],
+      [6, ["Horror", "Thriller"]],
+      [7, ["Sports", "Drama"]],
+      [8, ["Sports", "Drama"]],
+    ]);
+    const profile = buildTasteProfile([...titles.keys()], null, titles);
+    // A pool dominated by cute shows that each carry a *different* genre label.
     const pool = [
-      ...Array.from({ length: 20 }, (_, i) => rec(100 + i, { genres: ["Slice of Life", "Comedy"], averageScore: 90 - i }).mediaRecommendation),
-      ...Array.from({ length: 6 }, (_, i) => rec(200 + i, { genres: ["Horror"], averageScore: 84 - i }).mediaRecommendation),
-      ...Array.from({ length: 6 }, (_, i) => rec(300 + i, { genres: ["Sports"], averageScore: 82 - i }).mediaRecommendation),
+      ...Array.from({ length: 9 }, (_, i) => rec(100 + i, { genres: ["Comedy", "Slice of Life"], averageScore: 90 - i }).mediaRecommendation),
+      ...Array.from({ length: 9 }, (_, i) => rec(150 + i, { genres: ["Comedy", "Romance"], averageScore: 89 - i }).mediaRecommendation),
+      ...Array.from({ length: 3 }, (_, i) => rec(300 + i, { genres: ["Horror", "Mystery"], averageScore: 80 - i }).mediaRecommendation),
+      ...Array.from({ length: 3 }, (_, i) => rec(400 + i, { genres: ["Sports", "Drama"], averageScore: 79 - i }).mediaRecommendation),
     ];
-    const profile = new Map([["Slice of Life", 1], ["Comedy", 0.9], ["Horror", 0.5], ["Sports", 0.45]]);
-    const out = spreadByGenre(pool, profile, 12, dailyRandom(99));
+    const out = spreadByCluster(pool, profile, 12, dailyRandom(21));
     assert.equal(out.length, 12, "a full row");
     assert.equal(new Set(out.map((c) => c.id)).size, 12, "no duplicates");
-    const count = (genre) => out.filter((c) => (c.genres || []).includes(genre)).length;
-    assert.ok(count("Horror") >= 2, `horror present (${count("Horror")})`);
-    assert.ok(count("Sports") >= 2, `sports present (${count("Sports")})`);
-    assert.ok(count("Slice of Life") <= Math.ceil(12 / 3) + 1, `the dominant genre is capped (${count("Slice of Life")})`);
-    // The strongest genre still leads the row.
-    assert.ok((out[0].genres || []).includes("Slice of Life"));
+    const cute = out.filter((c) => (c.genres || []).includes("Comedy")).length;
+    assert.ok(cute < 12, `cute shows did not take the row (${cute}/12)`);
+    assert.ok(out.some((c) => (c.genres || []).includes("Horror")), "horror is represented");
+    assert.ok(out.some((c) => (c.genres || []).includes("Sports")), "sports is represented");
   }],
-  ["the genre hand is stable within a day and different the next", () => {
-    const pool = Array.from({ length: 30 }, (_, i) => rec(400 + i, { genres: i % 3 === 0 ? ["Drama"] : ["Comedy"], averageScore: 80 }).mediaRecommendation);
-    const profile = new Map([["Drama", 1], ["Comedy", 0.8]]);
-    const a = spreadByGenre(pool, profile, 10, dailyRandom(5));
-    const b = spreadByGenre(pool, profile, 10, dailyRandom(5));
-    const c = spreadByGenre(pool, profile, 10, dailyRandom(6));
+  ["the cluster hand is stable within a day and different the next", () => {
+    const titles = new Map([
+      [1, ["Comedy", "Slice of Life"]],
+      [2, ["Horror", "Mystery"]],
+      [3, ["Sports", "Drama"]],
+      [4, ["Comedy", "Romance"]],
+    ]);
+    const profile = buildTasteProfile([...titles.keys()], null, titles);
+    const pool = Array.from({ length: 24 }, (_, i) => rec(500 + i, {
+      genres: i % 3 === 0 ? ["Comedy", "Slice of Life"] : i % 3 === 1 ? ["Horror", "Mystery"] : ["Sports", "Drama"],
+      averageScore: 80,
+    }).mediaRecommendation);
+    const a = spreadByCluster(pool, profile, 9, dailyRandom(5));
+    const b = spreadByCluster(pool, profile, 9, dailyRandom(5));
+    const c = spreadByCluster(pool, profile, 9, dailyRandom(6));
     assert.deepEqual(a.map((x) => x.id), b.map((x) => x.id), "same seed, same hand");
     assert.notDeepEqual(a.map((x) => x.id), c.map((x) => x.id), "a new day brings a new hand");
-    const unranked = spreadByGenre(pool, new Map(), 10, dailyRandom(5));
-    assert.equal(unranked.length, 10, "no profile still fills the row");
+    assert.equal(spreadByCluster(pool, new Map(), 9, dailyRandom(5)).length, 9, "no profile still fills the row");
   }],
-  ["no genre can take the whole row, even a lopsided pool", () => {
-    const pool = Array.from({ length: 24 }, (_, i) => rec(600 + i, { genres: i < 20 ? ["Action"] : ["Romance"] }).mediaRecommendation);
-    const out = spreadByGenre(pool, new Map([["Action", 1], ["Romance", 0.2]]), 12, dailyRandom(3));
-    const romance = out.filter((c) => (c.genres || []).includes("Romance")).length;
-    assert.ok(romance >= 2, `the small genre is still represented (${romance})`);
-    assert.ok(out.filter((c) => (c.genres || []).includes("Action")).length <= 8);
+  ["every kind of anime on the list earns at least one card", () => {
+    const titles = new Map([
+      [1, ["Comedy", "Slice of Life"]], [2, ["Comedy", "Slice of Life"]], [3, ["Comedy", "Romance"]],
+      [4, ["Horror", "Mystery"]], [5, ["Horror", "Mystery"]],
+      [6, ["Sports", "Drama"]], [7, ["Sports", "Drama"]],
+      [8, ["Action", "Fantasy"]], [9, ["Action", "Fantasy"]],
+      [10, ["Thriller", "Mystery"]],
+    ]);
+    const profile = buildTasteProfile([...titles.keys()], null, titles);
+    const pool = [
+      ...Array.from({ length: 10 }, (_, i) => rec(700 + i, { genres: ["Comedy", "Slice of Life"] }).mediaRecommendation),
+      ...Array.from({ length: 3 }, (_, i) => rec(750 + i, { genres: ["Horror", "Mystery"] }).mediaRecommendation),
+      ...Array.from({ length: 3 }, (_, i) => rec(760 + i, { genres: ["Sports", "Drama"] }).mediaRecommendation),
+      ...Array.from({ length: 3 }, (_, i) => rec(770 + i, { genres: ["Action", "Fantasy"] }).mediaRecommendation),
+      ...Array.from({ length: 3 }, (_, i) => rec(780 + i, { genres: ["Thriller", "Mystery"] }).mediaRecommendation),
+    ];
+    const out = spreadByCluster(pool, profile, 12, dailyRandom(77));
+    assert.equal(out.length, 12);
+    for (const kind of ["Comedy", "Horror", "Sports", "Action", "Thriller"]) {
+      assert.ok(out.some((card) => (card.genres || []).includes(kind)), `${kind} is missing from the row`);
+    }
+    // Shares follow the list: the cute cluster is the biggest, but far from the whole row.
+    const cute = out.filter((card) => (card.genres || []).includes("Comedy")).length;
+    assert.ok(cute <= 7, `cute cluster took ${cute} of 12`);
+    assert.ok(cute >= 3, `cute cluster should still lead (${cute})`);
+  }],
+  ["a lopsided pool still shows the small cluster", () => {
+    const titles = new Map([
+      [1, ["Action", "Fantasy"]],
+      [2, ["Action", "Fantasy"]],
+      [3, ["Action", "Fantasy"]],
+      [4, ["Romance", "Drama"]],
+    ]);
+    const profile = buildTasteProfile([...titles.keys()], null, titles);
+    const pool = Array.from({ length: 24 }, (_, i) => rec(600 + i, { genres: i < 21 ? ["Action", "Fantasy"] : ["Romance", "Drama"] }).mediaRecommendation);
+    const out = spreadByCluster(pool, profile, 12, dailyRandom(3));
+    assert.ok(out.some((c) => (c.genres || []).includes("Romance")), "the small cluster still appears");
+    assert.ok(out.filter((c) => (c.genres || []).includes("Action")).length <= 9);
   }],
   ["the For You line describes the list it was built from", () => {
     assert.equal(forYouSubtitle({}), "");
