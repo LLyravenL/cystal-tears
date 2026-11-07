@@ -2,8 +2,9 @@
 // GIF search for the Watch2Gether chat, powered by Tenor (Google).
 //
 // Requests go through the same-origin /tenor-api proxy so older Android WebViews never open a
-// third-party TLS connection themselves, and the key is read from VITE_TENOR_API_KEY: without a
-// key the GIF button never appears, so the feature stays off instead of erroring.
+// third-party TLS connection themselves. A key comes from the build (VITE_TENOR_API_KEY) or, when
+// that is missing, from the key the owner pastes into the chat panel itself — so the GIF button is
+// always there and the feature is usable on a deployment that was never given a key at build time.
 //
 // Only Tenor's own media hosts are ever rendered in a chat message. A GIF is sent as a plain
 // URL in the message text, which keeps the room protocol unchanged (and old clients still see
@@ -12,16 +13,58 @@ import { xhrJson } from "./xhr.js";
 
 const TENOR_BASE = "/tenor-api";
 const MEMORY_TTL = 5 * 60 * 1000;
+const KEY_STORAGE = "ct-tenor-key";
 const memory = new Map();
 
-/** The Tenor key, or "" when the feature is not configured. */
+/** Where to send someone who needs a key. */
+export const TENOR_KEY_PAGE = "https://developers.google.com/tenor/guides/quickstart";
+
+/**
+ * The Tenor key. The build-time value wins; otherwise the one saved in this browser is used, so
+ * a deployment without VITE_TENOR_API_KEY can still be switched on from the chat panel.
+ * @returns {string}
+ */
 export function tenorKey() {
-  try { return import.meta.env?.VITE_TENOR_API_KEY || ""; } catch { return ""; }
+  try {
+    const built = import.meta.env?.VITE_TENOR_API_KEY;
+    if (built) return String(built).trim();
+  } catch {
+    // Not running under Vite (tests, plain node): fall through to the saved key.
+  }
+  try {
+    const saved = globalThis.localStorage?.getItem(KEY_STORAGE) || "";
+    return saved.trim();
+  } catch {
+    return "";
+  }
 }
 
-/** True when a key is present, i.e. when the chat should offer GIFs at all. */
+/** True when a key exists, i.e. when searches can actually run. */
 export function tenorEnabled() {
   return Boolean(tenorKey());
+}
+
+/** True when the button is worth showing but the key still has to be supplied. */
+export function tenorNeedsKey() {
+  return !tenorKey();
+}
+
+/**
+ * Saves (or, with an empty value, clears) a key for this browser.
+ * @param {string} value
+ * @returns {boolean} whether it was stored
+ */
+export function setTenorKey(value) {
+  const key = String(value == null ? "" : value).trim();
+  try {
+    if (key) globalThis.localStorage.setItem(KEY_STORAGE, key);
+    else globalThis.localStorage.removeItem(KEY_STORAGE);
+  } catch {
+    return false;
+  }
+  // A different key means a different account's quota, so nothing cached is worth keeping.
+  memory.clear();
+  return true;
 }
 
 // Tenor serves its media from these hosts (c.tenor.com is the legacy CDN).
