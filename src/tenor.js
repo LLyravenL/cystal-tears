@@ -1,0 +1,105 @@
+// src/tenor.js
+// GIF search for the Watch2Gether chat, powered by Tenor (Google).
+//
+// Requests go through the same-origin /tenor-api proxy so older Android WebViews never open a
+// third-party TLS connection themselves, and the key is read from VITE_TENOR_API_KEY: without a
+// key the GIF button never appears, so the feature stays off instead of erroring.
+//
+// Only Tenor's own media hosts are ever rendered in a chat message. A GIF is sent as a plain
+// URL in the message text, which keeps the room protocol unchanged (and old clients still see
+// a link instead of a picture).
+import { xhrJson } from "./xhr.js";
+
+const TENOR_BASE = "/tenor-api";
+const MEMORY_TTL = 5 * 60 * 1000;
+const memory = new Map();
+
+/** The Tenor key, or "" when the feature is not configured. */
+export function tenorKey() {
+  try { return import.meta.env?.VITE_TENOR_API_KEY || ""; } catch { return ""; }
+}
+
+/** True when a key is present, i.e. when the chat should offer GIFs at all. */
+export function tenorEnabled() {
+  return Boolean(tenorKey());
+}
+
+// Tenor serves its media from these hosts (c.tenor.com is the legacy CDN).
+const GIF_HOSTS = ["media.tenor.com", "media1.tenor.com", "c.tenor.com", "media.tenor.co"];
+
+/**
+ * The GIF URL inside a chat message, or "" when the message is ordinary text.
+ * A pasted link is only accepted when it is https, hosted by Tenor, and points at an image,
+ * so a message can never turn the room into a request for some other host.
+ * @param {string} text
+ * @param {string[]} hosts
+ */
+export function tenorGifUrl(text, hosts = GIF_HOSTS) {
+  const value = String(text == null ? "" : text).trim();
+  if (!/^https:\/\//i.test(value) || value.length > 400) return "";
+  try {
+    const url = new URL(value);
+    if (hosts.indexOf(url.hostname.toLowerCase()) < 0) return "";
+    return /\.(gif|webp)$/i.test(url.pathname) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Tenor v2 payload -> [{ id, title, gif, preview, width, height }]. Pure, so it can be tested. */
+export function mapTenorResults(payload) {
+  const results = payload && Array.isArray(payload.results) ? payload.results : [];
+  const gifs = [];
+  for (const item of results) {
+    const formats = (item && item.media_formats) || {};
+    const gif = tenorGifUrl(formats.gif && formats.gif.url);
+    const tiny = tenorGifUrl(formats.tinygif && formats.tinygif.url);
+    const still = tenorGifUrl(formats.gifpreview && formats.gifpreview.url);
+    const full = gif || tiny;
+    if (!full) continue;
+    const dims = (formats.tinygif && formats.tinygif.dims) || [];
+    gifs.push({
+      id: String(item.id || full),
+      title: item.content_description || "GIF",
+      gif: full,
+      preview: tiny || still || full,
+      width: Number(dims[0]) || 0,
+      height: Number(dims[1]) || 0,
+    });
+  }
+  return gifs;
+}
+
+/**
+ * Searches Tenor. An empty query returns the featured GIFs, so the panel has something to show
+ * before anyone types. Results are cached for five minutes per query.
+ * @param {string} query
+ * @param {{limit?: number}} options
+ * @returns {Promise<Array<object>>}
+ */
+export async function searchTenorGifs(query, options = {}) {
+  const key = tenorKey();
+  if (!key) return [];
+  const limit = options.limit || 18;
+  const trimmed = String(query || "").trim();
+  const cacheKey = `${trimmed.toLowerCase()}|${limit}`;
+  const hit = memory.get(cacheKey);
+  if (hit && Date.now() - hit.at < MEMORY_TTL) return hit.gifs;
+
+  const params = new URLSearchParams({
+    key,
+    limit: String(limit),
+    media_filter: "tinygif,gif,gifpreview",
+    contentfilter: "high",
+    locale: "en_US",
+  });
+  if (trimmed) params.set("q", trimmed);
+  const endpoint = trimmed ? "search" : "featured";
+  const payload = await xhrJson(`${TENOR_BASE}/${endpoint}?${params.toString()}`, {
+    headers: { Accept: "application/json" },
+    timeout: 15000,
+  });
+  const gifs = mapTenorResults(payload);
+  memory.set(cacheKey, { at: Date.now(), gifs });
+  return gifs;
+}

@@ -28,6 +28,10 @@
     {
       "source": "/tenrai-api/:path*",
       "destination": "https://cystal-tears-1.onrender.com/tenrai-api/:path*"
+    },
+    {
+      "source": "/tenor-api/:path*",
+      "destination": "https://tenor.googleapis.com/v2/:path*"
     }
   ]
 }

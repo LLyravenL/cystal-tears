@@ -30,6 +30,14 @@ SESSION_SECRET=your_long_random_secret
 API_PORT=3001
 ```
 
+Optional: a Tenor key adds the GIF picker to Watch2Gether chat. Create one at https://developers.google.com/tenor/guides/quickstart and add it as a `VITE_` value, which is the only place a key may be public:
+
+```dotenv
+VITE_TENOR_API_KEY=your_tenor_key
+```
+
+Without it the GIF button is not rendered and chat behaves exactly as before. Requests go through the same-origin `/tenor-api` proxy (Vite in dev, `_redirects` on Netlify, `rewrites` on Vercel, the Express proxy on Render).
+
 Keep the separately configured `SITE_PASSWORD` line too. Generate a session secret with:
 
 ```sh

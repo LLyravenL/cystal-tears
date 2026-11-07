@@ -1672,3 +1672,131 @@
     transform: none;
   }
 }
+
+/* ---------- Watch Together · Tenor GIF picker ----------
+   Sits between the message list and the composer, inside the chat card. Only shown when
+   VITE_TENOR_API_KEY is configured (the button is not rendered otherwise). */
+.gif-panel {
+  margin: 0 13px 10px;
+  padding: 10px;
+  border: 1px solid #ffffffd9;
+  border-radius: 12px;
+  background: #ffffffc9;
+  box-shadow: 0 6px 18px #1a5d7233;
+}
+.gif-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e2f2f6;
+  color: #5f93a1;
+}
+.gif-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+}
+.gif-search > button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: #6f9dab;
+  cursor: pointer;
+}
+.gif-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 208px;
+  overflow-y: auto;
+}
+.gif-grid > button {
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  background: #e6f6fa;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.gif-grid > button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px #1a5d7233;
+}
+.gif-grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gif-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 2px 0;
+  font-size: 10px;
+  color: #6b93a0;
+}
+.gif-credit {
+  display: block;
+  margin: 8px 2px 0;
+  font-size: 8px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #8bb0bb;
+}
+/* Scoped to .chat-compose so it outranks the shared compose-button rule (which is blue). */
+.chat-compose .gif-toggle {
+  flex: 0 0 auto;
+  padding: 8px 9px;
+  border: 1px solid #cfeaf2;
+  border-radius: 8px;
+  background: #ffffffd9;
+  color: #2f7f95;
+  font-family: "Manrope", sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  line-height: 1;
+  cursor: pointer;
+}
+.chat-compose .gif-toggle:hover,
+.chat-compose .gif-toggle.active {
+  background: #d9f4fb;
+  border-color: #b6e3ef;
+  color: #1f6d83;
+}
+/* A GIF message is just a picture in the bubble, so it never inherits text padding twice. */
+.chat-messages article > p.chat-gif {
+  padding: 0;
+  background: transparent;
+  line-height: 0;
+}
+.chat-gif img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  max-height: 190px;
+  border-radius: 10px;
+  border: 1px solid #ffffff;
+  box-shadow: 0 3px 10px #1a5d7226;
+}
+@media (max-width: 560px) {
+  .gif-panel {
+    margin: 0 10px 8px;
+  }
+  .gif-grid {
+    max-height: 168px;
+  }
+}
