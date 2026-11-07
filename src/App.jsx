@@ -34,7 +34,7 @@ import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import {
   createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
-  loadForYou, tasteBatchQuery,
+  loadForYou, profileMediaIds, tasteBatchQuery,
 } from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
@@ -227,6 +227,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   }, [account.entries, syncEnabled, accountProviderKey]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(""), 3200); return () => clearTimeout(t); }, [notice]);
 
+  // Every title the connected profile already lists, whatever its status — watching, completed,
+  // planning, paused, dropped. For You is only for titles that are nowhere on that list.
+  const profileIds = useMemo(() => profileMediaIds(account.entries), [account.entries]);
+
   const handleSyncToggle = () => {
     if (!syncEnabled) {
       if (!account?.auth?.user) {
@@ -361,6 +365,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const seeds = forYouSeeds(manualList, Infinity, { recent });
     if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
+    // Nothing already on the profile (any status) or in My List may come back as a suggestion.
+    const excluded = new Set([...ids, ...profileIds]);
 
     // A title you hearted yourself always weighs a full vote; an imported rating scales from
     // 0.4 (a 7/10) to 0.95 (a 10/10), so the whole list is read but your strongest picks lead.
@@ -371,7 +377,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       return [Number(id), 0.4 + 0.55 * ((score - 7) / 3)];
     }));
 
-    loadForYou(seeds, new Set(ids), {
+    loadForYou(seeds, excluded, {
       // Up to FOR_YOU_CHUNK seeds per AniList request (aliased Media lookups).
       anilistBatch: (batch) => apiJson("/api/anilist", {
         method: "POST",
@@ -405,7 +411,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
-  }, [manualList]);
+  }, [manualList, profileIds]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
