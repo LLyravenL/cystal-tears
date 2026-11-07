@@ -1189,9 +1189,10 @@ function Empty({ title = "Nothing here just yet", text, action }) {
 function forYouSubtitle(analysis) {
   if (!analysis || !analysis.titles) return "Ranked by your whole list, reshuffled each day or when it changes.";
   const parts = [`Read ${analysis.titles} ${analysis.titles === 1 ? "title" : "titles"}`];
-  // The defining tags are the most useful thing to show: they are what the shelf is steered by.
-  const signature = (analysis.signature || []).slice(0, 3);
-  if (signature.length) parts.push(signature.join(", "));
+  // The facets of the list are the most useful thing to show: they are what the shelf is built
+  // from, and seeing them proves the whole list was read (not just the biggest cluster).
+  const facets = (analysis.facets || analysis.signature || []).slice(0, 4);
+  if (facets.length) parts.push(`facets: ${facets.join(", ")}`);
   else if (analysis.tags) parts.push(`${analysis.tags} tags`);
   if (analysis.dropped) parts.push(`${analysis.dropped} dropped`);
   return `${parts.join(" · ")}. A new shelf each day, or the moment your list changes.`;
