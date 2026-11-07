@@ -467,18 +467,6 @@ const forYouCases = [
     // Junk keys are ignored, so a stray localStorage entry cannot churn the shelf.
     assert.equal(listFingerprint({ "not-an-id": {} }), listFingerprint({}));
   }],
-  ["a shuffle roll draws a different hand from the same day and list", () => {
-    const day = dayNumber(), print = listFingerprint({ 5: {}, 6: {} });
-    const base = shelfSeed(day, print, 0);
-    assert.equal(base, shelfSeed(day, print), "no roll means the daily seed");
-    assert.notEqual(base, shelfSeed(day, print, 1), "one roll, a new hand");
-    assert.notEqual(shelfSeed(day, print, 1), shelfSeed(day, print, 2));
-    assert.equal(shelfSeed(day, print, 3), shelfSeed(day, print, 3), "a roll is stable within the day");
-    assert.notEqual(
-      Array.from({ length: 6 }, () => dailyRandom(shelfSeed(day, print, 1))()),
-      Array.from({ length: 6 }, () => dailyRandom(shelfSeed(day, print, 2))()),
-    );
-  }],
   ["the shelf seed keeps a day stable but follows the list", () => {
     const list = { 11: {}, 12: {} };
     const day = 20000;

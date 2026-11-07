@@ -4,7 +4,7 @@ import {
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
-  Users, LogIn, Music, Trash2, Maximize, Shuffle
+  Users, LogIn, Music, Trash2, Maximize
 } from "lucide-react";
 import "./App.css";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
@@ -168,8 +168,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [recommendations, setRecommendations] = useState([]);
   const [recLoading, setRecLoading] = useState(false);
   const [recError, setRecError] = useState("");
-  // A shelf roll: the daily order is stable, this lets anyone ask for another hand right now.
-  const [recRoll, setRecRoll] = useState(0);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -406,7 +404,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
       // Titles fetched in the last week are reused, so only new or expired titles cost AniList requests.
       cache: forYouCache,
-    }, 24, dailyRandom(shelfSeed(dayNumber(), listFingerprint(manualList), recRoll)), { weights, tasteCache: forYouTasteCache }).then((result) => {
+    }, 24, dailyRandom(shelfSeed(dayNumber(), listFingerprint(manualList))), { weights, tasteCache: forYouTasteCache }).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
       setRecError(result.error);
@@ -414,7 +412,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
-  }, [manualList, profileIds, recRoll]);
+  }, [manualList, profileIds]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
@@ -721,7 +719,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} onShuffle={() => setRecRoll((n) => n + 1)} />
+                    <Shelf title="For You" items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
@@ -1213,7 +1211,7 @@ function HeartRibbon({title,onLeft,onRight}) {
   </div>;
 }
 
-function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll, onShuffle }) {
+function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll }) {
   const ref = useRef(null);
   return (
     <section className="shelf">
@@ -1221,11 +1219,6 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll,
         <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
-          {onShuffle && (
-            <button className="shelf-shuffle" onClick={onShuffle} title="Show a different set">
-              <Shuffle size={12} /> Shuffle
-            </button>
-          )}
           {onAll && <button onClick={onAll}>See all <ChevronRight size={13} /></button>}
           <HeartRibbon title={title} onLeft={()=>ref.current?.scrollBy({left:-430,behavior:"smooth"})} onRight={()=>ref.current?.scrollBy({left:430,behavior:"smooth"})}/>
         </div>
