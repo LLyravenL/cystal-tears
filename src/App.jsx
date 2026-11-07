@@ -4,7 +4,7 @@ import {
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
-  Users, LogIn, Music, Trash2, Maximize
+  Users, LogIn, Music, Trash2, Maximize, Shuffle
 } from "lucide-react";
 import "./App.css";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
@@ -33,16 +33,16 @@ import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import {
-  candidateBatchQuery, createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds,
-  listFingerprint, loadForYou, negativeProfile, profileMediaIds, shelfSeed, tasteBatchQuery,
+  createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
+  listFingerprint, loadForYou, profileMediaIds, shelfSeed, tasteBatchQuery,
 } from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
 // v2: cached cards now carry genres, so older entries are ignored rather than re-used genre-less.
-const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v3-" }); } catch { return null; } })();
+const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v2-" }); } catch { return null; } })();
 // Per-title genres for the whole-list taste profile (a month is plenty; genres do not change).
 const forYouTasteCache = (() => {
-  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v3-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
+  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v1-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
@@ -168,8 +168,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [recommendations, setRecommendations] = useState([]);
   const [recLoading, setRecLoading] = useState(false);
   const [recError, setRecError] = useState("");
-  // What the last For You run actually read: shown under the shelf so the analysis is visible.
-  const [recAnalysis, setRecAnalysis] = useState(null);
+  // A shelf roll: the daily order is stable, this lets anyone ask for another hand right now.
+  const [recRoll, setRecRoll] = useState(0);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -351,11 +351,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [reload]);
   
-  // For You: every saved and imported title is read — genres, tags, length and era — and the
-  // owner's rating weights all of it, so the profile describes the whole list rather than a
-  // sample. Dropped/on-hold profile entries become the negative signal, the shortlist gets a
-  // second look for tags and prequels, and the order is shuffled only inside quality bands, once
-  // a day or the moment the list changes.
+  // For You: the whole list is analysed, not a sample. Every saved and imported title is read
+  // for genres (one cached request per 50 titles) and weighted by the rating the owner gave it,
+  // which builds a taste profile; recommendations are then ranked by how well they match that
+  // profile, not just by how often a blockbuster is recommended. Titles already on the list are
+  // never suggested, and the shelf is reshuffled once a day from a daily-seeded PRNG, or right
+  // away when the list itself changes (a new heart, a new import, a removal).
   const forYouSeen = useRef(null);
   useEffect(() => {
     let cancel = false;
@@ -378,68 +379,42 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       const score = Math.min(10, Math.max(7, Number(item.importedScore) || 7));
       return [Number(id), 0.4 + 0.55 * ((score - 7) / 3)];
     }));
-    // The rest of the connected profile — titles rated below 7, current shows, plan-to-watch —
-    // never reaches My List, but it is still evidence of taste, so it is analysed too. Dropped
-    // and on-hold entries are left out here: they are the negative signal instead.
-    const tasteSeeds = new Set(ids.map(Number));
-    for (const entry of account.entries || []) {
-      const idMal = Number(entry?.media?.idMal);
-      if (!Number.isInteger(idMal) || idMal < 1) continue;
-      const status = String(entry?.status || "").toUpperCase();
-      if (status === "DROPPED" || status === "PAUSED" || status === "ON_HOLD") continue;
-      tasteSeeds.add(idMal);
-      if (weights.has(idMal)) continue;
-      const score = Number(entry?.score) || 0;
-      // A real rating carries the most weight; status is the fallback when a score is missing.
-      const weight = score > 0
-        ? 0.3 + 0.65 * (Math.min(10, Math.max(1, score)) / 10)
-        : status === "CURRENT" || status === "REPEATING" ? 0.85 : 0.6;
-      weights.set(idMal, weight);
-    }
-
-    const anilist = (query) => apiJson("/api/anilist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query }),
-      timeout: 60000,
-    });
-    // Titles the connected profile dropped or shelved, never saved here: the negative signal.
-    const negative = negativeProfile(account.entries, manualList);
-    const seedTitles = new Map(Object.entries(manualList).map(([id, item]) => [
-      Number(id),
-      item?.title?.english || item?.title?.romaji || item?.title || "",
-    ]));
 
     loadForYou(seeds, excluded, {
       // Up to FOR_YOU_CHUNK seeds per AniList request (aliased Media lookups).
-      anilistBatch: (batch) => anilist(forYouBatchQuery(batch)),
-      // Genres, tags, length and era for the whole list, 50 titles at a time.
-      taste: (batch) => anilist(tasteBatchQuery(batch)),
-      // High-scoring titles inside the owner's strongest tags, outside any favourite's graph.
-      discovery: (query) => anilist(query),
-      // Tags, prequels and popularity for the shortlist.
-      details: (batch) => anilist(candidateBatchQuery(batch)),
+      anilistBatch: (batch) => apiJson("/api/anilist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: forYouBatchQuery(batch) }),
+        timeout: 60000,
+      }),
+      // Genres for the whole list, 50 titles at a time.
+      taste: (batch) => apiJson("/api/anilist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: tasteBatchQuery(batch) }),
+        timeout: 60000,
+      }),
+      // Titles from the strongest genres that no single favourite links to.
+      byGenre: (genres) => apiJson("/api/anilist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: genreDiscoveryQuery(genres) }),
+        timeout: 60000,
+      }),
       // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
       tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
       // Titles fetched in the last week are reused, so only new or expired titles cost AniList requests.
       cache: forYouCache,
-    }, 24, dailyRandom(shelfSeed(dayNumber(), listFingerprint(manualList))), {
-      weights,
-      tasteCache: forYouTasteCache,
-      negative,
-      listIds: excluded,
-      seedTitles,
-      tasteSeeds: [...tasteSeeds],
-    }).then((result) => {
+    }, 24, dailyRandom(shelfSeed(dayNumber(), listFingerprint(manualList), recRoll)), { weights, tasteCache: forYouTasteCache }).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
       setRecError(result.error);
-      setRecAnalysis(result.analysis || null);
     }).catch((e) => { if (!cancel) setRecError(e?.message || "Could not load recommendations."); })
       .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
-  }, [manualList, profileIds, account.entries]);
+  }, [manualList, profileIds, recRoll]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
@@ -746,12 +721,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={recLoading && !recommendations.length
-          ? "Reading every title on your list — genres, tags, ratings — then checking each suggestion."
-          : forYouSubtitle(recAnalysis)} items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} onShuffle={() => setRecRoll((n) => n + 1)} />
                   ) : (
                     <>
-                      <div className="section-heading"><div><h2>For You</h2><p>A little more you. Stories inspired by your favourites.</p></div><Sparkles size={20} /></div>
+                      <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
                       <div className="home-empty">
                         <span className="home-empty-icon"><Heart size={22} /></span>
                         <div><h3>{saved.length ? "Your next favourite is on its way" : "Tell us what you love"}</h3><p>{recError || (saved.length ? "Try adding a few more anime to your list to find recommendations." : "Save a few favourites using the heart. Your recommendations will live right here.")}</p></div>
@@ -1184,20 +1157,6 @@ function Empty({ title = "Nothing here just yet", text, action }) {
   return <div className="empty-state glass"><span className="empty-orb"><Leaf size={33} /></span><h2>{title}</h2><p>{text}</p>{action && <button className="primary" onClick={action}>Explore anime <ChevronRight size={16} /></button>}</div>;
 }
 
-// The For You heading spells out the analysis, so nobody has to guess whether the whole list
-// was read: titles, tags that came out of it, and anything learned from dropped titles.
-function forYouSubtitle(analysis) {
-  if (!analysis || !analysis.titles) return "Ranked by your whole list, reshuffled each day or when it changes.";
-  const parts = [`Read ${analysis.titles} ${analysis.titles === 1 ? "title" : "titles"}`];
-  // The facets of the list are the most useful thing to show: they are what the shelf is built
-  // from, and seeing them proves the whole list was read (not just the biggest cluster).
-  const facets = (analysis.facets || analysis.signature || []).slice(0, 4);
-  if (facets.length) parts.push(`facets: ${facets.join(", ")}`);
-  else if (analysis.tags) parts.push(`${analysis.tags} tags`);
-  if (analysis.dropped) parts.push(`${analysis.dropped} dropped`);
-  return `${parts.join(" · ")}. A new shelf each day, or the moment your list changes.`;
-}
-
 // Second line under a card. For You cards from Tenrai have no format, so they show how many
 // recommendations they got instead of a generic label.
 function cardMeta(anime) {
@@ -1226,7 +1185,6 @@ function AnimeCard({ anime, saved, onWatch, onSave }) {
       <button className="card-name" onClick={() => onWatch(anime)}>{titleOf(anime)}</button>
       {anime.importManaged && <span className="import-rating">{anime.importProvider === "mal" ? "MyAnimeList" : "AniList"} · {anime.importedScore}/10</span>}
       <div className="card-meta">{cardMeta(anime)}{anime.seasonYear && <><span>·</span> {anime.seasonYear}</>}</div>
-      {anime.why && <span className="card-why">{anime.why}</span>}
     </article>
   );
 }
@@ -1255,14 +1213,19 @@ function HeartRibbon({title,onLeft,onRight}) {
   </div>;
 }
 
-function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll }) {
+function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll, onShuffle }) {
   const ref = useRef(null);
   return (
     <section className="shelf">
       <div className="section-heading">
-        <div><h2>{title}</h2><p>{subtitle}</p></div>
+        <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
+          {onShuffle && (
+            <button className="shelf-shuffle" onClick={onShuffle} title="Show a different set">
+              <Shuffle size={12} /> Shuffle
+            </button>
+          )}
           {onAll && <button onClick={onAll}>See all <ChevronRight size={13} /></button>}
           <HeartRibbon title={title} onLeft={()=>ref.current?.scrollBy({left:-430,behavior:"smooth"})} onRight={()=>ref.current?.scrollBy({left:430,behavior:"smooth"})}/>
         </div>
