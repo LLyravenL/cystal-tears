@@ -1,6 +1,9 @@
 // Unit check for src/tenor.js (chat GIF search helpers).
 import assert from "node:assert/strict";
-import { mapTenorResults, tenorGifUrl, tenorEnabled, searchTenorGifs } from "../src/tenor.js";
+import {
+  mapTenorResults, searchTenorGifs, setTenorKey, TENOR_KEY_PAGE, tenorEnabled,
+  tenorGifUrl, tenorKey, tenorNeedsKey,
+} from "../src/tenor.js";
 
 const gif = "https://media.tenor.com/abc123/hello.gif";
 const tiny = "https://media.tenor.com/abc123/hello-tiny.gif";
@@ -42,9 +45,37 @@ const cases = [
     assert.deepEqual(mapTenorResults({}), []);
     assert.deepEqual(mapTenorResults({ results: "nope" }), []);
   }],
-  ["the feature is off without a key and never requests anything", async () => {
+  ["no key means the panel asks for one instead of searching", async () => {
+    assert.equal(tenorKey(), "");
     assert.equal(tenorEnabled(), false);
+    assert.equal(tenorNeedsKey(), true);
     assert.deepEqual(await searchTenorGifs("cats"), []);
+    assert.match(TENOR_KEY_PAGE, /^https:\/\/developers\.google\.com\/tenor\//);
+  }],
+  ["a key pasted in the panel is remembered for this browser", async () => {
+    const store = new Map();
+    globalThis.localStorage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    };
+    assert.equal(setTenorKey("  test-key  "), true);
+    assert.equal(tenorKey(), "test-key", "the saved key is trimmed and used");
+    assert.equal(tenorNeedsKey(), false);
+    assert.equal(tenorEnabled(), true);
+    // Clearing it puts the panel back into its setup state.
+    assert.equal(setTenorKey(""), true);
+    assert.equal(tenorKey(), "");
+    assert.equal(tenorNeedsKey(), true);
+    // A browser with storage blocked must not throw.
+    globalThis.localStorage = {
+      getItem: () => { throw new Error("blocked"); },
+      setItem: () => { throw new Error("blocked"); },
+      removeItem: () => { throw new Error("blocked"); },
+    };
+    assert.equal(tenorKey(), "");
+    assert.equal(setTenorKey("abc"), false);
+    delete globalThis.localStorage;
   }],
 ];
 
