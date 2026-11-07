@@ -19,10 +19,17 @@
 //   4. DETAILS. The best 60 candidates get one more request for their tags, prequel/parent ids
 //      and popularity; then the shelf itself is checked the same way, so what is finally shown
 //      has been verified rather than assumed.
-//   5. FILTER + RANK. Adult titles, music videos, junk-quality entries, sequels of shows the
-//      owner has never seen, and near-matches of dropped titles are all removed. What is left is
-//      scored on taste affinity, seed consensus, quality, popularity and fit, then diversified so
-//      one franchise or one genre cannot fill the shelf.
+//   5. FACETS. A list with Death Note, Azumanga Daioh, One Outs and Petshop of Horrors is not one
+//      taste, it is four. The list is clustered (IDF-weighted tag similarity) into up to five
+//      segments, each with its own tag/genre/era profile, and each segment gets its own discovery
+//      request — so horror fans get horror, sports fans get sports, and the biggest cluster can
+//      never take the whole shelf.
+//   6. FILTER + RANK. Adult titles, music videos, junk-quality entries, sequences of shows the
+//      owner has never seen, near-matches of dropped titles and the far-above-your-median
+//      mainstream tier are removed. Candidates are scored against the facet they belong to, then
+//      the shelf is composed round robin across facets, with franchise and genre caps.
+//   6b. PRESENT. The order is shuffled only inside small quality bands, once a day (or when the
+//      list changes), so variety never costs quality and every facet appears near the front.
 //   6. PRESENT. The order is shuffled only inside small quality bands, once a day (or the moment
 //      the list changes), so a better title never loses its place to randomness.
 //
@@ -466,6 +473,179 @@ export function steeredProfile(profile) {
   return profile;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Taste segments: a real list is several tastes at once
+// ---------------------------------------------------------------------------------------------
+//
+// A list with Death Note, Azumanga Daioh, One Outs and Petshop of Horrors is not one taste, it is
+// five. Judging the whole list as a single profile always collapses onto its biggest cluster —
+// which is exactly how a "watch everything" list ends up being shown nothing but moe. So the list
+// is split into segments (clusters of titles that share tags), each segment keeps its own profile,
+// and the shelf is built from all of them in turn.
+
+/** Most facets of a list we will model. */
+export const SEGMENT_LIMIT = 5;
+/** A segment needs at least this many titles (or 6% of a big list) to earn shelf space. */
+const SEGMENT_MIN_SIZE = 3;
+const SEGMENT_MIN_SHARE = 0.06;
+/** Tag overlap (of the smaller set) needed to belong to the same segment. */
+const SEGMENT_OVERLAP = 0.34;
+
+/** Tags that describe a title strongly enough to cluster on. */
+function tagSet(info) {
+  const out = new Set();
+  for (const tag of info?.tags || []) {
+    if (!tag?.name) continue;
+    if ((Number(tag.rank) || 0) >= 30) out.add(tag.name);
+  }
+  return out;
+}
+
+/**
+ * Cosine similarity between two tag vectors. Tags are IDF-weighted, so a distinctive tag
+ * ("Baseball", "Gore", "Iyashikei") says far more about a cluster than a generic one
+ * ("Comedy", "Female Protagonist") that half the list carries.
+ */
+function similarity(a, b) {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (const weight of a.values()) na += weight * weight;
+  for (const weight of b.values()) nb += weight * weight;
+  for (const [tag, weight] of a) {
+    const other = b.get(tag);
+    if (other) dot += weight * other;
+  }
+  if (!dot) return 0;
+  return dot / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+/** Tag vector for a title, IDF-weighted by how many titles on the list carry the tag. */
+function vectorise(tags, documentFrequency, total) {
+  const out = new Map();
+  for (const tag of tags) {
+    const df = documentFrequency.get(tag) || 1;
+    out.set(tag, Math.log(1 + total / df));
+  }
+  return out;
+}
+
+/**
+ * Split the list into taste segments. Greedy: the heaviest unassigned title seeds a segment, then
+ * everything that shares enough of its tags joins it. Tiny segments are folded into the closest
+ * big one, so a stray title cannot create a facet of its own.
+ */
+export function buildSegments(profile, weights = null) {
+  const infoById = profile?.infoById;
+  if (!infoById || typeof infoById.get !== "function") return [];
+  const items = [];
+  for (const [id, info] of infoById) {
+    if (!info || Array.isArray(info)) continue;
+    const tags = tagSet(info);
+    if (tags.size < 2) continue;
+    items.push({ id: Number(id), info, tags, weight: Math.max(0.1, Number(weights?.get?.(id) ?? 1) || 1) });
+  }
+  if (items.length < SEGMENT_MIN_SIZE * 2) return [];
+
+  // How many titles carry each tag: the basis for saying which tags are distinctive.
+  const documentFrequency = new Map();
+  for (const item of items) for (const tag of item.tags) documentFrequency.set(tag, (documentFrequency.get(tag) || 0) + 1);
+  for (const item of items) item.vector = vectorise(item.tags, documentFrequency, items.length);
+
+  items.sort((a, b) => b.weight - a.weight || b.tags.size - a.tags.size);
+  const groups = [];
+  const centroidOf = (group) => {
+    const sum = new Map();
+    for (const member of group.items) for (const [tag, weight] of member.vector) sum.set(tag, (sum.get(tag) || 0) + weight);
+    for (const [tag, value] of sum) sum.set(tag, value / group.items.length);
+    return sum;
+  };
+  for (const item of items) {
+    let best = null;
+    let bestScore = 0;
+    for (const group of groups) {
+      const score = similarity(item.vector, group.centroid);
+      if (score > bestScore) {
+        bestScore = score;
+        best = group;
+      }
+    }
+    if (best && bestScore >= SEGMENT_OVERLAP) {
+      best.items.push(item);
+      best.centroid = centroidOf(best);
+    } else {
+      groups.push({ items: [item], centroid: new Map(item.vector) });
+    }
+  }
+
+  const minimum = Math.max(SEGMENT_MIN_SIZE, Math.ceil(items.length * SEGMENT_MIN_SHARE));
+  const big = groups.filter((group) => group.items.length >= minimum);
+  const small = groups.filter((group) => group.items.length < minimum);
+  if (!big.length) return [];
+  for (const group of small) {
+    let target = big[0];
+    let bestScore = -1;
+    for (const candidate of big) {
+      const score = similarity(group.centroid, candidate.centroid);
+      if (score > bestScore) {
+        bestScore = score;
+        target = candidate;
+      }
+    }
+    target.items.push(...group.items);
+  }
+  for (const group of big) group.centroid = centroidOf(group);
+
+  // Which facet does each tag belong to? A tag shared by every facet labels none of them.
+  const tagOwners = new Map();
+  for (const group of big) {
+    for (const item of group.items) for (const tag of item.tags) tagOwners.set(tag, (tagOwners.get(tag) || 0) + 1);
+  }
+
+  const segments = big.map((group, index) => {
+    const subset = new Map(group.items.map((item) => [item.id, item.info]));
+    const ids = group.items.map((item) => item.id);
+    const seg = buildTasteProfile(ids, weights, subset);
+    seg.index = index;
+    seg.ids = ids;
+    seg.size = ids.length;
+    seg.weightSum = group.items.reduce((sum, item) => sum + item.weight, 0);
+    // The label is the facet's most *distinctive* tag: heavy inside the facet, rare outside it.
+    let label = "";
+    let labelScore = 0;
+    for (const [tag, weight] of seg.tags) {
+      const owners = tagOwners.get(tag) || 1;
+      const score = weight / owners;
+      if (score > labelScore) {
+        labelScore = score;
+        label = tag;
+      }
+    }
+    seg.label = label || topGenres(seg, 1, 0.3)[0] || "";
+    if (!seg.label) seg.label = topGenres(seg, 1, 0.2)[0] || "";
+    return seg;
+  });
+
+  segments.sort((a, b) => b.weightSum - a.weightSum);
+  segments.forEach((segment, index) => { segment.index = index; });
+  return segments.slice(0, SEGMENT_LIMIT);
+}
+
+/** The segment a candidate belongs to: the one it matches best. */
+export function bestSegment(card, segments) {
+  if (!segments?.length) return null;
+  let best = null;
+  let bestFit = 0;
+  for (const segment of segments) {
+    const fit = affinity(card, segment);
+    if (fit > bestFit) {
+      bestFit = fit;
+      best = segment;
+    }
+  }
+  return best ? { segment: best, fit: bestFit } : null;
+}
+
 /** The strongest few tags in a profile — the precise version of topGenres. */
 export function topTags(profile, count = 3, minimum = 0.45) {
   const map = profile?.tags;
@@ -857,9 +1037,11 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const skip = excluded instanceof Set ? excluded : new Set(Object.keys(excluded || {}));
   const {
     weights = null, profile = null, negative = null, details = null, listIds = null,
-    seedIds = null, seedTitles = null, discovery = [], allowMainstream = false,
+    seedIds = null, seedTitles = null, seedGenres = null, discovery = [], allowMainstream = false,
+    segments = null,
   } = options;
   const normalised = normaliseProfile(profile);
+  const facets = Array.isArray(segments) ? segments.filter(Boolean) : [];
   const tvViewer = prefersTv(normalised);
   const tally = new Map();
   let seedIndex = 0;
@@ -911,27 +1093,31 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
         if (detail.seasonYear) entry.card.seasonYear = detail.seasonYear;
         if (detail.format) entry.card.format = detail.format;
       }
+      // Which facet of the list does this title belong to? The best-matching segment decides, so a
+      // horror title is judged against the horror part of the list, not against the average of it.
+      const match = facets.length ? bestSegment(entry.card, facets) : null;
+      const segment = match?.segment || null;
+      const taste = segment ? Math.max(match.fit, affinity(entry.card, normalised) * 0.5) : affinity(entry.card, normalised);
+      const context = segment || normalised;
       const votes = entry.votes / peakVotes;
-      const taste = affinity(entry.card, normalised);
       const quality = qualityOf(entry.card.averageScore);
       const popularity = popularityOf(entry.card.popularity);
-      const fit = fitOf(entry.card, detail, normalised);
+      const fit = fitOf(entry.card, detail, context);
       const negativeMatch = negativeAffinity(entry.card, negative);
-      const signature = signatureMatch(entry.card, normalised);
-      const mainstream = mainstreamness(entry.card, detail, normalised);
-      // Taste leads by a wide margin; popularity only separates titles that are already watchable,
-      // and the signature term is what keeps a "Female Protagonist" list from drowning in shows
-      // that are merely popular.
-      const score = 0.44 * taste
-        + 0.15 * votes
-        + 0.11 * quality
-        + 0.04 * popularity
-        + 0.06 * fit
-        + 0.20 * signature
-        + 0.06 * (normalised ? 0 : votes)
+      const mainstream = mainstreamness(entry.card, detail, context);
+      const score = 0.5 * taste
+        + 0.18 * votes
+        + 0.13 * quality
+        + 0.05 * popularity
+        + 0.08 * fit
+        + (normalised ? 0 : 0.06 * votes)
         - 0.3 * negativeMatch
         - 0.18 * mainstream;
-      return { ...entry, detail, score, taste, signature, mainstream, negativeMatch, votesNorm: votes };
+      return {
+        ...entry, detail, score, taste, mainstream, negativeMatch, votesNorm: votes,
+        segmentIndex: segment ? segment.index : -1,
+        segmentLabel: segment?.label || "",
+      };
     })
     .filter((entry) => passesQualityGate(entry.card, entry.detail))
     .filter((entry) => {
@@ -944,66 +1130,127 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
     })
     .filter((entry) => !(listIds && blockBySequel(entry.card, entry.detail, listIds)))
     .filter((entry) => !(entry.negativeMatch >= NEGATIVE_VETO && entry.taste <= NEGATIVE_TOLERANCE))
-    // The one-in-everyone-already-watched tier is removed outright unless it genuinely carries the
-    // list's defining tags: a "female protagonist" shelf has no business showing the big shounen.
+    // The one-in-everyone-already-watched tier is removed outright unless it genuinely matches the
+    // part of the list it would be recommended for.
     .filter((entry) => allowMainstream
-      || !(entry.mainstream >= MAINSTREAM_CUTOFF && entry.taste < 0.55 && entry.signature < 0.5))
-    // If the list is defined by a tag (say, female protagonists) a title without it is only worth
-    // showing when it is otherwise excellent — and never ahead of one that has it.
-    .map((entry) => {
-      if (!normalised?.signature?.length || entry.signature > 0) return entry;
-      const strength = Number(normalised.signatureStrength) || 0;
-      // A tag that covers most of the list (female protagonists, iyashikei, whatever it is) makes
-      // a title without it a weak suggestion even when AniList likes that title a lot.
-      const penalty = 0.10 + 0.14 * strength;
-      return { ...entry, score: entry.score - penalty };
-    })
+      || !(entry.mainstream >= MAINSTREAM_CUTOFF && entry.taste < 0.55))
     .sort((a, b) => b.score - a.score
       || b.votesNorm - a.votesNorm
       || (b.card.averageScore || 0) - (a.card.averageScore || 0));
 
-  // Diversify: no franchise twice, no single genre owning the shelf.
+  // ---- Compose the shelf from every facet in turn -------------------------------------------
+  // Round robin, one title per segment per round: the biggest cluster cannot claim the whole row,
+  // and a small-but-real part of the list (sports, horror, whatever it is) still gets its cards.
+  const buckets = new Map();
+  for (const entry of ranked) {
+    const key = entry.segmentIndex;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(entry);
+  }
+  for (const bucket of buckets.values()) bucket.sort((a, b) => b.score - a.score);
+  const order = [...buckets.keys()].sort((a, b) => (buckets.get(b)[0]?.score ?? 0) - (buckets.get(a)[0]?.score ?? 0));
+  const cursors = new Map(order.map((key) => [key, 0]));
+
   const chosen = [];
   const picked = new Set();
-  const fill = (franchiseMax, genreCap) => {
-    const franchiseCount = new Map();
-    const genreCount = new Map();
-    for (const entry of chosen) {
-      const key = franchiseKey(entry.card, entry.detail);
-      franchiseCount.set(key, (franchiseCount.get(key) || 0) + 1);
+  const franchiseCount = new Map();
+  const genreCount = new Map();
+  const segmentCount = new Map();
+  const genreCap = Math.max(3, Math.ceil(limit / 4));
+  const perSegmentCap = Math.max(2, Math.ceil(limit / Math.max(1, order.length)) + 1);
+
+  const takeFrom = (key, { franchiseMax = 2, genreLimit = genreCap, segmentLimit = Infinity } = {}) => {
+    const bucket = buckets.get(key);
+    if (!bucket) return null;
+    const cursor = cursors.get(key);
+    for (let i = cursor; i < bucket.length; i += 1) {
+      const entry = bucket[i];
+      if (picked.has(entry)) continue;
+      const franchise = franchiseKey(entry.card, entry.detail);
+      if ((franchiseCount.get(franchise) || 0) >= franchiseMax) continue;
       const primary = primaryGenre(entry.card);
+      if (primary && (genreCount.get(primary) || 0) >= genreLimit) continue;
+      if ((segmentCount.get(key) || 0) >= segmentLimit) return null;
+      // Commit.
+      cursors.set(key, i + 1);
+      picked.add(entry);
+      franchiseCount.set(franchise, (franchiseCount.get(franchise) || 0) + 1);
       if (primary) genreCount.set(primary, (genreCount.get(primary) || 0) + 1);
+      segmentCount.set(key, (segmentCount.get(key) || 0) + 1);
+      return entry;
     }
+    cursors.set(key, bucket.length);
+    return null;
+  };
+
+  if (order.length > 1) {
+    while (chosen.length < limit) {
+      let placed = 0;
+      for (const key of order) {
+        if (chosen.length >= limit) break;
+        const entry = takeFrom(key, { segmentLimit: perSegmentCap });
+        if (entry) {
+          chosen.push(entry);
+          placed += 1;
+        }
+      }
+      if (!placed) break;
+    }
+  }
+  // Whatever is left (single cluster, or a facet that ran dry) is filled in plain score order.
+  for (const entry of ranked) {
+    if (chosen.length >= limit) break;
+    if (picked.has(entry)) continue;
+    const franchise = franchiseKey(entry.card, entry.detail);
+    if ((franchiseCount.get(franchise) || 0) >= 2) continue;
+    const primary = primaryGenre(entry.card);
+    if (primary && (genreCount.get(primary) || 0) >= genreCap) continue;
+    picked.add(entry);
+    franchiseCount.set(franchise, (franchiseCount.get(franchise) || 0) + 1);
+    if (primary) genreCount.set(primary, (genreCount.get(primary) || 0) + 1);
+    chosen.push(entry);
+  }
+  // Last resort: widen the caps rather than hand back a short row.
+  if (chosen.length < limit) {
     for (const entry of ranked) {
       if (chosen.length >= limit) break;
-      const key = franchiseKey(entry.card, entry.detail);
       if (picked.has(entry)) continue;
-      if ((franchiseCount.get(key) || 0) >= franchiseMax) continue;
-      const primary = primaryGenre(entry.card);
-      if (primary && (genreCount.get(primary) || 0) >= genreCap) continue;
-      franchiseCount.set(key, (franchiseCount.get(key) || 0) + 1);
-      if (primary) genreCount.set(primary, (genreCount.get(primary) || 0) + 1);
       picked.add(entry);
       chosen.push(entry);
     }
-  };
-  // Strict caps first; if the shelf would come up short, widen them rather than hand back a
-  // half-empty row. Order is preserved, so only the tail is affected.
-  const genreCap = Math.max(3, Math.ceil(limit / 4));
-  fill(2, genreCap);
-  if (chosen.length < limit) fill(3, genreCap + 3);
-  if (chosen.length < limit) fill(Infinity, Infinity);
+  }
 
   return chosen.map((entry) => {
     const strongest = entry.sources.slice().sort((a, b) => b.weight - a.weight)[0];
-    const seedTitle = strongest && seedTitles?.get?.(strongest.seedId);
-    const genre = entry.discovery?.genre || null;
-    // The most useful reason is the defining tag the title carries — that is the bit of the list
-    // it was actually chosen for.
-    const defining = (normalised?.signature || [])
-      .find((name) => (entry.card.tagRanks || []).some((tag) => tag.name === name && (Number(tag.rank) || 0) >= 50));
-    const tag = defining || entry.discovery?.tag || null;
-    const why = reasonFor(entry.card, { seedTitle: defining ? "" : seedTitle, tag, genre, voted: entry.sources.length > 0 });
+    const facetIds = entry.segmentIndex >= 0 ? new Set(facets[entry.segmentIndex]?.ids || []) : null;
+    // Which favourite does this actually resemble? Same facet first, then the closest genres —
+    // "because you loved One Outs" is a reason, "because you loved Corpse Party" is noise.
+    let seedId = strongest?.seedId;
+    let reasonScore = 0;
+    if (seedGenres && entry.sources.length) {
+      seedId = null;
+      const cardGenres = entry.card.genres || [];
+      for (const source of entry.sources) {
+        const genres = seedGenres.get?.(source.seedId) || [];
+        const overlap = genres.filter((genre) => cardGenres.includes(genre)).length;
+        const inFacet = facetIds?.has(Number(source.seedId)) ? 1 : 0;
+        const score = overlap * 2 + inFacet + Math.min(1, source.weight) * 0.5;
+        if (score > reasonScore) {
+          reasonScore = score;
+          seedId = source.seedId;
+        }
+      }
+      if (reasonScore < 2) seedId = null; // nothing in common: do not invent an ancestor
+    }
+    const seedTitle = seedId != null ? seedTitles?.get?.(seedId) : null;
+    const genre = entry.discovery?.genre || primaryGenre(entry.card) || null;
+    // The most useful reason names the facet of the list this title belongs to ("More horror"),
+    // which is honest about why it is on the shelf.
+    const label = entry.segmentLabel || "";
+    const carries = label && (entry.card.tagRanks || [])
+      .some((tag) => tag.name === label && (Number(tag.rank) || 0) >= 50);
+    const tag = carries ? label : entry.discovery?.tag || null;
+    const why = reasonFor(entry.card, { seedTitle: tag ? "" : seedTitle, tag, genre, voted: entry.sources.length > 0 });
     return why ? { ...entry.card, why } : entry.card;
   });
 }
@@ -1155,6 +1402,8 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     ? [...new Set(options.tasteSeeds.map(Number).filter((id) => Number.isInteger(id) && id > 0))].sort((a, b) => a - b)
     : ordered;
   const profile = await loadTasteProfile(tasteSeeds, loaders, options);
+  // The list is not one taste: split it into facets so no single cluster can own the shelf.
+  const segments = profile ? buildSegments(profile, weights) : [];
   const negative = options.negative || null;
   const listIds = options.listIds instanceof Set
     ? options.listIds
@@ -1164,13 +1413,25 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   //    their favourites points at. One request, skipped when the profile is empty.
   const discovery = [];
   if (profile && typeof loaders.discovery === "function") {
-    const signature = profile.signature?.length ? profile.signature : topTags(profile, 3, 0.4);
     const topGenre = topGenres(profile, 1, 0.35)[0] || "";
-    // One request per defining tag — "more anime where this is central" — plus one genre sweep
-    // for the neighbourhood no single favourite recommends. This is what pulls a niche taste
-    // (female protagonists, iyashikei, whatever the list actually is) out of the mainstream.
-    const queries = signature.slice(0, 3).map((tag) => ({ query: tagDiscoveryQuery(tag), tag, genre: "" }));
-    if (!queries.length) queries.push({ query: discoveryQuery(profile), tag: "", genre: topGenre });
+    // One request per facet of the list: the two tags that facet is built on, sorted by what its
+    // own fans favourite. A list of horror + sports + moe comedy therefore gets horror, sports and
+    // moe results, instead of thirty variations of whichever cluster happens to be biggest.
+    const queries = [];
+    const seenQueries = new Set();
+    for (const segment of segments.slice(0, 4)) {
+      const tags = topTags(segment, 2, 0.3);
+      const query = tags.length
+        ? `query { Page(perPage: 24) { media(tag_in: [${tags.map((tag) => JSON.stringify(tag)).join(",")}], type: ANIME, isAdult: false, minimumTagRank: 65, sort: FAVOURITES_DESC) { ${DISCOVERY_FIELDS} } } }`
+        : genreDiscoveryQuery(topGenres(segment, 2, 0.3), 24);
+      if (!query || seenQueries.has(query)) continue;
+      seenQueries.add(query);
+      queries.push({ query, tag: segment.label || tags[0] || "", genre: tags.length ? "" : topGenre });
+    }
+    if (!queries.length) {
+      const tags = topTags(profile, 3, 0.4);
+      queries.push({ query: tags.length ? discoveryQuery(profile) : "", tag: tags[0] || "", genre: tags.length ? "" : topGenre });
+    }
     queries.push({ query: genreDiscoveryQuery(topGenres(profile, 2, 0.3)), tag: "", genre: topGenre });
 
     const seenIds = new Set();
@@ -1180,11 +1441,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
         for (const card of discoveryCards(await loaders.discovery(job.query))) {
           if (seenIds.has(card.id)) continue;
           seenIds.add(card.id);
-          // Say which of the list's defining tags this title actually carries.
-          const carried = (card.tagRanks || [])
-            .map((tag) => tag.name)
-            .filter((name) => signature.includes(name));
-          discovery.push({ card, tag: carried[0] || job.tag, genre: carried.length ? "" : job.genre });
+          discovery.push({ card, tag: job.tag, genre: job.genre });
         }
       } catch {
         // Discovery is a bonus; the recommendation graph still fills the shelf.
@@ -1232,10 +1489,14 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const rankOptions = {
     weights: seedWeights,
     profile,
+    segments,
     negative,
     listIds,
     seedIds,
     seedTitles: options.seedTitles || null,
+    seedGenres: profile?.infoById
+      ? new Map([...profile.infoById].map(([id, info]) => [Number(id), Array.isArray(info) ? info : info?.genres || []]))
+      : null,
     discovery,
   };
 
@@ -1293,6 +1554,8 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const analysis = {
     // The tags that define the list, shown in the heading so the model's reading is visible.
     signature: profile?.signature || [],
+    // The facets of the list the shelf was built from (one per taste cluster).
+    facets: segments.map((segment) => segment.label).filter(Boolean),
     titles: profile?.scanned ?? tasteSeeds.length,
     watchlist: ordered.length,
     genres: profile?.genres?.size || 0,
