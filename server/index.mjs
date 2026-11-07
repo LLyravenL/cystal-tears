@@ -808,11 +808,6 @@ const CATALOGUE_UPSTREAMS = {
     // GIF search moves fast; a short cache keeps the shared upstream budget calm.
     ttl: () => ({ ttl: 300, stale: 3600 }),
   },
-  "/giphy-api": {
-    base: "https://api.giphy.com",
-    limiterOptions: { concurrency: 4, minIntervalMs: 60 },
-    ttl: () => ({ ttl: 300, stale: 3600 }),
-  },
 };
 for (const [prefix, up] of Object.entries(CATALOGUE_UPSTREAMS)) {
   app.use(

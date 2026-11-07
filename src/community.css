@@ -1124,10 +1124,36 @@
 .room-anime-controls {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 7px;
   flex-wrap: wrap;
   padding-top: 16px;
   font-size: 10px;
+}
+/* Episode stepping on the left, server + audio pickers pushed to the right. */
+.ep-stepper,
+.server-picker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.server-picker {
+  margin-left: auto;
+}
+.ep-count {
+  white-space: nowrap;
+  color: var(--muted);
+  padding: 0 3px;
+}
+@media (max-width: 640px) {
+  .server-picker {
+    margin-left: 0;
+    width: 100%;
+  }
+  .server-picker select {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .room-anime-controls select {
   background: #fff8;
@@ -1673,12 +1699,14 @@
   }
 }
 
-/* ---------- Watch Together · GIF picker (KLIPY / GIPHY) ----------
+/* ---------- Watch Together · GIF picker (KLIPY) ----------
    Sits between the message list and the composer, inside the chat card. The button is always
    rendered; with no key the panel asks for one instead of searching. */
 .gif-panel {
-  margin: 0 13px 10px;
-  padding: 10px;
+  /* Never let the message list squeeze the panel down to a sliver. */
+  flex: 0 0 auto;
+  margin: 0 13px 12px;
+  padding: 12px;
   border: 1px solid #ffffffd9;
   border-radius: 12px;
   background: #ffffffc9;
@@ -1717,7 +1745,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin-top: 8px;
-  max-height: 208px;
+  max-height: 240px;
   overflow-y: auto;
 }
 .gif-grid > button {
@@ -1748,13 +1776,14 @@
   font-size: 10px;
   color: #6b93a0;
 }
+/* Sits above the grid, not under it, so the bottom of the panel stays free. */
 .gif-credit {
   display: block;
   margin: 8px 2px 0;
-  font-size: 8px;
-  letter-spacing: 0.4px;
+  font-size: 9.5px;
+  letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: #8bb0bb;
+  color: #7fa6b2;
 }
 /* Scoped to .chat-compose so it outranks the shared compose-button rule (which is blue). */
 .chat-compose .gif-toggle {
@@ -1794,356 +1823,10 @@
 }
 @media (max-width: 560px) {
   .gif-panel {
-    margin: 0 10px 8px;
+    margin: 0 10px 10px;
   }
   .gif-grid {
-    max-height: 168px;
-  }
-}
-
-/* ---------- Watch Together · Voez-inspired room ----------
-   Bright white panels, thin cyan hairlines and a single soft bloom around the player. Static
-   only: no motion was added, so the room still reads as a quiet little theatre rather than a
-   game screen. Scoped to .wt-lobby / .wt-bar / .wt-room, so nothing outside this page moves. */
-.wt-lobby,
-.wt-bar,
-.wt-room {
-  --wt-cyan: #3fd0ea;
-  --wt-deep: #1290ae;
-  --wt-violet: #9a8bff;
-  --wt-pink: #ff8ec4;
-  --wt-line: #bfeaf6;
-  --wt-soft: #f5fdff;
-}
-
-/* Room toolbar + invite strip */
-.wt-bar {
-  border-radius: 14px;
-  border: 1px solid var(--wt-line);
-  background: #ffffffd9;
-  box-shadow: 0 10px 30px #1a5d720f;
-}
-.wt-bar .room-label {
-  font-size: 9px;
-  letter-spacing: 1.8px;
-  text-transform: uppercase;
-  color: #4f8496;
-}
-.wt-bar .room-label strong {
-  font-size: 11px;
-  letter-spacing: 3px;
-  color: #103c4e;
-  margin-left: 12px;
-  padding: 4px 10px;
-  border: 1px dashed #a9dfee;
-  border-radius: 7px;
-  background: var(--wt-soft);
-}
-.wt-bar .soft-button {
-  background: #fff;
-  border: 1px solid var(--wt-line);
-  color: #17586d;
-}
-.invite-line {
-  padding: 11px 12px;
-  margin-bottom: 16px;
-  border: 1px solid #e2f4f9;
-  border-radius: 10px;
-  background: #ffffffa8;
-}
-.invite-line input {
-  font-size: 10px;
-  letter-spacing: 0.3px;
-}
-
-/* Player: one thin ring, one soft bloom, nothing else */
-.wt-room .room-player {
-  border-radius: 18px;
-  border: 1px solid #b7e8f6;
-  box-shadow: 0 0 0 5px #f4fdff, 0 0 0 6px #d9f3fa, 0 22px 50px #1a5d721f, 0 0 64px #3fd0ea33;
-}
-.wt-room .party-player-overlay {
-  background:
-    repeating-linear-gradient(90deg, #ffffff0f 0 1px, transparent 1px 46px),
-    linear-gradient(150deg, #06283a, #0d4a63 58%, #0a3f57);
-}
-.wt-room .party-player-overlay h2 {
-  letter-spacing: -0.4px;
-}
-
-/* Mode line + badges */
-.wt-room .room-mode {
-  padding: 16px 4px 20px;
-  font-size: 11px;
-}
-.wt-room .synced-badge,
-.wt-room .independent-badge {
-  font-size: 8px;
-  letter-spacing: 1.6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid #b6e7d8;
-  background: #eefbf5;
-  color: #2c7a61;
-  font-weight: 800;
-}
-.wt-room .independent-badge {
-  border-color: #f6dcae;
-  background: #fdf6e8;
-  color: #8a6b36;
-}
-.wt-room .room-mode > strong {
-  font-size: 13px;
-  letter-spacing: 0.2px;
-  margin-top: 9px;
-}
-.wt-room .room-mode .room-fullscreen {
-  margin-left: auto;
-}
-
-/* Host controls */
-.wt-room .host-controls {
-  padding: 22px;
-  border-radius: 18px;
-  border: 1px solid var(--wt-line);
-  background: #ffffffd9;
-  box-shadow: 0 12px 34px #1a5d720f;
-}
-.wt-room .host-controls .section-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-family: "Manrope", sans-serif;
-  font-size: 11px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: #467f93;
-}
-.wt-room .host-controls .section-heading h2::before {
-  content: "";
-  width: 18px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--wt-cyan), var(--wt-violet));
-}
-.wt-room .host-controls .section-heading > span {
-  font-size: 10px;
-  color: #78a4b2;
-}
-.wt-room .youtube-form,
-.wt-room .host-anime-picker > form {
-  border: 1px solid var(--wt-line);
-  background: var(--wt-soft);
-  border-radius: 11px;
-  padding: 9px 12px;
-}
-.wt-room .youtube-form input,
-.wt-room .host-anime-picker input {
-  font-size: 12px;
-}
-.wt-room .host-anime-picker {
-  border-top: 1px solid #edf8fb;
-  margin-top: 18px;
-  padding-top: 18px;
-}
-.wt-room .room-search-results > button {
-  border: 1px solid #eaf7fb;
-  background: #ffffffb0;
-  border-radius: 10px;
-}
-.wt-room .room-search-results > button:hover {
-  border-color: var(--wt-line);
-  background: #fff;
-}
-
-/* Episode stepping on the left, server + audio on the right */
-.wt-room .room-anime-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid #edf8fb;
-}
-.wt-room .ep-stepper,
-.wt-room .server-picker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.wt-room .server-picker {
-  margin-left: auto;
-}
-.wt-room .ep-count {
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  color: #55899b;
-  white-space: nowrap;
-  padding: 0 4px;
-}
-.wt-room .ep-stepper .soft-button {
-  background: #fff;
-  border: 1px solid var(--wt-line);
-  color: #17586d;
-  border-radius: 9px;
-  padding: 7px 11px;
-  font-size: 10px;
-  letter-spacing: 0.4px;
-}
-.wt-room .ep-stepper .soft-button:hover:not(:disabled) {
-  background: var(--wt-soft);
-  border-color: #8fd9ec;
-}
-.wt-room .ep-stepper .soft-button:disabled {
-  opacity: 0.42;
-}
-.wt-room .server-picker select {
-  appearance: none;
-  -webkit-appearance: none;
-  background-color: var(--wt-soft);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='6'><path d='M0 0l4.5 6L9 0z' fill='%2355889b'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  border: 1px solid var(--wt-line);
-  border-radius: 9px;
-  padding: 8px 26px 8px 10px;
-  color: #17586d;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.wt-room .server-picker select:hover {
-  border-color: #8fd9ec;
-  background-color: #fff;
-}
-
-/* Chat column */
-.wt-room .room-chat {
-  border-radius: 18px;
-  border: 1px solid var(--wt-line);
-  background: #ffffffd9;
-  box-shadow: 0 12px 34px #1a5d720f;
-}
-.wt-room .room-people {
-  border-bottom: 1px solid #edf8fb;
-}
-.wt-room .room-people h2 {
-  font-size: 10px;
-  letter-spacing: 1.6px;
-  text-transform: uppercase;
-  color: #55899b;
-}
-.wt-room .room-people img,
-.wt-room .room-people i {
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 1px #cfeeea, 0 3px 10px #1a5d721f;
-}
-.wt-room .chat-heading {
-  font-size: 9px;
-  letter-spacing: 1.8px;
-  text-transform: uppercase;
-  color: #6d9caa;
-  border-bottom: 1px solid #edf8fb;
-}
-.wt-room .chat-messages article {
-  border-bottom: 1px solid #f2fbfd;
-}
-.wt-room .chat-author strong {
-  font-size: 10px;
-  letter-spacing: 0.3px;
-}
-.wt-room .chat-compose {
-  border-top: 1px solid #eaf7fb;
-  padding: 12px;
-  gap: 7px;
-}
-.wt-room .chat-compose input {
-  background: var(--wt-soft);
-  border: 1px solid var(--wt-line);
-  border-radius: 10px;
-  font-size: 11px;
-}
-.wt-room .chat-compose > button[aria-label="Send message"] {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid #fff;
-  background: linear-gradient(140deg, var(--wt-cyan), var(--wt-deep));
-  color: #fff;
-  box-shadow: 0 6px 16px #1290ae40;
-}
-.wt-room .chat-compose > button[aria-label="Send message"]:disabled {
-  background: #dceff4;
-  box-shadow: none;
-  color: #a9c9d3;
-}
-
-/* Lobby */
-.wt-lobby .party-lobby-card {
-  border-radius: 22px;
-  border: 1px solid var(--wt-line);
-  background: #ffffffdb;
-  box-shadow: 0 18px 48px #1a5d7212;
-}
-.wt-lobby .party-orb {
-  background: radial-gradient(circle at 50% 45%, #ffffff 0 40%, #d8f4fb 68%, #a8e7f3 100%);
-  border: 1px solid #cdeff8;
-  box-shadow: 0 0 0 8px #3fd0ea14, 0 0 34px #3fd0ea4a, inset 0 0 18px #fff;
-  color: #2b93ab;
-}
-.wt-lobby .party-lobby-card h2 {
-  font-size: 26px;
-}
-.wt-lobby .join-divider span {
-  font-size: 8px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-}
-.wt-lobby .party-lobby-card .primary {
-  background: linear-gradient(135deg, #3fd0ea, #2f9fd8);
-  border: 1px solid #ffffffab;
-  box-shadow: 0 10px 26px #1290ae3d;
-}
-.wt-lobby .party-explainer .eyebrow {
-  font-size: 9px;
-  letter-spacing: 2px;
-}
-.wt-lobby .party-explainer > div {
-  border-left: 2px solid var(--wt-line);
-  padding-left: 14px;
-}
-.wt-lobby .party-explainer h3 {
-  font-size: 13px;
-  letter-spacing: 0.2px;
-}
-.wt-lobby .connection-status {
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  font-size: 8px;
-}
-
-@media (max-width: 640px) {
-  .wt-room .room-anime-controls {
-    align-items: stretch;
-  }
-  .wt-room .server-picker {
-    margin-left: 0;
-    width: 100%;
-  }
-  .wt-room .server-picker select {
-    flex: 1;
-    min-width: 0;
-  }
-  .wt-room .room-player {
-    box-shadow: 0 0 0 4px #f4fdff, 0 0 0 5px #d9f3fa, 0 14px 32px #1a5d721a;
+    max-height: 190px;
   }
 }
 
@@ -2195,48 +1878,3 @@
   text-underline-offset: 2px;
 }
 
-/* Provider strip in the first-run GIF panel (KLIPY / GIPHY). */
-.gif-vendors {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 2px 8px;
-}
-.gif-vendors > button {
-  padding: 4px 9px;
-  border: 1px solid #dceef4;
-  border-radius: 999px;
-  background: #fff;
-  color: #4b8497;
-  font-family: "Manrope", sans-serif;
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.7px;
-  cursor: pointer;
-}
-.gif-vendors > button.active {
-  border-color: #a9e2f0;
-  background: #e4f8fd;
-  color: #14708a;
-}
-.gif-vendors > button[aria-label="Close GIF search"] {
-  margin-left: auto;
-  padding: 3px;
-  border: 0;
-  background: transparent;
-  color: #6f9dab;
-  border-radius: 6px;
-}
-.gif-search > button.gif-vendor-switch {
-  flex: 0 0 auto;
-  padding: 2px 6px;
-  border: 1px solid #dceef4;
-  border-radius: 5px;
-  background: #fff;
-  color: #4b8497;
-  font-family: "Manrope", sans-serif;
-  font-size: 7.5px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
-  cursor: pointer;
-}
