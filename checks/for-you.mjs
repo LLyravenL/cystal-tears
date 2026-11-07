@@ -74,6 +74,7 @@ const cases = [
   }],
   ["a title almost nobody has scored is not suggested unless it is outstanding", () => {
     assert.equal(passesQualityGate({ id: 1, averageScore: 70, popularity: 300 }), false);
+    assert.equal(passesQualityGate({ id: 4, averageScore: 79, popularity: 300 }), false, "mediocre obscurity is out");
     assert.equal(passesQualityGate({ id: 2, averageScore: 88, popularity: 300 }), true, "an exceptional hidden gem may stay");
     assert.equal(passesQualityGate({ id: 3, averageScore: 70, popularity: 30000 }), true);
   }],
