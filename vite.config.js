@@ -41,12 +41,6 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/klipy-api/, ''),
         secure: true,
       },
-      "/giphy-api": {
-        target: "https://api.giphy.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/giphy-api/, ''),
-        secure: true,
-      },
       "/tenrai-api": {
         target: "https://api.tenrai.org/v1",
         changeOrigin: true,

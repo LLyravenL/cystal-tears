@@ -32,10 +32,6 @@
     {
       "source": "/klipy-api/:path*",
       "destination": "https://api.klipy.com/:path*"
-    },
-    {
-      "source": "/giphy-api/:path*",
-      "destination": "https://api.giphy.com/:path*"
     }
   ]
 }
