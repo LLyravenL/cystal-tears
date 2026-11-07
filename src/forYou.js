@@ -123,12 +123,10 @@ export function listFingerprint(list) {
  * @param {number} fingerprint
  * @returns {number}
  */
-export function shelfSeed(day, fingerprint = 0, roll = 0) {
+export function shelfSeed(day, fingerprint = 0) {
   const d = Number(day) || 0;
   const f = Number(fingerprint) || 0;
-  // `roll` lets the shelf be re-drawn on demand: same day and list, different hand.
-  const r = Number(roll) || 0;
-  return (((d * 2654435761) >>> 0) ^ ((f * 40503) >>> 0) ^ ((r * 2246822519) >>> 0)) >>> 0;
+  return (((d * 2654435761) >>> 0) ^ ((f * 40503) >>> 0)) >>> 0;
 }
 
 /** List titles per taste request. Fifty ids fit one AniList Page query comfortably. */
