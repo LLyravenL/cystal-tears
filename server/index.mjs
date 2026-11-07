@@ -802,10 +802,15 @@ const CATALOGUE_UPSTREAMS = {
     limiterOptions: { concurrency: 6, minIntervalMs: 40 },
     ttl: () => ({ ttl: 86400, stale: 604800 }),
   },
-  "/tenor-api": {
-    base: "https://tenor.googleapis.com/v2",
+  "/klipy-api": {
+    base: "https://api.klipy.com",
     limiterOptions: { concurrency: 4, minIntervalMs: 60 },
     // GIF search moves fast; a short cache keeps the shared upstream budget calm.
+    ttl: () => ({ ttl: 300, stale: 3600 }),
+  },
+  "/giphy-api": {
+    base: "https://api.giphy.com",
+    limiterOptions: { concurrency: 4, minIntervalMs: 60 },
     ttl: () => ({ ttl: 300, stale: 3600 }),
   },
 };

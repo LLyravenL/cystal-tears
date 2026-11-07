@@ -35,10 +35,16 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/tmdb-api/, ''),
         secure: true,
       },
-      "/tenor-api": {
-        target: "https://tenor.googleapis.com/v2",
+      "/klipy-api": {
+        target: "https://api.klipy.com",
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/tenor-api/, ''),
+        rewrite: (path) => path.replace(/^\/klipy-api/, ''),
+        secure: true,
+      },
+      "/giphy-api": {
+        target: "https://api.giphy.com",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/giphy-api/, ''),
         secure: true,
       },
       "/tenrai-api": {

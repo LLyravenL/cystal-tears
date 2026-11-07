@@ -1673,9 +1673,9 @@
   }
 }
 
-/* ---------- Watch Together · Tenor GIF picker ----------
-   Sits between the message list and the composer, inside the chat card. Only shown when
-   VITE_TENOR_API_KEY is configured (the button is not rendered otherwise). */
+/* ---------- Watch Together · GIF picker (KLIPY / GIPHY) ----------
+   Sits between the message list and the composer, inside the chat card. The button is always
+   rendered; with no key the panel asks for one instead of searching. */
 .gif-panel {
   margin: 0 13px 10px;
   padding: 10px;
@@ -2193,4 +2193,50 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Provider strip in the first-run GIF panel (KLIPY / GIPHY). */
+.gif-vendors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px 8px;
+}
+.gif-vendors > button {
+  padding: 4px 9px;
+  border: 1px solid #dceef4;
+  border-radius: 999px;
+  background: #fff;
+  color: #4b8497;
+  font-family: "Manrope", sans-serif;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  cursor: pointer;
+}
+.gif-vendors > button.active {
+  border-color: #a9e2f0;
+  background: #e4f8fd;
+  color: #14708a;
+}
+.gif-vendors > button[aria-label="Close GIF search"] {
+  margin-left: auto;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: #6f9dab;
+  border-radius: 6px;
+}
+.gif-search > button.gif-vendor-switch {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid #dceef4;
+  border-radius: 5px;
+  background: #fff;
+  color: #4b8497;
+  font-family: "Manrope", sans-serif;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  cursor: pointer;
 }
