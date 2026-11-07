@@ -10,6 +10,7 @@ import {
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
+import { searchTenorGifs, tenorEnabled, tenorGifUrl } from "./tenor.js";
 import {
   accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount,
 } from "./account-provider.js";
@@ -901,6 +902,9 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
   const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false);
+  // Tenor GIFs for the chat. The button only appears when VITE_TENOR_API_KEY is configured.
+  const [gifOpen, setGifOpen] = useState(false), [gifQuery, setGifQuery] = useState("");
+  const [gifResults, setGifResults] = useState([]), [gifBusy, setGifBusy] = useState(false), [gifError, setGifError] = useState("");
   const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null), nameField = useRef(null);
   // The connected profile travels with the join so the room can show a face instead of a
   // letter. Without one, the typed name is the whole identity.
@@ -962,6 +966,21 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
 
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [room?.messages?.length]);
 
+  // Loads featured GIFs when the panel opens, and searches as you type (debounced).
+  useEffect(() => {
+    if (!gifOpen || !tenorEnabled()) return;
+    let cancel = false;
+    setGifBusy(true);
+    setGifError("");
+    const timer = setTimeout(() => {
+      searchTenorGifs(gifQuery)
+        .then((gifs) => { if (!cancel) setGifResults(gifs); })
+        .catch((e) => { if (!cancel) setGifError(e?.message || "Could not reach Tenor right now."); })
+        .finally(() => { if (!cancel) setGifBusy(false); });
+    }, gifQuery.trim() ? 320 : 0);
+    return () => { cancel = true; clearTimeout(timer); };
+  }, [gifOpen, gifQuery]);
+
   const send = (event, data) => new Promise((resolve, reject) => {
     if (!socket.current?.connected) return reject(new Error("Reconnect to the room server first."));
     socket.current.timeout(8000).emit(event, data, (err, d) => { if (err) reject(new Error("The room server did not respond. Please retry.")); else if (d?.error) reject(new Error(d.error)); else resolve(d); });
@@ -992,6 +1011,14 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || sp?.type === "list") { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: a.episodes || null, variant: "sub", provider: "mclaren" }); }
   async function find(e) { e.preventDefault(); if (!query.trim()) return; setSearchBusy(true); setError(""); try { setResults(await searchAnime(query.trim())); } catch (e) { setError(e.message); } finally { setSearchBusy(false); } }
   async function chat(e) { e.preventDefault(); if (!text.trim()) return; try { await send("room:chat", { text }); setText(""); } catch (e) { setError(e.message); } }
+  // A GIF is sent as its own message holding just the URL; the room protocol stays unchanged.
+  async function sendGif(gif) {
+    try {
+      await send("room:chat", { text: gif.gif });
+      setGifOpen(false);
+      setGifError("");
+    } catch (e) { setGifError(e.message); }
+  }
 
   const isHost = room?.hostId === socket.current?.id;
   const invite = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
@@ -1090,10 +1117,43 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               </div>
               <div className="chat-heading"><MessageCircle size={15} />Room chat</div>
               <div className="chat-messages" aria-live="polite" aria-relevant="additions">
-                {room.messages.length ? (room.messages.map((m) => { const isHost = !!m.from && m.from === room.hostId; return (<article key={m.id}><header><span className="chat-author">{m.avatar ? <img className="chat-avatar" src={m.avatar} alt="" title={memberTitle(m)} /> : <i className="chat-avatar" aria-hidden="true" title={memberTitle(m)}>{initialOf(m.name)}</i>}<strong>{m.name}</strong>{isHost && <span className="host-dot" role="img" aria-label="Room host" />}</span><time>{new Date(m.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time></header><p>{m.text}</p></article>); })) : (<p className="chat-empty">Say hello. A good story is even better with company.</p>)}
+                {room.messages.length ? (room.messages.map((m) => { const isHost = !!m.from && m.from === room.hostId; return (<article key={m.id}><header><span className="chat-author">{m.avatar ? <img className="chat-avatar" src={m.avatar} alt="" title={memberTitle(m)} /> : <i className="chat-avatar" aria-hidden="true" title={memberTitle(m)}>{initialOf(m.name)}</i>}<strong>{m.name}</strong>{isHost && <span className="host-dot" role="img" aria-label="Room host" />}</span><time>{new Date(m.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time></header>{tenorGifUrl(m.text) ? <p className="chat-gif"><img src={tenorGifUrl(m.text)} alt={`GIF from ${m.name}`} loading="lazy" /></p> : <p>{m.text}</p>}</article>); })) : (<p className="chat-empty">Say hello. A good story is even better with company.</p>)}
                 <div ref={chatEnd} />
               </div>
-              <form className="chat-compose" onSubmit={chat}><input maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Send a message…" aria-label="Chat message" /><button disabled={!connected || !text.trim()} aria-label="Send message"><ChevronRight size={20} /></button></form>
+              {gifOpen && tenorEnabled() && (
+                <div className="gif-panel" role="dialog" aria-label="GIF search">
+                  <div className="gif-search">
+                    <Search size={14} />
+                    <input value={gifQuery} onChange={(e) => setGifQuery(e.target.value)} maxLength={60} placeholder="Search Tenor GIFs…" aria-label="Search GIFs" />
+                    <button type="button" onClick={() => setGifOpen(false)} aria-label="Close GIF search"><X size={14} /></button>
+                  </div>
+                  {gifError && <p className="gif-note" role="alert">{gifError}</p>}
+                  {!gifError && gifBusy && gifResults.length === 0 && <p className="gif-note"><LoaderCircle className="gentle-spin" size={13} />Looking for GIFs…</p>}
+                  {!gifError && !gifBusy && gifResults.length === 0 && <p className="gif-note">No GIFs found. Try another word.</p>}
+                  <div className="gif-grid">
+                    {gifResults.map((gif) => (
+                      <button key={gif.id} type="button" onClick={() => sendGif(gif)} title={gif.title} aria-label={gif.title}>
+                        <img src={gif.preview} alt="" loading="lazy" />
+                      </button>
+                    ))}
+                  </div>
+                  <small className="gif-credit">GIFs by Tenor</small>
+                </div>
+              )}
+              <form className="chat-compose" onSubmit={chat}>
+                {tenorEnabled() && (
+                  <button
+                    type="button"
+                    className={`gif-toggle${gifOpen ? " active" : ""}`}
+                    aria-label="GIF search"
+                    aria-expanded={gifOpen}
+                    title="Send a GIF"
+                    onClick={() => setGifOpen((open) => !open)}
+                  >GIF</button>
+                )}
+                <input maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Send a message…" aria-label="Chat message" />
+                <button disabled={!connected || !text.trim()} aria-label="Send message"><ChevronRight size={20} /></button>
+              </form>
             </aside>
           </div>
         </>

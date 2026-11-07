@@ -35,6 +35,12 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/tmdb-api/, ''),
         secure: true,
       },
+      "/tenor-api": {
+        target: "https://tenor.googleapis.com/v2",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/tenor-api/, ''),
+        secure: true,
+      },
       "/tenrai-api": {
         target: "https://api.tenrai.org/v1",
         changeOrigin: true,
