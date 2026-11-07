@@ -5,10 +5,11 @@
 //
 // The pipeline, in order:
 //
-//   1. TASTE. Every saved and imported title is looked up (chunks of 50, cached for a month) for
-//      genres, tags (with rank), format, episode count and year. Ratings weight the whole thing:
-//      a 10/10 counts far more than a 7/10. The result is a profile of genres, tags, typical
-//      length and era — not just "you like Action".
+//   1. TASTE. Every saved, imported and connected-profile title is looked up (chunks of 50, three
+//      requests in flight, cached for a month) for genres, tags (with rank), format, episode count
+//      and year. Ratings weight the whole thing: a 10/10 counts far more than a 7/10, and a tag
+//      carried by one title counts for less than one carried by many. The result is a profile of
+//      genres, tags, typical length, era and format — not just "you like Action".
 //   2. NEGATIVES. Titles the connected profile lists as dropped or on-hold, and that were never
 //      saved here, teach the opposite: their genres are pushed down, and a candidate that
 //      matches them strongly is thrown out.
@@ -16,7 +17,8 @@
 //      discovery request asks for high-scoring titles inside the owner's top tags — that is what
 //      finds things no single favourite links to.
 //   4. DETAILS. The best 60 candidates get one more request for their tags, prequel/parent ids
-//      and popularity, which is what makes the next step honest.
+//      and popularity; then the shelf itself is checked the same way, so what is finally shown
+//      has been verified rather than assumed.
 //   5. FILTER + RANK. Adult titles, music videos, junk-quality entries, sequels of shows the
 //      owner has never seen, and near-matches of dropped titles are all removed. What is left is
 //      scored on taste affinity, seed consensus, quality, popularity and fit, then diversified so
