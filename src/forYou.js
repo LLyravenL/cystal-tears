@@ -85,6 +85,50 @@ export function dailyRandom(day = dayNumber()) {
   };
 }
 
+/**
+ * A stable 32-bit fingerprint of the saved list: every MAL id plus the rating that gives it its
+ * weight. Adding, removing or re-rating a title changes the number, which is what tells For You
+ * to hand out a new order immediately instead of waiting for tomorrow.
+ * @param {Object<string, any>} list  The saved list, keyed by MAL id.
+ * @returns {number} unsigned 32-bit hash
+ */
+export function listFingerprint(list) {
+  const parts = [];
+  for (const key of Object.keys(list || {})) {
+    const id = Number(key);
+    if (!Number.isInteger(id) || id < 1) continue;
+    const item = list[key];
+    // Imported titles carry a rating, so a re-scored import reshuffles too.
+    const rating = item && item.isImported ? Math.round((Number(item.importedScore) || 0) * 10) : 0;
+    parts.push(`${id}:${rating}`);
+  }
+  parts.sort();
+  let hash = 0x811c9dc5;
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i++) {
+      hash ^= part.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    // A separator so "12:3" and "1:23" cannot hash the same.
+    hash ^= 0x2c;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * The For You shuffle seed: the day, folded together with the list fingerprint. Same day and
+ * same list give the same shelf; a new day gives a new one; a changed list gives a new one now.
+ * @param {number} day
+ * @param {number} fingerprint
+ * @returns {number}
+ */
+export function shelfSeed(day, fingerprint = 0) {
+  const d = Number(day) || 0;
+  const f = Number(fingerprint) || 0;
+  return (((d * 2654435761) >>> 0) ^ ((f * 40503) >>> 0)) >>> 0;
+}
+
 /** List titles per taste request. Fifty ids fit one AniList Page query comfortably. */
 export const TASTE_CHUNK = 50;
 

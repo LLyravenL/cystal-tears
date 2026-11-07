@@ -56,7 +56,7 @@ The password gate is application-level, protecting APIs and room connections—n
 - `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
 - `server/tokyoinsider.mjs`, `src/tokyoinsider.js`, `data/tokyoinsider-catalog.json`: optional title-page Download link, resolved against a supplied/verified TokyoInsider catalogue first, then TokyoInsider's autocomplete catalogue and full series index; hidden when no exact catalogue match exists (`npm run test:downloads`)
 - `src/forYou.js`: whole-list taste profile (every list title's genres, weighted by your own rating), AniList recommendation edges for the strongest seeds, Tenrai fallback, per-title caches and the once-a-day reshuffle
-- `src/tenor.js`: optional Tenor GIF search for Watch2Gether chat (needs `VITE_TENOR_API_KEY`; GIFs are sent as a Tenor URL and only Tenor-hosted images are ever rendered)
+- `src/gifs.js`: GIF search for Watch2Gether chat over KLIPY (default, free) and GIPHY — Tenor's API was shut down in June 2026. The key comes from `VITE_KLIPY_API_KEY` / `VITE_GIPHY_API_KEY` or is pasted into the panel once per browser; a GIF is sent as its URL and only those providers' media hosts are ever rendered
 - `src/xhr.js`: XMLHttpRequest wrapper used for Tenrai, TMDB and title-page recommendations, so older Android WebViews do not depend on `fetch`
 - `server/index.mjs`: Node API, AniList OAuth and Socket.IO
 - `netlify.toml`, `render.yaml`, `scripts/netlify-build.mjs`: split-host deployment configuration
