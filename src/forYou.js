@@ -95,6 +95,9 @@ export const TASTE_CONCURRENCY = 3;
 // Anything below this is treated as filler unless it is genuinely popular.
 const QUALITY_FLOOR = 62;
 const POPULARITY_FLOOR = 2000;
+const OBSCURE_FLOOR = 800;
+// A side format (OVA/ONA/special) needs this much popularity to reach a TV-shaped profile.
+const SIDE_FORMAT_POPULARITY = 5000;
 // A candidate this close to the dropped/on-hold pile, with almost no taste overlap, is a no.
 const NEGATIVE_VETO = 0.6;
 const NEGATIVE_TOLERANCE = 0.15;
@@ -644,6 +647,8 @@ export function passesQualityGate(card, info = null) {
   const score = Number(info?.averageScore || card.averageScore || 0);
   const popularity = Number(info?.popularity || card.popularity || 0);
   if (score && score < QUALITY_FLOOR && popularity < POPULARITY_FLOOR) return false;
+  // Nobody streams a title a few hundred people have scored, unless it is exceptional.
+  if (popularity && popularity < OBSCURE_FLOOR && score && score < 75) return false;
   return true;
 }
 
@@ -687,7 +692,19 @@ export function fitOf(card, info, profile) {
   const medianYear = Number(profile?.medianYear || 0);
   let eraFit = 0.5;
   if (year > 0 && medianYear > 0) eraFit = Math.max(0, 1 - Math.abs(year - medianYear) / 25);
-  return 0.6 * lengthFit + 0.4 * eraFit;
+  // Format fit: a TV viewer should mostly be offered TV, not a stray OVA.
+  const format = String(card?.format || info?.format || "").toUpperCase();
+  let formatFit = 0.5;
+  if (format && profile?.formats?.size) formatFit = Math.max(0.1, Number(profile.formats.get(format)) || 0.1);
+  return 0.45 * lengthFit + 0.3 * eraFit + 0.25 * formatFit;
+}
+
+/** Side formats: rarely what someone means by "what should I watch next". */
+export const SIDE_FORMATS = new Set(["OVA", "ONA", "SPECIAL", "TV_SHORT", "MUSIC"]);
+/** True when the profile is built mostly from TV series, so side content should be demoted. */
+export function prefersTv(profile) {
+  const tv = Number(profile?.formats?.get?.("TV")) || 0;
+  return tv >= 0.6;
 }
 
 /** The text under a For You card that says why it is there. */
@@ -722,6 +739,7 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
     seedIds = null, seedTitles = null, discovery = [],
   } = options;
   const normalised = normaliseProfile(profile);
+  const tvViewer = prefersTv(normalised);
   const tally = new Map();
   let seedIndex = 0;
 
@@ -788,6 +806,14 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       return { ...entry, detail, score, taste, negativeMatch, votesNorm: votes };
     })
     .filter((entry) => passesQualityGate(entry.card, entry.detail))
+    .filter((entry) => {
+      if (!tvViewer) return true;
+      const format = String(entry.card.format || "").toUpperCase();
+      if (!SIDE_FORMATS.has(format)) return true;
+      // A TV-shaped profile still gets a side entry if it is genuinely well known.
+      const popularity = Number(entry.card.popularity || entry.detail?.popularity || 0);
+      return popularity >= SIDE_FORMAT_POPULARITY;
+    })
     .filter((entry) => !(listIds && blockBySequel(entry.card, entry.detail, listIds)))
     .filter((entry) => !(entry.negativeMatch >= NEGATIVE_VETO && entry.taste <= NEGATIVE_TOLERANCE))
     .sort((a, b) => b.score - a.score
