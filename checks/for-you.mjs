@@ -4,7 +4,7 @@ import {
   forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled,
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
-  topGenres, genreDiscoveryQuery, discoveryCards,
+  topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds,
 } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
@@ -451,6 +451,38 @@ const forYouCases = [
     });
     assert.equal(asked, 0);
     assert.deepEqual(res.cards.map((c) => c.id), [11]);
+  }],
+  ["profileMediaIds collects every status, so nothing already on the profile can be suggested", () => {
+    const entries = [
+      { status: "CURRENT", media: { id: 1, idMal: 21 } },
+      { status: "COMPLETED", media: { id: 2, idMal: 22 } },
+      { status: "PLANNING", media: { id: 3, idMal: 23 } },
+      { status: "PAUSED", media: { id: 4, idMal: 24 } },
+      { status: "DROPPED", media: { id: 5, idMal: 25 } },
+      { status: "REPEATING", media: { id: 6, idMal: 26 } },
+      { status: "PLANNING", media: { id: 7 } },
+      { media: null },
+      null,
+    ];
+    const ids = profileMediaIds(entries);
+    assert.deepEqual([...ids].sort(), ["21", "22", "23", "24", "25", "26"]);
+    assert.equal(profileMediaIds(undefined).size, 0);
+  }],
+  ["a planning or dropped title never comes back from either source", async () => {
+    const excluded = profileMediaIds([
+      { status: "PLANNING", media: { idMal: 11 } },
+      { status: "DROPPED", media: { idMal: 12 } },
+    ]);
+    const res = await loadForYou([11, 12, 13], excluded, {
+      anilistBatch: (seeds) => ok(batchOf(seeds, [media(rec(11), rec(13), rec(15)), null, media(rec(12), rec(16))])),
+      tenrai: () => ok({ data: [jikanRec(12), jikanRec(14)] }),
+      byGenre: () => ok({ data: { Page: { media: [] } } }),
+    });
+    const ids = res.cards.map((c) => c.id);
+    // 11 (planning) and 12 (dropped) are on the profile, so neither may surface here.
+    assert.equal(ids.includes(11), false);
+    assert.equal(ids.includes(12), false);
+    assert.ok(ids.includes(13) && ids.includes(15) && ids.includes(16), ids.join(","));
   }],
   ["Tenrai cards carry their recommendation count (votes), 0 when missing", () => {
     const cards = tenrainCards({ data: [
