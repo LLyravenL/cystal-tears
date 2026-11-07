@@ -667,22 +667,6 @@ svg {
   gap: 6px;
   align-items: center;
 }
-.shelf-actions .shelf-shuffle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.2px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  border: 1px solid #ffffffc4;
-  background: #ffffff8f;
-  color: #17505f;
-}
-.shelf-actions .shelf-shuffle:hover {
-  background: #ffffffd9;
-}
 .shelf-actions > button:first-child {
   margin-right: 5px;
 }
