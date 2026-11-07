@@ -17,7 +17,7 @@
     "test:visited": "node checks/visited-episodes.mjs",
     "test:specials": "node checks/youtube-specials.mjs",
     "update:tokyoinsider": "node scripts/update-tokyoinsider-catalog.mjs",
-    "test:fixtures": "node checks/v5-auth.mjs && node checks/v5-sync.mjs && node checks/xhr-wrapper.mjs && node checks/tenrai-recommendations.mjs && node checks/for-you.mjs && node checks/tenor.mjs && node checks/pwa-assets.mjs && node checks/anilist-gate.mjs && node checks/account-provider.mjs && node checks/mal-account.mjs && node checks/upstream-cache.mjs && node checks/profile-stats.mjs && node checks/youtube-specials.mjs && node checks/editors-choice.mjs"
+    "test:fixtures": "node checks/v5-auth.mjs && node checks/v5-sync.mjs && node checks/xhr-wrapper.mjs && node checks/tenrai-recommendations.mjs && node checks/for-you.mjs && node checks/gifs.mjs && node checks/pwa-assets.mjs && node checks/anilist-gate.mjs && node checks/account-provider.mjs && node checks/mal-account.mjs && node checks/upstream-cache.mjs && node checks/profile-stats.mjs && node checks/youtube-specials.mjs && node checks/editors-choice.mjs"
   },
   "dependencies": {
     "@kawaiioverflow/arm": "^0.248.0",

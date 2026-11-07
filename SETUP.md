@@ -30,18 +30,19 @@ SESSION_SECRET=your_long_random_secret
 API_PORT=3001
 ```
 
-Optional: a Tenor key powers the GIF picker in Watch2Gether chat. Get one from https://developers.google.com/tenor/guides/quickstart.
+Optional: GIFs in Watch2Gether chat come from **KLIPY** (default, free) or **GIPHY**. Google shut the Tenor API down on 30 June 2026, so Tenor is no longer an option; old Tenor GIF messages still render.
 
-There are two ways to supply it, and the first one needs no rebuild:
+There are two ways to supply a key, and the first needs no rebuild:
 
-1. **In the app.** The GIF button is always in the chat composer. Without a key, the panel asks for one and keeps it in that browser (`localStorage`, key `ct-tenor-key`). Every friend pastes their own.
-2. **At build time**, so nobody is ever asked. This is the only place a Tenor key may be public:
+1. **In the app.** The GIF button is always in the chat composer. Without a key, the panel asks for one, lets you pick KLIPY or GIPHY, and keeps that key in that browser (`localStorage`, `ct-gif-key-<provider>`). Get one from https://partner.klipy.com/api-keys or https://developers.giphy.com/dashboard/.
+2. **At build time**, so nobody is ever asked. These are the only places a GIF key may be public:
 
 ```dotenv
-VITE_TENOR_API_KEY=your_tenor_key
+VITE_KLIPY_API_KEY=your_klipy_key
+VITE_GIPHY_API_KEY=your_giphy_key
 ```
 
-A build-time key always wins over a saved one. Requests go through the same-origin `/tenor-api` proxy (Vite in dev, `_redirects` on Netlify, `rewrites` on Vercel, the Express proxy on Render).
+A build-time key always wins over a saved one. Requests go through the same-origin `/klipy-api` and `/giphy-api` proxies (Vite in dev, `_redirects` on Netlify, `rewrites` on Vercel, the Express proxy on Render). KLIPY's partner terms ask for direct client calls and prior approval before proxying and require their attribution ("GIFs by KLIPY") to stay visible — fine for a friends site, worth an email to developers@klipy.com if this ever goes public.
 
 Keep the separately configured `SITE_PASSWORD` line too. Generate a session secret with:
 
