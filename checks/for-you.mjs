@@ -4,7 +4,7 @@ import {
   forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled,
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
-  topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds,
+  topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
 } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
@@ -451,6 +451,39 @@ const forYouCases = [
     });
     assert.equal(asked, 0);
     assert.deepEqual(res.cards.map((c) => c.id), [11]);
+  }],
+  ["the list fingerprint only changes when the list changes", () => {
+    const base = { 11: {}, 12: { isImported: true, importedScore: 8 }, 13: {} };
+    const sameOtherOrder = { 13: {}, 11: {}, 12: { isImported: true, importedScore: 8 } };
+    assert.equal(listFingerprint(base), listFingerprint(sameOtherOrder), "key order must not matter");
+    assert.equal(listFingerprint({}), listFingerprint(null));
+
+    const added = { ...base, 14: {} };
+    const removed = { 11: {}, 12: { isImported: true, importedScore: 8 } };
+    const rescored = { ...base, 12: { isImported: true, importedScore: 9 } };
+    assert.notEqual(listFingerprint(added), listFingerprint(base), "a new heart reshuffles");
+    assert.notEqual(listFingerprint(removed), listFingerprint(base), "a removal reshuffles");
+    assert.notEqual(listFingerprint(rescored), listFingerprint(base), "a new rating reshuffles");
+    // Junk keys are ignored, so a stray localStorage entry cannot churn the shelf.
+    assert.equal(listFingerprint({ "not-an-id": {} }), listFingerprint({}));
+  }],
+  ["the shelf seed keeps a day stable but follows the list", () => {
+    const list = { 11: {}, 12: {} };
+    const day = 20000;
+    assert.equal(shelfSeed(day, listFingerprint(list)), shelfSeed(day, listFingerprint({ 12: {}, 11: {} })));
+    assert.notEqual(shelfSeed(day, listFingerprint(list)), shelfSeed(day + 1, listFingerprint(list)));
+    assert.notEqual(
+      shelfSeed(day, listFingerprint(list)),
+      shelfSeed(day, listFingerprint({ 11: {}, 12: {}, 13: {} })),
+      "adding a title reshuffles today",
+    );
+    // Same day, same list: the shuffle is identical, so the shelf cannot churn on a reload.
+    const cards = Array.from({ length: 20 }, (_, i) => ({ id: i }));
+    const a = shuffled(cards, dailyRandom(shelfSeed(day, listFingerprint(list)))).map((c) => c.id);
+    const b = shuffled(cards, dailyRandom(shelfSeed(day, listFingerprint(list)))).map((c) => c.id);
+    assert.deepEqual(a, b);
+    const c = shuffled(cards, dailyRandom(shelfSeed(day, listFingerprint({ ...list, 13: {} })))).map((x) => x.id);
+    assert.notDeepEqual(a, c, "a changed list produces a visibly different order");
   }],
   ["profileMediaIds collects every status, so nothing already on the profile can be suggested", () => {
     const entries = [
