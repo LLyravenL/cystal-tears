@@ -175,6 +175,21 @@ export function discoveryCards(payload) {
 }
 
 /**
+ * Every MAL id the connected profile already lists, in any status — watching, completed,
+ * planning, paused and dropped alike. For You must never hand back one of these.
+ * @param {Array<object>} entries  account.entries from either provider
+ * @returns {Set<string>}
+ */
+export function profileMediaIds(entries) {
+  const ids = new Set();
+  for (const entry of entries || []) {
+    const idMal = Number(entry?.media?.idMal);
+    if (Number.isInteger(idMal) && idMal > 0) ids.add(String(idMal));
+  }
+  return ids;
+}
+
+/**
  * Picks up to `max` MAL ids to ask about.
  * Without options: manual titles first (MAL-id order), then imported titles by AniList score.
  * With `random`: `recent` ids (just saved) go first, then all other saved and imported titles

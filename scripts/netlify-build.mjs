@@ -29,6 +29,7 @@ fs.writeFileSync(
   "dist/_redirects",
   `/api/*  ${origin}/api/:splat  200!\n` +
     `/tenrai-api/*  https://api.tenrai.org/v1/:splat  200\n` +
+    `/tenor-api/*  https://tenor.googleapis.com/v2/:splat  200\n` +
     `/tmdb-api/*  https://api.themoviedb.org/3/:splat  200\n` +
     `/tmdb-img/*  https://image.tmdb.org/:splat  200\n` +
     `/*  /index.html  200\n`,
