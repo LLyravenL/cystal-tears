@@ -55,6 +55,7 @@ The password gate is application-level, protecting APIs and room connections—n
 - `src/EpisodeMedia.jsx`, `server/episode-art.mjs`, `server/episode-images.mjs`: metadata, attribution and protected image delivery
 - `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
 - `server/tokyoinsider.mjs`, `src/tokyoinsider.js`, `data/tokyoinsider-catalog.json`: optional title-page Download link, resolved against a supplied/verified TokyoInsider catalogue first, then TokyoInsider's autocomplete catalogue and full series index; hidden when no exact catalogue match exists (`npm run test:downloads`)
+- `src/forYou.js`: whole-list taste profile (every list title's genres, weighted by your own rating), AniList recommendation edges for the strongest seeds, Tenrai fallback, per-title caches and the once-a-day reshuffle
 - `src/xhr.js`: XMLHttpRequest wrapper used for Tenrai, TMDB and title-page recommendations, so older Android WebViews do not depend on `fetch`
 - `server/index.mjs`: Node API, AniList OAuth and Socket.IO
 - `netlify.toml`, `render.yaml`, `scripts/netlify-build.mjs`: split-host deployment configuration
