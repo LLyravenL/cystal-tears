@@ -5,6 +5,7 @@ import {
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
   topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
+  spreadByGenre, forYouSubtitle,
 } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
@@ -402,10 +403,70 @@ const forYouCases = [
     assert.deepEqual(ranked.cards.map((c) => c.idMal), [500, 501], "unshuffled keeps the top of the ranking");
     const daily = await loadForYou(seeds, new Set(), loaders, 2, dailyRandom(1234));
     assert.equal(daily.cards.length, 2);
-    const poolIds = new Set(cards.slice(0, 4).map((c) => c.idMal));
+    // The pool is three times the shelf, so a daily hand can differ without reaching far down.
+    const poolIds = new Set(cards.slice(0, 6).map((c) => c.idMal));
     assert.ok(daily.cards.every((c) => poolIds.has(c.idMal)), "only the top pool is shuffled");
     const sameDay = await loadForYou(seeds, new Set(), loaders, 2, dailyRandom(1234));
     assert.deepEqual(sameDay.cards.map((c) => c.idMal), daily.cards.map((c) => c.idMal), "stable within the day");
+  }],
+  ["the daily hand walks through the genres on the list", () => {
+    // A pool where the list's strongest genre outnumbers everything else, as real pools do.
+    const pool = [
+      ...Array.from({ length: 20 }, (_, i) => rec(100 + i, { genres: ["Slice of Life", "Comedy"], averageScore: 90 - i }).mediaRecommendation),
+      ...Array.from({ length: 6 }, (_, i) => rec(200 + i, { genres: ["Horror"], averageScore: 84 - i }).mediaRecommendation),
+      ...Array.from({ length: 6 }, (_, i) => rec(300 + i, { genres: ["Sports"], averageScore: 82 - i }).mediaRecommendation),
+    ];
+    const profile = new Map([["Slice of Life", 1], ["Comedy", 0.9], ["Horror", 0.5], ["Sports", 0.45]]);
+    const out = spreadByGenre(pool, profile, 12, dailyRandom(99));
+    assert.equal(out.length, 12, "a full row");
+    assert.equal(new Set(out.map((c) => c.id)).size, 12, "no duplicates");
+    const count = (genre) => out.filter((c) => (c.genres || []).includes(genre)).length;
+    assert.ok(count("Horror") >= 2, `horror present (${count("Horror")})`);
+    assert.ok(count("Sports") >= 2, `sports present (${count("Sports")})`);
+    assert.ok(count("Slice of Life") <= Math.ceil(12 / 3) + 1, `the dominant genre is capped (${count("Slice of Life")})`);
+    // The strongest genre still leads the row.
+    assert.ok((out[0].genres || []).includes("Slice of Life"));
+  }],
+  ["the genre hand is stable within a day and different the next", () => {
+    const pool = Array.from({ length: 30 }, (_, i) => rec(400 + i, { genres: i % 3 === 0 ? ["Drama"] : ["Comedy"], averageScore: 80 }).mediaRecommendation);
+    const profile = new Map([["Drama", 1], ["Comedy", 0.8]]);
+    const a = spreadByGenre(pool, profile, 10, dailyRandom(5));
+    const b = spreadByGenre(pool, profile, 10, dailyRandom(5));
+    const c = spreadByGenre(pool, profile, 10, dailyRandom(6));
+    assert.deepEqual(a.map((x) => x.id), b.map((x) => x.id), "same seed, same hand");
+    assert.notDeepEqual(a.map((x) => x.id), c.map((x) => x.id), "a new day brings a new hand");
+    const unranked = spreadByGenre(pool, new Map(), 10, dailyRandom(5));
+    assert.equal(unranked.length, 10, "no profile still fills the row");
+  }],
+  ["no genre can take the whole row, even a lopsided pool", () => {
+    const pool = Array.from({ length: 24 }, (_, i) => rec(600 + i, { genres: i < 20 ? ["Action"] : ["Romance"] }).mediaRecommendation);
+    const out = spreadByGenre(pool, new Map([["Action", 1], ["Romance", 0.2]]), 12, dailyRandom(3));
+    const romance = out.filter((c) => (c.genres || []).includes("Romance")).length;
+    assert.ok(romance >= 2, `the small genre is still represented (${romance})`);
+    assert.ok(out.filter((c) => (c.genres || []).includes("Action")).length <= 8);
+  }],
+  ["the For You line describes the list it was built from", () => {
+    assert.equal(forYouSubtitle({}), "");
+    assert.equal(forYouSubtitle(null), "");
+    assert.equal(forYouSubtitle({ 1: {}, 2: {} }), "Based on the 2 titles you saved");
+    assert.equal(forYouSubtitle({ 1: {} }), "Based on the 1 title you saved");
+    assert.equal(
+      forYouSubtitle({ 1: { isImported: true, importProvider: "anilist" }, 2: { isImported: true, importProvider: "anilist" } }),
+      "Based on your imported AniList list · 2 titles",
+    );
+    assert.equal(
+      forYouSubtitle({ 1: { isImported: true, importProvider: "mal" } }),
+      "Based on your imported MyAnimeList list · 1 title",
+    );
+    assert.equal(
+      forYouSubtitle({ 1: { isImported: true, importProvider: "anilist" }, 2: {}, 3: {} }),
+      "Based on your imported AniList list · 1 title · 2 saved here",
+    );
+    // A mixed-provider list does not claim one provider.
+    assert.equal(
+      forYouSubtitle({ 1: { isImported: true, importProvider: "anilist" }, 2: { isImported: true, importProvider: "mal" } }),
+      "Based on your imported list · 2 titles",
+    );
   }],
   ["topGenres picks the strongest genres and ignores one-title noise", () => {
     const profile = buildTasteProfile(
