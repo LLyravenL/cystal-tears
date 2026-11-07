@@ -161,68 +161,94 @@ export function tasteGenres(payload) {
  * @returns {Map<string, number>}
  */
 /**
- * Build a shelf that walks through the genres on the owner's list instead of stacking the
- * strongest one. Cards are bucketed by the first genre they share with the taste profile, the
- * best half of each bucket is shuffled (so the order still changes daily without dropping the
- * good ones), and the shelf is filled one pick per genre at a time.
+ * Build the shelf from the list's *clusters* of genres, not from single genre labels. AniList
+ * splits "cute" across Comedy, Slice of Life, Romance and Mahou Shoujo, so a per-genre cap can
+ * still fill the row with cute shows; a per-cluster cap cannot.
+ *
+ * Each cluster gets a share of the shelf proportional to how much of the list it represents, the
+ * best cards of each cluster are shuffled (so the order changes daily without losing quality),
+ * and the row is filled one cluster at a time so no kind of anime can take it over.
  */
-// How many of the list's genres the rotation walks through. Enough for real variety, few enough
-// that the shelf still reads as one person's taste.
-export const SPREAD_GENRES = 7;
-
-export function spreadByGenre(cards, profile, limit = 24, random = Math.random) {
+export function spreadByCluster(cards, profile, limit = 24, random = Math.random) {
   const list = (cards || []).filter(Boolean);
   if (!list.length) return [];
-  const map = profile instanceof Map ? profile : new Map(Object.entries(profile || {}));
-  if (!map.size) return shuffled(list, random).slice(0, limit);
+  const clusters = genreClusters(profile);
+  if (!clusters.length) return shuffled(list, random).slice(0, limit);
 
-  const buckets = new Map();
+  const map = profile instanceof Map ? profile : new Map(Object.entries(profile || {}));
+  const buckets = clusters.map((cluster) => ({ ...cluster, queue: [] }));
+  const owner = new Map();
+  buckets.forEach((cluster, index) => {
+    for (const genre of cluster.genres) owner.set(genre, index);
+  });
   const loose = [];
   for (const card of list) {
-    const primary = (card.genres || []).find((genre) => map.has(genre));
-    if (!primary) {
-      loose.push(card);
-      continue;
+    let target = -1;
+    let best = 0;
+    for (const genre of card.genres || []) {
+      const index = owner.get(genre);
+      if (index == null) continue;
+      const weight = map.get(genre) || 0;
+      if (weight > best) {
+        best = weight;
+        target = index;
+      }
     }
-    if (!buckets.has(primary)) buckets.set(primary, []);
-    buckets.get(primary).push(card);
+    if (target >= 0) buckets[target].queue.push(card);
+    else loose.push(card);
   }
 
-  // Strongest genres first, so the shelf still leads with what the list loves most. Only the
-  // strongest few steer the rotation; the long tail of rare genres fills the gaps afterwards.
-  const order = [...buckets.keys()]
-    .sort((a, b) => (map.get(b) || 0) - (map.get(a) || 0))
-    .slice(0, SPREAD_GENRES);
-  for (const genre of [...buckets.keys()]) {
-    if (order.includes(genre)) continue;
-    loose.push(...buckets.get(genre));
-    buckets.delete(genre);
+  // Only clusters that actually have candidates vote on the split, otherwise a dry cluster's
+  // share silently hands extra slots to whoever is left.
+  const active = buckets.filter((bucket) => bucket.queue.length);
+  const totalWeight = active.reduce((sum, bucket) => sum + bucket.weight, 0) || 1;
+  for (const bucket of active) {
+    const head = Math.min(bucket.queue.length, Math.max(3, Math.ceil(bucket.queue.length / 2)));
+    bucket.queue = [...shuffled(bucket.queue.slice(0, head), random), ...bucket.queue.slice(head)];
+    bucket.exact = (limit * bucket.weight) / totalWeight;
+    bucket.share = Math.floor(bucket.exact);
+    bucket.taken = 0;
   }
-  const queues = new Map(order.map((genre) => {
-    const bucket = buckets.get(genre);
-    const headSize = Math.min(bucket.length, Math.max(3, Math.ceil(bucket.length / 2)));
-    const head = shuffled(bucket.slice(0, headSize), random);
-    return [genre, [...head, ...bucket.slice(headSize)]];
-  }));
+  // Largest-remainder shares: the row is split in proportion to the list, every kind of anime it
+  // contains gets at least one card, and the shares always add up to exactly `limit`.
+  let assigned = active.reduce((sum, bucket) => sum + bucket.share, 0);
+  const byRemainder = [...active].sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)));
+  for (const bucket of byRemainder) {
+    if (assigned >= limit) break;
+    bucket.share += 1;
+    assigned += 1;
+  }
+  for (const bucket of [...active].sort((a, b) => b.share - a.share)) {
+    if (bucket.share > 0) continue;
+    // Give a zero-share cluster one slot at the expense of the largest, so no kind is missing.
+    const donor = active.find((other) => other.share >= 2 && other !== bucket);
+    if (!donor) break;
+    donor.share -= 1;
+    bucket.share = 1;
+  }
 
-  // No genre may take more than its fair share of the row.
-  const cap = Math.max(2, Math.ceil(limit / Math.max(2, order.length)) + 1);
+  // Which kind of anime leads the row changes with the day, so no cluster is always on top.
+  const rotating = active.length ? active : buckets;
+  const offset = rotating.length ? Math.floor(random() * rotating.length) : 0;
+
   const chosen = [];
-  const used = new Map();
   while (chosen.length < limit) {
-    let placed = 0;
-    for (const genre of order) {
+    const open = rotating.filter((bucket) => bucket.queue.length && bucket.taken < bucket.share);
+    if (!open.length) break;
+    for (let step = 0; step < open.length; step += 1) {
       if (chosen.length >= limit) break;
-      const queue = queues.get(genre);
-      if (!queue.length || (used.get(genre) || 0) >= cap) continue;
-      chosen.push(queue.shift());
-      used.set(genre, (used.get(genre) || 0) + 1);
-      placed += 1;
+      const bucket = open[(step + offset) % open.length];
+      if (!bucket.queue.length || bucket.taken >= bucket.share) continue;
+      chosen.push(bucket.queue.shift());
+      bucket.taken += 1;
     }
-    if (!placed) break;
+  }
+  // Anything left (clusters that ran dry, or cards outside the profile's genres) fills the gaps.
+  if (chosen.length < limit) {
+    for (const bucket of buckets) while (bucket.queue.length && chosen.length < limit) chosen.push(bucket.queue.shift());
   }
   if (chosen.length < limit) {
-    for (const card of [...loose, ...order.flatMap((genre) => queues.get(genre))]) {
+    for (const card of loose) {
       if (chosen.length >= limit) break;
       chosen.push(card);
     }
@@ -264,7 +290,86 @@ export function buildTasteProfile(seeds, weights, genresById) {
   }
   const peak = Math.max(0, ...totals.values());
   if (!peak) return new Map();
-  return new Map([...totals].map(([genre, weight]) => [genre, weight / peak]));
+  const profile = new Map([...totals].map(([genre, weight]) => [genre, weight / peak]));
+  // Kept for genre clustering: which genres appear *together* on the list is what separates a
+  // "cute comedy" cluster from a "horror" cluster.
+  if (genresById) profile.byId = genresById;
+  return profile;
+}
+
+/**
+ * Group the list's genres into clusters by how often they appear on the same title. Comedy +
+ * Slice of Life + Romance end up in one cluster, Horror + Mystery + Thriller in another, Sports +
+ * Drama in a third — so the shelf can be balanced against *kinds* of anime rather than against
+ * AniList's genre labels, which split "cute" across several of them.
+ */
+export function genreClusters(profile) {
+  const map = profile instanceof Map ? profile : new Map(Object.entries(profile || {}));
+  if (!map.size) return [];
+  const byId = profile?.byId;
+  const singles = [...map.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([genre, weight]) => ({ genres: new Set([genre]), weight, label: genre }));
+  if (!byId || !byId.size) return singles;
+
+  const counts = new Map();
+  const pair = new Map();
+  for (const genres of byId.values()) {
+    const unique = [...new Set(Array.isArray(genres) ? genres : [])].filter((genre) => map.has(genre));
+    for (const genre of unique) counts.set(genre, (counts.get(genre) || 0) + 1);
+    for (let i = 0; i < unique.length; i += 1) {
+      for (let j = i + 1; j < unique.length; j += 1) {
+        const [a, b] = unique[i] < unique[j] ? [unique[i], unique[j]] : [unique[j], unique[i]];
+        const key = `${a}|${b}`;
+        pair.set(key, (pair.get(key) || 0) + 1);
+      }
+    }
+  }
+
+  const parent = new Map([...map.keys()].map((genre) => [genre, genre]));
+  const find = (genre) => {
+    let node = genre;
+    while (parent.get(node) !== node) {
+      parent.set(node, parent.get(parent.get(node)));
+      node = parent.get(node);
+    }
+    return node;
+  };
+  for (const [key, shared] of pair) {
+    const [a, b] = key.split("|");
+    const smaller = Math.min(counts.get(a) || 0, counts.get(b) || 0);
+    // Genres that travel together on most titles belong to the same cluster.
+    if (smaller && shared / smaller >= 0.5) {
+      const ra = find(a);
+      const rb = find(b);
+      if (ra !== rb) parent.set(ra, rb);
+    }
+  }
+
+  const groups = new Map();
+  for (const genre of map.keys()) {
+    const root = find(genre);
+    if (!groups.has(root)) groups.set(root, new Set());
+    groups.get(root).add(genre);
+  }
+
+  // A cluster's weight is how *many titles* on the list belong to it — counted once per title, so
+  // a show carrying Comedy + Slice of Life + Romance does not outvote three separate genres.
+  const clusters = [...groups.values()].map((genres) => ({
+    genres,
+    titles: 0,
+    weight: [...genres].reduce((sum, genre) => sum + (map.get(genre) || 0), 0),
+    label: [...genres].sort((a, b) => (map.get(b) || 0) - (map.get(a) || 0))[0],
+  }));
+  const totalTitles = byId.size || 0;
+  if (totalTitles) {
+    for (const genres of byId.values()) {
+      const hit = clusters.find((cluster) => (Array.isArray(genres) ? genres : []).some((genre) => cluster.genres.has(genre)));
+      if (hit) hit.titles += 1;
+    }
+    for (const cluster of clusters) cluster.weight = (cluster.titles || 0) / totalTitles;
+  }
+  return clusters.sort((a, b) => b.weight - a.weight);
 }
 
 /** How much of a candidate's genre mix the profile already loves, 0..1. */
@@ -436,8 +541,7 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   // fills the whole pool with it and the daily shuffle has nothing else to draw from.
   const genres = profile instanceof Map ? profile.size : 0;
   if (!genres) return ranked.slice(0, limit).map((x) => x.card);
-  const strongest = [...profile.entries()].sort((a, b) => b[1] - a[1]).slice(0, SPREAD_GENRES).map(([genre]) => genre);
-  const perGenrePool = Math.max(3, Math.ceil(limit / Math.max(2, Math.min(genres, SPREAD_GENRES))) + 2);
+  const perGenrePool = Math.max(4, Math.ceil(limit / Math.max(2, genres)) + 2);
   const kept = [];
   const deferred = [];
   const genreCount = new Map();
@@ -446,7 +550,7 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       deferred.push(entry);
       continue;
     }
-    const primary = (entry.card.genres || []).find((genre) => strongest.includes(genre));
+    const primary = (entry.card.genres || []).find((genre) => profile.has(genre));
     if (primary && (genreCount.get(primary) || 0) >= perGenrePool) {
       deferred.push(entry);
       continue;
@@ -560,7 +664,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const pool = random ? Math.max(limit, limit * 3) : limit;
   const weightOf = (id) => Math.max(0.1, Number(weights?.get?.(id) ?? 1) || 1);
   // The daily hand is spread across the genres on the list, not just the strongest one.
-  const finish = (cards) => (random ? spreadByGenre(cards, profile, limit, random) : cards.slice(0, limit));
+  const finish = (cards) => (random ? spreadByCluster(cards, profile, limit, random) : cards.slice(0, limit));
 
   const profile = await loadTasteProfile(ordered, loaders, options);
 
