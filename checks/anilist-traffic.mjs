@@ -1,0 +1,82 @@
+// Checks how the app spends the shared AniList budget: the background lane, cached sign-in, and
+// the retry rules. Source-level because the interesting part is which request carries what.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createAnilistGate, ANILIST_BUSY } from "../server/anilist-gate.mjs";
+
+const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const community = readFileSync(new URL("../src/Community.jsx", import.meta.url), "utf8");
+const server = readFileSync(new URL("../server/index.mjs", import.meta.url), "utf8");
+
+const gate = (options) => createAnilistGate({ windowMs: 60000, maxWaitMs: 60, ...options });
+
+const cases = [
+  ["For You prefetches on the background lane", () => {
+    const forYou = app.slice(app.indexOf("loadForYou(seeds, excluded"), app.indexOf("}, [manualList, profileIds"));
+    const lanes = (forYou.match(/X-Anilist-Lane": "background"/g) || []).length;
+    assert.ok(lanes >= 3, `every For You loader must say it is background (found ${lanes})`);
+    assert.ok(!/X-Anilist-Lane/.test(app.slice(0, app.indexOf("loadForYou(seeds, excluded"))), "nothing else is downgraded");
+  }],
+  ["sign-in does not force a new upstream read on every page load", () => {
+    assert.ok(/fresh = false/.test(community), "the loader takes a fresh flag that defaults to false");
+    assert.ok(/\.\.\.\(fresh \? \{ 'X-Fresh': '1' \} : \{\}\)/.test(community), "X-Fresh is only sent when asked");
+    assert.equal((community.match(/X-Fresh/g) || []).length, 1, "the header appears once, inside the fresh branch");
+    assert.ok(/reloadList: \(\) => refresh\(true\)/.test(community), "the Refresh button still forces a new read");
+    assert.ok(/refresh\(false\)/.test(community), "automatic sign-in and retries use the cache");
+  }],
+  ["a saved session outlives a restart", () => {
+    assert.ok(/createFileSessionStore/.test(server), "sessions are written to disk, not to memory");
+    assert.ok(/rolling: true/.test(server), "the cookie refreshes on use");
+    assert.ok(/maxAge: 30 \* 86400000/.test(server), "a month-long session");
+    assert.ok(!/MemoryStore/.test(server), "nothing falls back to the in-memory store");
+  }],
+  ["an ambiguous failure never signs a saved account out", () => {
+    assert.ok(
+      /e\.status === 404 && \/\^No AniList profile named\//.test(community),
+      "only a missing profile clears the saved login",
+    );
+  }],
+  ["returning to the tab does not re-read the profile constantly", () => {
+    assert.ok(/Date\.now\(\) - loadedAt\.current > 300000/.test(community), "five minutes, not two");
+  }],
+  ["the server routes a background request to the background lane", () => {
+    assert.ok(/X-Anilist-Lane/.test(server), "the server reads the lane header");
+    assert.ok(/backgroundMaxPerWindow/.test(server), "the background slice is configurable");
+    assert.ok(/interactiveReserve/.test(server), "a reserve is kept free for people");
+  }],
+  ["a background burst cannot make a person wait", async () => {
+    const g = gate({ maxPerWindow: 10, backgroundMaxPerWindow: 3 });
+    for (let i = 0; i < 3; i += 1) await g.acquire("background");
+    const t0 = Date.now();
+    await g.acquire(); // sign-in
+    assert.ok(Date.now() - t0 < 30, "interactive requests are not queued behind prefetching");
+    await assert.rejects(g.acquire("background"), (e) => e.status === 429 && e.publicMessage === ANILIST_BUSY);
+  }],
+  ["the background lane still respects the total budget", async () => {
+    const g = gate({ maxPerWindow: 2, backgroundMaxPerWindow: 5 });
+    await g.acquire("background");
+    await g.acquire("interactive");
+    await assert.rejects(g.acquire("background"), (e) => e.status === 429, "no slot left at all");
+    await assert.rejects(g.acquire(), (e) => e.status === 429, "and none for interactive");
+  }],
+  ["a person's request is never blocked by other people's prefetching", async () => {
+    const g = gate({ maxPerWindow: 8, backgroundMaxPerWindow: 2 });
+    await g.acquire("background");
+    await g.acquire("background");
+    for (let i = 0; i < 6; i += 1) await g.acquire();
+    await assert.rejects(g.acquire("background"), (e) => e.status === 429);
+  }],
+];
+
+let failures = 0;
+for (const [name, fn] of cases) {
+  try {
+    await fn();
+    console.log(`PASS: ${name}`);
+  } catch (error) {
+    failures += 1;
+    console.log(`FAIL: ${name}\n  ${error.message}`);
+  }
+}
+console.log(failures ? `${failures} failed` : `anilist traffic (${cases.length} cases)`);
+process.exit(failures ? 1 : 0);
