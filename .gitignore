@@ -3,3 +3,7 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Session store (contains login sessions, never commit)
+.sessions.json
+.sessions.json.tmp
