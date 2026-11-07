@@ -356,8 +356,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // never suggested, and the shelf is reshuffled once a day from a daily-seeded PRNG, or right
   // away when the list itself changes (a new heart, a new import, a removal).
   const forYouSeen = useRef(null);
+  // The crawl waits for the very first profile load, so signing in is never queued behind forty
+  // recommendation lookups. Later refreshes of an already-loaded list do not restart the crawl.
+  const listStillLoading = account.listLoading && !account.listUpdated;
   useEffect(() => {
     let cancel = false;
+    if (listStillLoading) return undefined;
     setRecError("");
     const ids = Object.keys(manualList);
     const recent = forYouSeen.current ? ids.filter((id) => !forYouSeen.current.has(id)) : [];
@@ -382,21 +386,21 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       // Up to FOR_YOU_CHUNK seeds per AniList request (aliased Media lookups).
       anilistBatch: (batch) => apiJson("/api/anilist", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
         body: JSON.stringify({ query: forYouBatchQuery(batch) }),
         timeout: 60000,
       }),
       // Genres for the whole list, 50 titles at a time.
       taste: (batch) => apiJson("/api/anilist", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
         body: JSON.stringify({ query: tasteBatchQuery(batch) }),
         timeout: 60000,
       }),
       // Titles from the strongest genres that no single favourite links to.
       byGenre: (genres) => apiJson("/api/anilist", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
         body: JSON.stringify({ query: genreDiscoveryQuery(genres) }),
         timeout: 60000,
       }),
@@ -412,7 +416,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
-  }, [manualList, profileIds]);
+  }, [manualList, profileIds, listStillLoading]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }

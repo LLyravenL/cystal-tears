@@ -14,6 +14,7 @@ import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
+import { createFileSessionStore } from "./session-store.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
 import { createTokyoInsiderResolver } from "./tokyoinsider.mjs";
@@ -72,21 +73,34 @@ app.use(
     legacyHeaders: false,
   }),
 );
-const sessionStore = new session.MemoryStore();
+// Sessions outlive the process: deploys and idle sleeps must not sign anyone out.
+const sessionStore = createFileSessionStore({
+  log: (message) => console.warn(message),
+});
 const sessionMiddleware = session({
   store: sessionStore,
   name: "ct.sid",
   secret: process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
   resave: false,
   saveUninitialized: false,
+  // A month-long cookie that refreshes on use: signing in once should survive deploys, tab
+  // switches and the weekend, which is what "automatic login" means to anyone using the site.
+  rolling: true,
   cookie: {
     httpOnly: true,
     sameSite: "lax",
     secure: production && publicOrigin.startsWith("https:"),
-    maxAge: 7 * 86400000,
+    maxAge: 30 * 86400000,
   },
 });
 app.use(sessionMiddleware);
+// Last writes (a fresh login, a rotated session) must reach the file before the process stops.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, () => {
+    try { sessionStore.close(); } catch {}
+    process.exit(0);
+  });
+}
 app.use("/api", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
@@ -140,8 +154,10 @@ const safeURL = (value) => {
     return "";
   }
 };
-async function anilist(query, variables = {}, token) {
-  await anilistGate.acquire();
+async function anilist(query, variables = {}, token, lane = "interactive") {
+  // Interactive calls (sign-in, profile, save) go first; the For You crawl is "background" and
+  // may only use its own slice of the budget.
+  await anilistGate.acquire(lane);
   const r = await fetch("https://graphql.anilist.co", {
     method: "POST",
     headers: {
@@ -173,6 +189,8 @@ async function anilist(query, variables = {}, token) {
 // the last known answer when AniList is busy. Limit overridable with ANILIST_MAX_PER_MINUTE.
 const anilistGate = createAnilistGate({
   maxPerWindow: Number(process.env.ANILIST_MAX_PER_MINUTE) || 20,
+  backgroundMaxPerWindow: Number(process.env.ANILIST_BACKGROUND_PER_MINUTE) || 12,
+  interactiveReserve: Number(process.env.ANILIST_INTERACTIVE_RESERVE) || 8,
 });
 const cached = createCache({ max: 500 });
 // Public catalogue queries never use an OAuth token. Same route in dev and production.
@@ -190,13 +208,17 @@ app.post(
         .status(400)
         .json({ error: "Only catalogue queries are supported." });
     // A profile list (MediaListCollection for one user) changes when the user updates AniList,
-    // so it is cached for 2 minutes instead of 15. "Refresh" sends X-Fresh to skip a fresh copy.
+    // so it is cached for 3 minutes instead of 15. "Refresh" sends X-Fresh to skip a fresh copy.
+    // A cached answer is what makes signing in free: it costs no AniList request at all.
     const isProfileList =
       typeof variables.name === "string" && /MediaListCollection\s*\(\s*userName/.test(query);
+    // A browser says "background" for prefetching (the For You crawl). Anything else — signing in,
+    // loading a profile, a person waiting on a screen — takes the interactive lane.
+    const lane = req.get("X-Anilist-Lane") === "background" ? "background" : "interactive";
     const data = await cached(
       "public-" + JSON.stringify({ query, variables }),
-      isProfileList ? 120000 : 900000,
-      () => anilist(query, variables),
+      isProfileList ? 180000 : 900000,
+      () => anilist(query, variables, undefined, lane),
       { force: isProfileList && req.get("X-Fresh") === "1" },
     );
     res.json({ data });

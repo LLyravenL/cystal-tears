@@ -7,20 +7,34 @@ export const ANILIST_BUSY = "AniList is busy right now. Please try again in a mo
 
 export function createAnilistGate({
   maxPerWindow = 20,
+  // Background work (the For You crawl) is never allowed to touch this reserve, so a person
+  // signing in, loading a profile or saving never queues behind prefetching.
+  interactiveReserve = 8,
+  // Hard ceiling for background work in a window, even when the site is otherwise idle.
+  backgroundMaxPerWindow = 12,
   windowMs = 60000,
   maxWaitMs = 12000,
+  // Prefetching may wait longer than a person would: it is happy to queue, a login screen is not.
+  backgroundMaxWaitMs = 25000,
   now = () => Date.now(),
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   const sent = [];
+  const background = [];
   let blockedUntil = 0;
 
   const busy = () =>
     Object.assign(new Error(ANILIST_BUSY), { status: 429, publicMessage: ANILIST_BUSY });
 
+  const trim = (list, t) => {
+    while (list.length && list[0] <= t - windowMs) list.shift();
+  };
+
   // Waits for a free slot. Throws a friendly 429 if no slot opens within maxWaitMs.
-  async function acquire() {
-    const deadline = now() + maxWaitMs;
+  // `lane` is "interactive" (someone is waiting for this) or "background" (prefetching).
+  async function acquire(lane = "interactive") {
+    const isBackground = lane === "background";
+    const deadline = now() + (isBackground ? backgroundMaxWaitMs : maxWaitMs);
     for (;;) {
       const t = now();
       if (t < blockedUntil) {
@@ -28,14 +42,27 @@ export function createAnilistGate({
         await sleep(blockedUntil - t);
         continue;
       }
-      while (sent.length && sent[0] <= t - windowMs) sent.shift();
-      if (sent.length < maxPerWindow) {
+      trim(sent, t);
+      trim(background, t);
+      const totalRoom = sent.length < maxPerWindow;
+      // Background may use what is left over, but must leave the reserve free for people.
+      const reserve = Math.min(interactiveReserve, Math.max(1, Math.floor(maxPerWindow / 2)));
+      const laneRoom = !isBackground
+        || (background.length < backgroundMaxPerWindow
+          && sent.length < Math.max(1, maxPerWindow - reserve));
+      if (totalRoom && laneRoom) {
         sent.push(t);
+        if (isBackground) background.push(t);
         return;
       }
-      const wait = sent[0] + windowMs - t;
-      if (t + wait > deadline) throw busy();
-      await sleep(wait);
+      // Wait for whichever limit is the binding one.
+      let wait = Infinity;
+      if (!totalRoom) wait = Math.min(wait, sent[0] + windowMs - t);
+      if (!laneRoom) wait = Math.min(wait, background[0] + windowMs - t);
+      if (!Number.isFinite(wait)) wait = windowMs;
+      const delay = Math.max(1, wait);
+      if (t + delay > deadline) throw busy();
+      await sleep(delay);
     }
   }
 
