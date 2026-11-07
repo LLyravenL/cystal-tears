@@ -544,13 +544,23 @@ const allowedProviders = new Set([
   "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
 ]);
 const roomId = () => randomBytes(5).toString("hex").toUpperCase();
-function member(socket, name) {
+// A profile picture is only accepted as a plain https address, so a pasted link can never
+// smuggle in a script or a data URI. Both AniList and MyAnimeList serve their avatars this way.
+const safeAvatar = (value) => {
+  const href = safeURL(String(value || "").trim());
+  return href.length <= 400 && href.startsWith("https://") ? href : "";
+};
+const roomAccounts = new Set(["anilist", "mal"]);
+// Who someone is in a room: the signed-in AniList viewer always wins, otherwise the
+// identity the client sent along with the join (a connected AniList/MyAnimeList profile).
+function member(socket, data = {}) {
   const user = socket.request.session?.viewer;
   return {
     id: socket.id,
-    name: user?.name || smallText(name, 28) || "Guest",
-    avatar: user?.avatar?.medium || "",
+    name: user?.name || smallText(data.name, 28) || "Guest",
+    avatar: user?.avatar?.medium || user?.avatar?.large || safeAvatar(data.avatar),
     authenticated: !!user,
+    provider: user ? "anilist" : roomAccounts.has(data.account) ? data.account : "",
   };
 }
 function stateFor(room) {
@@ -631,7 +641,7 @@ io.on("connection", (socket) => {
     depart(socket);
     const code = roomId();
     const room = {
-      code, hostId: socket.id, members: new Map([[socket.id, member(socket, data.name)]]),
+      code, hostId: socket.id, members: new Map([[socket.id, member(socket, data)]]),
       selection: null, playback: { playing: false, time: 0, updatedAt: Date.now() },
       messages: [], createdAt: Date.now(),
     };
@@ -648,7 +658,7 @@ io.on("connection", (socket) => {
     if (room.members.size >= 12 && !room.members.has(socket.id))
       throw new Error("This room is full (12 people maximum).");
     depart(socket);
-    room.members.set(socket.id, member(socket, data.name));
+    room.members.set(socket.id, member(socket, data));
     room.hostId ||= socket.id;
     delete room.emptyAt;
     socket.join(code);
@@ -709,6 +719,7 @@ io.on("connection", (socket) => {
       name: who.name,
       avatar: who.avatar || "",
       authenticated: who.authenticated === true,
+      provider: who.provider || "",
       from: socket.id,
       text,
       at: Date.now(),
