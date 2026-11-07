@@ -1,6 +1,11 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
-import { forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled, createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS } from "../src/forYou.js";
+import {
+  forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled,
+  createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
+  dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
+  topGenres, genreDiscoveryQuery, discoveryCards,
+} from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
   entry: { mal_id, title: `Jikan ${mal_id}`, images: { jpg: { image_url: `https://cdn/${mal_id}.jpg` } } },
@@ -231,7 +236,7 @@ const forYouCases = [
     await loadForYou([...seeds, 99], new Set(), loaders, 100);
     assert.deepEqual(sent, [[99]], "only the new title is requested");
   }],
-  ["a failing chunk keeps the chunks before it", async () => {
+  ["one failing chunk is skipped and the other chunks still contribute", async () => {
     const seeds = Array.from({ length: 25 }, (_, i) => i + 1);
     let call = 0;
     const res = await loadForYou(seeds, new Set(), {
@@ -244,6 +249,22 @@ const forYouCases = [
     }, 100);
     assert.equal(res.source, "anilist");
     assert.equal(res.error, "");
+    assert.equal(res.cards.length, FOR_YOU_CHUNK + 5, "chunks 1 and 3 are still used");
+    assert.ok(res.cards.some((c) => c.id === 5025), "the last chunk contributed");
+  }],
+  ["two failures in a row stop the crawl instead of hammering AniList", async () => {
+    const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
+    const sent = [];
+    const res = await loadForYou(seeds, new Set(), {
+      anilistBatch: (ids) => {
+        sent.push(ids);
+        if (sent.length === 1) return ok(batchOf(ids, ids.map((id) => media(rec(5000 + id)))));
+        return fail("AniList rate limit reached.");
+      },
+      tenrai: () => fail("skip"),
+    }, 100);
+    assert.equal(sent.length, 3, "first chunk, then two failures");
+    assert.equal(res.source, "anilist", "the successful chunk is kept");
     assert.equal(res.cards.length, FOR_YOU_CHUNK);
   }],
   ["the Tenrai fallback uses at most FOR_YOU_TENRAI_SEEDS seeds", async () => {
@@ -268,6 +289,168 @@ const forYouCases = [
     data.set("ct-foryou-v1-8", "{not json");
     assert.equal(cache.get(8), null, "corrupt");
     assert.equal(cache.get(9), null, "missing");
+  }],
+  ["the daily PRNG is stable within a day and different the next day", () => {
+    const one = Array.from({ length: 8 }, () => dailyRandom(20000)());
+    const again = Array.from({ length: 8 }, () => dailyRandom(20000)());
+    const tomorrow = Array.from({ length: 8 }, () => dailyRandom(20001)());
+    assert.deepEqual(one, again, "same day, same hand");
+    assert.notDeepEqual(one, tomorrow, "next day, new hand");
+    assert.ok(one.every((n) => n >= 0 && n < 1));
+    assert.equal(dayNumber(86400000 * 3 + 5), 3);
+  }],
+  ["the taste query asks for genres of many list titles in one request", () => {
+    const q = tasteBatchQuery([1, 2, 3]);
+    assert.ok(q.includes("s0: Media(idMal: 1, type: ANIME) { idMal genres }"));
+    assert.ok(q.includes("s2: Media(idMal: 3, type: ANIME)"));
+    const many = tasteBatchQuery(Array.from({ length: TASTE_CHUNK }, (_, i) => i + 1));
+    assert.equal((many.match(/Media\(idMal:/g) || []).length, TASTE_CHUNK, "one aliased lookup per title");
+    assert.ok(tasteBatchQuery([0, -1, "x", 7]).includes("Media(idMal: 7"), "invalid ids are dropped");
+  }],
+  ["tasteGenres reads the aliased response and keeps unknown genres empty", () => {
+    const out = tasteGenres({ data: {
+      s0: { idMal: 5, genres: ["Action", "Drama"] },
+      s1: null,
+      s2: { idMal: 6 },
+    } });
+    assert.deepEqual(out, [{ id: 5, genres: ["Action", "Drama"] }, { id: 6, genres: [] }]);
+    assert.deepEqual(tasteGenres(null), []);
+    assert.deepEqual(tasteGenres({ data: { s0: null } }), []);
+  }],
+  ["the taste profile weighs the whole list by rating, strongest genre first", () => {
+    const genres = new Map([
+      [1, ["Action", "Shounen"]],
+      [2, ["Action", "Fantasy"]],
+      [3, ["Romance"]],
+    ]);
+    const weights = new Map([[1, 1], [2, 0.7], [3, 1]]);
+    const profile = buildTasteProfile([1, 2, 3], weights, genres);
+    assert.equal(profile.get("Action"), 1, "Action is the strongest genre");
+    assert.ok(profile.get("Romance") < profile.get("Action"));
+    assert.ok(profile.get("Shounen") < profile.get("Action"), "a single-title genre ranks lower");
+    assert.equal(buildTasteProfile([9], weights, genres).size, 0, "nothing known, empty profile");
+  }],
+  ["genre affinity scores a candidate against the profile", () => {
+    const genres = new Map([[1, ["Action", "Shounen"]], [2, ["Action"]]]);
+    const profile = buildTasteProfile([1, 2], null, genres);
+    assert.equal(genreAffinity({ genres: ["Action"] }, profile), 1);
+    assert.equal(genreAffinity({ genres: ["Romance"] }, profile), 0);
+    assert.ok(genreAffinity({ genres: ["Action", "Romance"] }, profile) > 0);
+    assert.ok(genreAffinity({ genres: ["Action", "Romance"] }, profile) < 1);
+    assert.equal(genreAffinity({ genres: ["Action"] }, null), 0);
+  }],
+  ["a title that matches the whole-list profile outranks a bare popularity vote", () => {
+    const genres = new Map([[1, ["Action"]], [2, ["Action"]], [3, ["Action"]]]);
+    const profile = buildTasteProfile([1, 2, 3], null, genres);
+    const blockbuster = rec(10, { genres: ["Slice of Life"], averageScore: 90 }).mediaRecommendation;
+    const personalMatch = rec(11, { genres: ["Action"], averageScore: 70 }).mediaRecommendation;
+    const perSeedCards = [[blockbuster, personalMatch], [blockbuster], [blockbuster]];
+    const withoutProfile = rankCards(perSeedCards, new Set(), 10, {});
+    assert.equal(withoutProfile[0].idMal, 10, "raw votes alone favour the blockbuster");
+    const withProfile = rankCards(perSeedCards, new Set(), 10, { profile });
+    assert.equal(withProfile[0].idMal, 11, "genre affinity lifts the personal match");
+  }],
+  ["a seed rated higher votes louder", () => {
+    const cards = [
+      [rec(20, { averageScore: 60 }).mediaRecommendation],
+      [rec(21, { averageScore: 60 }).mediaRecommendation],
+    ];
+    assert.equal(rankCards(cards, new Set(), 10, { weights: [1, 1] })[0].idMal, 20, "ties keep seed order");
+    assert.equal(rankCards(cards, new Set(), 10, { weights: [0.4, 1] })[0].idMal, 21, "the 10/10 seed wins");
+  }],
+  ["loadForYou analyses the whole list through the taste loader and caches genres", async () => {
+    const tasteStore = new Map();
+    const tasteCache = { get: (id) => tasteStore.get(id) ?? null, set: (id, v) => tasteStore.set(id, v) };
+    const tasteCalls = [];
+    const seeds = Array.from({ length: 120 }, (_, i) => i + 1);
+    const taste = (ids) => {
+      tasteCalls.push(ids.slice());
+      return ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, { idMal: id, genres: id === 1 ? ["Action"] : ["Comedy"] }])) });
+    };
+    const loaders = {
+      anilistBatch: (ids) => ok(batchOf(ids, ids.map((id) => media(rec(5000 + id))))),
+      tenrai: () => ok({ data: [] }),
+      taste,
+    };
+    await loadForYou(seeds, new Set(), loaders, 100);
+    assert.deepEqual(tasteCalls.map((c) => c.length), [TASTE_CHUNK, TASTE_CHUNK, 20], "whole list, in chunks");
+    tasteCalls.length = 0;
+    await loadForYou(seeds, new Set(), loaders, 100, null, { tasteCache });
+    assert.equal(tasteCalls.length, 3, "the cache was empty");
+    tasteCalls.length = 0;
+    await loadForYou(seeds, new Set(), loaders, 100, null, { tasteCache });
+    assert.equal(tasteCalls.length, 0, "genres are reused from the cache");
+    assert.deepEqual(tasteStore.get(1), ["Action"]);
+  }],
+  ["a broken taste request never takes the shelf down", async () => {
+    const res = await loadForYou([1, 2], new Set(), {
+      anilistBatch: (ids) => ok(batchOf(ids, [media(rec(11)), media(rec(12))])),
+      tenrai: () => ok({ data: [] }),
+      taste: () => fail("AniList rate limit reached."),
+    });
+    assert.equal(res.source, "anilist");
+    assert.deepEqual(res.cards.map((c) => c.id).sort(), [11, 12]);
+  }],
+  ["a shuffled shelf is drawn from a wider pool, so it rotates without losing the good ones", async () => {
+    const seeds = [1, 2, 3];
+    const cards = Array.from({ length: 10 }, (_, i) => rec(500 + i, { averageScore: 100 - i * 5 }).mediaRecommendation);
+    const loaders = {
+      anilistBatch: (ids) => ok(batchOf(ids, ids.map(() => media(...cards.map((m) => ({ mediaRecommendation: m })))))),
+      tenrai: () => ok({ data: [] }),
+    };
+    const ranked = await loadForYou(seeds, new Set(), loaders, 2);
+    assert.deepEqual(ranked.cards.map((c) => c.idMal), [500, 501], "unshuffled keeps the top of the ranking");
+    const daily = await loadForYou(seeds, new Set(), loaders, 2, dailyRandom(1234));
+    assert.equal(daily.cards.length, 2);
+    const poolIds = new Set(cards.slice(0, 4).map((c) => c.idMal));
+    assert.ok(daily.cards.every((c) => poolIds.has(c.idMal)), "only the top pool is shuffled");
+    const sameDay = await loadForYou(seeds, new Set(), loaders, 2, dailyRandom(1234));
+    assert.deepEqual(sameDay.cards.map((c) => c.idMal), daily.cards.map((c) => c.idMal), "stable within the day");
+  }],
+  ["topGenres picks the strongest genres and ignores one-title noise", () => {
+    const profile = buildTasteProfile(
+      [1, 2, 3],
+      new Map([[1, 1], [2, 1], [3, 0.4]]),
+      new Map([[1, ["Action", "Shounen"]], [2, ["Action"]], [3, ["Romance"]]]),
+    );
+    assert.deepEqual(topGenres(profile, 3, 0.35), ["Action", "Shounen"]);
+    assert.deepEqual(topGenres(null), []);
+  }],
+  ["the discovery query searches the strongest genres, adult titles excluded", () => {
+    const q = genreDiscoveryQuery(["Action", "Shounen"]);
+    assert.ok(q.includes('genre_in: ["Action","Shounen"]'));
+    assert.ok(q.includes("isAdult: false"));
+    assert.ok(q.includes("sort: SCORE_DESC"));
+    assert.ok(genreDiscoveryQuery(['He said "hi"']).includes('\\"hi\\"'), "quotes are escaped");
+  }],
+  ["discoveryCards maps a Page response and drops adult or MAL-less titles", () => {
+    const out = discoveryCards({ data: { Page: { media: [
+      { id: 1, idMal: 11, title: { english: "A" }, genres: ["Action"], isAdult: false },
+      { id: 2, idMal: 12, title: { english: "B" }, isAdult: true },
+      { id: 3, idMal: null, title: { english: "C" }, isAdult: false },
+    ] } } });
+    assert.deepEqual(out.map((c) => c.id), [11]);
+    assert.deepEqual(discoveryCards(null), []);
+  }],
+  ["discovery titles join the ranking when the whole-list profile knows the genres", async () => {
+    const discovered = [{ id: 9, idMal: 777, title: { english: "Found by genre" }, genres: ["Action"], averageScore: 85, isAdult: false }];
+    const res = await loadForYou([1, 2], new Set(), {
+      anilistBatch: (ids) => ok(batchOf(ids, [media(rec(11)), media(rec(12))])),
+      tenrai: () => ok({ data: [] }),
+      taste: (ids) => ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, { idMal: id, genres: ["Action"] }])) }),
+      byGenre: (genres) => { assert.deepEqual(genres, ["Action"]); return ok({ data: { Page: { media: discovered } } }); },
+    }, 10);
+    assert.ok(res.cards.some((c) => c.id === 777), "the discovered title is offered");
+  }],
+  ["no discovery request is made without a taste profile", async () => {
+    let asked = 0;
+    const res = await loadForYou([1], new Set(), {
+      anilistBatch: (ids) => ok(batchOf(ids, [media(rec(11))])),
+      tenrai: () => ok({ data: [] }),
+      byGenre: () => { asked += 1; return ok({ data: { Page: { media: [] } } }); },
+    });
+    assert.equal(asked, 0);
+    assert.deepEqual(res.cards.map((c) => c.id), [11]);
   }],
   ["Tenrai cards carry their recommendation count (votes), 0 when missing", () => {
     const cards = tenrainCards({ data: [

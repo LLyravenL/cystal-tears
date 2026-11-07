@@ -32,10 +32,18 @@ import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetc
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
-import { createRecCache, forYouBatchQuery, forYouSeeds, loadForYou } from "./forYou.js";
+import {
+  createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
+  loadForYou, tasteBatchQuery,
+} from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
-const forYouCache = (() => { try { return createRecCache(window.localStorage); } catch { return null; } })();
+// v2: cached cards now carry genres, so older entries are ignored rather than re-used genre-less.
+const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v2-" }); } catch { return null; } })();
+// Per-title genres for the whole-list taste profile (a month is plenty; genres do not change).
+const forYouTasteCache = (() => {
+  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v1-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
+})();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId } from './id-mapper.js';
 import {
@@ -337,9 +345,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [reload]);
   
-  // For You: AniList recommendations for a few seeds from the saved list (hearts first,
-  // then imported titles by score). Titles already on the list are never suggested.
-  // Ids seen on the previous run, so a title saved just now can be used as a seed right away.
+  // For You: the whole list is analysed, not a sample. Every saved and imported title is read
+  // for genres (one cached request per 50 titles) and weighted by the rating the owner gave it,
+  // which builds a taste profile; recommendations are then ranked by how well they match that
+  // profile, not just by how often a blockbuster is recommended. Titles already on the list are
+  // never suggested, and the shelf is reshuffled once a day from a daily-seeded PRNG.
   const forYouSeen = useRef(null);
   useEffect(() => {
     let cancel = false;
@@ -347,23 +357,47 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const ids = Object.keys(manualList);
     const recent = forYouSeen.current ? ids.filter((id) => !forYouSeen.current.has(id)) : [];
     forYouSeen.current = new Set(ids);
-    const seeds = forYouSeeds(manualList, Infinity, { random: Math.random, recent });
+    // Seeds keep recently saved titles at the front; every title is still analysed below.
+    const seeds = forYouSeeds(manualList, Infinity, { recent });
     if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
 
+    // A title you hearted yourself always weighs a full vote; an imported rating scales from
+    // 0.4 (a 7/10) to 0.95 (a 10/10), so the whole list is read but your strongest picks lead.
+    const weights = new Map(ids.map((id) => {
+      const item = manualList[id];
+      if (!item?.isImported) return [Number(id), 1];
+      const score = Math.min(10, Math.max(7, Number(item.importedScore) || 7));
+      return [Number(id), 0.4 + 0.55 * ((score - 7) / 3)];
+    }));
+
     loadForYou(seeds, new Set(ids), {
       // Up to FOR_YOU_CHUNK seeds per AniList request (aliased Media lookups).
-      anilistBatch: (ids) => apiJson("/api/anilist", {
+      anilistBatch: (batch) => apiJson("/api/anilist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: forYouBatchQuery(ids) }),
+        body: JSON.stringify({ query: forYouBatchQuery(batch) }),
+        timeout: 60000,
+      }),
+      // Genres for the whole list, 50 titles at a time.
+      taste: (batch) => apiJson("/api/anilist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: tasteBatchQuery(batch) }),
+        timeout: 60000,
+      }),
+      // Titles from the strongest genres that no single favourite links to.
+      byGenre: (genres) => apiJson("/api/anilist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: genreDiscoveryQuery(genres) }),
         timeout: 60000,
       }),
       // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
       tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
       // Titles fetched in the last week are reused, so only new or expired titles cost AniList requests.
       cache: forYouCache,
-    }, 24, Math.random).then((result) => {
+    }, 24, dailyRandom(dayNumber()), { weights, tasteCache: forYouTasteCache }).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
       setRecError(result.error);
@@ -678,7 +712,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle="Based on your saved titles and imported ratings." items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle="Ranked by your whole list, reshuffled each day." items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>A little more you. Stories inspired by your favourites.</p></div><Sparkles size={20} /></div>
