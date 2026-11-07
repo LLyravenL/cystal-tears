@@ -5,7 +5,7 @@ import {
   candidateInfo, createRecCache, dailyRandom, dayNumber, discoveryCards, discoveryQuery,
   FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, forYouBatchQuery, forYouSeeds, franchiseKey, genreAffinity,
   genreDiscoveryQuery, listFingerprint, loadForYou, negativeAffinity, negativeProfile,
-  mainstreamness, passesQualityGate, popularityOf, prefersTv, profileMediaIds, rankCards, rankForYou, shelfSeed, shuffled,
+  bestSegment, buildSegments, mainstreamness, passesQualityGate, popularityOf, prefersTv, profileMediaIds, rankCards, rankForYou, shelfSeed, shuffled,
   SIDE_FORMATS, signatureMatch, signatureTags, splitBatch, steeredProfile, tagDiscoveryQuery,
   tagAffinity, TASTE_CHUNK, TASTE_CONCURRENCY, TASTE_MAX, tasteBatchQuery, tasteGenres, tasteInfo, tenrainCards,
   topGenres, topTags,
@@ -112,6 +112,13 @@ const cases = [
 const media = (...nodes) => ({ recommendations: { nodes } });
 // AniList batch response: one aliased Media per seed (null when AniList has no match).
 const batchOf = (seeds, perSeed) => ({ data: Object.fromEntries(seeds.map((_, i) => [`s${i}`, perSeed[i] ?? null])) });
+
+// Mirrors loadTasteProfile: the info map is kept on the profile so segments can be built from it.
+const makeProfile = (info, weights = null) => {
+  const profile = steeredProfile(buildTasteProfile([...info.keys()], weights, info));
+  profile.infoById = info;
+  return profile;
+};
 
 const forYouCases = [
   ["loadForYou asks AniList once for all seeds and never asks Tenrai", async () => {
@@ -642,6 +649,143 @@ const forYouCases = [
     assert.deepEqual(small.signature, ["Female Protagonist"], "three of four titles is a defining tag");
     assert.deepEqual(steeredProfile(buildTasteProfile([4], null, oneOff)).signature, [], "one title is not");
   }],
+  ["a mixed list is split into the facets it actually has", () => {
+    // Roughly the shape of a "watch everything" list: cute comedy, horror, sports, thriller.
+    const clusters = [
+      [["Cute Girls Doing Cute Things", "School", "Comedy"], ["Comedy", "Slice of Life"], 4],
+      [["Horror", "Gore", "Supernatural"], ["Horror", "Mystery"], 3],
+      [["Sports", "Baseball", "Male Protagonist"], ["Sports", "Drama"], 3],
+      [["Psychological", "Thriller", "Crime"], ["Thriller", "Mystery"], 3],
+    ];
+    const info = new Map();
+    let id = 1;
+    for (const [tags, genres, n] of clusters) {
+      for (let i = 0; i < n; i += 1) {
+        info.set(id, { id, genres, tags: tags.map((name) => ({ name, rank: 80 })), format: "TV", episodes: 13, seasonYear: 2010, popularity: 30000 });
+        id += 1;
+      }
+    }
+    const profile = makeProfile(info);
+    const segments = buildSegments(profile);
+    assert.ok(segments.length >= 3, `expected several facets, got ${segments.length}`);
+    assert.ok(segments.length <= 5);
+    const labels = segments.map((segment) => segment.label);
+    assert.ok(labels.includes("Horror") || labels.includes("Gore") || labels.includes("Supernatural"), `horror facet missing: ${labels}`);
+    assert.ok(labels.some((label) => ["Sports", "Baseball"].includes(label)), `sports facet missing: ${labels}`);
+    const total = segments.reduce((sum, segment) => sum + segment.size, 0);
+    assert.equal(total, info.size, "every title lands in a facet");
+  }],
+  ["a facet is labelled by its most distinctive tag, not a generic one", () => {
+    const info = new Map();
+    let id = 1;
+    // "School" is on almost everything; "Baseball" only on the sports titles.
+    for (let i = 0; i < 4; i += 1) {
+      info.set(id, { id, genres: ["Comedy"], tags: [{ name: "School", rank: 80 }, { name: "Cute Girls Doing Cute Things", rank: 85 }], format: "TV", episodes: 12, seasonYear: 2010 });
+      id += 1;
+    }
+    for (let i = 0; i < 4; i += 1) {
+      info.set(id, { id, genres: ["Sports"], tags: [{ name: "School", rank: 50 }, { name: "Baseball", rank: 90 }, { name: "Male Protagonist", rank: 80 }], format: "TV", episodes: 26, seasonYear: 2008 });
+      id += 1;
+    }
+    const segments = buildSegments(makeProfile(info));
+    const labels = segments.map((segment) => segment.label);
+    assert.ok(labels.includes("Baseball"), `sports facet should be labelled Baseball: ${labels}`);
+    assert.ok(labels.includes("Cute Girls Doing Cute Things"), `cute facet labelled: ${labels}`);
+    assert.ok(!labels.includes("School"), "a tag on half the list labels nothing");
+  }],
+  ["the shelf is built from every facet, not the biggest one", () => {
+    const info = new Map();
+    let id = 1;
+    const addCluster = (tags, genres, n) => {
+      for (let i = 0; i < n; i += 1) {
+        info.set(id, { id, genres, tags: tags.map((name) => ({ name, rank: 85 })), format: "TV", episodes: 12, seasonYear: 2012, popularity: 40000 });
+        id += 1;
+      }
+    };
+    addCluster(["Cute Girls Doing Cute Things", "School", "Comedy"], ["Comedy"], 8); // the big one
+    addCluster(["Horror", "Gore", "Supernatural"], ["Horror"], 3);
+    addCluster(["Sports", "Baseball", "Male Protagonist"], ["Sports"], 3);
+    const profile = makeProfile(info);
+    const segments = buildSegments(profile);
+    assert.ok(segments.length >= 3);
+
+    const mkDetails = (tagNames, popularity) => ({ tags: tagNames.map((name) => ({ name, rank: 85 })), popularity, averageScore: 80, format: "TV", episodes: 12, seasonYear: 2012, prequelIds: [] });
+    const cards = anilistCards(payload(
+      ...[...Array(6)].map((_, i) => rec(400 + i, { title: { english: `Cute ${i}` }, genres: ["Comedy"] })),
+      rec(410, { title: { english: "Scary" }, genres: ["Horror"] }),
+      rec(411, { title: { english: "Scarier" }, genres: ["Horror"] }),
+      rec(412, { title: { english: "Baseball" }, genres: ["Sports"] }),
+      rec(413, { title: { english: "Baseball 2" }, genres: ["Sports"] }),
+    ));
+    const details = new Map();
+    for (let i = 0; i < 6; i += 1) details.set(400 + i, mkDetails(["Cute Girls Doing Cute Things", "School", "Comedy"], 40000));
+    details.set(410, mkDetails(["Horror", "Gore", "Supernatural"], 30000));
+    details.set(411, mkDetails(["Horror", "Gore", "Supernatural"], 25000));
+    details.set(412, mkDetails(["Sports", "Baseball", "Male Protagonist"], 30000));
+    details.set(413, mkDetails(["Sports", "Baseball", "Male Protagonist"], 25000));
+
+    const out = rankCards([cards], new Set(), 9, { profile, segments, details });
+    assert.equal(out.length, 9, "the row is full");
+    const tagsOf = (card) => (details.get(Number(card.id))?.tags || []).map((tag) => tag.name);
+    const horrors = out.filter((card) => tagsOf(card).includes("Horror")).length;
+    const sports = out.filter((card) => tagsOf(card).includes("Sports")).length;
+    const cute = out.filter((card) => tagsOf(card).includes("Cute Girls Doing Cute Things")).length;
+    assert.ok(horrors >= 2, `horror got ${horrors} of 9`);
+    assert.ok(sports >= 2, `sports got ${sports} of 9`);
+    assert.ok(cute < 9, "the biggest facet did not take the whole row");
+    assert.ok(out.length - cute >= 4, `only ${cute} of 9 are from the over-represented facet`);
+    // Every facet is represented near the front, not just present at the bottom.
+    const firstFacetHit = (name) => out.findIndex((card) => tagsOf(card).includes(name));
+    assert.ok(firstFacetHit("Horror") < 4, "horror appears in the first four");
+    assert.ok(firstFacetHit("Sports") < 4, "sports appears in the first four");
+  }],
+  ["a reason never invents a favourite that has nothing in common", () => {
+    const info = new Map([
+      [1, { id: 1, genres: ["Horror"], tags: [{ name: "Horror", rank: 90 }, { name: "Gore", rank: 80 }], format: "TV", episodes: 12, seasonYear: 2010 }],
+      [2, { id: 2, genres: ["Horror"], tags: [{ name: "Horror", rank: 90 }, { name: "Gore", rank: 80 }], format: "TV", episodes: 12, seasonYear: 2010 }],
+      [3, { id: 3, genres: ["Horror"], tags: [{ name: "Horror", rank: 90 }, { name: "Gore", rank: 80 }], format: "TV", episodes: 12, seasonYear: 2010 }],
+    ]);
+    const profile = makeProfile(info);
+    const segments = buildSegments(profile);
+    const cards = anilistCards(payload(rec(700, { genres: ["Comedy"], format: "TV" })));
+    const seedGenres = new Map([[1, ["Horror"]], [2, ["Horror"]], [3, ["Horror"]]]);
+    const out = rankCards([cards], new Set(), 3, {
+      profile,
+      segments,
+      details: new Map([[700, { tags: [{ name: "Surreal", rank: 80 }], popularity: 30000, averageScore: 80, format: "TV", episodes: 12, seasonYear: 2016, prequelIds: [] }]]),
+      seedIds: [1],
+      seedTitles: new Map([[1, "Corpse Party"]]),
+      seedGenres,
+    });
+    assert.equal(out[0].why, "More Comedy", "a comedy pick does not claim a horror ancestor");
+  }],
+  ["a one-note list is not chopped into fake facets", () => {
+    const info = new Map(Array.from({ length: 8 }, (_, i) => [i + 1, {
+      id: i + 1,
+      genres: ["Action"],
+      tags: [{ name: "Shounen", rank: 90 }, { name: "Battle Royale", rank: 80 }],
+      format: "TV",
+      episodes: 12,
+      seasonYear: 2015,
+      popularity: 80000,
+    }]));
+    const profile = makeProfile(info);
+    const segments = buildSegments(profile);
+    assert.equal(segments.length, 1, "one taste, one facet");
+    const cards = anilistCards(payload(rec(500, { genres: ["Action"] }), rec(501, { genres: ["Action"] })));
+    const out = rankCards([cards], new Set(), 5, { profile, segments });
+    assert.equal(out.length, 2, "ranking still works with a single facet");
+  }],
+  ["a tiny list has no facets but still gets a shelf", () => {
+    const info = new Map([
+      [1, { id: 1, genres: ["Drama"], tags: [{ name: "Iyashikei", rank: 80 }] }],
+      [2, { id: 2, genres: ["Drama"], tags: [{ name: "Iyashikei", rank: 80 }] }],
+    ]);
+    const profile = makeProfile(info);
+    assert.deepEqual(buildSegments(profile), [], "two titles are not a cluster");
+    const cards = anilistCards(payload(rec(600, { genres: ["Drama"] })));
+    assert.equal(rankCards([cards], new Set(), 5, { profile, segments: [] }).length, 1);
+  }],
   ["a female-protagonist list is not handed mainstream male-lead blockbusters", () => {
     const listInfo = new Map(Array.from({ length: 8 }, (_, i) => [i + 1, {
       id: i + 1,
@@ -651,7 +795,8 @@ const forYouCases = [
       episodes: 12,
       seasonYear: 2016,
     }]));
-    const profile = steeredProfile(buildTasteProfile([...listInfo.keys()], null, listInfo));
+    const profile = makeProfile(listInfo);
+    const segments = buildSegments(profile);
 
     const mainstream = Array.from({ length: 6 }, (_, i) => rec(900 + i, {
       title: { english: `Blockbuster ${i}` },
@@ -673,7 +818,7 @@ const forYouCases = [
 
     const nodes = [...mainstream, ...niche].map((item) => ({ mediaRecommendation: item.mediaRecommendation }));
     const cards = anilistCards({ data: { Media: { recommendations: { nodes } } } });
-    const out = rankCards([cards], new Set(), 6, { profile, details });
+    const out = rankCards([cards], new Set(), 6, { profile, segments, details });
     // The blockbusters are removed outright, not merely ranked lower.
     assert.deepEqual(out.map((c) => c.id).sort(), [950, 951, 952]);
     assert.equal(out[0].why, "Because you love Female Protagonist");
@@ -712,10 +857,11 @@ const forYouCases = [
       seasonYear: 2016,
       popularity: 40000,
     }]));
-    const profile = steeredProfile(buildTasteProfile([...info.keys()], null, info));
+    const profile = makeProfile(info);
+    const segments = buildSegments(profile);
     const details = new Map([[700, { tags: [{ name: "Female Protagonist", rank: 90 }], popularity: 1200000, averageScore: 86, format: "TV", episodes: 24, seasonYear: 2015, prequelIds: [] }]]);
     const cards = anilistCards(payload(rec(700, { genres: ["Drama"] })));
-    const out = rankCards([cards], new Set(), 3, { profile, details });
+    const out = rankCards([cards], new Set(), 3, { profile, segments, details });
     assert.deepEqual(out.map((c) => c.id), [700], "a famous title that matches the list is kept");
   }],
   ["the shelf is topped up rather than left short, but only at the end", async () => {
@@ -761,7 +907,7 @@ const forYouCases = [
     assert.deepEqual(res.analysis.signature, ["Female Protagonist", "Coming of Age"].slice(0, res.analysis.signature.length));
     assert.ok(res.analysis.signature.includes("Female Protagonist"), "the heading can name the defining tag");
     assert.ok(asked.length >= 2, "more than one angle");
-    assert.ok(asked.some((q) => q.includes('tag_in: ["Female Protagonist"]')), "the defining tag gets its own request");
+    assert.ok(asked.some((q) => q.includes('tag_in: ["Female Protagonist"')), "the defining tag gets its own request");
     assert.ok(res.cards.length > 0, "the shelf still fills from the recommendation graph");
   }],
   ["a TV-shaped profile is not offered stray OVAs and specials", () => {
