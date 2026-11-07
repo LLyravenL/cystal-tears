@@ -14,6 +14,14 @@ import {
   accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount,
 } from "./account-provider.js";
 
+// Who someone is in a room. A connected AniList/MyAnimeList profile gets its own picture
+// and label; everyone else is a guest known by name, shown as a single capital letter.
+const memberTitle = (m) =>
+  m.provider === "mal" ? "MyAnimeList profile"
+    : m.provider === "anilist" ? "AniList profile"
+      : m.authenticated ? "Connected member" : "Guest";
+const initialOf = (value) => ((String(value || "").trim())[0] || "?").toUpperCase();
+
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
 const dateKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -894,8 +902,21 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
   const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false);
   const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null), nameField = useRef(null);
-  const nameRef = useRef(name);
-  nameRef.current = user?.name || name;
+  // The connected profile travels with the join so the room can show a face instead of a
+  // letter. Without one, the typed name is the whole identity.
+  const profile = useMemo(() => {
+    const saved = readSavedAccount(localStorage);
+    return {
+      avatar: user?.avatar?.medium || user?.avatar?.large || "",
+      account: user ? (saved?.provider || "") : "",
+    };
+  }, [user]);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  // The name the field actually shows: the signed-in profile name wins over the guest input.
+  const displayName = (user?.name || name).trim();
+  const nameRef = useRef(displayName);
+  nameRef.current = displayName;
   
   const normalizeRoom = (r) => ({ ...r, playback: { ...r.playback, serverTime: r.serverTime }, telemetry: r.telemetry ? { ...r.telemetry, serverTime: r.serverTime } : null });
   
@@ -924,7 +945,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     });
     socket.current = s;
     s.on("access:expired", () => window.dispatchEvent(new Event("ct-access-expired")));
-    s.on("connect", () => { setConnected(true); setError(""); if (roomCode.current) s.emit("room:join", { code: roomCode.current, name: nameRef.current }, (d) => { if (d.error) { setError(d.error); setRoom(null); roomCode.current = ""; } else setRoom(normalizeRoom(d.room)); }); });
+    s.on("connect", () => { setConnected(true); setError(""); if (roomCode.current) s.emit("room:join", { code: roomCode.current, name: nameRef.current, avatar: profileRef.current.avatar, account: profileRef.current.account }, (d) => { if (d.error) { setError(d.error); setRoom(null); roomCode.current = ""; } else setRoom(normalizeRoom(d.room)); }); });
     s.on("disconnect", () => setConnected(false));
     s.on("connect_error", (err) => {
       if (originProblem) return setError(originProblem);
@@ -948,14 +969,18 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
 
   async function enter(create) {
     // No room without a name: send the caret to the field instead of printing a message.
-    if (!user && !name.trim()) {
+    if (!displayName) {
       nameField.current?.focus();
       return;
     }
     setBusy(true); setError("");
     try {
-      sessionStorage.setItem("ct-room-name", name);
-      const d = await send(create ? "room:create" : "room:join", { code, name });
+      sessionStorage.setItem("ct-room-name", displayName);
+      // A signed-in profile name is sent too, so a room can never fall back to "Guest"
+      // just because the guest input was empty on the render that opened the room.
+      const d = await send(create ? "room:create" : "room:join", {
+        code, name: displayName, avatar: profile.avatar, account: profile.account,
+      });
       setRoom(normalizeRoom(d.room)); roomCode.current = d.room.code; setCode(d.room.code);
       const u = new URL(location.href); u.search = ""; u.searchParams.set("room", d.room.code); history.replaceState(null, "", u);
       if (create && initialSelection) { await send("room:select", initialSelection); onSeedUsed?.(); }
@@ -1061,11 +1086,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <aside className="room-chat glass">
               <div className="room-people">
                 <h2><Users size={16} />In the room <span>{room.members.length}/12</span></h2>
-                <div>{room.members.map((m) => (<span key={m.id} title={m.authenticated ? "Connected member" : "Guest"}>{m.avatar ? <img src={m.avatar} alt="" /> : <i>{m.name[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <span className="host-dot" role="img" aria-label="Room host" />}</span>))}</div>
+                <div>{room.members.map((m) => (<span key={m.id} title={memberTitle(m)}>{m.avatar ? <img src={m.avatar} alt="" /> : <i aria-hidden="true">{initialOf(m.name)}</i>}<strong>{m.name}</strong>{m.id === room.hostId && <span className="host-dot" role="img" aria-label="Room host" />}</span>))}</div>
               </div>
               <div className="chat-heading"><MessageCircle size={15} />Room chat</div>
               <div className="chat-messages" aria-live="polite" aria-relevant="additions">
-                {room.messages.length ? (room.messages.map((m) => { const isHost = !!m.from && m.from === room.hostId; return (<article key={m.id}><header><span className="chat-author">{m.avatar ? <img className="chat-avatar" src={m.avatar} alt="" /> : <i className="chat-avatar">{(m.name || "?")[0]?.toUpperCase()}</i>}<strong>{m.name}</strong>{isHost && <span className="host-dot" role="img" aria-label="Room host" />}</span><time>{new Date(m.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time></header><p>{m.text}</p></article>); })) : (<p className="chat-empty">Say hello. A good story is even better with company.</p>)}
+                {room.messages.length ? (room.messages.map((m) => { const isHost = !!m.from && m.from === room.hostId; return (<article key={m.id}><header><span className="chat-author">{m.avatar ? <img className="chat-avatar" src={m.avatar} alt="" title={memberTitle(m)} /> : <i className="chat-avatar" aria-hidden="true" title={memberTitle(m)}>{initialOf(m.name)}</i>}<strong>{m.name}</strong>{isHost && <span className="host-dot" role="img" aria-label="Room host" />}</span><time>{new Date(m.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time></header><p>{m.text}</p></article>); })) : (<p className="chat-empty">Say hello. A good story is even better with company.</p>)}
                 <div ref={chatEnd} />
               </div>
               <form className="chat-compose" onSubmit={chat}><input maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Send a message…" aria-label="Chat message" /><button disabled={!connected || !text.trim()} aria-label="Send message"><ChevronRight size={20} /></button></form>
