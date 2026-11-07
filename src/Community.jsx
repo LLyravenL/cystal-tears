@@ -101,7 +101,7 @@ function isRetryableLoginError(e) {
   return !e.status || e.status === 429 || e.status >= 500;
 }
 
-async function loadAniListAccount(username) {
+async function loadAniListAccount(username, { fresh = false } = {}) {
   // One AniList request for the profile and the list together. Every request counts
   // against the shared server budget, so login sends one instead of two.
   const accountQuery = `
@@ -138,9 +138,12 @@ async function loadAniListAccount(username) {
       }
     }
   `;
+  // Automatic sign-in reads the server's copy (three minutes old at most) instead of forcing a
+  // new AniList request on every page load — that pile-up is what made logging in fail with
+  // "AniList is busy". Only an explicit Refresh (or a new login) forces a fresh read.
   const accountJson = await apiJson('/api/anilist', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Fresh': '1' },
+    headers: { 'Content-Type': 'application/json', ...(fresh ? { 'X-Fresh': '1' } : {}) },
     body: JSON.stringify({ query: accountQuery, variables: { name: username } }),
     timeout: 30000,
   });
@@ -180,7 +183,7 @@ export function useAnimeAccount() {
     retryTimer.current = null;
   };
 
-  const refresh = async () => {
+  const refresh = async (fresh = false) => {
     const serial = ++requestSerial.current;
     const saved = readSavedAccount(localStorage);
     if (!saved) {
@@ -202,7 +205,7 @@ export function useAnimeAccount() {
     try {
       const result = saved.provider === "mal"
         ? await loadMalAccount(saved.username)
-        : await loadAniListAccount(saved.username);
+        : await loadAniListAccount(saved.username, { fresh });
       // A slower request for a previous provider/account must never replace a
       // newer login, logout, or refresh.
       if (serial !== requestSerial.current) return;
@@ -219,12 +222,14 @@ export function useAnimeAccount() {
       const retrying = stillSaved && isRetryableLoginError(e);
       setAuth({ user: null, loading: false, error: retrying ? `${e.message} Trying again automatically.` : e.message });
       setListError(e.message);
-      if (e.status === 404) clearSavedAccount(localStorage);
+      // Only forget the saved account when AniList says the profile does not exist. A 404 that
+      // comes from a partial/upstream hiccup must not silently sign anyone out.
+      if (e.status === 404 && /^No AniList profile named/.test(e.message)) clearSavedAccount(localStorage);
       if (retrying) {
         clearRetry();
         const wait = retryDelay.current;
         retryDelay.current = Math.min(wait * 2, LOGIN_RETRY_MAX);
-        retryTimer.current = setTimeout(() => { retryTimer.current = null; refresh(); }, wait);
+        retryTimer.current = setTimeout(() => { retryTimer.current = null; refresh(false); }, wait);
       }
     } finally {
       if (serial === requestSerial.current) setListLoading(false);
@@ -232,14 +237,15 @@ export function useAnimeAccount() {
   };
 
   useEffect(() => {
-    refresh();
+    refresh(false);
     // Retry right away when the tab comes back, if a retry is waiting.
-    // Coming back to the tab reloads the profile if the copy is over two minutes old,
-    // so changes made on either provider show up without a full page reload.
+    // Coming back to the tab reloads the profile if the copy is over five minutes old, so changes
+    // made on either provider show up without a full page reload — and not every glance at the
+    // tab costs an AniList request.
     const onVisible = () => {
       if (document.hidden) return;
-      if (retryTimer.current) { clearRetry(); refresh(); return; }
-      if (loadedAt.current && Date.now() - loadedAt.current > 120000 && readSavedAccount(localStorage)) refresh();
+      if (retryTimer.current) { clearRetry(); refresh(false); return; }
+      if (loadedAt.current && Date.now() - loadedAt.current > 300000 && readSavedAccount(localStorage)) refresh(false);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => { document.removeEventListener("visibilitychange", onVisible); clearRetry(); };
@@ -252,7 +258,7 @@ export function useAnimeAccount() {
     setAuth({ user: null, loading: true, error: "" });
     setEntries([]);
     setListUpdated(null);
-    refresh();
+    refresh(true);
   };
 
   const logout = () => {
@@ -270,7 +276,7 @@ export function useAnimeAccount() {
 
   return {
     auth, entries, listLoading, listError, listUpdated,
-    busy: false, imports: () => {}, logout, login, refresh, reloadList: refresh
+    busy: false, imports: () => {}, logout, login, refresh, reloadList: () => refresh(true)
   };
 }
 
