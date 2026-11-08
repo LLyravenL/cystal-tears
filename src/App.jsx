@@ -19,6 +19,7 @@ import AniLinkRoom from "./AniLinkRoom.jsx";
 import MusicPage from "./MusicPage.jsx";
 import { RADIO_ELEMENT_ID } from "./radio.js";
 import { TAPE_HOST_ID } from "./youtube.js";
+import { fadeOutRoom, cancelRoomFade, holdSiteMusic } from "./room-audio.js";
 import {
   useAnimeAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
 } from "./Community.jsx";
@@ -127,6 +128,23 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
+  }, [view]);
+
+  // The room's audio belongs to the room. Leaving it — by the close button, by opening an anime from
+  // the plate, by any route at all — fades that audio to nothing over five seconds and then stops
+  // it. The site's own music is held silent for those five seconds and comes back afterwards from
+  // wherever it had got to, so the two are never heard over each other.
+  const inRoom = useRef(false);
+  useEffect(() => {
+    if (view === "music") {
+      inRoom.current = true;
+      cancelRoomFade();
+      holdSiteMusic(true);
+      return;
+    }
+    if (!inRoom.current) return;
+    inRoom.current = false;
+    fadeOutRoom({ onDone: () => holdSiteMusic(false) });
   }, [view]);
   
   const account = useAnimeAccount();

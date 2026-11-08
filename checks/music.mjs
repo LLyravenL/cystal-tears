@@ -10,6 +10,8 @@ const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "ut
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const page = readFileSync(new URL("../src/MusicPage.jsx", import.meta.url), "utf8");
 const youtube = readFileSync(new URL("../src/youtube.js", import.meta.url), "utf8");
+const roomAudio = readFileSync(new URL("../src/room-audio.js", import.meta.url), "utf8");
+const background = readFileSync(new URL("../src/BackgroundMusic.jsx", import.meta.url), "utf8");
 
 // The shape r-a-d.io actually answered with when this was written.
 const PAYLOAD = {
@@ -212,6 +214,23 @@ const cases = [
     assert.ok(/onClose/.test(page), "the brand and the close button both leave");
     assert.ok(/<X size=\{17\} \/>/.test(page), "an explicit close button");
     assert.ok(/event\.key === "Escape"/.test(page), "and Escape closes the room");
+  }],
+  ["leaving the room fades its audio, and the site's music waits its turn", () => {
+    assert.ok(/ROOM_FADE_MS = 5000/.test(roomAudio), "five seconds, not a cut");
+    assert.ok(/radio\.volume\(startRadio \* keep\)/.test(roomAudio), "the radio fades");
+    assert.ok(/tape\.volume\(startTape \* keep\)/.test(roomAudio), "so does the tape");
+    assert.ok(/radio\.pause\(\)[\s\S]{0,80}tape\.pause\(\)/.test(roomAudio), "and both stop only at the end");
+    assert.ok(/holdSiteMusic\(true\)/.test(roomAudio), "the site's music is held for the fade");
+    assert.ok(/setGain\(1\)/.test(roomAudio), "the faders are put back for next time");
+    // The shell decides when the room is left, and lets the site's music go only afterwards.
+    assert.ok(/if \(view === "music"\) \{[\s\S]{0,120}cancelRoomFade\(\)/.test(app), "coming back cancels the fade");
+    assert.ok(/fadeOutRoom\(\{ onDone: \(\) => holdSiteMusic\(false\) \}\)/.test(app), "leaving starts it");
+    assert.ok(/if \(hold\.current\) fade\(400\)/.test(background), "the site's music stands down while held");
+    assert.ok(/else fade\(1500\)/.test(background), "and returns gently afterwards");
+    assert.ok(/ct-audio-room/.test(background), "over an event of its own");
+    // One fader, two sources, and the tape's volume really reaches the frame.
+    assert.ok(/setVolume/.test(youtube) && /event: "command"/.test(youtube), "the tape takes volume commands");
+    assert.ok(/radio\.volume\(volume\); tape\.volume\(volume\);/.test(page), "the page's fader drives both");
   }],
   ["two sources, one case", () => {
     assert.deepEqual(STATIONS.map((s) => s.id), ["live", "tape"]);
