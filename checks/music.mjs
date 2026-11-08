@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { LISTEN_MOE_STREAM, LISTEN_MOE_STREAMS, listenMoeStation, splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, thumbSrc, THUMB_FILES, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
-import { listenMoeMessage } from "../src/listenmoe.js";
+import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -352,6 +352,28 @@ const cases = [
     // Two streams, in order, so a phone that refuses the first still tunes in.
     assert.ok(/Array\.isArray\(stream\) \? stream : \[stream\]/.test(readFileSync(new URL("../src/radio.js", import.meta.url), "utf8")), "the player takes a list of streams");
     assert.ok(/await radio\.play\(streams\)/.test(page), "and the page hands it the station's list");
+  }],
+  ["the collection repaints when the tape changes, with no clock to lean on", () => {
+    // The tape used to be repainted by the radio's 500ms clock. Once that was gated to the radio,
+    // nothing repainted it: the play button never flipped, the disc never turned, and the queue and
+    // covers only appeared if the list was already in hand at first render.
+    assert.ok(/useEffect\(\(\) => onTapeEvent\(\(\) => repaint\(\(n\) => n \+ 1\)\), \[\]\)/.test(page), "every tape event repaints the card");
+    assert.ok(/const \[, repaint\] = useState\(0\)/.test(page), "as a counter, so the page does not re-render otherwise");
+    assert.ok(/onTapeEvent/.test(youtube) && /emit\(\{ type: "state", state: 1 \}\)/.test(youtube), "and the tape does emit when it plays");
+  }],
+  ["listen.moe names the show a song is from, and says nothing when there is none", () => {
+    const moeSource = readFileSync(new URL("../src/listenmoe.js", import.meta.url), "utf8");
+    assert.ok(/entry\.sources/.test(moeSource), "their sources tag is the show");
+    const anime = listenMoeMessage({ op: 1, t: "TRACK_UPDATE", d: { song: { title: "Theme", artists: [{ name: "Band" }], sources: [{ name: "Kimi no Na wa" }] } } }, { ready: false, queue: [] });
+    assert.equal(anime.anime, "Kimi no Na wa", "the anime name reaches the card");
+    const jpop = listenMoeMessage({ op: 1, t: "TRACK_UPDATE", d: { song: { title: "Pop song", artists: [{ name: "Idol" }], sources: [] } } }, { ready: false, queue: [] });
+    assert.equal(jpop.anime, "", "a J-pop song simply has none");
+    // Artwork: the album cover from their CDN, then the artist's picture, then nothing.
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }], albums: [{ image: "a.jpg" }] }).cover, "https://cdn.listen.moe/covers/a.jpg");
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }] }).cover, "https://cdn.listen.moe/artists/b.jpg");
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B" }] }).cover, "");
+    assert.ok(/animeName: pushed\.anime/.test(page), "and the page hands it to the same cover lookup the radio uses");
+    assert.ok(/art0 = isLive \? station\?\.cover \|\| cover\?\.cover/.test(page), "their own art wins; the show's poster is the fallback");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
