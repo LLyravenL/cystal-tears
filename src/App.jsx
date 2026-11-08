@@ -121,6 +121,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [returnView, setReturnView] = useState("home");
   
   useEffect(() => { announceScene(view); }, [view]);
+  // The sound room is a full-screen page: the site behind it must not scroll under it.
+  useEffect(() => {
+    if (view !== "music") return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [view]);
   
   const account = useAnimeAccount();
   const accountProviderKey = account.auth.user?.provider || "anilist";
@@ -579,7 +586,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   );
 
   return (
-    <div className={`aero-app theme-light${view === "music" ? " music-focus" : ""}`}>
+    <div className="aero-app theme-light">
       {/* 🟢 CSS OVERRIDES FOR SPOTLIGHT BANNER & REMOVE BUTTON */}
       <style>{`
         .spotlight-soften { 
@@ -636,7 +643,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
-      <div className={`app-frame${view === "music" ? " music-focus" : ""}`}>
+      <div className="app-frame">
         <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label="Main navigation">
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label="Close navigation"><X size={20} /></button>
           <button className="brand" onClick={() => nav("home")} aria-label="Crystal Tears home">
@@ -799,8 +806,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "creator" && <CreatorPage />}
           
-          {view === "music" && <MusicPage onHome={() => nav("home")} onOpenAnime={(match) => openTitle({ id: match.id, idAniList: match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1)} />}
-
           {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await fetchJikan(`anime?q=${encodeURIComponent(term)}&limit=8`); return d.data.map(mapJikanAnime).filter(Boolean); }} />}
           
           {view === "title" && selected && (
@@ -831,6 +836,15 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       </div>
       {notice && <div className="toast glass" role="status">{notice}</div>}
       <BaselineTribute open={tribute} onClose={() => setTribute(false)} />
+      {/* The sound room is a page of its own — portalled over the site, the way the tribute is. */}
+      {view === "music" && createPortal(
+        <MusicPage
+          onClose={() => nav("home")}
+          onSearch={(name) => { setSearch(name); setQuery(name); nav("search"); }}
+          onOpenAnime={(match) => { nav("title"); openTitle({ id: match.id, idAniList: match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1); }}
+        />,
+        document.body,
+      )}
     </div>
   );
 }
