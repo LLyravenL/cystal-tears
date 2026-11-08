@@ -277,6 +277,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
             </header>
 
             <div className="mr-band">
+              {/* The disc and the sleeve are one object: a flex pair, so the sleeve laps the disc's
+                  edge and the pair itself stays centred at every width. */}
+              <div className="mr-pair">
               <div className="mr-vinyl">
                 <div className={`mr-disc${playing ? " is-spinning" : ""}`}>
                   <span className="mr-disc-sheen" aria-hidden="true" />
@@ -295,6 +298,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                 {art0 ? <img src={art0} alt="" /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
                 <figcaption>{isLive ? animeName || "cover art" : "YouTube playlist"}</figcaption>
               </figure>
+              </div>
 
               <div className="mr-card">
                 <div>

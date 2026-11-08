@@ -222,10 +222,12 @@ const cases = [
     assert.ok(!/overflow: hidden;\s*\n\s*background:\s*\n?\s*radial-gradient\(120% 130%/.test(css), "the band no longer clips the disc");
     assert.ok(/\.mr-band \{[^}]*overflow/.test(css) === false, "no overflow clipping on the band");
     // Every breakpoint keeps two columns for the disc and the sleeve; only the card moves below.
-    assert.ok(/@media \(max-width: 900px\)[\s\S]*?grid-template-columns: auto auto;/.test(css), "narrow layouts keep them side by side");
+    assert.ok(/\.mr-pair \{[^}]*display: flex;/.test(css), "the disc and the sleeve are one flex pair");
+    assert.ok(/@media \(max-width: 900px\)[\s\S]*?\.mr-pair \{ grid-column: 1 \/ -1; \}/.test(css), "and the pair stays together on narrow layouts");
     // One ratio for the pair at every width: portrait gets the same overlap, not a looser one.
     assert.ok(/--mr-case/.test(css), "the case is one size variable");
     assert.ok(/margin: 0 0 0 calc\(var\(--mr-case\) \* -0\.16\)/.test(css), "and the sleeve laps the disc by the same fraction everywhere");
+    assert.ok(/a negative margin on a grid item shrinks its track/i.test(css), "in a flex row, where a negative margin actually overlaps");
     assert.ok(/width: calc\(var\(--mr-case\) \* 0\.8\)/.test(css), "at the same proportion");
     assert.ok(/\.mr-card \{ grid-column: 1 \/ -1;/.test(css), "only the card wraps");
   }],
