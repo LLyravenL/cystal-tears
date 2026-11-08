@@ -1,18 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Play, Pause, SkipBack, SkipForward, Shuffle, Volume2, VolumeX,
-  Radio as RadioIcon, Music as MusicIcon, Disc3, AlertCircle, X, ArrowUpRight,
+  Radio as RadioIcon, Music as MusicIcon, Disc3, AlertCircle, ArrowUpRight,
 } from "lucide-react";
 import { apiJson } from "./network.js";
 import { clockText, remainingText, inMinutes, livePosition, djColor, cut } from "./music.js";
 import { radio } from "./radio.js";
 import { tape, onTapeEvent, TAPE_COUNT } from "./youtube.js";
+import { fetchTMDbArtwork } from "./catalogue.js";
 import "./music.css";
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number(value) || 0));
 
 // 72 hairline ticks around the disc, the way a jewel case tray is printed.
 const TICKS = Array.from({ length: 72 }, (_, i) => i * 5);
+
+// The backdrop turns over slowly: one piece of the show's art every seven seconds.
+const SLIDE_MS = 7000;
 
 function Rim({ fraction }) {
   const circumference = 2 * Math.PI * 94;
@@ -42,12 +46,61 @@ function Rim({ fraction }) {
   );
 }
 
+// Talking about a cross-origin stream with the Web Audio API silences it, so the room does not
+// analyse anything: this is a drawn spectrum, honest about being decoration.
+const BARS = Array.from({ length: 26 }, (_, i) => ({
+  height: 24 + ((i * 37) % 62),
+  delay: -(i * 0.13).toFixed(2),
+  duration: (1.15 + ((i * 7) % 9) / 10).toFixed(2),
+}));
+
+/** A stable tint per song: the same artist always looks the same, and no two rows look alike. */
+function tintFor(text) {
+  const value = String(text || "");
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) % 360;
+  return `hsl(${hash} 30% 66%)`;
+}
+
+function Backdrop({ art, index, playing }) {
+  const hasArt = art.length > 0;
+  return (
+    <div className="mr-backdrop" aria-hidden="true">
+      {hasArt
+        ? art.map((url, i) => (
+            <div
+              key={url + i}
+              className={`mr-slide${i === index % art.length ? " is-on" : ""}`}
+              style={{ backgroundImage: `url("${url}")` }}
+            />
+          ))
+        : (
+          <div className={`mr-visual${playing ? " is-on" : ""}`}>
+            {BARS.map((bar, i) => (
+              <i
+                key={i}
+                style={{
+                  "--h": `${bar.height}%`,
+                  animationDelay: `${bar.delay}s`,
+                  animationDuration: `${bar.duration}s`,
+                }}
+              />
+            ))}
+          </div>
+        )}
+      <div className="mr-wash" />
+    </div>
+  );
+}
+
 export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
   const [source, setSource] = useState("live");
   const [now, setNow] = useState(() => Date.now());
   const [station, setStation] = useState(null);
   const [stationError, setStationError] = useState("");
   const [cover, setCover] = useState(null);
+  const [art, setArt] = useState([]);
+  const [slide, setSlide] = useState(0);
   const [volume, setVolume] = useState(70);
   const [volumeOpen, setVolumeOpen] = useState(false);
   const volumeBox = useRef(null);
@@ -84,19 +137,37 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
 
   // The jewel case should hold the anime, not a placeholder. The server cleans the station's tag
   // ("valvrave the liberator ed 3" → "valvrave the liberator") and walks a ladder of shorter
-  // queries, so a song with a name but no art still finds its show.
+  // queries through AniList, then MyAnimeList, so a song with a name but no art still finds its show.
   useEffect(() => {
     const title = station?.animeName || station?.anime;
-    if (!title) { setCover(null); return undefined; }
+    if (!title) { setCover(null); setArt([]); return undefined; }
     let cancel = false;
     apiJson(`/api/music/cover?q=${encodeURIComponent(title)}`, { timeout: 20000 })
-      .then((data) => { if (!cancel) setCover(data?.match || null); })
-      .catch(() => { if (!cancel) setCover(null); });
+      .then((data) => {
+        if (cancel) return;
+        const match = data?.match || null;
+        setCover(match);
+        const seed = [match?.bannerImage, match?.cover].filter(Boolean);
+        setArt(seed);
+        // The same slow slideshow the title page shows, but several frames of it: TMDB holds more
+        // than one wide image of a show, and one frozen picture behind a player looks like a poster.
+        const name = match?.title?.english || match?.title?.romaji || title;
+        fetchTMDbArtwork(name, 5)
+          .then((list) => { if (!cancel && list.length) setArt((current) => [...new Set([...list, ...current])].slice(0, 6)); })
+          .catch(() => {});
+      })
+      .catch(() => { if (!cancel) { setCover(null); setArt([]); } });
     return () => { cancel = true; };
   }, [station?.animeName, station?.anime]);
 
   // One fader for both sources: the radio is a real element, the tape takes the player's own command.
   useEffect(() => { radio.volume(volume); tape.volume(volume); }, [volume]);
+
+  useEffect(() => {
+    if (art.length < 2) { setSlide(0); return undefined; }
+    const timer = setInterval(() => setSlide((i) => i + 1), SLIDE_MS);
+    return () => clearInterval(timer);
+  }, [art.length]);
 
   // Close the fader when the pointer goes elsewhere.
   useEffect(() => {
@@ -130,22 +201,27 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
     else tape.pause();
   }, [isLive]);
 
+  // The live stream has no scrubbing; the tape is a real audio element, so it has both a position
+  // and a seek — and No position / "—:—" never appear for it any more.
   const position = useMemo(
-    () => (isLive ? livePosition(station, now) : { elapsed: 0, duration: 0 }),
+    () => (isLive
+      ? livePosition(station, now)
+      : { elapsed: tape.time(), duration: tape.duration() }),
+    // `now` is in the deps on purpose: it is the tick that asks the element for its time.
     [isLive, station, now],
   );
   const fraction = position.duration ? clamp01(position.elapsed / position.duration) : 0;
   const playing = isLive ? radio.playing() : tape.playing();
 
   const animeName = cut(station?.animeName || station?.anime, 46);
-  const art = isLive ? cover?.cover || "" : "";
+  const art0 = isLive ? cover?.cover || "" : "";
   const tint = djColor(station?.dj?.color) || "rgb(120 152 128)";
   const canOpenAnime = !!cover?.id && !!onOpenAnime;
-  // No AniList match? The name is still a way out of the room: hand it to the site's own search.
+  // No match at all? The name is still a way out of the room: hand it to the site's own search.
   const canSearchAnime = !canOpenAnime && !!animeName && !!onSearch;
   const queue = isLive ? (station?.queue || []).slice(0, 4) : tape.order(4);
-  const tapeError = isLive ? null : tape.error();
   const notice = isLive ? stationError : "";
+  const tapeError = isLive ? null : tape.error();
 
   const rows = isLive
     ? [
@@ -155,180 +231,199 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
       ]
     : [
         ["Playlist", "early 2000s/2010s"],
-        ["Tracks", `${TAPE_COUNT} · shuffled`],
-        ["Playing", `track ${tape.index()} of ${TAPE_COUNT}`],
+        ["Tracks", `${tape.count()} · shuffled`],
+        ["Playing", `track ${tape.index()} of ${tape.count()}`],
       ];
 
   return (
     <section className="mr-room" role="dialog" aria-modal="true" aria-label="Sound room" style={{ "--mr-tint": tint }}>
-      <div className="mr-shell">
-        <aside className="mr-rail" aria-label="Sound room navigation">
-          <button type="button" className="mr-rail-brand" onClick={onClose} aria-label="Leave the sound room">
-            <img src="/site-icon.jpg" alt="" />
-          </button>
-          <nav>
-            <button type="button" className={`mr-rail-btn${isLive ? " is-on" : ""}`} onClick={() => switchTo("live")} aria-label="Live radio" title="Live radio">
-              <RadioIcon size={18} />
-            </button>
-            <button type="button" className={`mr-rail-btn${!isLive ? " is-on" : ""}`} onClick={() => switchTo("tape")} aria-label="My playlist" title="My playlist">
-              <MusicIcon size={18} />
-            </button>
-          </nav>
-          <span className="mr-rail-mark" aria-hidden="true">SOUND ROOM</span>
-        </aside>
+      <div className="mr-stage">
+        <Backdrop art={art} index={slide} playing={playing} />
 
-        <div className="mr-page">
-          <header className="mr-top">
-            <div className="mr-tabs" role="tablist" aria-label="Music source">
-              <button type="button" role="tab" aria-selected={isLive} className={`mr-tab${isLive ? " is-on" : ""}`} onClick={() => switchTo("live")}>
-                <span className="mr-lamp" aria-hidden="true" /> Live Radio
-              </button>
-              <button type="button" role="tab" aria-selected={!isLive} className={`mr-tab${!isLive ? " is-on" : ""}`} onClick={() => switchTo("tape")}>
-                <span className="mr-lamp" aria-hidden="true" /> Playlist
-              </button>
-            </div>
-            <p className="mr-top-note">
-              {isLive
-                ? (station?.listeners ? `${station.listeners} listening · R/a/dio` : "R/a/dio · on air")
-                : `your playlist · ${TAPE_COUNT} tracks, shuffled`}
-            </p>
-            <button type="button" className="mr-close" onClick={onClose} aria-label="Close the sound room">
-              <X size={17} />
+        <div className="mr-shell">
+          <aside className="mr-rail" aria-label="Sound room navigation">
+            <button type="button" className="mr-rail-brand" onClick={onClose} aria-label="Leave the sound room" title="Leave the sound room">
+              <img src="/site-icon.jpg" alt="" />
             </button>
-          </header>
+            <nav>
+              <button type="button" className={`mr-rail-btn${isLive ? " is-on" : ""}`} onClick={() => switchTo("live")} aria-label="Live radio" title="Live radio">
+                <RadioIcon size={18} />
+              </button>
+              <button type="button" className={`mr-rail-btn${!isLive ? " is-on" : ""}`} onClick={() => switchTo("tape")} aria-label="My playlist" title="My playlist">
+                <MusicIcon size={18} />
+              </button>
+            </nav>
+            <span className="mr-rail-mark" aria-hidden="true">SOUND ROOM</span>
+          </aside>
 
-          <div className="mr-band">
-            <div className="mr-vinyl">
-              <div className={`mr-disc${playing ? " is-spinning" : ""}`}>
-                <span className="mr-disc-sheen" aria-hidden="true" />
-                <span className="mr-disc-grooves" aria-hidden="true" />
-                <span className="mr-disc-label" aria-hidden="true">
-                  {isLive && station?.dj?.image
-                    ? <img src={`/api/music/dj-image/${station.dj.image}`} alt="" />
-                    : <Disc3 size={24} />}
-                </span>
-                <span className="mr-disc-hole" aria-hidden="true" />
+          <div className="mr-page">
+            <header className="mr-top">
+              <div className="mr-tabs" role="tablist" aria-label="Music source">
+                <button type="button" role="tab" aria-selected={isLive} className={`mr-tab${isLive ? " is-on" : ""}`} onClick={() => switchTo("live")}>
+                  <span className="mr-lamp" aria-hidden="true" /> Live Radio
+                </button>
+                <button type="button" role="tab" aria-selected={!isLive} className={`mr-tab${!isLive ? " is-on" : ""}`} onClick={() => switchTo("tape")}>
+                  <span className="mr-lamp" aria-hidden="true" /> Playlist
+                </button>
               </div>
-              <Rim fraction={fraction} />
-            </div>
-
-            <figure className="mr-sleeve">
-              {art ? <img src={art} alt="" /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
-              <figcaption>{isLive ? animeName || "cover art" : "YouTube playlist"}</figcaption>
-            </figure>
-
-            <div className="mr-card">
-              <h1 className="mr-track">
-                {isLive ? (cut(station?.title, 90) || "Tuning in…") : "Your YouTube tape"}
-              </h1>
-              <p className="mr-artist">
+              <p className="mr-top-note">
                 {isLive
-                  ? (cut(station?.artist, 60) || "the station is quiet")
-                  : "shuffled here, starting anywhere in the list"}
+                  ? (station?.listeners ? `${station.listeners} listening · R/a/dio` : "R/a/dio · on air")
+                  : `your playlist · ${TAPE_COUNT} tracks, shuffled`}
               </p>
+            </header>
 
-              <dl className="mr-plate">
-                {rows.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>
-                      {label === "Anime" && canOpenAnime ? (
-                        <button type="button" className="mr-anime-link" onClick={() => onOpenAnime(cover)}>
-                          {value} <ArrowUpRight size={13} />
-                        </button>
-                      ) : label === "Anime" && canSearchAnime ? (
-                        <button type="button" className="mr-anime-link" title="Search this anime" onClick={() => onSearch(station.animeName || station.anime)}>
-                          {value} <ArrowUpRight size={13} />
-                        </button>
-                      ) : value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+            <div className="mr-band">
+              <div className="mr-vinyl">
+                <div className={`mr-disc${playing ? " is-spinning" : ""}`}>
+                  <span className="mr-disc-sheen" aria-hidden="true" />
+                  <span className="mr-disc-grooves" aria-hidden="true" />
+                  <span className="mr-disc-label" aria-hidden="true">
+                    {isLive && station?.dj?.image
+                      ? <img src={`/api/music/dj-image/${station.dj.image}`} alt="" />
+                      : <Disc3 size={24} />}
+                  </span>
+                  <span className="mr-disc-hole" aria-hidden="true" />
+                </div>
+                <Rim fraction={fraction} />
+              </div>
 
-              <div className="mr-transport">
-                <button type="button" className="mr-glyph" aria-label="Shuffle" title="Start somewhere else" onClick={() => !isLive && tape.shuffle()} disabled={isLive}>
-                  <Shuffle size={16} />
-                </button>
-                <button type="button" className="mr-glyph" aria-label="Previous track" onClick={() => !isLive && tape.previous()} disabled={isLive}>
-                  <SkipBack size={17} />
-                </button>
-                <button type="button" className="mr-play" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay}>
-                  {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
-                </button>
-                <button type="button" className="mr-glyph" aria-label="Next track" onClick={() => !isLive && tape.next()} disabled={isLive}>
-                  <SkipForward size={17} />
-                </button>
+              <figure className="mr-sleeve">
+                {art0 ? <img src={art0} alt="" /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
+                <figcaption>{isLive ? animeName || "cover art" : "YouTube playlist"}</figcaption>
+              </figure>
 
-                <div className="mr-volume" ref={volumeBox}>
-                  <button
-                    type="button"
-                    className="mr-glyph"
-                    aria-expanded={volumeOpen}
-                    aria-label={volume ? "Volume" : "Muted — set the volume"}
-                    onClick={() => setVolumeOpen((open) => !open)}
-                  >
-                    {volume ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              <div className="mr-card">
+                <div>
+                  <h1 className="mr-track">
+                    {isLive ? (cut(station?.title, 90) || "Tuning in…") : "Your YouTube tape"}
+                  </h1>
+                  <p className="mr-artist">
+                    {isLive
+                      ? (cut(station?.artist, 60) || "the station is quiet")
+                      : "shuffled here, starting anywhere in the list"}
+                  </p>
+                </div>
+
+                <dl className="mr-plate">
+                  {rows.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>
+                        {label === "Anime" && canOpenAnime ? (
+                          <button type="button" className="mr-anime-link" onClick={() => onOpenAnime(cover)}>
+                            {value} <ArrowUpRight size={13} />
+                          </button>
+                        ) : label === "Anime" && canSearchAnime ? (
+                          <button type="button" className="mr-anime-link" title="Search this anime" onClick={() => onSearch(station.animeName || station.anime)}>
+                            {value} <ArrowUpRight size={13} />
+                          </button>
+                        ) : value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <div className="mr-transport">
+                  <button type="button" className="mr-glyph" aria-label="Shuffle" title="Start somewhere else" onClick={() => !isLive && tape.shuffle()} disabled={isLive}>
+                    <Shuffle size={16} />
                   </button>
-                  <div className={`mr-vol-pop${volumeOpen ? " is-open" : ""}`} aria-hidden={!volumeOpen}>
-                    <input
-                      type="range" min="0" max="100" value={volume}
-                      aria-label="Volume" tabIndex={volumeOpen ? 0 : -1}
-                      onChange={(event) => setVolume(Number(event.target.value))}
-                    />
+                  <button type="button" className="mr-glyph" aria-label="Previous track" onClick={() => !isLive && tape.previous()} disabled={isLive}>
+                    <SkipBack size={17} />
+                  </button>
+                  <button type="button" className="mr-play" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay}>
+                    {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+                  </button>
+                  <button type="button" className="mr-glyph" aria-label="Next track" onClick={() => !isLive && tape.next()} disabled={isLive}>
+                    <SkipForward size={17} />
+                  </button>
+
+                  <div className="mr-volume" ref={volumeBox}>
+                    <button
+                      type="button"
+                      className="mr-glyph"
+                      aria-expanded={volumeOpen}
+                      aria-label={volume ? "Volume" : "Muted — set the volume"}
+                      onClick={() => setVolumeOpen((open) => !open)}
+                    >
+                      {volume ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                    </button>
+                    <div className={`mr-vol-pop${volumeOpen ? " is-open" : ""}`} aria-hidden={!volumeOpen}>
+                      <input
+                        type="range" min="0" max="100" value={volume}
+                        aria-label="Volume" tabIndex={volumeOpen ? 0 : -1}
+                        onChange={(event) => setVolume(Number(event.target.value))}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className={`mr-progress${isLive ? "" : " is-blind"}`}>
-                <span>{isLive ? clockText(position.elapsed) : "—:—"}</span>
-                <div className="mr-bar is-live"><i style={{ width: `${fraction * 100}%` }} /></div>
-                <span>{isLive ? (position.duration ? remainingText(position.duration - position.elapsed) : "live") : "no position"}</span>
-              </div>
+                <div className={`mr-progress${position.duration ? "" : " is-blind"}`}>
+                  <span>{position.elapsed ? clockText(position.elapsed) : "0:00"}</span>
+                  <button
+                    type="button"
+                    className="mr-bar is-live"
+                    aria-label="Seek"
+                    disabled={isLive || !position.duration}
+                    onClick={(event) => {
+                      if (isLive || !position.duration) return;
+                      const box = event.currentTarget.getBoundingClientRect();
+                      tape.seek(((event.clientX - box.left) / box.width) * position.duration);
+                    }}
+                  >
+                    <i style={{ width: `${fraction * 100}%` }} />
+                  </button>
+                  <span>{position.duration ? remainingText(position.duration - position.elapsed) : (isLive ? "live" : "0:00")}</span>
+                </div>
 
-              {notice && <p className="mr-notice" role="status"><AlertCircle size={14} /> {notice}</p>}
-              {tapeError && (
-                <p className="mr-notice" role="status">
-                  <AlertCircle size={14} />
-                  {tapeError.gaveUp
-                    ? <>YouTube refuses this one in a frame (error {tapeError.code}). <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Play it on YouTube</a>.</>
-                    : <>Track {tape.index()} will not embed (error {tapeError.code}) — skipping on.</>}
-                </p>
-              )}
-              {!isLive && <p className="mr-note">YouTube's simple player has no seek bar, so the tape plays whole tracks. Blocked entries are skipped for you.</p>}
+                {notice && <p className="mr-notice" role="status"><AlertCircle size={14} /> {notice}</p>}
+                {tapeError && (
+                  <p className="mr-notice" role="status">
+                    <AlertCircle size={14} />
+                    {tapeError.gaveUp
+                      ? <>{tapeError.message} <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open the playlist</a>.</>
+                      : <>Track {tape.index()} would not play — moving on.</>}
+                  </p>
+                )}
+                {!isLive && <p className="mr-note">Audio only: each track's own audio, taken through a YouTube front-end. Nothing is downloaded and no video is shown.</p>}
+              </div>
             </div>
+
+            <section className="mr-queue" aria-label="Queue">
+              <header className="mr-queue-head">
+                <h2>Queue</h2>
+                <span>{isLive ? "next on air, mixed live by the station" : `next in your shuffled tape · ${TAPE_COUNT} tracks`}</span>
+              </header>
+              <ol>
+                {queue.length === 0 && <li className="mr-queue-empty">{isLive ? "Waiting for the station…" : "Nothing loaded."}</li>}
+                {queue.map((item, i) => (
+                  <li key={(item.id || item.index || "row") + i}>
+                    <span
+                      className="mr-thumb"
+                      aria-hidden="true"
+                      style={{ "--mr-row": tintFor(`${item.author || item.artist || ""}${item.title || ""}`) }}
+                    >
+                      {isLive ? <MusicIcon size={14} /> : item.index}
+                    </span>
+                    <span className="mr-queue-name">
+                      <strong>{cut(item.title, 64) || `Track ${item.index}`}</strong>
+                      <small>{cut(item.author || item.artist, 48) || (isLive ? "" : "from your playlist")}</small>
+                    </span>
+                    <span className="mr-queue-when">{isLive ? inMinutes(item.at, now) : `#${i + 1}`}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            <footer className="mr-foot">
+              <p>
+                {isLive
+                  ? <>Full-length tracks, mixed live by a human. Radio by <a href="https://r-a-d.io" target="_blank" rel="noreferrer noopener">R/a/dio</a>.</>
+                  : <>Audio only, through a YouTube front-end. <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open on YouTube</a>.</>}
+              </p>
+              <p className="mr-hint">{isLive ? "Live radio has nothing to seek — that is the DJ's job." : "Tap the bar to jump; shuffle starts somewhere new."}</p>
+            </footer>
           </div>
-
-          <section className="mr-queue" aria-label="Queue">
-            <header className="mr-queue-head">
-              <h2>Queue</h2>
-              <span>{isLive ? "next on air, mixed live by the station" : `next in your shuffled tape · ${TAPE_COUNT} tracks`}</span>
-            </header>
-            <ol>
-              {queue.length === 0 && <li className="mr-queue-empty">{isLive ? "Waiting for the station…" : "Nothing loaded."}</li>}
-              {queue.map((item, i) => (
-                <li key={(item.id || item.index || "row") + i}>
-                  <span className="mr-queue-thumb mr-queue-thumb-art" aria-hidden="true">
-                    {isLive && art ? <img src={art} alt="" /> : <MusicIcon size={15} />}
-                  </span>
-                  <span className="mr-queue-name">
-                    <strong>{isLive ? (cut(item.title, 64) || "—") : `Track ${item.index}`}</strong>
-                    <small>{isLive ? cut(item.artist, 48) : "from your playlist"}</small>
-                  </span>
-                  <span className="mr-queue-when">{isLive ? inMinutes(item.at, now) : `#${i + 1}`}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <footer className="mr-foot">
-            <p>
-              {isLive
-                ? <>Full-length tracks, mixed live by a human. Radio by <a href="https://r-a-d.io" target="_blank" rel="noreferrer noopener">R/a/dio</a>.</>
-                : <>Audio only, from your playlist. <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open on YouTube</a>.</>}
-            </p>
-            <p className="mr-hint">{isLive ? "Live radio has nothing to seek — that is the DJ's job." : "Shuffle starts somewhere new; skip moves one track."}</p>
-          </footer>
         </div>
       </div>
     </section>
