@@ -415,7 +415,10 @@
 }
 .mr-anime-link:hover { text-decoration-color: var(--mr-sage-deep); }
 
-.mr-transport { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; }
+/* Three cells: empty, the transport (so the play button is optically centred), and the fader at the
+   end — inside the card's padding, which is where it belongs. */
+.mr-transport { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.mr-controls { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 10px; }
 
 .mr-glyph {
   display: grid;
@@ -448,15 +451,15 @@
 .mr-play:hover { transform: translateY(-1px) scale(1.02); box-shadow: 0 18px 30px rgba(78, 107, 86, 0.36); }
 
 .mr-volume {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
+  grid-column: 3;
+  justify-self: end;
+  position: relative;
 }
 .mr-vol-pop {
   position: absolute;
-  bottom: calc(100% + 10px);
-  right: -8px;
+  bottom: calc(100% + 12px);
+  right: 0;
+  z-index: 6;
   display: grid;
   place-items: center;
   width: 46px;
