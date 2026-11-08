@@ -275,7 +275,8 @@ export const tape = {
   loading: () => listState === "loading",
   playlist: () => playlist,
   source: () => (playlist ? "playlist" : "list"),
-  count: () => items.length || TAPE_COUNT,
+  // Zero until the list is in hand: the room would rather say "loading" than invent a number.
+  count: () => items.length,
   index: () => index,
   items: () => items,
   current: () => items[index - 1] || null,
@@ -290,10 +291,28 @@ export const tape = {
     const at = ((index + i - 1) % Math.max(1, items.length)) + 1;
     return items[at - 1] ? { ...items[at - 1], index: at } : { index: at };
   }),
+  /** The tracks after this one — what a queue actually promises. */
+  upNext: (limit = 3) => Array.from({ length: limit }, (_, i) => {
+    const at = ((index + i) % Math.max(1, items.length)) + 1;
+    return items[at - 1] ? { ...items[at - 1], index: at } : null;
+  }).filter(Boolean),
+  /** Straight to a track, from the queue or the up-next strip. */
+  jump(position) {
+    const total = Math.max(1, items.length);
+    index = Math.min(total, Math.max(1, Math.round(Number(position) || 1)));
+    hostAt = 0;
+    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
+    emit({ type: "track", index });
+    requestMeta(4);
+  },
   async play() {
     if (playing) return true;
     error = null;
     if (!items.length) await loadTapeList().catch(() => {});
+    if (!items.length) {
+      remember({ code: 0, gaveUp: true, message: "The collection could not be read — try again in a minute." });
+      return false;
+    }
     if (mode === "audio") {
       failures = 0;
       return load(index, { autoplay: true });
