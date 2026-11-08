@@ -6,6 +6,8 @@ import {
 import { apiJson } from "./network.js";
 import { clockText, remainingText, livePosition, djColor, cut, thumbSrc, THUMB_FILES } from "./music.js";
 import { radio, defaultStation } from "./radio.js";
+import { listenMoe, onListenMoe, LISTEN_MOE_STREAMS } from "./listenmoe.js";
+import { RADIO_STREAM } from "./music.js";
 import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
 import { fetchTMDbArtwork } from "./catalogue.js";
 import "./music.css";
@@ -144,24 +146,55 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     return () => document.removeEventListener("keydown", escape);
   }, [onClose]);
 
-  const radioUrl = stationId === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio";
+  const isMoe = stationId === "listenmoe";
+  const radioUrl = isMoe ? "/api/music/radio?station=listenmoe" : "/api/music/radio";
+  // Which streams to offer the player, in the order it should try them.
+  const streams = isMoe ? LISTEN_MOE_STREAMS : [RADIO_STREAM];
 
   const loadStation = useCallback(async () => {
     try {
       const data = await apiJson(radioUrl, { timeout: 12000 });
-      setStation({ ...data, receivedAt: Date.now() });
+      // listen.moe's song, queue and listeners are pushed over its socket, not carried by this
+      // answer: a refresh of the route must not wipe them.
+      setStation((current) => ({
+        ...data,
+        receivedAt: Date.now(),
+        ...(isMoe && current
+          ? { title: current.title, artist: current.artist, cover: current.cover, listeners: current.listeners, queue: current.queue }
+          : {}),
+      }));
       setStationError("");
     } catch (error) {
       setStationError(error?.message || "The station is quiet right now.");
     }
-  }, [radioUrl]);
+  }, [radioUrl, isMoe]);
 
   useEffect(() => {
     let cancel = false;
     loadStation();
-    const timer = setInterval(() => { if (!cancel) loadStation(); }, 20000);
-    return () => { cancel = true; clearInterval(timer); };
-  }, [loadStation]);
+    // listen.moe keeps its own socket open, so there is nothing to poll: the metadata is pushed.
+    const timer = isMoe ? null : setInterval(() => { if (!cancel) loadStation(); }, 20000);
+    return () => { cancel = true; if (timer) clearInterval(timer); };
+  }, [loadStation, isMoe]);
+
+  // The second station's songs, queue and listener count arrive over its WebSocket.
+  useEffect(() => {
+    if (!isMoe) { listenMoe.disconnect(); return undefined; }
+    listenMoe.connect();
+    const off = onListenMoe((pushed) => {
+      setStation((current) => ({
+        ...(current || { station: "listen.moe", streams: LISTEN_MOE_STREAMS }),
+        station: "listen.moe",
+        title: pushed.title,
+        artist: pushed.artist,
+        cover: pushed.cover,
+        listeners: pushed.listeners,
+        queue: pushed.queue,
+        receivedAt: Date.now(),
+      }));
+    });
+    return () => { off(); listenMoe.disconnect(); };
+  }, [isMoe]);
 
   // The jewel case should hold the anime, not a placeholder. The server cleans the station's tag
   // ("valvrave the liberator ed 3" → "valvrave the liberator") and walks a ladder of shorter
@@ -200,7 +233,14 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // The collection's size is known the moment the page opens, so the count never contradicts itself.
   useEffect(() => { if (!tape.ready()) loadTapeList().catch(() => {}); }, []);
 
-  useEffect(() => onTapeEvent(() => { /* state changes are read from tape.* on the tick */ }), []);
+  // Boot the YouTube frame while the collection tab is open and nothing is playing, so pressing
+  // play is a command rather than a wait for the player to arrive.
+  useEffect(() => {
+    if (isLive) return undefined;
+    tape.prepare();
+    const timer = setTimeout(() => { if (!tape.playing()) tape.prepare(); }, 2500);
+    return () => clearTimeout(timer);
+  }, [isLive]);
 
   // Someone on a phone that will not decode the first station should not have to reload the page:
   // the switch keeps the music going, if it was going.
@@ -214,7 +254,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       const data = await apiJson(next === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio", { timeout: 12000 });
       setStation({ ...data, receivedAt: Date.now() });
       setStationError("");
-      if (wasPlaying) await radio.play(data.stream);
+      if (wasPlaying) await radio.play(next === "listenmoe" ? LISTEN_MOE_STREAMS : [RADIO_STREAM]);
     } catch (issue) {
       setStationError(issue?.message || "That station did not answer.");
     }
@@ -230,7 +270,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     if (isLive) {
       try {
         if (radio.playing()) radio.pause();
-        else await radio.play(station?.stream);
+        else await radio.play(streams);
       } catch (issue) {
         // "Blocked" was being printed for every failure, including the ones that have nothing to do
         // with permissions.
