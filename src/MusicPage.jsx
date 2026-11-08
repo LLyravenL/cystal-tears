@@ -160,7 +160,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         ...data,
         receivedAt: Date.now(),
         ...(isMoe && current
-          ? { title: current.title, artist: current.artist, cover: current.cover, listeners: current.listeners, queue: current.queue }
+          ? { title: current.title, artist: current.artist, anime: current.anime, animeName: current.animeName, cover: current.cover, listeners: current.listeners, queue: current.queue }
           : {}),
       }));
       setStationError("");
@@ -187,6 +187,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         station: "listen.moe",
         title: pushed.title,
         artist: pushed.artist,
+        // Their `sources` tag is the show a song was written for; J-pop songs simply have none.
+        anime: pushed.anime,
+        animeName: pushed.anime,
         cover: pushed.cover,
         listeners: pushed.listeners,
         queue: pushed.queue,
@@ -232,6 +235,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
   // The collection's size is known the moment the page opens, so the count never contradicts itself.
   useEffect(() => { if (!tape.ready()) loadTapeList().catch(() => {}); }, []);
+
+  // Every change the tape makes — a track, a play, a title arriving, the list landing — repaints the
+  // card. Without this the collection looked dead: the button never flipped, the disc never turned,
+  // and thumbnails only appeared if the list happened to be in hand before the first render.
+  const [, repaint] = useState(0);
+  useEffect(() => onTapeEvent(() => repaint((n) => n + 1)), []);
 
   // Boot the YouTube frame while the collection tab is open and nothing is playing, so pressing
   // play is a command rather than a wait for the player to arrive.
@@ -312,7 +321,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const track = isLive ? null : tape.current();
   const total = isLive ? 0 : tape.count();
   // A tape track's cover art is its own thumbnail; the radio's is the show it comes from.
-  const art0 = isLive ? cover?.cover || station?.cover || "" : "";
+  const art0 = isLive ? station?.cover || cover?.cover || "" : "";
   const backdrop = isLive ? art : (track?.id ? [thumbSrc(track.id)] : []);
   const discArt = isLive
     ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : station?.cover || "")
