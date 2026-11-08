@@ -647,7 +647,15 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
 .mr-queue-name { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .mr-queue-name strong { font-size: 12.5px; font-weight: 600; color: #35342c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-queue-name small { font-size: 10.5px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mr-queue-when { flex: 0 0 auto; margin-left: auto; font-size: 10.5px; color: rgba(60, 59, 48, 0.5); font-variant-numeric: tabular-nums; }
+.mr-queue-when {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 10.5px;
+  color: rgba(60, 59, 48, 0.5);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* ---------- footer ---------- */
 

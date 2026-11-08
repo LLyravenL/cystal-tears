@@ -219,7 +219,7 @@ const cases = [
     assert.ok(!/your playlist|My playlist|your shuffled tape|from your playlist|Your YouTube tape|YouTube playlist/i.test(page), "no possessive language, no personal playlist");
     assert.ok(!/youtube\.com\/playlist\?list=|youtube\.com\/watch\?v=/.test(page), "and no redirect to someone's YouTube");
     assert.ok(/<span className="mr-lamp" aria-hidden="true" \/> Collection/.test(page), "the tab says Collection");
-    assert.ok(/curated by the editor/.test(page), "which is what it is: the editor's");
+    assert.ok(/"Curated by the editor"/.test(page), "which is what it is: the editor's");
     assert.ok(/aria-label="The collection"/.test(page), "the rail says so too");
   }],
   ["a queue is promised only when the station actually publishes one", () => {
@@ -382,8 +382,11 @@ const cases = [
     const jpop = listenMoeMessage({ op: 1, t: "TRACK_UPDATE", d: { song: { title: "Pop song", artists: [{ name: "Idol" }], sources: [] } } }, { ready: false, queue: [] });
     assert.equal(jpop.anime, "", "a J-pop song simply has none");
     // Artwork: the album cover from their CDN, then the artist's picture, then nothing.
-    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }], albums: [{ image: "a.jpg" }] }).cover, "https://cdn.listen.moe/covers/a.jpg");
-    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }] }).cover, "https://cdn.listen.moe/artists/b.jpg");
+    // Through our own origin: their CDN is refused on the very phones this station exists for.
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }], albums: [{ image: "a.jpg" }] }).cover, "/api/music/moe-cover/covers/a.jpg");
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }] }).cover, "/api/music/moe-cover/artists/b.jpg");
+    assert.ok(/\/api\/music\/moe-cover\/:kind\/:file/.test(server), "the route that serves it");
+    assert.ok(/cdn\.listen\.moe\/\$\{kind\}/.test(server), "fetches the CDN once and caches for a day");
     assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B" }] }).cover, "");
     assert.ok(/animeName: pushed\.anime/.test(page), "and the page hands it to the same cover lookup the radio uses");
     assert.ok(/art0 = isLive \? station\?\.cover \|\| cover\?\.cover/.test(page), "their own art wins; the show's poster is the fallback");
@@ -401,6 +404,15 @@ const cases = [
     assert.ok(/loading=\{size === "small" \? "lazy" : "eager"\}/.test(page), "and the sleeve's frame is not left waiting to be scrolled to");
     assert.ok(/onClick=\{\(\) => tape\.jump\(item\.index\)\}/.test(page), "the queue row still jumps");
     assert.ok(/jump\(position\)[\s\S]{0,400}?emit\(\{ type: "track", index \}\)/.test(youtube), "and the jump reports the new track");
+  }],
+  ["the collection's queue rows stay short enough to fit", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    // A long title used to push the number on the right out of the row.
+    assert.ok(page.includes(": `Track ${item.index}`"), "the collection's rows are 'Track 14', not a song title");
+    assert.ok(page.includes(": `#${i + 1}`"), "with the rank at the end of the row");
+    assert.ok(!page.includes("curated by the editor`}</small>"), "and no second line padding it out");
+    assert.ok(/\.mr-queue-when \{[^}]*white-space: nowrap/.test(css), "the rank never wraps out of its box");
+    assert.ok(/\.mr-queue-name \{[^}]*min-width: 0/.test(css), "and the name is the part that gives way");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");

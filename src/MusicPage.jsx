@@ -350,7 +350,11 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   return (
     <section className="mr-room" role="dialog" aria-modal="true" aria-label="Light music club" style={{ "--mr-tint": tint }}>
       <div className="mr-stage">
-        <Backdrop art={backdrop} index={slide} playing={playing} />
+        <Backdrop
+          art={isLive && !art.length && station?.cover ? [station.cover] : backdrop}
+          index={slide}
+          playing={playing}
+        />
 
         <div className="mr-shell">
           <aside className="mr-rail" aria-label="Light music club navigation">
@@ -560,10 +564,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                         {!isLive && item.id ? <Thumb id={item.id} size="small" /> : (isLive ? <MusicIcon size={14} /> : item.index)}
                       </span>
                       <span className="mr-queue-name">
-                        <strong>{cut(item.title, 64) || `Track ${item.index}`}</strong>
-                        <small>{cut(item.author || item.artist, 48) || (isLive ? "" : "curated by the editor")}</small>
+                        {/* The collection's rows stay short on purpose: a long title pushes the
+                            number on the right out of the row. */}
+                        <strong>{isLive ? (cut(item.title, 64) || "—") : `Track ${item.index}`}</strong>
+                        <small>{isLive ? cut(item.author || item.artist, 48) : ""}</small>
                       </span>
-                      <span className="mr-queue-when">{isLive ? (i === 0 ? "next" : `#${i + 1}`) : `#${item.index}`}</span>
+                      <span className="mr-queue-when">{isLive ? (i === 0 ? "next" : `#${i + 1}`) : `#${i + 1}`}</span>
                     </>
                   );
                   return (
