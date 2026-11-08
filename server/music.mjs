@@ -108,6 +108,17 @@ export const PIPED_HOSTS = [
   "https://pipedapi.adminforge.de",
 ];
 
+// Which front-ends to try. TAPE_HOSTS lets an operator point the tape at their own instance
+// (comma-separated) without touching the code — that is the escape hatch if the public ones are
+// blocked from the browser or from the server.
+export function tapeHosts(env = process.env) {
+  const extra = String(env.TAPE_HOSTS || "")
+    .split(",")
+    .map((host) => host.trim().replace(/\/+$/, ""))
+    .filter((host) => /^https?:\/\/[^\s]+$/.test(host));
+  return [...new Set([...extra, ...INVIDIOUS_HOSTS])];
+}
+
 // One stable URL per track, proxied by the instance so it does not expire or bind to an IP.
 export function tapeAudioUrl(host, videoId, itag = 140) {
   const base = String(host || "").replace(/\/+$/, "");
@@ -139,12 +150,13 @@ export function tapeItemsFromPiped(body) {
 const UA = { Accept: "application/json", "User-Agent": USER_AGENT };
 
 async function resolveTape() {
-  for (const host of INVIDIOUS_HOSTS) {
+  const invidious = tapeHosts();
+  for (const host of invidious) {
     try {
       const r = await fetch(`${host}/api/v1/playlists/${TAPE_PLAYLIST}`, { headers: UA, signal: AbortSignal.timeout(9000) });
       if (!r.ok) continue;
       const items = tapeItemsFromInvidious(await r.json());
-      if (items.length) return { host, source: "invidious", hosts: [host, ...INVIDIOUS_HOSTS.filter((h) => h !== host)], count: items.length, items };
+      if (items.length) return { host, source: "invidious", hosts: [host, ...invidious.filter((h) => h !== host)], count: items.length, items };
     } catch { /* the next front-end gets a turn */ }
   }
   for (const host of PIPED_HOSTS) {
@@ -154,7 +166,7 @@ async function resolveTape() {
       const items = tapeItemsFromPiped(await r.json());
       // Piped lists the playlist but is not a media host here: the audio still comes from Invidious,
       // whose URL for a track is stable and proxied.
-      if (items.length) return { host: INVIDIOUS_HOSTS[0], source: "piped", hosts: INVIDIOUS_HOSTS, count: items.length, items };
+      if (items.length) return { host: invidious[0], source: "piped", hosts: invidious, count: items.length, items };
     } catch { /* the next front-end gets a turn */ }
   }
   throw new Error("No YouTube front-end answered for the playlist.");
@@ -295,8 +307,40 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
         res.json({ ...list, audio: true });
       } catch (error) {
         log(`music tape lookup failed: ${error.message}`);
-        res.json({ items: [], hosts: INVIDIOUS_HOSTS, count: 0, error: "No YouTube front-end answered. The playlist is still on YouTube." });
+        res.json({ items: [], hosts: tapeHosts(), count: 0, error: "No YouTube front-end answered. The playlist is still on YouTube." });
       }
+    }),
+  );
+
+  // Which front-ends can actually be reached from where this is deployed. One URL, no guessing:
+  // open it when the tape says it could not play, and it names every host it tried and what it said.
+  app.get(
+    "/api/music/tape/health",
+    asyncRoute(async (_req, res) => {
+      const checked = await Promise.all(
+        tapeHosts().map(async (host) => {
+          const started = Date.now();
+          try {
+            const r = await fetch(`${host}/api/v1/playlists/${TAPE_PLAYLIST}`, {
+              headers: UA,
+              signal: AbortSignal.timeout(6000),
+            });
+            const body = r.ok ? await r.json().catch(() => null) : null;
+            const items = tapeItemsFromInvidious(body);
+            return {
+              host,
+              ok: r.ok && items.length > 0,
+              status: r.status,
+              items: items.length,
+              ms: Date.now() - started,
+              error: !r.ok ? `HTTP ${r.status}` : items.length ? null : "the answer had no playable videos",
+            };
+          } catch (error) {
+            return { host, ok: false, ms: Date.now() - started, error: error.message };
+          }
+        }),
+      );
+      res.json({ playlist: TAPE_PLAYLIST, checkedAt: Date.now(), hosts: checked });
     }),
   );
 
