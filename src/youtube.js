@@ -58,10 +58,10 @@ export function embedSrc(index = 1, list = playlist) {
 }
 
 /** The embed for a single video: no playlist, so one closed video cannot take the rest with it. */
-export function videoEmbedSrc(videoId) {
+export function videoEmbedSrc(videoId, { autoplay = true } = {}) {
   const id = String(videoId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) return "";
-  return `https://www.youtube.com/embed/${id}?autoplay=1&controls=0&modestbranding=1&rel=0&playsinline=1` +
+  return `https://www.youtube.com/embed/${id}?autoplay=${autoplay ? 1 : 0}&controls=0&modestbranding=1&rel=0&playsinline=1` +
     "&disablekb=1&iv_load_policy=3&enablejsapi=1" +
     (typeof location !== "undefined" ? `&origin=${encodeURIComponent(location.origin)}` : "");
 }
@@ -86,6 +86,8 @@ let listState = "idle";
 let listing = null;
 let error = null;
 let frame = null;
+let heardPlayback = false;
+let playCheck = null;
 let level = 70;
 let failures = 0;
 // The errors that mean "this entry will never play in a frame", not "wait a second".
@@ -99,14 +101,19 @@ function remember(issue) {
 // ---------------------------------------------------------------------------------------------
 // The embed
 
-function mountEmbed() {
+// The frame for one track. With `autoplay: false` it boots silently — the player is downloaded and
+// sitting at 0:00, which is what makes pressing play feel instant instead of waiting a second and
+// a half for YouTube to arrive.
+let frameTrack = "";
+
+function mountFrame(videoId, { autoplay }) {
   const node = host();
   if (!node) return false;
   node.replaceChildren();
   frame = document.createElement("iframe");
-  const track = items[index - 1];
-  frame.src = (track?.id && videoEmbedSrc(track.id)) || embedSrc(index);
-  frame.title = "YouTube playlist";
+  const id = String(videoId || "");
+  frame.src = (id && videoEmbedSrc(id, { autoplay })) || embedSrc(index);
+  frame.title = "YouTube tape";
   frame.allow = "autoplay; encrypted-media; picture-in-picture";
   frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
   frame.setAttribute("frameborder", "0");
@@ -116,8 +123,25 @@ function mountEmbed() {
       frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: TAPE_HOST_ID }), "*");
     } catch { /* a frame that will not talk is still a frame that may play */ }
   });
+  frameTrack = id;
   mode = "embed";
+  return true;
+}
+
+/** The player's own command channel — the protocol its API script uses, posted by hand. */
+function command(func, args = []) {
+  try {
+    frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+    return true;
+  } catch { return false; }
+}
+
+function mountEmbed() {
+  const track = items[index - 1];
+  const mounted = mountFrame(track?.id || "", { autoplay: true });
+  if (!mounted) return false;
   playing = true;
+  heardPlayback = false;
   emit({ type: "state", state: 1 });
   return true;
 }
@@ -126,6 +150,7 @@ function unmountEmbed() {
   const node = host();
   if (node) node.replaceChildren();
   frame = null;
+  frameTrack = "";
 }
 
 // The embed's own report, over postMessage. Nothing here loads a player script.
@@ -138,8 +163,10 @@ if (typeof window !== "undefined") {
     // A video that has finished is reported as playerState 0 — in `infoDelivery` on the plain
     // embed, and as `onStateChange` on the older player. Either one moves the tape on, the way a
     // CD changer drops to the next disc.
-    const ended = (data.event === "infoDelivery" && data.info?.playerState === 0)
-      || (data.event === "onStateChange" && Number(data.info) === 0);
+    const reported = data.event === "infoDelivery" ? Number(data.info?.playerState)
+      : (data.event === "onStateChange" ? Number(data.info) : NaN);
+    if (reported === 1 && mode === "embed") { heardPlayback = true; playing = true; return; }
+    const ended = reported === 0;
     if (ended && mode === "embed") {
       tape.next();
       return;
@@ -319,6 +346,7 @@ export const tape = {
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
     emit({ type: "track", index });
+    if (!playing) tape.prepare();
     requestMeta(4);
   },
   async play() {
@@ -333,13 +361,43 @@ export const tape = {
       failures = 0;
       return load(index, { autoplay: true });
     }
+    const id = items[index - 1]?.id || "";
+    // A frame that is already booted for this track is told to start instead of being replaced:
+    // replacing it means waiting for YouTube all over again, which is the delay this avoids.
+    if (frame && frameTrack === id) {
+      playing = true;
+      heardPlayback = false;
+      emit({ type: "state", state: 1 });
+      command("playVideo");
+      clearTimeout(playCheck);
+      playCheck = setTimeout(() => {
+        // It ignored us. Fall back to the frame that plays the moment it loads.
+        if (!playing || heardPlayback || mode !== "embed") return;
+        mountEmbed();
+      }, 1500);
+      return true;
+    }
     return mountEmbed();
   },
   pause() {
+    clearTimeout(playCheck);
     element()?.pause();
     unmountEmbed();
     playing = false;
     emit({ type: "state", state: -1 });
+    // Boot the next frame quietly in the background, so the next press of play is not the wait.
+    setTimeout(() => { if (!playing) tape.prepare(); }, 600);
+  },
+  /** Boot the player silently, without claiming to be playing. Called when the collection opens. */
+  async prepare() {
+    if (playing || mode === "audio") return false;
+    if (!items.length) await loadTapeList().catch(() => {});
+    // It may well have started playing while that was in flight.
+    if (playing) return false;
+    const id = items[index - 1]?.id || "";
+    if (!items.length || !id) return false;
+    if (frame && frameTrack === id) return true;
+    return mountFrame(id, { autoplay: false });
   },
   toggle() { if (playing) tape.pause(); else tape.play(); },
   next() {
@@ -347,6 +405,7 @@ export const tape = {
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
     emit({ type: "track", index });
+    if (!playing) tape.prepare();
     requestMeta(4);
   },
   previous() {
@@ -355,6 +414,7 @@ export const tape = {
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
     emit({ type: "track", index });
+    if (!playing) tape.prepare();
     requestMeta(4);
   },
   shuffle() {
@@ -362,6 +422,7 @@ export const tape = {
     index = Math.floor(Math.random() * total) + 1;
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
+    else { tape.prepare(); }
     emit({ type: "track", index });
   },
   /** The escape hatch under the progress bar, and what the embed's refusals fall back to. */
