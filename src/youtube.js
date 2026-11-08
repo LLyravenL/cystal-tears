@@ -135,8 +135,12 @@ if (typeof window !== "undefined") {
     let data;
     try { data = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return }
     if (!data || typeof data !== "object") return;
-    if (data.event === "onStateChange" && data.info === 0 && mode === "embed") {
-      // One video, finished: the tape moves on by itself, like a CD changer.
+    // A video that has finished is reported as playerState 0 — in `infoDelivery` on the plain
+    // embed, and as `onStateChange` on the older player. Either one moves the tape on, the way a
+    // CD changer drops to the next disc.
+    const ended = (data.event === "infoDelivery" && data.info?.playerState === 0)
+      || (data.event === "onStateChange" && Number(data.info) === 0);
+    if (ended && mode === "embed") {
       tape.next();
       return;
     }
@@ -239,6 +243,8 @@ async function switchToAudio() {
 // Titles are decoration: they arrive from YouTube's oEmbed endpoint a few at a time, once a month
 // per video, and the tape plays perfectly well without them.
 const metaAsked = new Set();
+const metaTries = new Map();
+let metaRetry = null;
 
 async function requestMeta(around = 6) {
   if (!items.length) return;
@@ -252,6 +258,7 @@ async function requestMeta(around = 6) {
     const response = await fetch(`/api/music/tape/meta?ids=${ids.join(",")}`, { credentials: "same-origin" });
     const body = await response.json().catch(() => null);
     let changed = false;
+    let missing = false;
     for (const row of body?.results || []) {
       const item = items.find((entry) => entry.id === row.id);
       if (!item) continue;
@@ -259,8 +266,17 @@ async function requestMeta(around = 6) {
       if (row.author) item.author = row.author;
       item.embeddable = !!row.embeddable;
       changed = true;
+      if (!row.title) {
+        // A name that did not arrive is worth asking for again — twice, and then leave it be.
+        const tries = (metaTries.get(row.id) || 0) + 1;
+        metaTries.set(row.id, tries);
+        if (tries < 3) { metaAsked.delete(row.id); missing = true; }
+      }
     }
     if (changed) emit({ type: "meta" });
+    if (missing && !metaRetry) {
+      metaRetry = setTimeout(() => { metaRetry = null; requestMeta(); }, 6000);
+    }
   } catch { /* no titles today */ }
 }
 

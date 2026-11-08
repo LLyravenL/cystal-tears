@@ -3,7 +3,7 @@
 
 export const STATIONS = [
   { id: "live", label: "LIVE", detail: "R/a/dio" },
-  { id: "tape", label: "MY TAPE", detail: "YouTube · shuffle" },
+  { id: "tape", label: "COLLECTION", detail: "the editor's picks · shuffle" },
 ];
 
 export const RADIO_STREAM = "https://r-a-d.io/main";
