@@ -22,7 +22,20 @@
 
 .mr-stage { position: relative; display: flex; min-height: 100%; }
 
-.mr-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+/* The art is a banner across the top of the room, not wallpaper behind the whole page: it sits
+   above the player and melts into it, so the case looks like it is standing on the picture. */
+.mr-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(260px, 58vh, 660px);
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 42%, rgba(0, 0, 0, 0.5) 74%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 42%, rgba(0, 0, 0, 0.5) 74%, transparent 100%);
+}
 
 .mr-slide {
   position: absolute;
@@ -33,7 +46,7 @@
   transform: scale(1.04);
   transition: opacity 1800ms ease;
 }
-.mr-slide.is-on { opacity: 0.72; }
+.mr-slide.is-on { opacity: 0.82; }
 
 /* The art is washed back into cream as it comes down to the player, so the case sits inside the
    picture instead of on top of it — and the room stays light, never a dark poster wall. */
@@ -41,16 +54,16 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(247, 245, 238, 0.42) 0%, rgba(247, 245, 238, 0.66) 38%, rgba(244, 242, 234, 0.74) 78%, rgba(244, 242, 234, 0.8) 100%),
-    radial-gradient(120% 90% at 50% 8%, rgba(255, 255, 255, 0.45), transparent 60%);
+    linear-gradient(180deg, rgba(247, 245, 238, 0.16) 0%, rgba(247, 245, 238, 0.34) 56%, rgba(244, 242, 234, 0.62) 100%),
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.4), transparent 62%);
 }
 
 /* No anime name, so no art: a quiet spectrum instead — decorative, because a cross-origin stream
    cannot be analysed without silencing it. */
 .mr-visual {
   position: absolute;
-  inset: auto 0 22%;
-  height: 52%;
+  inset: auto 0 0;
+  height: 84%;
   display: flex;
   align-items: flex-end;
   gap: clamp(4px, 0.9vw, 10px);
@@ -447,6 +460,27 @@
 .mr-glyph:hover { background: rgba(255, 255, 255, 0.95); }
 .mr-glyph:disabled { opacity: 0.4; cursor: default; }
 
+/* The one solid shape in a room of glass: a round button in the station's own colour, which is
+   what makes the row read as controls rather than as three more panels. */
+.mr-play {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--mr-tint) 62%, #ffffff), color-mix(in srgb, var(--mr-tint) 92%, #2f4a37));
+  box-shadow: 0 14px 26px rgba(78, 107, 86, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.mr-play:hover { transform: translateY(-1px) scale(1.02); box-shadow: 0 18px 30px rgba(78, 107, 86, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.36); }
+.mr-play:active { transform: scale(0.97); }
+
+/* The glyphs follow the same colour, softly, so the row is one family. */
+.mr-glyph:hover { background: color-mix(in srgb, var(--mr-tint) 14%, #fff); border-color: color-mix(in srgb, var(--mr-tint) 38%, transparent); }
+
 /* The fader: a row of its own inside the card. It used to be a floating panel and kept escaping
    over the card's edge, so it now simply takes a line where there is always room. */
 .mr-fader {
@@ -522,7 +556,6 @@ button.mr-bar:disabled { cursor: default; }
 }
 .mr-notice a { color: #7c5a26; text-decoration: underline; }
 
-.mr-note { margin: 0; font-size: 10.5px; line-height: 1.5; color: rgba(60, 59, 48, 0.5); }
 
 /* ---------- the queue ---------- */
 
