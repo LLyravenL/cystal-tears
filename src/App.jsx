@@ -579,7 +579,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   );
 
   return (
-    <div className="aero-app theme-light">
+    <div className={`aero-app theme-light${view === "music" ? " music-focus" : ""}`}>
       {/* 🟢 CSS OVERRIDES FOR SPOTLIGHT BANNER & REMOVE BUTTON */}
       <style>{`
         .spotlight-soften { 
