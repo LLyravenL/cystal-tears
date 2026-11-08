@@ -58,10 +58,11 @@ const BARS = Array.from({ length: 26 }, (_, i) => ({
 
 // Cover art for a tape track is the video's own thumbnail. maxresdefault is the sharp one but only
 // exists for uploads that were rendered at that size, so it walks down instead of showing a gap.
-function Thumb({ id, size = "max", className = "" }) {
+function Thumb({ id, size = "max", className = "", fallback = null }) {
   const [step, setStep] = useState(0);
-  useEffect(() => setStep(0), [id]);
-  if (!id) return null;
+  const [dead, setDead] = useState(false);
+  useEffect(() => { setStep(0); setDead(false); }, [id]);
+  if (!id || dead) return fallback;
   const file = size === "small" ? "small" : THUMB_FILES[step];
   return (
     <img
@@ -70,7 +71,11 @@ function Thumb({ id, size = "max", className = "" }) {
       alt=""
       loading="lazy"
       decoding="async"
-      onError={() => setStep((current) => (current + 1 < THUMB_FILES.length ? current + 1 : current))}
+      onError={() => {
+        // Nothing left to try: show the room's own placeholder rather than a broken frame.
+        if (step + 1 < THUMB_FILES.length) setStep(step + 1);
+        else setDead(true);
+      }}
     />
   );
 }
@@ -325,7 +330,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const backdrop = isLive ? art : (track?.id ? [thumbSrc(track.id)] : []);
   const discArt = isLive
     ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : station?.cover || "")
-    : (avatar || "");
+    : (avatar || thumbSrc(track?.id) || "");
   const upNext = isLive ? [] : tape.upNext(3);
   const rows = isLive
     ? [
@@ -395,7 +400,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
               <figure className="mr-sleeve">
                 {isLive
                   ? (art0 ? <img src={art0} alt="" /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>)
-                  : (track?.id ? <Thumb id={track.id} /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>)}
+                  : (
+                    <Thumb
+                      id={track?.id}
+                      fallback={<span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
+                    />
+                  )}
                 <figcaption>{isLive ? (animeName || "cover art") : (cut(track?.title, 26) || "cover art")}</figcaption>
               </figure>
               </div>
