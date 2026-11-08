@@ -237,16 +237,20 @@ const cases = [
     assert.ok(/\$\{total \|\| "…"\} tracks\.\? · shuffled/.test(page) || /\$\{total \|\| "…"\} tracks/.test(page), "and says '…' until it knows");
   }],
   ["the cover art is the video's own thumbnail, and the label is only yours in the collection", () => {
-    assert.equal(thumbSrc("wPgZaUGK4kU"), "https://i.ytimg.com/vi/wPgZaUGK4kU/maxresdefault.jpg");
+    // The frame every upload has comes first: maxresdefault is missing often enough that starting
+    // there is what left the sleeve blank while the smaller queue still showed.
+    assert.equal(thumbSrc("wPgZaUGK4kU"), "https://i.ytimg.com/vi/wPgZaUGK4kU/hqdefault.jpg");
     assert.equal(thumbSrc("wPgZaUGK4kU", "small"), "https://i.ytimg.com/vi/wPgZaUGK4kU/mqdefault.jpg");
+    assert.equal(thumbSrc("wPgZaUGK4kU", "maxresdefault"), "https://i.ytimg.com/vi/wPgZaUGK4kU/maxresdefault.jpg");
     assert.equal(thumbSrc("nope"), "", "junk has no picture");
     // Not every upload has a maxres frame: walk down instead of leaving a hole.
-    assert.deepEqual(THUMB_FILES, ["maxresdefault", "hqdefault", "mqdefault"], "the big frame falls back to smaller ones");
-    assert.ok(/<Thumb id=\{track\.id\} \/>/.test(page), "the sleeve shows the track's thumbnail");
+    assert.deepEqual(THUMB_FILES, ["hqdefault", "mqdefault", "maxresdefault"], "and the sharp one is only ever a last resort");
+    assert.ok(/fallback = null/.test(page) && /if \(!id \|\| dead\) return fallback/.test(page), "a frame that never arrives becomes the room's own placeholder, not a broken image");
+    assert.ok(/<Thumb\s+id=\{track\?\.id\}/.test(page), "the sleeve shows the track's thumbnail");
     assert.ok(/thumbSrc\(track\.id\)/.test(page), "and the backdrop borrows it too");
-    assert.ok(/const discArt = isLive[\s\S]{0,200}: \(avatar \|\| ""\)/.test(page), "the record's label is your picture in the collection only");
+    assert.ok(/const discArt = isLive[\s\S]{0,200}: \(avatar \|\| thumbSrc\(track\?\.id\) \|\| ""\)/.test(page), "the record's label is your picture in the collection only");
     assert.ok(/avatar=\{account\.auth\.user\?\.avatar\?\.medium \|\| ""\}/.test(app), "which comes from the signed-in profile");
-    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| ""\)/.test(page), "and the radio keeps the station's own art");
+    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| thumbSrc\(track\?\.id\)/.test(page), "and the radio keeps the station's own art");
   }],
   ["the controls are round, and the play button is warm and quiet", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
