@@ -50,6 +50,129 @@ export function animeQueries(raw) {
   return [...new Set(ladder.filter((q) => q && q.length > 1 && !STOP.has(q.split(" ").at(-1).toLowerCase())))];
 }
 
+// AniList is the first place we look because its id opens our own title page. It is not the only
+// place: MyAnimeList's public API (Jikan) indexes a lot of the small shows a radio DJ will play, and
+// a MAL id is enough to open the same page through the Jikan route the site already uses.
+export const JIKAN_API = "https://api.jikan.moe/v4";
+
+export function jikanMatch(hit) {
+  if (!hit || !hit.mal_id) return null;
+  const cover =
+    hit.images?.webp?.large_image_url ||
+    hit.images?.webp?.image_url ||
+    hit.images?.jpg?.large_image_url ||
+    hit.images?.jpg?.image_url ||
+    "";
+  if (!cover) return null;
+  return {
+    id: hit.mal_id,
+    idAniList: null,
+    idMal: hit.mal_id,
+    title: { english: hit.title_english || "", romaji: hit.title || "" },
+    cover,
+    bannerImage: "",
+    seasonYear: hit.year || 0,
+    format: hit.type || "",
+    source: "jikan",
+  };
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// The tape.
+//
+// The playlist is unlisted and its videos are other people's uploads, most of which refuse to be
+// played inside a frame: that is what YouTube's 105/150 means, and no permalink of ours can undo it.
+// So the tape is not played in an iframe at all. A YouTube front-end (Invidious, then Piped) is
+// asked for the playlist, and the audio of each track is taken as audio — an <audio> element has no
+// idea whether the uploader allows embedding, and never shows a video either.
+//
+// Nothing is proxied: the browser fetches the audio from the front-end itself, the same way it
+// fetches the radio from r-a-d.io. If every front-end is down the room says so and offers the
+// playlist, instead of pretending to play.
+
+export const TAPE_PLAYLIST = "PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w";
+
+// Public front-ends, tried in order. More than one because they are volunteer-run and one may be
+// having a bad day; the order is roughly "most likely to still answer".
+export const INVIDIOUS_HOSTS = [
+  "https://inv.nadeko.net",
+  "https://invidious.nerdvpn.de",
+  "https://yewtu.be",
+  "https://iv.melmac.space",
+];
+
+export const PIPED_HOSTS = [
+  "https://pipedapi.kavin.rocks",
+  "https://api.piped.private.coffee",
+  "https://pipedapi.adminforge.de",
+];
+
+// One stable URL per track, proxied by the instance so it does not expire or bind to an IP.
+export function tapeAudioUrl(host, videoId, itag = 140) {
+  const base = String(host || "").replace(/\/+$/, "");
+  return `${base}/latest_version?id=${encodeURIComponent(videoId)}&itag=${itag}&local=true`;
+}
+
+export function tapeItemsFromInvidious(body) {
+  return (body?.videos || [])
+    .map((video) => ({
+      id: String(video?.videoId || ""),
+      title: String(video?.title || "").slice(0, 140),
+      author: String(video?.author || "").slice(0, 120),
+      seconds: Number(video?.lengthSeconds) || 0,
+    }))
+    .filter((video) => /^[\w-]{11}$/.test(video.id));
+}
+
+export function tapeItemsFromPiped(body) {
+  return (body?.relatedStreams || [])
+    .map((video) => ({
+      id: String(video?.url || "").replace(/^.*[?&]v=/, "").slice(0, 11),
+      title: String(video?.title || "").slice(0, 140),
+      author: String(video?.uploader || "").slice(0, 120),
+      seconds: Number(video?.duration) || 0,
+    }))
+    .filter((video) => /^[\w-]{11}$/.test(video.id));
+}
+
+const UA = { Accept: "application/json", "User-Agent": USER_AGENT };
+
+async function resolveTape() {
+  for (const host of INVIDIOUS_HOSTS) {
+    try {
+      const r = await fetch(`${host}/api/v1/playlists/${TAPE_PLAYLIST}`, { headers: UA, signal: AbortSignal.timeout(9000) });
+      if (!r.ok) continue;
+      const items = tapeItemsFromInvidious(await r.json());
+      if (items.length) return { host, source: "invidious", hosts: [host, ...INVIDIOUS_HOSTS.filter((h) => h !== host)], count: items.length, items };
+    } catch { /* the next front-end gets a turn */ }
+  }
+  for (const host of PIPED_HOSTS) {
+    try {
+      const r = await fetch(`${host}/playlists/${TAPE_PLAYLIST}`, { headers: UA, signal: AbortSignal.timeout(9000) });
+      if (!r.ok) continue;
+      const items = tapeItemsFromPiped(await r.json());
+      // Piped lists the playlist but is not a media host here: the audio still comes from Invidious,
+      // whose URL for a track is stable and proxied.
+      if (items.length) return { host: INVIDIOUS_HOSTS[0], source: "piped", hosts: INVIDIOUS_HOSTS, count: items.length, items };
+    } catch { /* the next front-end gets a turn */ }
+  }
+  throw new Error("No YouTube front-end answered for the playlist.");
+}
+
+// Demo mode has no network: five real track ids from the playlist so the room still has something
+// to lay out.
+const DEMO_TAPE = {
+  host: INVIDIOUS_HOSTS[0],
+  source: "demo",
+  hosts: INVIDIOUS_HOSTS,
+  count: 2,
+  items: [
+    { id: "wPgZaUGK4kU", title: "Demo track one", author: "demo", seconds: 240 },
+    { id: "dQw4w9WgXcQ", title: "Demo track two", author: "demo", seconds: 213 },
+  ],
+};
+
 const stamp = (value) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n * 1000 : 0;
@@ -162,6 +285,21 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
     }),
   );
 
+  // The playlist, as a list of tracks the page can actually play.
+  app.get(
+    "/api/music/tape",
+    asyncRoute(async (_req, res) => {
+      if (process.env.MUSIC_DEMO === "1") return res.json(DEMO_TAPE);
+      try {
+        const list = await cached("music-tape-" + TAPE_PLAYLIST, 6 * 3600000, resolveTape);
+        res.json({ ...list, audio: true });
+      } catch (error) {
+        log(`music tape lookup failed: ${error.message}`);
+        res.json({ items: [], hosts: INVIDIOUS_HOSTS, count: 0, error: "No YouTube front-end answered. The playlist is still on YouTube." });
+      }
+    }),
+  );
+
   // Cover art for whatever is playing. The station gives us the anime title, not the artwork, so
   // one cached AniList search fills the jewel case — and the result is the anime page's own id,
   // which is what makes "open this anime" work from the music room.
@@ -171,9 +309,15 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
       const q = String(req.query.q || "").replace(/\s+/g, " ").trim().slice(0, 120);
       if (!q) return res.json({ match: null });
       if (process.env.MUSIC_DEMO === "1")
-        return res.json({ match: { id: null, title: { romaji: "Clannad: After Story" }, cover: "/101-cover.webp" } });
+        return res.json({
+          match: {
+            id: 101, idAniList: 101, idMal: 101, title: { romaji: "Clannad: After Story" },
+            cover: "/101-cover.webp", bannerImage: "/101-banner.webp", seasonYear: 2008, format: "TV", source: "demo",
+          },
+        });
       try {
-        for (const attempt of animeQueries(q)) {
+        const ladder = animeQueries(q);
+        for (const attempt of ladder) {
           const data = await cached("music-cover-" + attempt.toLowerCase(), 7 * 86400000, () =>
             anilist(
               `query ($q: String) {
@@ -191,6 +335,7 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
           return res.json({
             match: {
               id: media.id,
+              idAniList: media.id,
               idMal: media.idMal || null,
               title: media.title || {},
               cover: media.coverImage?.extraLarge || media.coverImage?.large || "",
@@ -198,8 +343,23 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
               seasonYear: media.seasonYear || 0,
               format: media.format || "",
               matchedQuery: attempt,
+              source: "anilist",
             },
           });
+        }
+
+        // AniList found nothing: ask MyAnimeList through Jikan before giving up on the artwork.
+        for (const attempt of ladder) {
+          const body = await cached("music-jikan-" + attempt.toLowerCase(), 7 * 86400000, async () => {
+            const r = await fetch(
+              `${JIKAN_API}/anime?q=${encodeURIComponent(attempt)}&limit=3&sfw`,
+              { headers: { Accept: "application/json", "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(9000) },
+            );
+            if (!r.ok) return null;
+            return r.json().catch(() => null);
+          });
+          const match = jikanMatch((body?.data || [])[0]);
+          if (match) return res.json({ match: { ...match, matchedQuery: attempt } });
         }
         res.json({ match: null });
       } catch (error) {

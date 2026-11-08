@@ -18,7 +18,7 @@ import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import MusicPage from "./MusicPage.jsx";
 import { RADIO_ELEMENT_ID } from "./radio.js";
-import { TAPE_HOST_ID } from "./youtube.js";
+import { TAPE_HOST_ID, TAPE_ELEMENT_ID } from "./youtube.js";
 import { fadeOutRoom, cancelRoomFade, holdSiteMusic } from "./room-audio.js";
 import {
   useAnimeAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
@@ -135,16 +135,35 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // it. The site's own music is held silent for those five seconds and comes back afterwards from
   // wherever it had got to, so the two are never heard over each other.
   const inRoom = useRef(false);
+  // Opening the anime from the player is not the same as leaving the music: the room's audio keeps
+  // playing while you look through the results, and only fades once you actually pick a title.
+  const carryRoomAudio = useRef(false);
+  const carryingRoomAudio = useRef(false);
   useEffect(() => {
     if (view === "music") {
       inRoom.current = true;
+      carryRoomAudio.current = false;
+      carryingRoomAudio.current = false;
       cancelRoomFade();
       holdSiteMusic(true);
       return;
     }
-    if (!inRoom.current) return;
-    inRoom.current = false;
-    fadeOutRoom({ onDone: () => holdSiteMusic(false) });
+    if (inRoom.current) {
+      inRoom.current = false;
+      if (carryRoomAudio.current) {
+        carryRoomAudio.current = false;
+        carryingRoomAudio.current = true;
+        return;
+      }
+      fadeOutRoom({ onDone: () => holdSiteMusic(false) });
+      return;
+    }
+    // The music is still going from the room: it ends the moment a title is opened, or the moment
+    // you wander anywhere that is not the results you came for.
+    if (carryingRoomAudio.current && view !== "search") {
+      carryingRoomAudio.current = false;
+      fadeOutRoom({ onDone: () => holdSiteMusic(false) });
+    }
   }, [view]);
   
   const account = useAnimeAccount();
@@ -655,6 +674,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       <div className="world-backdrop" aria-hidden="true" />
       {/* The two players live outside the page views, so music keeps playing while you browse. */}
       <audio id={RADIO_ELEMENT_ID} preload="none" playsInline aria-hidden="true" />
+      {/* The tape is audio, not a video in a frame: this element is the whole player. */}
+      <audio id={TAPE_ELEMENT_ID} preload="none" playsInline aria-hidden="true" />
       {/* The wrapper keeps its place in React; the YouTube API owns everything inside it. */}
       <div className="mr-host" aria-hidden="true"><div id={TAPE_HOST_ID} /></div>
       <CreatorMusic active={view === "creator"} />
@@ -858,8 +879,17 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {view === "music" && createPortal(
         <MusicPage
           onClose={() => nav("home")}
-          onSearch={(name) => { setSearch(name); setQuery(name); nav("search"); }}
-          onOpenAnime={(match) => { nav("title"); openTitle({ id: match.id, idAniList: match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1); }}
+          onSearch={(name) => {
+            carryRoomAudio.current = true;
+            setSearch(name);
+            setQuery(name);
+            nav("search");
+          }}
+          onOpenAnime={(match) => {
+            // Picking the title itself is the moment the room lets go.
+            nav("title");
+            openTitle({ id: match.id, idAniList: match.idAniList || match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1);
+          }}
         />,
         document.body,
       )}

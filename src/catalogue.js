@@ -137,6 +137,50 @@ export async function fetchTMDbPoster(title) {
   }
 }
 
+// Wide art for the sound room: the same show's backdrops, several of them, so the player can sit on
+// a slow slideshow instead of one frozen image. Cached per title for the session.
+const tmdbArtMemory = new Map();
+const tmdbArtPending = new Map();
+
+export async function fetchTMDbArtwork(title, limit = 5) {
+  const key = String(title || "").trim().toLowerCase();
+  if (!key) return [];
+  if (tmdbArtMemory.has(key)) return tmdbArtMemory.get(key);
+  if (tmdbArtPending.has(key)) return tmdbArtPending.get(key);
+  const work = (async () => {
+    const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+    if (!apiKey) return [];
+    try {
+      const found = await searchTMDb(title);
+      const tv = pickTmdbMatch(found.tv, title);
+      const movie = tv ? null : pickTmdbMatch(found.movie, title);
+      const best = tv || movie;
+      const urls = [];
+      if (best) {
+        const kind = tv ? "tv" : "movie";
+        const images = await xhrJson(`${TMDB_API}/${kind}/${best.id}/images?api_key=${apiKey}`, { timeout: 15000 }).catch(() => null);
+        for (const shot of (images?.backdrops || []).slice(0, limit)) {
+          if (shot?.file_path) urls.push(`${TMDB_IMG}/t/p/w1280${shot.file_path}`);
+        }
+        if (best.backdrop_path) urls.push(`${TMDB_IMG}/t/p/w1280${best.backdrop_path}`);
+        if (best.poster_path) urls.push(`${TMDB_IMG}/t/p/w780${best.poster_path}`);
+      }
+      // Other search hits are still the same show's art often enough to be worth the variety.
+      for (const hit of [...found.tv, ...found.movie].slice(0, 4)) {
+        if (hit?.backdrop_path) urls.push(`${TMDB_IMG}/t/p/w1280${hit.backdrop_path}`);
+      }
+      return [...new Set(urls)].slice(0, limit);
+    } catch (error) {
+      return [];
+    }
+  })().then((art) => {
+    tmdbArtMemory.set(key, art);
+    return art;
+  }).finally(() => tmdbArtPending.delete(key));
+  tmdbArtPending.set(key, work);
+  return work;
+}
+
 const tmdbSeasonsMemory = new Map();
 
 /**
