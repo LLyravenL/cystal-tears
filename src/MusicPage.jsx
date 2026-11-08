@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { apiJson } from "./network.js";
 import { clockText, remainingText, livePosition, djColor, cut, thumbSrc, THUMB_FILES } from "./music.js";
-import { radio } from "./radio.js";
+import { radio, defaultStation } from "./radio.js";
 import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
 import { fetchTMDbArtwork } from "./catalogue.js";
 import "./music.css";
@@ -114,6 +114,10 @@ function Backdrop({ art, index, playing }) {
 
 export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const [source, setSource] = useState("live");
+  const [stationId, setStationId] = useState(() => {
+    if (typeof localStorage === "undefined") return "rad";
+    return localStorage.getItem("ct-music-station") || defaultStation();
+  });
   const [now, setNow] = useState(() => Date.now());
   const [station, setStation] = useState(null);
   const [stationError, setStationError] = useState("");
@@ -140,15 +144,17 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     return () => document.removeEventListener("keydown", escape);
   }, [onClose]);
 
+  const radioUrl = stationId === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio";
+
   const loadStation = useCallback(async () => {
     try {
-      const data = await apiJson("/api/music/radio", { timeout: 12000 });
+      const data = await apiJson(radioUrl, { timeout: 12000 });
       setStation({ ...data, receivedAt: Date.now() });
       setStationError("");
     } catch (error) {
       setStationError(error?.message || "The station is quiet right now.");
     }
-  }, []);
+  }, [radioUrl]);
 
   useEffect(() => {
     let cancel = false;
@@ -196,6 +202,24 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
   useEffect(() => onTapeEvent(() => { /* state changes are read from tape.* on the tick */ }), []);
 
+  // Someone on a phone that will not decode the first station should not have to reload the page:
+  // the switch keeps the music going, if it was going.
+  const switchStation = useCallback(async (next) => {
+    if (next === stationId) return;
+    const wasPlaying = radio.playing();
+    setStationId(next);
+    try { localStorage.setItem("ct-music-station", next); } catch { /* private mode */ }
+    radio.pause();
+    try {
+      const data = await apiJson(next === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio", { timeout: 12000 });
+      setStation({ ...data, receivedAt: Date.now() });
+      setStationError("");
+      if (wasPlaying) await radio.play(data.stream);
+    } catch (issue) {
+      setStationError(issue?.message || "That station did not answer.");
+    }
+  }, [stationId]);
+
   const switchTo = useCallback((next) => {
     setSource(next);
     if (next === "live") tape.pause();
@@ -206,7 +230,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     if (isLive) {
       try {
         if (radio.playing()) radio.pause();
-        else await radio.play();
+        else await radio.play(station?.stream);
       } catch (issue) {
         // "Blocked" was being printed for every failure, including the ones that have nothing to do
         // with permissions.
@@ -248,10 +272,10 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const track = isLive ? null : tape.current();
   const total = isLive ? 0 : tape.count();
   // A tape track's cover art is its own thumbnail; the radio's is the show it comes from.
-  const art0 = isLive ? cover?.cover || "" : "";
+  const art0 = isLive ? cover?.cover || station?.cover || "" : "";
   const backdrop = isLive ? art : (track?.id ? [thumbSrc(track.id)] : []);
   const discArt = isLive
-    ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : "")
+    ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : station?.cover || "")
     : (avatar || "");
   const upNext = isLive ? [] : tape.upNext(3);
   const rows = isLive
@@ -298,8 +322,8 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
               </div>
               <p className="mr-top-note">
                 {isLive
-                  ? (station?.listeners ? `${station.listeners} listening · R/a/dio` : "R/a/dio · on air")
-                  : `curated by the editor · ${total || "…"} tracks, shuffled`}
+                  ? `${station?.listeners ? `${station.listeners} listening · ` : ""}${station?.station || "R/a/dio"} · on air`
+                  : `${total || "…"} tracks · shuffled`}
               </p>
             </header>
 
@@ -332,12 +356,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                   <h1 className="mr-track">
                     {isLive
                       ? (cut(station?.title, 90) || "Tuning in…")
-                      : (cut(track?.title, 90) || (total ? `Track ${tape.index()} of ${total}` : "Loading the collection…"))}
+                      : "Curated by the editor"}
                   </h1>
                   <p className="mr-artist">
                     {isLive
-                      ? (cut(station?.artist, 60) || (station?.title ? "R/a/dio" : "the station is quiet"))
-                      : (cut(track?.author, 60) || (track?.title ? "YouTube" : "curated by the editor"))}
+                      ? (cut(station?.artist, 60) || (station?.title ? (station?.station || "R/a/dio") : "the station is quiet"))
+                      : "the club's collection, shuffled for everyone"}
                   </p>
                 </div>
 
@@ -419,22 +443,21 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                     <span>{position.duration ? remainingText(position.duration - position.elapsed) : "live"}</span>
                   </div>
                 ) : (
-                  // A YouTube track tells us nothing about its position, so instead of a dead
-                  // scrubber the card offers the three tracks that come after this one.
-                  <div className="mr-upnext">
-                    <span className="mr-upnext-label">Up next</span>
-                    {upNext.length ? upNext.map((item) => (
-                      <button
-                        key={item.index}
-                        type="button"
-                        className="mr-chip"
-                        title={item.title || `Track ${item.index}`}
-                        onClick={() => tape.jump(item.index)}
-                      >
-                        <Thumb id={item.id} size="small" />
-                        <span>{cut(item.title, 16) || `Track ${item.index}`}</span>
-                      </button>
-                    )) : <span className="mr-upnext-label">loading the collection…</span>}
+                  // What is playing, centred in the card where the eye lands after the controls.
+                  <div className="mr-now">
+                    <strong>{cut(track?.title, 74) || (total ? `Track ${tape.index()} of ${total}` : "Loading the collection…")}</strong>
+                    <span>{cut(track?.author, 54) || (track?.title ? "YouTube" : "the reel is turning")}</span>
+                  </div>
+                )}
+
+                {/* A phone that will not decode one station should not have to reload the room. */}
+                {isLive && (
+                  <div className="mr-station">
+                    <span className="mr-station-ask">Having compatibility issues?</span>
+                    <div className="mr-knob" role="group" aria-label="Choose a station">
+                      <button type="button" aria-pressed={stationId !== "listenmoe"} onClick={() => switchStation("rad")}>R/a/dio</button>
+                      <button type="button" aria-pressed={stationId === "listenmoe"} onClick={() => switchStation("listenmoe")}>listen.moe</button>
+                    </div>
                   </div>
                 )}
 
