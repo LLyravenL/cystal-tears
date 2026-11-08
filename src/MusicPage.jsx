@@ -203,6 +203,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
 
   // The live stream has no scrubbing; the tape is a real audio element, so it has both a position
   // and a seek — and No position / "—:—" never appear for it any more.
+  const seekable = !isLive && tape.canSeek();
   const position = useMemo(
     () => (isLive
       ? livePosition(station, now)
@@ -364,17 +365,22 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                     type="button"
                     className="mr-bar is-live"
                     aria-label="Seek"
-                    disabled={isLive || !position.duration}
+                    disabled={isLive || !seekable || !position.duration}
                     onClick={(event) => {
-                      if (isLive || !position.duration) return;
+                      if (isLive || !seekable || !position.duration) return;
                       const box = event.currentTarget.getBoundingClientRect();
                       tape.seek(((event.clientX - box.left) / box.width) * position.duration);
                     }}
                   >
                     <i style={{ width: `${fraction * 100}%` }} />
                   </button>
-                  <span>{position.duration ? remainingText(position.duration - position.elapsed) : (isLive ? "live" : "0:00")}</span>
+                  <span>{position.duration ? remainingText(position.duration - position.elapsed) : (isLive ? "live" : "audio")}</span>
                 </div>
+                {!isLive && !seekable && (
+                  <button type="button" className="mr-switch" onClick={() => tape.preferAudio()}>
+                    Play it as audio instead
+                  </button>
+                )}
 
                 {notice && <p className="mr-notice" role="status"><AlertCircle size={14} /> {notice}</p>}
                 {tapeError && (
@@ -385,12 +391,20 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                           {tapeError.message}{" "}
                           <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open the playlist</a>
                           {" · "}
-                          <a href="/api/music/tape/health" target="_blank" rel="noreferrer noopener">Check the sources</a>.
+                          <a href="/api/music/tape/health" target="_blank" rel="noreferrer noopener">Check the sources</a>
+                          {" · "}
+                          <a href="/api/music/tape/tool" target="_blank" rel="noreferrer noopener">Rebuild the tape</a>.
                         </>
                       : <>Track {tape.index()} would not play — moving on.</>}
                   </p>
                 )}
-                {!isLive && <p className="mr-note">Audio only: each track's own audio, taken through a YouTube front-end. Nothing is downloaded and no video is shown.</p>}
+                {!isLive && (
+                  <p className="mr-note">
+                    {tape.mode() === "embed"
+                      ? <>Audio only: the playlist plays in the background here, with no video. A track that refuses to embed is skipped, and two in a row switch the tape to its own audio stream.</>
+                      : <>Audio only, straight from a YouTube front-end: nothing is downloaded and no video is shown.</>}
+                  </p>
+                )}
               </div>
             </div>
 
