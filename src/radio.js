@@ -20,11 +20,29 @@ export const radio = {
   async play() {
     const audio = element();
     if (!audio) throw new Error("The radio stage is not ready.");
-    if (audio.paused) {
+    // Nothing is reloaded by hand here: on old Android browsers a manual reload immediately before
+    // play() leaves the element with no source it trusts, and play() rejects with a "browser
+    // blocked" that has nothing to do with permissions. Set src, then play — every one of them
+    // agrees on that.
+    if (!audio.getAttribute("src") || audio.dataset.station !== RADIO_STREAM) {
+      audio.preload = "none";
       audio.src = RADIO_STREAM;
-      audio.load();
+      audio.dataset.station = RADIO_STREAM;
     }
-    await audio.play();
+    try {
+      await audio.play();
+    } catch (issue) {
+      if (issue?.name === "NotAllowedError") throw issue;
+      // A stream the browser has not seen a byte of yet: one fresh connection usually tunes in.
+      audio.src = `${RADIO_STREAM}${RADIO_STREAM.includes("?") ? "&" : "?"}t=${Date.now()}`;
+      try {
+        await audio.play();
+      } catch (second) {
+        const error = new Error(second?.message || "This browser will not play the station.");
+        error.name = second?.name || issue?.name || "NotSupportedError";
+        throw error;
+      }
+    }
   },
   pause() {
     element()?.pause();

@@ -178,7 +178,8 @@ const cases = [
     assert.ok(src.startsWith("https://www.youtube.com/embed/HAgf3DjYmDo?"), "the frame is per video");
     assert.ok(/controls=0/.test(src) && /autoplay=1/.test(src), "and stays audio only");
     assert.equal(videoEmbedSrc("nope"), "", "junk is not a video");
-    assert.ok(/data\.info === 0/.test(youtube), "the end of a video moves the tape on");
+    assert.ok(/infoDelivery[\s\S]{0,80}playerState === 0/.test(youtube), "the end of a video is heard in both of the player's dialects");
+    assert.ok(/if \(ended && mode === "embed"\) \{\s*tape\.next\(\);/.test(youtube), "and moves the tape on by itself");
     assert.ok(/requestMeta/.test(youtube) && /\/api\/music\/tape\/meta/.test(youtube), "titles arrive a few at a time");
     assert.ok(/\/api\/music\/tape\/meta/.test(server) && /music-oembed-/.test(server), "one cached oEmbed answer each");
     assert.ok(/source: "list"/.test(server), "the route serves the list itself, with no network");
@@ -244,6 +245,51 @@ const cases = [
     assert.ok(/const discArt = isLive[\s\S]{0,200}: \(avatar \|\| ""\)/.test(page), "the record's label is your picture in the collection only");
     assert.ok(/avatar=\{account\.auth\.user\?\.avatar\?\.medium \|\| ""\}/.test(app), "which comes from the signed-in profile");
     assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| ""\)/.test(page), "and the radio keeps the station's own art");
+  }],
+  ["the controls are round, and the play button is the station's own colour", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    // This rule was accidentally removed once, and the room was left with a grey default button.
+    assert.ok(/\.mr-play \{[^}]*width: 62px;[^}]*border-radius: 50%;/.test(css), "a round, solid play button");
+    assert.ok(/\.mr-play \{[^}]*var\(--mr-tint\)/.test(css), "tinted by the station, so the row is colour coded");
+    assert.ok(/\.mr-play:hover/.test(css) && /\.mr-play:active/.test(css), "and it reacts to a thumb");
+    assert.ok(/\.mr-glyph \{[^}]*border-radius: 50%;/.test(css), "the glyphs stay round glass");
+    assert.ok(/\.mr-glyph:hover \{[^}]*var\(--mr-tint\)/.test(css), "and take the same colour on hover");
+  }],
+  ["tuning in works on an old Android browser too", () => {
+    const radioSource = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8");
+    // The manual load() before play() is what old Android browsers choke on: play() rejects and the
+    // page blamed permissions for it.
+    const playBody = radioSource.slice(radioSource.indexOf("async play()"), radioSource.indexOf("  pause()"));
+    assert.ok(playBody.length > 200 && !/\.load\(/.test(playBody), "nothing is reloaded ahead of play()");
+    assert.ok(/audio\.dataset\.station !== RADIO_STREAM/.test(radioSource), "the stream is only re-pointed when it has to be");
+    assert.ok(/audio\.src = `\$\{RADIO_STREAM\}/.test(radioSource), "and a refused stream gets one fresh connection");
+    assert.ok(/issue\?\.name === "NotAllowedError"/.test(radioSource), "a real autoplay refusal is told apart from the rest");
+    // The page must stop printing "blocked" for every failure, which is what it used to do.
+    assert.ok(/issue\?\.name === "NotSupportedError"/.test(page), "and the room names a stream this browser cannot decode");
+    assert.ok(!/setStationError\("The browser blocked the radio\. Press play once more\.\)/.test(page), "not as a catch-all");
+  }],
+  ["the collection explains itself in one line, or not at all", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    assert.ok(!/mr-note/.test(page), "the brochure paragraph is gone");
+    assert.ok(!/plays in the background with no video/.test(page), "with its copy too");
+    assert.ok(!/\.mr-note/.test(css), "and its style");
+  }],
+  ["a track's name is worth chasing, and the room says what it is until then", () => {
+    // oEmbed is the fast answer; when it is refused (or YouTube is unreachable) the front-ends that
+    // already serve the audio are asked for the title instead.
+    assert.ok(/async function titleFromFrontEnd/.test(server), "a second place to ask for a name");
+    assert.ok(/const named = await titleFromFrontEnd\(videoId\)/.test(server), "used whenever oEmbed will not answer");
+    assert.ok(/tapeHosts\(\)\.slice\(0, 2\)/.test(server), "two mirrors, not the whole list");
+    assert.ok(/tries < 3\) \{ metaAsked\.delete\(row\.id\)/.test(youtube), "a name that did not arrive is asked for again");
+    assert.ok(/`Track \$\{tape\.index\(\)\} of \$\{total\}`/.test(page), "and the card says which track it is while it waits");
+  }],
+  ["the picture is a banner above the player, and it is not worth a stutter", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    assert.ok(/\.mr-backdrop \{[^}]*height: clamp\(260px, 58vh, 660px\)/.test(css), "a band across the top, not wallpaper");
+    assert.ok(/\.mr-backdrop \{[^}]*mask-image: linear-gradient/.test(css), "melting into the room so it blends with the player");
+    assert.ok(!/\.mr-backdrop \{[^}]*inset: 0;/.test(css), "no longer behind every pixel of the page");
+    // The tape no longer re-renders twice a second for a clock it does not show.
+    assert.ok(/if \(!isLive\) return undefined;\s*setNow\(Date\.now\(\)\);/.test(page), "the clock only runs for the live radio");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
