@@ -93,6 +93,28 @@ export function jikanMatch(hit) {
 
 export const TAPE_PLAYLIST = "PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w";
 
+// The playlist is being rebuilt out of videos that actually allow embedding, so which one the tape
+// plays is a setting, not a constant: TAPE_PLAYLIST_ID swaps it without a rebuild.
+export function tapePlaylistId(env = process.env) {
+  const id = String(env.TAPE_PLAYLIST_ID || "").trim();
+  return /^[\w-]{10,64}$/.test(id) ? id : TAPE_PLAYLIST;
+}
+
+// YouTube's oEmbed endpoint answers 401/404 for a video that refuses to be framed, and 200 with its
+// title for one that does not. No key, no scraping: one request per video tells you which half of a
+// playlist can be embedded, which is exactly what rebuilding it needs.
+export function oembedUrl(videoId) {
+  return `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
+}
+
+export function videoIdFrom(value) {
+  const text = String(value || "").trim();
+  const direct = text.match(/^[\w-]{11}$/);
+  if (direct) return direct[0];
+  const match = text.match(/(?:v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{11})/);
+  return match ? match[1] : "";
+}
+
 // Public front-ends, tried in order. More than one because they are volunteer-run and one may be
 // having a bad day; the order is roughly "most likely to still answer".
 export const INVIDIOUS_HOSTS = [
@@ -149,11 +171,11 @@ export function tapeItemsFromPiped(body) {
 
 const UA = { Accept: "application/json", "User-Agent": USER_AGENT };
 
-async function resolveTape() {
+async function resolveTape(listId) {
   const invidious = tapeHosts();
   for (const host of invidious) {
     try {
-      const r = await fetch(`${host}/api/v1/playlists/${TAPE_PLAYLIST}`, { headers: UA, signal: AbortSignal.timeout(9000) });
+      const r = await fetch(`${host}/api/v1/playlists/${listId}`, { headers: UA, signal: AbortSignal.timeout(9000) });
       if (!r.ok) continue;
       const items = tapeItemsFromInvidious(await r.json());
       if (items.length) return { host, source: "invidious", hosts: [host, ...invidious.filter((h) => h !== host)], count: items.length, items };
@@ -161,7 +183,7 @@ async function resolveTape() {
   }
   for (const host of PIPED_HOSTS) {
     try {
-      const r = await fetch(`${host}/playlists/${TAPE_PLAYLIST}`, { headers: UA, signal: AbortSignal.timeout(9000) });
+      const r = await fetch(`${host}/playlists/${listId}`, { headers: UA, signal: AbortSignal.timeout(9000) });
       if (!r.ok) continue;
       const items = tapeItemsFromPiped(await r.json());
       // Piped lists the playlist but is not a media host here: the audio still comes from Invidious,
@@ -253,6 +275,76 @@ const DEMO = {
   },
 };
 
+const TAPE_CHECK_PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tape check — which videos can be embedded</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 28px; font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif;
+         color: #3c3b30; background: #f4f2ea; }
+  h1 { font-size: 18px; letter-spacing: -0.01em; margin: 0 0 4px; }
+  p.lede { margin: 0 0 18px; color: #7d7f70; font-size: 12.5px; max-width: 62ch; }
+  textarea { width: 100%; min-height: 140px; padding: 12px 14px; border-radius: 14px; resize: vertical;
+             border: 1px solid rgba(60,59,48,.16); background: #fff; font: 12.5px/1.6 ui-monospace, monospace; }
+  button { margin-top: 10px; padding: 10px 18px; border: 0; border-radius: 999px; cursor: pointer;
+           font-weight: 700; letter-spacing: .04em; color: #fff; background: linear-gradient(160deg,#8fb496,#5d8267); }
+  button:disabled { opacity: .5; cursor: default; }
+  ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 6px; }
+  li { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 12px;
+       background: #fff; border: 1px solid rgba(60,59,48,.08); font-size: 12.5px; }
+  .yes { color: #3f6f52; font-weight: 700; }
+  .no { color: #9a5b3c; font-weight: 700; }
+  code { font: 12px ui-monospace, monospace; color: #4e6b56; }
+  .summary { margin-top: 14px; font-size: 12.5px; }
+  textarea.out { min-height: 70px; margin-top: 8px; }
+</style></head>
+<body>
+  <h1>Which of these videos can be embedded?</h1>
+  <p class="lede">Paste YouTube links or ids, one per line. A video that answers oEmbed is one the tape can play in its frame;
+  the others are the ones that make YouTube return 105/150. Build the new playlist out of the <span class="yes">yes</span> rows and set
+  <code>TAPE_PLAYLIST_ID</code> to its id.</p>
+  <textarea id="in" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/..."></textarea>
+  <button id="go">Check</button>
+  <div id="out"></div>
+<script>
+  const input = document.getElementById("in");
+  const out = document.getElementById("out");
+  const go = document.getElementById("go");
+  go.addEventListener("click", async () => {
+    // Newlines and commas both separate; the server pulls the id out of each link anyway.
+    const ids = input.value.replace(/,/g, " ").split(" ").filter(Boolean).join(",");
+    if (!ids) return;
+    go.disabled = true; out.textContent = "Checking…";
+    try {
+      const r = await fetch("/api/music/tape/check?ids=" + encodeURIComponent(ids), { credentials: "same-origin" });
+      const data = await r.json();
+      if (!data.results) { out.textContent = data.note || data.error || "Nothing came back."; return; }
+      const yes = data.results.filter((x) => x.embeddable);
+      out.innerHTML = "";
+      const list = document.createElement("ul");
+      for (const row of data.results) {
+        const li = document.createElement("li");
+        li.innerHTML = '<span class="' + (row.embeddable ? "yes" : "no") + '">' + (row.embeddable ? "yes" : "no") + "</span>"
+          + "<span><code>" + row.id + "</code> " + (row.title || row.error || (row.status ? "HTTP " + row.status : "")) + "</span>";
+        list.appendChild(li);
+      }
+      const summary = document.createElement("p");
+      summary.className = "summary";
+      summary.textContent = yes.length + " of " + data.results.length + " can be embedded.";
+      const box = document.createElement("textarea");
+      box.className = "out"; box.readOnly = true;
+      box.value = yes.map((x) => x.id).join("\\n");
+      out.appendChild(list); out.appendChild(summary); out.appendChild(box);
+    } catch (e) {
+      out.textContent = "The check failed: " + e.message;
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
+</body></html>`;
+
 export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} } = {}) {
   // Now playing. Cached for 12 s: a track lasts minutes, and a busy page should cost the station
   // one request per track rather than one per tab.
@@ -301,13 +393,14 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
   app.get(
     "/api/music/tape",
     asyncRoute(async (_req, res) => {
-      if (process.env.MUSIC_DEMO === "1") return res.json(DEMO_TAPE);
+      const listId = tapePlaylistId();
+      if (process.env.MUSIC_DEMO === "1") return res.json({ ...DEMO_TAPE, playlist: listId });
       try {
-        const list = await cached("music-tape-" + TAPE_PLAYLIST, 6 * 3600000, resolveTape);
-        res.json({ ...list, audio: true });
+        const list = await cached("music-tape-" + listId, 6 * 3600000, () => resolveTape(listId));
+        res.json({ ...list, playlist: listId, audio: true });
       } catch (error) {
         log(`music tape lookup failed: ${error.message}`);
-        res.json({ items: [], hosts: tapeHosts(), count: 0, error: "No YouTube front-end answered. The playlist is still on YouTube." });
+        res.json({ playlist: listId, items: [], hosts: tapeHosts(), count: 0, error: "No YouTube front-end answered. The playlist is still on YouTube." });
       }
     }),
   );
@@ -317,11 +410,12 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
   app.get(
     "/api/music/tape/health",
     asyncRoute(async (_req, res) => {
+      const listId = tapePlaylistId();
       const checked = await Promise.all(
         tapeHosts().map(async (host) => {
           const started = Date.now();
           try {
-            const r = await fetch(`${host}/api/v1/playlists/${TAPE_PLAYLIST}`, {
+            const r = await fetch(`${host}/api/v1/playlists/${listId}`, {
               headers: UA,
               signal: AbortSignal.timeout(6000),
             });
@@ -340,8 +434,51 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
           }
         }),
       );
-      res.json({ playlist: TAPE_PLAYLIST, checkedAt: Date.now(), hosts: checked });
+      res.json({ playlist: listId, mode: "audio-front-ends", checkedAt: Date.now(), hosts: checked });
     }),
+  );
+
+  // Which videos in a list can actually be embedded? One oEmbed request each, cached for a month:
+  // the answer never changes for a given upload. This is the tool for rebuilding the tape.
+  app.get(
+    "/api/music/tape/check",
+    asyncRoute(async (req, res) => {
+      const raw = String(req.query.ids || req.query.links || "");
+      const ids = [...new Set(raw.split(/[\s,]+/).map(videoIdFrom).filter(Boolean))].slice(0, 200);
+      if (!ids.length) return res.json({ playlist: tapePlaylistId(), results: [], note: "Send ?ids= one or more YouTube links or ids." });
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const answer = await cached("music-oembed-" + id, 30 * 86400000, async () => {
+              const r = await fetch(oembedUrl(id), { headers: { Accept: "application/json", "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(7000) });
+              if (r.ok) {
+                const body = await r.json().catch(() => null);
+                return { embeddable: true, title: body?.title || "", author: body?.author_name || "" };
+              }
+              return { embeddable: false, status: r.status, title: "", author: "" };
+            });
+            return { id, ...answer };
+          } catch (error) {
+            return { id, embeddable: false, title: "", author: "", error: error.message };
+          }
+        }),
+      );
+      res.json({
+        playlist: tapePlaylistId(),
+        results,
+        embeddable: results.filter((r) => r.embeddable).map((r) => r.id),
+      });
+    }),
+  );
+
+  // A one-page helper for rebuilding the playlist: paste links, get back the ones that can be
+  // embedded. Served by the API so it needs no build step and no route in the app.
+  // Served under /api as well, because that is the path the Vercel front proxies to this server.
+  app.get(
+    ["/tape-check", "/api/music/tape/tool"],
+    (_req, res) => {
+      res.type("html").send(TAPE_CHECK_PAGE);
+    },
   );
 
   // Cover art for whatever is playing. The station gives us the anime title, not the artwork, so
