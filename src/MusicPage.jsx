@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Volume2, VolumeX,
-  Radio as RadioIcon, Music as MusicIcon, Home, Disc3, AlertCircle,
+  Radio as RadioIcon, Music as MusicIcon, Disc3, AlertCircle,
 } from "lucide-react";
 import { apiJson } from "./network.js";
 import {
   clockText, remainingText, inMinutes, livePosition, djColor, cut, tapeThumb,
 } from "./music.js";
 import { radio } from "./radio.js";
-import { tape, ensureTape, onTapeEvent, TAPE_HOST_ID, TAPE_PLAYLIST } from "./youtube.js";
+import { tape, ensureTape, onTapeEvent, useFallback } from "./youtube.js";
 import "./music.css";
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number(value) || 0));
@@ -54,6 +54,7 @@ export default function MusicPage({ onHome, onOpenAnime }) {
   const [volume, setVolume] = useState(70);
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [dragFraction, setDragFraction] = useState(null);
+  const [fallback, setFallback] = useState(false);
   const disc = useRef(null);
   const dragging = useRef(false);
   const volumeBox = useRef(null);
@@ -97,6 +98,12 @@ export default function MusicPage({ onHome, onOpenAnime }) {
   useEffect(() => { tape.volume(volume); radio.volume(volume); }, [volume]);
 
   useEffect(() => onTapeEvent((event) => {
+    if (event.type === "mode") setFallback(event.mode === "fallback");
+    if (event.type === "exhausted") {
+      // The script player cannot manage this playlist: hand over to the plain embed rather than
+      // leaving the page silent.
+      if (useFallback()) setFallback(true);
+    }
     if (event.type === "error") {
       setTapeError(event.skippable
         ? `Skipped a video YouTube will not embed (${event.code}).`
@@ -137,17 +144,25 @@ export default function MusicPage({ onHome, onOpenAnime }) {
       return;
     }
     try {
-      if (!tape.ready()) await ensureTape(document.getElementById(TAPE_HOST_ID));
+      if (tape.mode() === "fallback") { tape.toggle(); return; }
+      if (!tape.ready()) await ensureTape();
       tape.toggle();
       setTapeError("");
     } catch (error) {
-      setTapeError(error?.message || "YouTube could not start.");
+      // The API player refused to start: the plain `videoseries` embed needs no script at all, so
+      // fall back to it and say what that costs (no skipping).
+      if (useFallback()) {
+        setFallback(true);
+        setTapeError("Simple player: it can start and stop, but YouTube's script player did not load for skipping.");
+      } else {
+        setTapeError(error?.message || "YouTube could not start.");
+      }
     }
   }, [isLive]);
 
   const position = useMemo(
     () => (isLive ? livePosition(station, now) : { elapsed: tape.time(), duration: tape.duration() }),
-    [isLive, station, now, tape.state(), tape.index()],
+    [isLive, station, now],
   );
   const fraction = dragFraction ?? (position.duration ? clamp01(position.elapsed / position.duration) : 0);
   const playing = isLive ? radio.playing() : tape.playing();
@@ -202,7 +217,7 @@ export default function MusicPage({ onHome, onOpenAnime }) {
     <section className="mr-room" style={{ "--mr-tint": tint }} aria-label="Music room">
       {/* This page carries its own rail: the site's sidebar fades away while you are in here. */}
       <aside className="mr-rail" aria-label="Music navigation">
-        <button type="button" className="mr-rail-brand" onClick={onHome} aria-label="Back to Crystal Tears">
+        <button type="button" className="mr-rail-brand" onClick={onHome} aria-label="Leave the sound room — back to the site">
           <img src="/site-icon.jpg" alt="" />
         </button>
         <nav>
@@ -213,10 +228,7 @@ export default function MusicPage({ onHome, onOpenAnime }) {
             <MusicIcon size={18} />
           </button>
         </nav>
-        <button type="button" className="mr-rail-btn mr-rail-home" onClick={onHome} aria-label="Leave the music room" title="Back to the site">
-          <Home size={18} />
-        </button>
-        <span className="mr-rail-mark" aria-hidden="true">MUSIC</span>
+        <span className="mr-rail-mark" aria-hidden="true">SOUND ROOM</span>
       </aside>
 
       <div className="mr-page">
@@ -291,12 +303,12 @@ export default function MusicPage({ onHome, onOpenAnime }) {
 
             <div className="mr-transport">
               {/* A live station has nothing to skip: no buttons rather than dead ones. */}
-              {!isLive && (
+              {!isLive && !fallback && (
                 <button type="button" className="mr-glyph" aria-label="Shuffle" title="Shuffled" disabled>
                   <Shuffle size={16} />
                 </button>
               )}
-              {!isLive && (
+              {!isLive && !fallback && (
                 <button type="button" className="mr-glyph" aria-label="Previous track" onClick={() => tape.previous()}>
                   <SkipBack size={17} />
                 </button>
@@ -304,12 +316,12 @@ export default function MusicPage({ onHome, onOpenAnime }) {
               <button type="button" className="mr-play" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay}>
                 {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
               </button>
-              {!isLive && (
+              {!isLive && !fallback && (
                 <button type="button" className="mr-glyph" aria-label="Next track" onClick={() => tape.next()}>
                   <SkipForward size={17} />
                 </button>
               )}
-              {!isLive && (
+              {!isLive && !fallback && (
                 <button type="button" className="mr-glyph" aria-label="Repeat" title="Looping" disabled>
                   <Repeat size={16} />
                 </button>
