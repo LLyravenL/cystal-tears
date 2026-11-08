@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, tapeThumb, STATIONS } from "../src/music.js";
+import { shuffled } from "../src/youtube.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -128,12 +129,46 @@ const cases = [
     assert.ok(/atan2/.test(page), "the rim is a real angle, not a guess");
     assert.ok(/if \(isLive \|\| !position\.duration\) return;/.test(page), "a live stream is never scrubbed");
   }],
-  ["the tape is shuffled and loops", () => {
-    assert.ok(/setShuffle\(true\)/.test(youtube), "your playlist starts somewhere else each time");
-    assert.ok(/setLoop\(true\)/.test(youtube), "and never runs out");
+  ["the tape is shuffled here, not by a hint", () => {
+    // A deterministic random so the check can prove the shuffle both moves things and keeps them.
+    const values = [0.1, 0.9, 0.3, 0.7, 0.5, 0.2, 0.8, 0.4, 0.6];
+    let i = 0;
+    const random = () => values[(i += 1) % values.length];
+    const source = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const once = shuffled(source, random);
+    assert.equal(once.length, source.length, "nothing is lost");
+    assert.deepEqual([...once].sort(), [...source].sort(), "and nothing is invented");
+    assert.notDeepEqual(once, source, "the order actually changes");
+    assert.deepEqual(source, ["a", "b", "c", "d", "e", "f", "g", "h"], "the original is not mutated");
+    assert.ok(youtube.includes("loadVideoById"), "we play from our own order, not setShuffle");
+  }],
+  ["a video that refuses to be embedded is skipped", () => {
+    assert.ok(/const SKIPPABLE = new Set\(\[2, 5, 100, 101, 150\]\)/.test(youtube), "the unplayable codes are known");
+    assert.ok(/skips < 8/.test(youtube), "and skipping cannot loop forever");
+    assert.ok(/playAt\(cursor \+ 1\)/.test(youtube), "it moves on instead of stalling the queue");
     assert.ok(/PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w/.test(youtube), "the playlist you gave");
     assert.ok(/loop: 1/.test(youtube), "with the player variable that older builds honour");
+    assert.ok(/origin: window\.location\.origin/.test(youtube), "the embed declares its origin");
     assert.ok(/if \(player\) return Promise\.resolve\(player\)/.test(youtube), "one player, not one per visit");
+  }],
+  ["the radio has no transport it cannot honour", () => {
+    const transport = page.slice(page.indexOf("mr-transport"), page.indexOf("mr-progress"));
+    assert.ok(transport.includes("{!isLive && ("), "skipping controls only exist for the tape");
+    assert.equal((transport.match(/!isLive/g) || []).length >= 3, true, "every skip control is gated");
+    assert.ok(/isLive \? undefined : "slider"/.test(page), "and the disc is not offered as a slider on live");
+  }],
+  ["volume is a glyph until it is asked for", () => {
+    assert.ok(/const \[volumeOpen, setVolumeOpen\] = useState\(false\)/.test(page), "closed by default");
+    assert.ok(/aria-expanded=\{volumeOpen\}/.test(page), "and it says so");
+    assert.ok(/className=\{`mr-vol-pop\$\{volumeOpen \? " is-open" : ""\}`\}/.test(page), "the slider slides out of the glyph");
+    assert.ok(/tabIndex=\{volumeOpen \? 0 : -1\}/.test(page), "a closed control is not in the tab order");
+  }],
+  ["the music page has its own rail and the site sidebar steps away", () => {
+    assert.ok(/className="mr-rail"/.test(page), "its own vertical rail");
+    assert.ok(/onHome/.test(page), "with a way back to the site");
+    assert.ok(/\$\{view === "music" \? " music-focus" : ""\}/.test(app), "the frame knows when the music room is open");
+    assert.ok(/\.app-frame\.music-focus \.sidebar\s*\{[^}]*opacity: 0/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and fades the sidebar out");
+    assert.ok(/view !== "title" && view !== "music" && pageHeader/.test(app), "the site topbar is gone in here too");
   }],
   ["two sources, one case", () => {
     assert.deepEqual(STATIONS.map((s) => s.id), ["live", "tape"]);
