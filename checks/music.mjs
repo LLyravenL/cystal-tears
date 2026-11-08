@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
-import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, tapeThumb, STATIONS } from "../src/music.js";
+import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, thumbSrc, THUMB_FILES, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
@@ -103,8 +103,8 @@ const cases = [
     assert.equal(inMinutes(now + 61000, now), "in 1 min");
     assert.equal(inMinutes(now - 5000, now), "now");
     assert.equal(cut("  hold   on  ", 8), "hold on", "strings are trimmed before they reach the layout");
-    assert.equal(tapeThumb("dQw4w9WgXcQ"), "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
-    assert.equal(tapeThumb(""), "");
+    assert.equal(thumbSrc("dQw4w9WgXcQ", "hqdefault"), "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+    assert.equal(thumbSrc(""), "");
   }],
   ["the station is cached, and its audio is never proxied", () => {
     assert.ok(/music-radio-r-a-dio", 12000/.test(server), "12 seconds, not per request");
@@ -129,9 +129,10 @@ const cases = [
     assert.ok(/is-spinning/.test(page), "the disc has a spin state");
     assert.ok(/playing \? " is-spinning"/.test(page) || /\$\{playing \? " is-spinning" : ""\}/.test(page), "bound to playback");
     assert.ok(/prefers-reduced-motion/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and respects reduced motion");
-    // The plain embed reports no position, so there is no rim scrub and no fake slider: the ring is
-    // a read-out, and pretending otherwise is exactly what this page refuses to do.
-    assert.ok(/tape\.seek\(/.test(page), "and the tape's bar is a real seek");
+    // The plain embed reports no position, so the tape has no scrubber at all: instead of a bar that
+    // cannot move it offers the tracks that come next.
+    assert.ok(!/tape\.seek\(/.test(page), "the tape has no bar pretending to be a seek");
+    assert.ok(/mr-upnext/.test(page) && /tape\.jump\(item\.index\)/.test(page), "it offers the next three tracks instead");
   }],
   ["the tape plays the embed first, and audio when a track will not embed", () => {
     // Method 3: the playlist is rebuilt from videos that allow embedding, so the plain embed is the
@@ -145,8 +146,10 @@ const cases = [
     assert.ok(/TAPE_ELEMENT_ID = "ct-tape"/.test(youtube), "an audio element is the fallback player");
     assert.equal(audioSrc("https://h.test/", "wPgZaUGK4kU"), "https://h.test/latest_version?id=wPgZaUGK4kU&itag=140&local=true", "audio, through the front-end");
     assert.ok(/loadTapeList/.test(youtube) && /\/api\/music\/tape/.test(youtube), "the list comes from our own route");
-    assert.ok(/preferAudio/.test(page), "the room offers it by hand too");
-    assert.ok(/Play it as audio instead/.test(page), "in words a person can read");
+    // The manual "play it as audio" button is gone — it failed for people — but the automatic
+    // rescue behind it is exactly what still plays a tape that refuses to embed.
+    assert.ok(!/Play it as audio instead/.test(page), "no hand-cranked switch to trip over");
+    assert.ok(/failures < 2\) \{ tape\.next\(\); return; \}/.test(youtube) && /tape\.preferAudio\(\)/.test(youtube), "the rescue still happens on its own");
   }],
   ["the tape can be rebuilt without a rebuild", () => {
     // Which videos may be embedded is a per-video setting, so the tool that answers it matters.
@@ -159,7 +162,7 @@ const cases = [
     assert.ok(/oembed/.test(server), "embeddability is asked the way YouTube answers it");
     assert.ok(/\/api\/music\/tape\/check/.test(server), "one route answers for a list of links");
     assert.ok(/TAPE_CHECK_PAGE/.test(server) && /\/api\/music\/tape\/tool/.test(server), "with a page to paste them into, under /api so the front proxies it");
-    assert.ok(/Rebuild the tape/.test(page), "linked from the room when the tape gives up");
+    assert.ok(!/Rebuild the tape/.test(page), "the vetting page stays an operator's tool, not a link in the room");
     assert.ok(/music-oembed-/.test(server), "and the answer is cached for a month");
     assert.ok(/playlist: listId/.test(server), "the page learns the playlist from the server, not the bundle");
     assert.ok(/if \(body\?\.playlist\) playlist = String\(body\.playlist\)/.test(youtube), "and uses it for the embed and the link");
@@ -200,12 +203,47 @@ const cases = [
     assert.ok(/hostAt \+ 1 < hosts\.length/.test(youtube), "the next front-end gets a turn");
     assert.ok(/failures < 3/.test(youtube), "then the next track");
     assert.ok(/gaveUp: true/.test(youtube), "and then it says so");
-    assert.ok(/Open it on YouTube/.test(page), "with somewhere to go");
+    assert.ok(/Try again in a minute/.test(page), "and says what to do about it");
     assert.ok(/error: "No YouTube front-end answered/.test(server), "the route hands the reason back rather than an empty page");
     // One URL says which front-ends this deployment can actually reach, and TAPE_HOSTS is the knob.
     assert.ok(/\/api\/music\/tape\/health/.test(server), "a health route instead of guesswork");
-    assert.ok(/Check the sources/.test(page), "offered right where the tape gives up");
+    assert.ok(!/Check the sources/.test(page), "no operator links in a page other people listen to");
     assert.deepEqual(tapeHosts({ TAPE_HOSTS: " https://mine.test/ , nope ,https://two.test" }).slice(0, 2), ["https://mine.test", "https://two.test"], "an operator can point it at their own instance");
+  }],
+  ["the collection belongs to the club, not to whoever is listening", () => {
+    // Other people listen too, so nothing on this page claims the list as "mine", and nothing sends
+    // them off to a personal YouTube account.
+    assert.ok(!/your playlist|My playlist|your shuffled tape|from your playlist|Your YouTube tape|YouTube playlist/i.test(page), "no possessive language, no personal playlist");
+    assert.ok(!/youtube\.com\/playlist\?list=|youtube\.com\/watch\?v=/.test(page), "and no redirect to someone's YouTube");
+    assert.ok(/<span className="mr-lamp" aria-hidden="true" \/> Collection/.test(page), "the tab says Collection");
+    assert.ok(/curated by the editor/.test(page), "which is what it is: the editor's");
+    assert.ok(/aria-label="The collection"/.test(page), "the rail says so too");
+  }],
+  ["a queue is promised only when the station actually publishes one", () => {
+    // R/a/dio sometimes has no queue at all. Saying "waiting…" forever is a lie; say what is true.
+    assert.ok(/No queue published yet: the station plans its own as it goes\./.test(page), "the empty shelf explains itself");
+    assert.ok(/liveQueue = \(station\?\.queue \|\| \[\]\)\.slice\(0, 4\)/.test(page), "the queue is whatever the station sent");
+    assert.ok(!/inMinutes\(/.test(page), "and no countdown is invented for rows without a time");
+    assert.ok(/i === 0 \? "next" : `#\$\{i \+ 1\}`/.test(page), "rows are numbered by position instead");
+  }],
+  ["the count on the card is the count of the list", () => {
+    // 379 was the old default playlist's length leaking into the room while the list was still loading.
+    assert.ok(/count: \(\) => items\.length,/.test(youtube), "the tape counts what it actually has");
+    assert.ok(!/TAPE_COUNT/.test(page), "and the page no longer prints a guess");
+    assert.ok(/loadTapeList\(\)\.catch\(\(\) => \{\}\)/.test(page), "the list is read as soon as the room opens");
+    assert.ok(/\$\{total \|\| "…"\} tracks\.\? · shuffled/.test(page) || /\$\{total \|\| "…"\} tracks/.test(page), "and says '…' until it knows");
+  }],
+  ["the cover art is the video's own thumbnail, and the label is only yours in the collection", () => {
+    assert.equal(thumbSrc("wPgZaUGK4kU"), "https://i.ytimg.com/vi/wPgZaUGK4kU/maxresdefault.jpg");
+    assert.equal(thumbSrc("wPgZaUGK4kU", "small"), "https://i.ytimg.com/vi/wPgZaUGK4kU/mqdefault.jpg");
+    assert.equal(thumbSrc("nope"), "", "junk has no picture");
+    // Not every upload has a maxres frame: walk down instead of leaving a hole.
+    assert.deepEqual(THUMB_FILES, ["maxresdefault", "hqdefault", "mqdefault"], "the big frame falls back to smaller ones");
+    assert.ok(/<Thumb id=\{track\.id\} \/>/.test(page), "the sleeve shows the track's thumbnail");
+    assert.ok(/thumbSrc\(track\.id\)/.test(page), "and the backdrop borrows it too");
+    assert.ok(/const discArt = isLive[\s\S]{0,200}: \(avatar \|\| ""\)/.test(page), "the record's label is your picture in the collection only");
+    assert.ok(/avatar=\{account\.auth\.user\?\.avatar\?\.medium \|\| ""\}/.test(app), "which comes from the signed-in profile");
+    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| ""\)/.test(page), "and the radio keeps the station's own art");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
@@ -249,15 +287,16 @@ const cases = [
     assert.ok(/for \(const attempt of ladder\)/.test(server), "the route walks the ladder");
     assert.ok(/music-cover-" \+ attempt/.test(server), "and caches every attempt");
   }],
-  ["the fader is vertical and on the right", () => {
+  ["the fader opens inside the card, and the tape trades it for shuffle", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
-    // The fader is the last cell of the transport grid, inside the card's padding — not pinned to
-    // the card's edge, which is where it used to escape.
-    assert.ok(/\.mr-transport \{ display: grid; grid-template-columns: 1fr auto 1fr;/.test(css), "controls centred, fader last");
-    assert.ok(/\.mr-volume \{[^}]*justify-self: end/.test(css), "the glyph sits at the right end");
-    assert.ok(!/\.mr-volume \{[^}]*position: absolute/.test(css), "and no longer floats over the card's edge");
-    assert.ok(/transform: rotate\(-90deg\)/.test(css), "and the fader stands up");
-    assert.ok(/\.mr-vol-pop\.is-open \{[^}]*height: 118px/.test(css), "opening grows it upwards");
+    // Three equal cells, the controls in the middle: play cannot drift off centre on a phone.
+    assert.ok(/\.mr-transport \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/.test(css), "equal cells either side of the controls");
+    assert.ok(!/\.mr-vol-pop/.test(css), "the floating panel is gone — it was what slipped over the card's edge");
+    assert.ok(/\.mr-fader \{[^}]*height: 0;/.test(css) && /\.mr-fader\.is-open \{[^}]*height: 24px;/.test(css), "the fader is a row that opens in place");
+    assert.ok(/\.mr-fader input\[type="range"\]/.test(css) && !/position: absolute/.test(css.slice(css.indexOf(".mr-fader"), css.indexOf(".mr-upnext"))), "and it is laid out, not floated");
+    // The collection has no fader: that cell holds shuffle instead.
+    assert.ok(/className="mr-slot is-end"[\s\S]{0,600}?aria-label="Shuffle"/.test(page), "shuffle sits at the right end of the tape");
+    assert.ok(/\{isLive && \(\s*<label className=\{`mr-fader/.test(page), "the fader only exists on the radio");
   }],
   ["a track with no artist does not print a stray dash", () => {
     assert.equal(splitMeta("- songbird (2020 edit)").title, "songbird (2020 edit)");
@@ -284,7 +323,7 @@ const cases = [
     assert.ok(/tintFor/.test(page), "a stable tint per song");
     assert.ok(/mr-thumb/.test(page), "each row draws its own tile");
     assert.ok(!/isLive && art \? <img/.test(page), "the queue no longer paints the now-playing cover on every row");
-    assert.ok(/\{isLive \? <MusicIcon size=\{14\} \/> : item\.index\}/.test(page), "the tape numbers its rows instead");
+    assert.ok(/<Thumb id=\{item\.id\} size="small" \/>/.test(page), "and the tape puts each video's own thumbnail there");
   }],
   ["an anime name with no AniList entry still gets art", () => {
     assert.ok(/JIKAN_API/.test(server), "MyAnimeList is asked second");
