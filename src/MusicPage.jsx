@@ -381,7 +381,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                   <p className="mr-notice" role="status">
                     <AlertCircle size={14} />
                     {tapeError.gaveUp
-                      ? <>{tapeError.message} <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open the playlist</a>.</>
+                      ? <>
+                          {tapeError.message}{" "}
+                          <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open the playlist</a>
+                          {" · "}
+                          <a href="/api/music/tape/health" target="_blank" rel="noreferrer noopener">Check the sources</a>.
+                        </>
                       : <>Track {tape.index()} would not play — moving on.</>}
                   </p>
                 )}

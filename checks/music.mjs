@@ -2,7 +2,7 @@
 // audio stream is never proxied through this server.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped } from "../server/music.mjs";
+import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, tapeThumb, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc } from "../src/youtube.js";
 
@@ -172,6 +172,10 @@ const cases = [
     assert.ok(/gaveUp: true/.test(youtube), "and then it says so");
     assert.ok(/Open the playlist/.test(page), "with somewhere to go");
     assert.ok(/error: "No YouTube front-end answered/.test(server), "the route hands the reason back rather than an empty page");
+    // One URL says which front-ends this deployment can actually reach, and TAPE_HOSTS is the knob.
+    assert.ok(/\/api\/music\/tape\/health/.test(server), "a health route instead of guesswork");
+    assert.ok(/Check the sources/.test(page), "offered right where the tape gives up");
+    assert.deepEqual(tapeHosts({ TAPE_HOSTS: " https://mine.test/ , nope ,https://two.test" }).slice(0, 2), ["https://mine.test", "https://two.test"], "an operator can point it at their own instance");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
