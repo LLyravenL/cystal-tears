@@ -24,6 +24,32 @@ export function splitMeta(meta) {
   return { artist: text.slice(0, at).trim(), title: text.slice(at + 3).trim() };
 }
 
+// The station tags the anime *and* which theme it is: "valvrave the liberator ed 3". Searching that
+// string finds nothing, so the trailing theme marker is dropped before we ask for cover art.
+export function cleanAnimeName(text) {
+  let out = String(text || "").replace(/\s+/g, " ").trim();
+  out = out.replace(/\s(?:op|opening|ed|ending|ost|in|insert song|theme song|image song)\s*\d{0,2}$/i, "");
+  out = out.replace(/\s(?:op|ed)-?\s*\d{1,2}$/i, "");
+  out = out.replace(/[\s\-–—:]+$/, "");
+  return out.trim();
+}
+
+// AniList's search is literal: a title with a stray word finds nothing. Try the name the station
+// gave, then the cleaned name, then progressively shorter prefixes — the first hit wins, and every
+// attempt is cached, so a repeated song costs nothing.
+export function animeQueries(raw) {
+  const base = String(raw || "").replace(/\s+/g, " ").trim();
+  const clean = cleanAnimeName(base);
+  const words = clean ? clean.split(" ") : [];
+  const ladder = [base, clean];
+  if (words.length > 4) ladder.push(words.slice(0, 4).join(" "));
+  if (words.length > 2) ladder.push(words.slice(0, 3).join(" "));
+  if (words.length > 1) ladder.push(words.slice(0, 2).join(" "));
+  // "My Hero Academia Season" would match nothing useful; a prefix must end on a real word.
+  const STOP = new Set(["the", "a", "an", "of", "season", "part", "movie", "and", "no", "wa", "ga"]);
+  return [...new Set(ladder.filter((q) => q && q.length > 1 && !STOP.has(q.split(" ").at(-1).toLowerCase())))];
+}
+
 const stamp = (value) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n * 1000 : 0;
@@ -39,6 +65,7 @@ export function normalizeRadio(body = {}) {
   const fetchedAt = stamp(main.current) || startedAt;
   const dj = main.dj && typeof main.dj === "object" ? main.dj : {};
   const enter = (item) => ({ ...splitMeta(item?.meta), at: stamp(item?.timestamp) });
+  const anime = (Array.isArray(main.tags) ? main.tags : []).map((t) => String(t)).join(" ").trim();
   return {
     station: "R/a/dio",
     stream: RADIO_STREAM,
@@ -46,7 +73,9 @@ export function normalizeRadio(body = {}) {
     artist: now.artist,
     // The station tags the current anime one word at a time, so joining them back gives the title
     // we can look up for cover art. ("Ore", "ga", "Suki"… → "Ore ga Suki na no wa Imouto…")
-    anime: (Array.isArray(main.tags) ? main.tags : []).map((t) => String(t)).join(" ").trim(),
+    anime,
+    // What we actually search for, and what the page prints next to "Anime".
+    animeName: cleanAnimeName(anime),
     listeners: Number(main.listeners) || 0,
     startedAt,
     endsAt,
@@ -144,31 +173,35 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
       if (process.env.MUSIC_DEMO === "1")
         return res.json({ match: { id: null, title: { romaji: "Clannad: After Story" }, cover: "/101-cover.webp" } });
       try {
-        const data = await cached("music-cover-" + q.toLowerCase(), 7 * 86400000, () =>
-          anilist(
-            `query ($q: String) {
-              Page(page: 1, perPage: 1) {
-                media(search: $q, type: ANIME, sort: SEARCH_MATCH) {
-                  id idMal title { english romaji } coverImage { extraLarge large } bannerImage seasonYear format
+        for (const attempt of animeQueries(q)) {
+          const data = await cached("music-cover-" + attempt.toLowerCase(), 7 * 86400000, () =>
+            anilist(
+              `query ($q: String) {
+                Page(page: 1, perPage: 3) {
+                  media(search: $q, type: ANIME, sort: SEARCH_MATCH) {
+                    id idMal title { english romaji } coverImage { extraLarge large } bannerImage seasonYear format
+                  }
                 }
-              }
-            }`,
-            { q },
-          ),
-        );
-        const media = data?.Page?.media?.[0] || null;
-        if (!media) return res.json({ match: null });
-        res.json({
-          match: {
-            id: media.id,
-            idMal: media.idMal || null,
-            title: media.title || {},
-            cover: media.coverImage?.extraLarge || media.coverImage?.large || "",
-            bannerImage: media.bannerImage || "",
-            seasonYear: media.seasonYear || 0,
-            format: media.format || "",
-          },
-        });
+              }`,
+              { q: attempt },
+            ),
+          );
+          const media = data?.Page?.media?.[0] || null;
+          if (!media) continue;
+          return res.json({
+            match: {
+              id: media.id,
+              idMal: media.idMal || null,
+              title: media.title || {},
+              cover: media.coverImage?.extraLarge || media.coverImage?.large || "",
+              bannerImage: media.bannerImage || "",
+              seasonYear: media.seasonYear || 0,
+              format: media.format || "",
+              matchedQuery: attempt,
+            },
+          });
+        }
+        res.json({ match: null });
       } catch (error) {
         // Artwork is decoration: a busy or unhappy AniList must never break the radio.
         log(`music cover lookup failed: ${error.message}`);
