@@ -16,6 +16,9 @@ import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
+import MusicPage from "./MusicPage.jsx";
+import { RADIO_ELEMENT_ID } from "./radio.js";
+import { TAPE_HOST_ID } from "./youtube.js";
 import {
   useAnimeAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
 } from "./Community.jsx";
@@ -549,7 +552,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3],  ["together", "Watch2Gether", Users]];
+  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["together", "Watch2Gether", Users]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
@@ -625,8 +628,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       `}</style>
 
       <div className="world-backdrop" aria-hidden="true" />
+      {/* The two players live outside the page views, so music keeps playing while you browse. */}
+      <audio id={RADIO_ELEMENT_ID} preload="none" playsInline aria-hidden="true" />
+      <div id={TAPE_HOST_ID} className="mr-host" aria-hidden="true" />
       <CreatorMusic active={view === "creator"} />
-      {view !== "watch" && view !== "together" && <FloatingBubbles />}
+      {view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
       <div className="app-frame">
@@ -792,6 +798,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "creator" && <CreatorPage />}
           
+          {view === "music" && <MusicPage onOpenAnime={(match) => openTitle({ id: match.id, idAniList: match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1)} />}
+
           {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await fetchJikan(`anime?q=${encodeURIComponent(term)}&limit=8`); return d.data.map(mapJikanAnime).filter(Boolean); }} />}
           
           {view === "title" && selected && (
