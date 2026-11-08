@@ -64,6 +64,12 @@ export function cut(value, max = 120) {
 
 // YouTube thumbnails need no key and no consent redirect, so the tape gets real artwork while its
 // titles stay whatever the player reports.
-export function tapeThumb(videoId) {
-  return videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : "";
+// YouTube's own stills are the only cover art a tape track has. maxresdefault is the sharp one but
+// only exists for uploads rendered at that size, so callers walk the list down instead of leaving a hole.
+export const THUMB_FILES = ["maxresdefault", "hqdefault", "mqdefault"];
+
+export function thumbSrc(videoId, file = "maxresdefault") {
+  const id = String(videoId || "").trim();
+  if (!/^[\w-]{11}$/.test(id)) return "";
+  return `https://i.ytimg.com/vi/${id}/${file === "small" ? "mqdefault" : file}.jpg`;
 }
