@@ -10,8 +10,9 @@
 
 export const LISTEN_MOE_STREAMS = ["https://listen.moe/fallback", "https://listen.moe/stream"];
 const GATEWAY = "wss://listen.moe/gateway_v2";
-const COVERS = "https://cdn.listen.moe/covers/";
-const ARTISTS = "https://cdn.listen.moe/artists/";
+// Their artwork comes through our own origin. The CDN is refused by some older phones — the very
+// ones this station is here for — and a same-origin URL is one this page already knows how to load.
+const artwork = (kind, file) => (file ? `/api/music/moe-cover/${kind}/${encodeURIComponent(file)}` : "");
 
 let socket = null;
 let retry = null;
@@ -44,8 +45,8 @@ export function listenMoeEntry(entry) {
   const album = Array.isArray(entry.albums) ? entry.albums[0] : null;
   const albumImage = String(album?.image || "").trim();
   const artistImage = String(artists[0]?.image || "").trim();
-  const cover = albumImage ? (/^https?:/.test(albumImage) ? albumImage : COVERS + albumImage)
-    : artistImage ? (/^https?:/.test(artistImage) ? artistImage : ARTISTS + artistImage)
+  const cover = albumImage ? (/^https?:/.test(albumImage) ? albumImage : artwork("covers", albumImage))
+    : artistImage ? (/^https?:/.test(artistImage) ? artistImage : artwork("artists", artistImage))
       : "";
   return { title, artist, anime, cover };
 }
