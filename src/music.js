@@ -64,11 +64,13 @@ export function cut(value, max = 120) {
 
 // YouTube thumbnails need no key and no consent redirect, so the tape gets real artwork while its
 // titles stay whatever the player reports.
-// YouTube's own stills are the only cover art a tape track has. maxresdefault is the sharp one but
-// only exists for uploads rendered at that size, so callers walk the list down instead of leaving a hole.
-export const THUMB_FILES = ["maxresdefault", "hqdefault", "mqdefault"];
+// YouTube's own stills are the only cover art a tape track has. hqdefault is the frame every upload
+// has; maxresdefault is sharper but missing on plenty of them, and when it is missing the CDN can
+// answer with a grey placeholder and no error at all — which is how a sleeve ends up blank while the
+// queue's smaller still shows. So the sharp one is tried last, never first.
+export const THUMB_FILES = ["hqdefault", "mqdefault", "maxresdefault"];
 
-export function thumbSrc(videoId, file = "maxresdefault") {
+export function thumbSrc(videoId, file = "hqdefault") {
   const id = String(videoId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) return "";
   return `https://i.ytimg.com/vi/${id}/${file === "small" ? "mqdefault" : file}.jpg`;
