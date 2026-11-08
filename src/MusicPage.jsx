@@ -66,10 +66,11 @@ function Thumb({ id, size = "max", className = "", fallback = null }) {
   const file = size === "small" ? "small" : THUMB_FILES[step];
   return (
     <img
+      key={`${id}:${file}`}
       className={className}
       src={thumbSrc(id, file)}
       alt=""
-      loading="lazy"
+      loading={size === "small" ? "lazy" : "eager"}
       decoding="async"
       onError={() => {
         // Nothing left to try: show the room's own placeholder rather than a broken frame.
@@ -251,9 +252,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // play is a command rather than a wait for the player to arrive.
   useEffect(() => {
     if (isLive) return undefined;
+    // A slow settle: one repaint every two seconds so the card cannot stay stale if an event is
+    // missed — a fraction of the old twice-a-second clock, and only while the collection is open.
+    const settle = setInterval(() => repaint((n) => n + 1), 2000);
     tape.prepare();
     const timer = setTimeout(() => { if (!tape.playing()) tape.prepare(); }, 2500);
-    return () => clearTimeout(timer);
+    return () => { clearInterval(settle); clearTimeout(timer); };
   }, [isLive]);
 
   // Someone on a phone that will not decode the first station should not have to reload the page:
