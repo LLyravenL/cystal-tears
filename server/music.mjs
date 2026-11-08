@@ -18,7 +18,9 @@ const USER_AGENT = "CrystalTears/0.8 (anime watch site; +https://github.com/LLyr
 // "Artist - Title", and the artist may itself contain a dash ("Pile & Tokui Sora - Zurui yo").
 // Everything before the *first* separator is the artist, the rest is the song.
 export function splitMeta(meta) {
-  const text = String(meta || "").replace(/\s+/g, " ").trim();
+  // Some tracks come through with the artist missing and a leading dash where it would have been:
+  // "- songbird (…)". That dash is not part of the title.
+  const text = String(meta || "").replace(/\s+/g, " ").trim().replace(/^[-–—:]+\s*/, "");
   const at = text.indexOf(" - ");
   if (at < 0) return { artist: "", title: text };
   return { artist: text.slice(0, at).trim(), title: text.slice(at + 3).trim() };

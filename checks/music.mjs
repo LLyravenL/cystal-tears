@@ -196,7 +196,7 @@ const cases = [
     assert.ok(/document\.body\.style\.overflow = "hidden"/.test(app), "the site behind it cannot scroll");
     assert.ok(/\.mr-room \{[^}]*position: fixed;[^}]*inset: 0;/.test(css), "fixed to the viewport");
     assert.ok(/min-height: 100%/.test(css), "full height, no frame around it");
-    assert.ok(/SOUND ROOM/.test(page), "the rail says something other than MUSIC");
+    assert.ok(/Light Music Club/.test(page), "the rail is signed Light Music Club");
     assert.ok(!/mr-rail-home/.test(page), "and there is no second way home: the brand already does it");
     assert.ok(!/music-focus/.test(app), "the old sidebar-fade hack is gone with it");
   }],
@@ -232,9 +232,18 @@ const cases = [
   }],
   ["the fader is vertical and on the right", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
-    assert.ok(/\.mr-volume \{[^}]*right: 0/.test(css), "the glyph sits at the right end");
+    // The fader is the last cell of the transport grid, inside the card's padding — not pinned to
+    // the card's edge, which is where it used to escape.
+    assert.ok(/\.mr-transport \{ display: grid; grid-template-columns: 1fr auto 1fr;/.test(css), "controls centred, fader last");
+    assert.ok(/\.mr-volume \{[^}]*justify-self: end/.test(css), "the glyph sits at the right end");
+    assert.ok(!/\.mr-volume \{[^}]*position: absolute/.test(css), "and no longer floats over the card's edge");
     assert.ok(/transform: rotate\(-90deg\)/.test(css), "and the fader stands up");
     assert.ok(/\.mr-vol-pop\.is-open \{[^}]*height: 118px/.test(css), "opening grows it upwards");
+  }],
+  ["a track with no artist does not print a stray dash", () => {
+    assert.equal(splitMeta("- songbird (2020 edit)").title, "songbird (2020 edit)");
+    assert.equal(splitMeta("- songbird (2020 edit)").artist, "");
+    assert.equal(splitMeta("Pile & Tokui Sora - Zurui yo").artist, "Pile & Tokui Sora", "a real artist still splits");
   }],
   ["the room has its own rail and its own way out", () => {
     assert.ok(/className="mr-rail"/.test(page), "its own vertical rail");
