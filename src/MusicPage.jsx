@@ -95,7 +95,8 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
     return () => { cancel = true; };
   }, [station?.animeName, station?.anime]);
 
-  useEffect(() => { radio.volume(volume); }, [volume]);
+  // One fader for both sources: the radio is a real element, the tape takes the player's own command.
+  useEffect(() => { radio.volume(volume); tape.volume(volume); }, [volume]);
 
   // Close the fader when the pointer goes elsewhere.
   useEffect(() => {

@@ -64,6 +64,19 @@ let frame = null;
 let blocked = 0;
 let error = null;
 let listening = false;
+// The embed has no volume property we can read, so the tape keeps the number itself and pushes it
+// into the frame with the player's own command. That is what lets the room fade out on the way home.
+let level = 70;
+
+function command(func, args) {
+  try {
+    frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+  } catch { /* a frame that will not listen is still a frame that may play at the old volume */ }
+}
+
+function applyVolume() {
+  command("setVolume", [Math.round(level)]);
+}
 
 function remember(issue) {
   error = issue;
@@ -87,6 +100,7 @@ function mount(src) {
     try {
       frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: TAPE_HOST_ID }), "*");
       listening = true;
+      applyVolume();
     } catch { /* a frame that will not talk is still a frame that may play */ }
   });
   return true;
@@ -164,8 +178,12 @@ export const tape = {
   // What YouTube refused, if it refused: null, or { code, gaveUp }.
   error: () => error,
   listening: () => listening,
-  // Kept for the shared volume contract; a plain embed has no volume API of its own.
-  volume: () => {},
+  // The fader works for the tape too, through the player's own command channel.
+  volume: (percent) => {
+    level = Math.min(100, Math.max(0, Number(percent) || 0));
+    applyVolume();
+  },
+  level: () => level,
   seek: () => {},
   playlistUrl: `https://www.youtube.com/playlist?list=${TAPE_PLAYLIST}`,
 };
