@@ -630,12 +630,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       <div className="world-backdrop" aria-hidden="true" />
       {/* The two players live outside the page views, so music keeps playing while you browse. */}
       <audio id={RADIO_ELEMENT_ID} preload="none" playsInline aria-hidden="true" />
-      <div id={TAPE_HOST_ID} className="mr-host" aria-hidden="true" />
+      {/* The wrapper keeps its place in React; the YouTube API owns everything inside it. */}
+      <div className="mr-host" aria-hidden="true"><div id={TAPE_HOST_ID} /></div>
       <CreatorMusic active={view === "creator"} />
       {view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
-      <div className="app-frame">
+      <div className={`app-frame${view === "music" ? " music-focus" : ""}`}>
         <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label="Main navigation">
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label="Close navigation"><X size={20} /></button>
           <button className="brand" onClick={() => nav("home")} aria-label="Crystal Tears home">
@@ -712,7 +713,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         </aside>
         
         <main className={`workspace view-${view}`}>
-          {view !== "home" && view !== "title" && pageHeader}
+          {view !== "home" && view !== "title" && view !== "music" && pageHeader}
           
           {view === "home" && (
             <>
@@ -798,7 +799,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "creator" && <CreatorPage />}
           
-          {view === "music" && <MusicPage onOpenAnime={(match) => openTitle({ id: match.id, idAniList: match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1)} />}
+          {view === "music" && <MusicPage onHome={() => nav("home")} onOpenAnime={(match) => openTitle({ id: match.id, idAniList: match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1)} />}
 
           {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await fetchJikan(`anime?q=${encodeURIComponent(term)}&limit=8`); return d.data.map(mapJikanAnime).filter(Boolean); }} />}
           
