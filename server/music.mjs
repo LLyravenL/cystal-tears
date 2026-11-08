@@ -13,11 +13,13 @@ import { readFileSync } from "node:fs";
 export const RADIO_API = "https://r-a-d.io/api";
 
 // The second station. R/a/dio serves its stream in a way some older Android browsers will not
-// decode, so the room offers a station that speaks plain MP3 to everyone. listen.moe's own site is
-// a React app over a GraphQL endpoint, so the metadata is taken from whatever answers first and is
-// treated as decoration: the stream is the point.
-export const LISTEN_MOE_STREAM = "https://listen.moe/stream";
-export const LISTEN_MOE_API = "https://listen.moe/graphql";
+// decode, so the room offers one that speaks plain MP3 to everyone. From listen.moe's own docs:
+//   Vorbis  https://listen.moe/stream    (best bandwidth, but a phone that only knows MP3 refuses it)
+//   MP3     https://listen.moe/fallback  (128kbps, decodes anywhere)
+// Their playback state is on a WebSocket, not an HTTP route, so the room reads that in the page
+// itself; this route only has to name the station and hand out the streams.
+export const LISTEN_MOE_STREAMS = ["https://listen.moe/fallback", "https://listen.moe/stream"];
+export const LISTEN_MOE_STREAM = LISTEN_MOE_STREAMS[0];
 export const RADIO_STREAM = "https://r-a-d.io/main";
 export const RADIO_ATTRIBUTION = "Radio by R/a/dio · r-a-d.io";
 
@@ -323,63 +325,25 @@ export function normalizeRadio(body = {}) {
   };
 }
 
-// listen.moe answers in several shapes depending on the endpoint and the stream (J-pop vs K-pop), so
-// every field is asked for in each of the forms it has been seen in.
-export function listenMoeSong(entry) {
-  if (!entry || typeof entry !== "object") return null;
-  const pick = (value) => (value && typeof value === "object" ? value.romaji || value.en || value.ja || value.name || "" : value || "");
-  const title = String(pick(entry.title) || "").trim();
-  if (!title) return null;
-  const artist = String(pick(entry.artist) || entry.artistName || "").trim();
-  const album = Array.isArray(entry.albums) ? entry.albums[0] : entry.album;
-  const image = String(album?.image || entry.image || entry.cover || "").trim();
-  return { title, artist, image };
-}
-
-export function listenMoePayload(songs, fetchedAt = Date.now()) {
-  const list = (Array.isArray(songs) ? songs : []).map(listenMoeSong).filter(Boolean);
-  const now = list[0] || { title: "", artist: "", image: "" };
+// No network, no guessing: the station is described, the page listens to its socket for the rest.
+export function listenMoeStation(fetchedAt = Date.now()) {
   return {
     station: "listen.moe",
     stream: LISTEN_MOE_STREAM,
-    title: now.title,
-    artist: now.artist,
+    streams: [...LISTEN_MOE_STREAMS],
+    title: "",
+    artist: "",
     anime: "",
     animeName: "",
     listeners: 0,
-    // Their album art when they have it; the page falls back to its own cover lookup without it.
-    cover: now.image,
+    cover: "",
     startedAt: 0,
     endsAt: 0,
     fetchedAt,
     dj: { name: "listen.moe", image: "", color: "" },
-    queue: list.slice(1, 5).map((song) => ({ title: song.title, artist: song.artist })),
+    queue: [],
+    socket: true,
   };
-}
-
-// listen.moe's metadata endpoints, newest first. Any of them may be gone tomorrow, so the first
-// answer that names a song wins and the rest are never asked.
-const LISTEN_MOE_SONGS = [
-  { url: "https://listen.moe/api/v2/now-playing", read: (body) => (Array.isArray(body) ? body : [body?.song, ...(body?.queue || [])]) },
-  { url: "https://listen.moe/api/now-playing", read: (body) => [body] },
-  { url: LISTEN_MOE_API, graphql: true, read: (body) => (Array.isArray(body?.data?.songs) ? body.data.songs : [body?.data?.nowPlaying]) },
-];
-
-export async function listenMoeSongs(fetchImpl = fetch) {
-  for (const source of LISTEN_MOE_SONGS) {
-    try {
-      const response = await fetchImpl(source.url, {
-        method: source.graphql ? "POST" : "GET",
-        headers: { ...UA, ...(source.graphql ? { "Content-Type": "application/json" } : {}) },
-        body: source.graphql ? JSON.stringify({ query: "query { songs { id title artist albums { name image } } }" }) : undefined,
-        signal: AbortSignal.timeout(7000),
-      });
-      if (!response.ok) continue;
-      const songs = source.read(await response.json().catch(() => null)).filter(Boolean);
-      if (songs.length) return songs;
-    } catch { /* the next place gets a turn */ }
-  }
-  return [];
 }
 
 // How long the current track has been playing, at the moment the station answered.
@@ -486,14 +450,7 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
     "/api/music/radio",
     asyncRoute(async (req, res) => {
       const wanted = String(req.query.station || "").toLowerCase().replace(/[^a-z.]/g, "");
-      if (wanted === "listenmoe" || wanted === "listen.moe") {
-        const payload = await cached("music-radio-listenmoe", 20000, async () => {
-          const answer = await listenMoeSongs();
-          if (!answer.length) throw Object.assign(new Error("listen.moe did not answer."), { status: 502 });
-          return listenMoePayload(answer);
-        });
-        return res.json(payload);
-      }
+      if (wanted === "listenmoe" || wanted === "listen.moe") return res.json(listenMoeStation());
       if (process.env.MUSIC_DEMO === "1") {
         const demo = normalizeRadio({ main: { ...DEMO.main, current: Date.now() / 1000 } });
         return res.json({ ...demo, demo: true });
