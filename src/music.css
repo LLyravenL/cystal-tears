@@ -1,4 +1,4 @@
-/* The sound room — a jewel case on a cream desk.
+/* The sound room — a jewel case on a cream desk, with the show's own art behind it.
    It is a page of its own, portalled over the site the way the tribute is: fixed, full viewport,
    its own scroll. Nothing here can leak into the rest of the site's style sheets. */
 
@@ -15,17 +15,77 @@
   overflow-y: auto;
   overflow-x: hidden;
   color: var(--mr-ink);
-  background:
-    radial-gradient(rgba(60, 59, 48, 0.05) 1px, transparent 1px) 0 0 / 7px 7px,
-    linear-gradient(180deg, #f7f5ee, var(--mr-paper));
+  background: var(--mr-paper);
 }
 
+/* ---------- the stage: art behind, player low in front ---------- */
+
+.mr-stage { position: relative; display: flex; min-height: 100%; }
+
+.mr-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+
+.mr-slide {
+  position: absolute;
+  inset: 0;
+  background-position: center 28%;
+  background-size: cover;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1800ms ease;
+}
+.mr-slide.is-on { opacity: 0.72; }
+
+/* The art is washed back into cream as it comes down to the player, so the case sits inside the
+   picture instead of on top of it — and the room stays light, never a dark poster wall. */
+.mr-wash {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(247, 245, 238, 0.42) 0%, rgba(247, 245, 238, 0.66) 38%, rgba(244, 242, 234, 0.74) 78%, rgba(244, 242, 234, 0.8) 100%),
+    radial-gradient(120% 90% at 50% 8%, rgba(255, 255, 255, 0.45), transparent 60%);
+}
+
+/* No anime name, so no art: a quiet spectrum instead — decorative, because a cross-origin stream
+   cannot be analysed without silencing it. */
+.mr-visual {
+  position: absolute;
+  inset: auto 0 22%;
+  height: 52%;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(4px, 0.9vw, 10px);
+  padding: 0 6%;
+  opacity: 0.5;
+  transition: opacity 600ms ease;
+}
+.mr-visual.is-on { opacity: 0.75; }
+.mr-visual i {
+  flex: 1;
+  height: var(--h, 50%);
+  border-radius: 8px 8px 3px 3px;
+  background: linear-gradient(180deg, rgba(125, 156, 132, 0.55), rgba(125, 156, 132, 0.05));
+  transform-origin: bottom;
+  animation-name: mr-bar;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+.mr-visual:not(.is-on) i { animation-play-state: paused; }
+@keyframes mr-bar {
+  0%, 100% { transform: scaleY(0.16); }
+  50% { transform: scaleY(1); }
+}
+
+/* ---------- shell ---------- */
+
 .mr-shell {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 18px;
-  min-height: 100%;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
   padding: 14px;
+  min-height: 100%;
 }
 
 /* ---------- the room's own rail ---------- */
@@ -37,23 +97,26 @@
   gap: 14px;
   padding: 12px 0;
   border-radius: 22px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.6));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.62));
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 16px 30px rgba(60, 59, 48, 0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   position: sticky;
   top: 14px;
   height: calc(100dvh - 28px);
 }
 
 .mr-rail-brand {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: 13px;
   overflow: hidden;
   background: transparent;
   cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(60, 59, 48, 0.08);
 }
 .mr-rail-brand img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -62,10 +125,10 @@
 .mr-rail-btn {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 13px;
   background: transparent;
   color: var(--mr-ink-soft);
   cursor: pointer;
@@ -80,13 +143,20 @@
   font-size: 9px;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: rgba(60, 59, 48, 0.45);
-  padding-bottom: 8px;
+  color: rgba(60, 59, 48, 0.42);
+  padding-bottom: 10px;
 }
 
-/* ---------- page ---------- */
+/* ---------- the page: header at the top, player low ---------- */
 
-.mr-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 2px 4px 18px; }
+.mr-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: calc(100dvh - 28px);
+  padding: 2px 4px 10px;
+}
 
 .mr-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 
@@ -95,9 +165,11 @@
   gap: 4px;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 8px 18px rgba(60, 59, 48, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .mr-tab {
@@ -121,49 +193,45 @@
 .mr-lamp { width: 7px; height: 7px; border-radius: 50%; background: rgba(60, 59, 48, 0.2); }
 .mr-tab.is-on .mr-lamp { background: #5da97f; box-shadow: 0 0 0 3px rgba(93, 169, 127, 0.2); }
 
-.mr-top-note { margin: 0; font-size: 11px; letter-spacing: 0.08em; color: var(--mr-ink-soft); }
+.mr-top-note { margin: 0 0 0 auto; font-size: 11px; letter-spacing: 0.08em; color: var(--mr-ink-soft); }
 
-.mr-close {
-  margin-left: auto;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid rgba(60, 59, 48, 0.16);
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--mr-ink);
-  cursor: pointer;
-}
-.mr-close:hover { background: #fff; }
-
-/* ---------- the band: disc, sleeve, card — always side by side ---------- */
+/* ---------- the band: disc, sleeve, card — filling the width, low on the page ---------- */
 
 .mr-band {
   position: relative;
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
-  align-items: center;
+  align-items: stretch;
   gap: 0;
+  margin-top: auto;
   padding: 26px 30px;
   border-radius: 26px;
+  /* Translucent on purpose: the show's art is behind the case, not above it — the glass is what
+     lets the pictures blend into the player instead of stopping at its edge. */
   background:
-    radial-gradient(120% 130% at 8% 30%, rgba(255, 255, 255, 0.9), transparent 60%),
-    linear-gradient(160deg, #eef3ec, #e6ece5 55%, #eaf0e8);
+    radial-gradient(120% 130% at 8% 30%, rgba(255, 255, 255, 0.78), transparent 60%),
+    linear-gradient(160deg, rgba(238, 243, 236, 0.74), rgba(230, 236, 229, 0.66) 55%, rgba(234, 240, 232, 0.72));
   border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 22px 44px rgba(60, 59, 48, 0.09);
+  box-shadow: 0 22px 44px rgba(60, 59, 48, 0.1);
+  backdrop-filter: blur(22px) saturate(1.12);
+  -webkit-backdrop-filter: blur(22px) saturate(1.12);
 }
 
-.mr-vinyl { position: relative; width: clamp(180px, min(24vw, 42vh), 340px); aspect-ratio: 1; }
+.mr-vinyl {
+  position: relative;
+  align-self: center;
+  width: clamp(190px, min(26vw, 40vh), 400px);
+  aspect-ratio: 1;
+}
 
 .mr-disc {
   position: absolute;
-  inset: 12%;
+  inset: 4%;
   border-radius: 50%;
   background:
     radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.95), transparent 46%),
     conic-gradient(from 208deg, #f6f8f5, #dfeae2, #f2f6f1, #d3e2d9, #f8faf7, #e2ece5, #f6f8f5);
-  box-shadow: 0 26px 46px rgba(52, 74, 60, 0.24), inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+  box-shadow: 0 26px 46px rgba(52, 74, 60, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.85);
   will-change: transform;
 }
 .mr-disc.is-spinning { animation: mr-spin 4.2s linear infinite; }
@@ -191,7 +259,7 @@
 
 .mr-disc-label {
   position: absolute;
-  inset: 35%;
+  inset: 33%;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -228,11 +296,13 @@
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--mr-tint) 55%, transparent));
 }
 
-/* The sleeve stands beside the disc, never on top of it. */
+/* The sleeve stands beside the disc and laps only its outermost edge — one tight object, the same
+   proportion at every width. */
 .mr-sleeve {
   position: relative;
-  margin: 0 0 0 clamp(-34px, -3vw, -20px);
-  width: clamp(150px, min(19vw, 33vh), 280px);
+  align-self: center;
+  margin: 0 0 0 clamp(-34px, -3vw, -18px);
+  width: clamp(150px, min(21vw, 31vh), 300px);
   aspect-ratio: 1;
   border-radius: 12px;
   background: #fff;
@@ -262,18 +332,19 @@
   white-space: nowrap;
 }
 
-/* ---------- the glass card ---------- */
+/* ---------- the glass card: stretched to the band, spaced so no row is stranded ---------- */
 
 .mr-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
   min-width: 0;
   margin-left: 28px;
   padding: 24px 24px 20px;
-  border-radius: 26px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.62));
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.6));
   border: 1px solid rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px) saturate(1.15);
   -webkit-backdrop-filter: blur(20px) saturate(1.15);
@@ -282,8 +353,8 @@
 
 .mr-track {
   margin: 0;
-  font-size: clamp(19px, 2vw, 26px);
-  line-height: 1.15;
+  font-size: clamp(20px, 2.1vw, 28px);
+  line-height: 1.12;
   letter-spacing: -0.01em;
   color: #33322a;
   display: -webkit-box;
@@ -292,22 +363,35 @@
   overflow: hidden;
 }
 
-.mr-artist { margin: 0 0 4px; font-size: 12.5px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-artist { margin: 0; font-size: 12.5px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .mr-plate { margin: 0; display: grid; gap: 6px; }
 .mr-plate > div {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border: 1px solid rgba(60, 59, 48, 0.14);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.5);
-  min-width: 0;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(60, 59, 48, 0.08);
 }
-.mr-plate dt { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mr-ink-soft); white-space: nowrap; }
-.mr-plate dt::after { content: " :"; }
-.mr-plate dd { margin: 0; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-plate dt {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mr-ink-soft);
+}
+.mr-plate dt::after { content: ":"; }
+.mr-plate dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .mr-anime-link {
   display: inline-flex;
@@ -317,173 +401,168 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--mr-sage-deep);
   font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 3px;
+  font-size: 12.5px;
+  color: var(--mr-sage-deep);
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgba(78, 107, 86, 0.4);
+  text-underline-offset: 3px;
 }
-.mr-anime-link:hover { color: #2f4a38; }
+.mr-anime-link:hover { text-decoration-color: var(--mr-sage-deep); }
 
-/* ---------- transport ---------- */
-
-.mr-transport {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: 8px 0 2px;
-  padding: 0 34px;
-  position: relative;
-}
+.mr-transport { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; }
 
 .mr-glyph {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid rgba(60, 59, 48, 0.16);
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
+  border: 1px solid rgba(60, 59, 48, 0.1);
   background: rgba(255, 255, 255, 0.75);
-  color: var(--mr-ink-soft);
+  color: var(--mr-sage-deep);
   cursor: pointer;
-  transition: color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  transition: background 180ms ease, transform 180ms ease;
 }
-.mr-glyph:hover:not(:disabled) { color: var(--mr-sage-deep); border-color: rgba(78, 107, 86, 0.4); transform: translateY(-1px); }
-.mr-glyph:disabled { opacity: 0.32; cursor: default; }
+.mr-glyph:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
+.mr-glyph:disabled { opacity: 0.4; cursor: default; }
 
 .mr-play {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   border: 0;
   border-radius: 50%;
   color: #fff;
-  background: linear-gradient(160deg, #86a98c, #5b7f64);
-  box-shadow: 0 12px 22px rgba(62, 92, 70, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: linear-gradient(160deg, #8fb496, #5d8267);
+  box-shadow: 0 14px 26px rgba(78, 107, 86, 0.32);
   cursor: pointer;
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
-.mr-play:hover { transform: translateY(-2px); box-shadow: 0 16px 26px rgba(62, 92, 70, 0.4); }
-.mr-play:active { transform: scale(0.97); }
+.mr-play:hover { transform: translateY(-1px) scale(1.02); box-shadow: 0 18px 30px rgba(78, 107, 86, 0.36); }
 
-/* volume: at the right end, opening a vertical fader above the glyph */
-.mr-volume { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; }
-.mr-volume .mr-glyph { border: 0; background: transparent; }
-
+.mr-volume {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
 .mr-vol-pop {
   position: absolute;
-  right: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
+  bottom: calc(100% + 10px);
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 46px;
   height: 0;
   padding: 0;
-  border-radius: 999px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(60, 59, 48, 0.14);
-  box-shadow: 0 12px 24px rgba(60, 59, 48, 0.16);
+  border: 1px solid rgba(60, 59, 48, 0.1);
+  box-shadow: 0 16px 30px rgba(60, 59, 48, 0.16);
   opacity: 0;
-  overflow: hidden;
+  transform: translateY(6px) scale(0.96);
   pointer-events: none;
-  transition: height 240ms ease, opacity 200ms ease, padding 240ms ease;
+  transition: opacity 180ms ease, transform 180ms ease;
 }
-.mr-vol-pop.is-open { opacity: 1; height: 118px; padding: 12px 0; pointer-events: auto; }
-.mr-vol-pop input { width: 94px; height: 16px; transform: rotate(-90deg); accent-color: var(--mr-sage-deep); cursor: pointer; }
-
-/* ---------- progress ---------- */
-
-.mr-progress {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--mr-ink-soft);
+.mr-vol-pop.is-open { opacity: 1; transform: none; pointer-events: auto; height: 118px; }
+/* The fader stands up: a rotated range keeps the keyboard and pointer behaviour of a range. */
+.mr-vol-pop input[type="range"] {
+  width: 96px;
+  height: 20px;
+  transform: rotate(-90deg);
+  accent-color: var(--mr-sage-deep);
+  cursor: pointer;
 }
-.mr-progress.is-blind .mr-bar i { background: rgba(60, 59, 48, 0.16); }
 
+.mr-progress { display: flex; align-items: center; gap: 10px; font-size: 10.5px; color: var(--mr-ink-soft); }
+.mr-progress > span { flex: 0 0 auto; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 .mr-bar {
-  position: relative;
-  height: 5px;
+  flex: 1;
+  height: 4px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  background: rgba(60, 59, 48, 0.14);
+  background: rgba(60, 59, 48, 0.12);
+  overflow: hidden;
 }
-.mr-bar i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: block;
-  border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--mr-tint) 65%, #ffffff), var(--mr-tint));
-  transition: width 480ms linear;
-}
+button.mr-bar { cursor: pointer; }
+button.mr-bar:disabled { cursor: default; }
+.mr-bar i { display: block; height: 100%; border-radius: inherit; background: var(--mr-tint); transition: width 500ms linear; }
+.mr-progress.is-blind .mr-bar i { background: rgba(60, 59, 48, 0.22); }
 
 .mr-notice {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 4px 0 0;
-  padding: 7px 10px;
-  border-radius: 10px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
   font-size: 11.5px;
-  color: #85552b;
-  background: rgba(255, 247, 232, 0.9);
-  border: 1px solid rgba(190, 146, 86, 0.32);
+  color: #7c5a26;
+  background: rgba(255, 236, 200, 0.72);
+  border: 1px solid rgba(214, 168, 90, 0.35);
 }
+.mr-notice a { color: #7c5a26; text-decoration: underline; }
 
-.mr-note { margin: 2px 0 0; font-size: 10.5px; color: var(--mr-ink-soft); }
+.mr-note { margin: 0; font-size: 10.5px; line-height: 1.5; color: rgba(60, 59, 48, 0.5); }
 
-/* ---------- queue ---------- */
+/* ---------- the queue ---------- */
 
 .mr-queue {
-  padding: 16px 18px;
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.5));
+  margin-top: 2px;
+  padding: 14px 18px 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 16px 30px rgba(60, 59, 48, 0.07);
+  box-shadow: 0 14px 30px rgba(60, 59, 48, 0.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
-.mr-queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.mr-queue-head h2 { margin: 0; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--mr-ink); }
-.mr-queue-head span { font-size: 10.5px; color: var(--mr-ink-soft); }
+.mr-queue-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.mr-queue-head h2 { margin: 0; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--mr-sage-deep); }
+.mr-queue-head span { font-size: 10.5px; color: var(--mr-ink-soft); margin-left: auto; text-align: right; }
 
-.mr-queue ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-
+.mr-queue ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .mr-queue li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 10px 20px rgba(60, 59, 48, 0.06);
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(60, 59, 48, 0.05);
+}
+.mr-queue-empty { font-size: 11.5px; color: var(--mr-ink-soft); }
+
+/* Each row carries its own tile: the same cover repeated down the list made four different songs
+   look like one track. */
+.mr-thumb {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #35402f;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--mr-row, #9dbba4) 34%, #fff), color-mix(in srgb, var(--mr-row, #9dbba4) 62%, #fff));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8);
 }
 
-.mr-queue-thumb { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex: none; }
-.mr-queue-thumb-art { display: grid; place-items: center; background: #e7eee7; color: var(--mr-sage-deep); overflow: hidden; }
-.mr-queue-thumb-art img { width: 100%; height: 100%; object-fit: cover; }
+.mr-queue-name { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.mr-queue-name strong { font-size: 12.5px; font-weight: 600; color: #35342c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-queue-name small { font-size: 10.5px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-queue-when { flex: 0 0 auto; margin-left: auto; font-size: 10.5px; color: rgba(60, 59, 48, 0.5); font-variant-numeric: tabular-nums; }
 
-.mr-queue-name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.mr-queue-name strong { font-size: 13px; font-weight: 600; color: #34342b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mr-queue-name small { font-size: 11px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mr-queue-when { font-size: 10.5px; letter-spacing: 0.06em; color: var(--mr-ink-soft); white-space: nowrap; }
-.mr-queue-empty { justify-content: center; font-size: 12px; color: var(--mr-ink-soft); }
+/* ---------- footer ---------- */
 
-/* ---------- foot ---------- */
-
-.mr-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 0 4px; }
-.mr-foot p { margin: 0; font-size: 11.5px; color: var(--mr-ink-soft); }
+.mr-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 0 6px 6px; }
+.mr-foot p { margin: 0; font-size: 11px; color: var(--mr-ink-soft); }
 .mr-foot a { color: var(--mr-sage-deep); }
 .mr-foot .mr-hint { margin-left: auto; }
 
@@ -506,34 +585,53 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mr-disc.is-spinning { animation: none; }
+  .mr-visual i { animation: none; transform: scaleY(0.5); }
+  .mr-slide { transition: none; }
 }
 
-/* ---------- narrow: the disc and the sleeve stay beside each other ---------- */
+/* ---------- narrower desks: the card goes under, the disc and sleeve stay together ---------- */
 
 @media (max-width: 1100px) {
-  .mr-card { margin-left: 22px; padding: 20px 20px 16px; }
   .mr-band { padding: 22px 24px; }
+  .mr-card { margin-left: 22px; padding: 20px 20px 16px; }
 }
 
 @media (max-width: 900px) {
-  .mr-shell { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 10px; }
-  .mr-band { grid-template-columns: auto auto; justify-content: start; padding: 18px 18px 22px; row-gap: 0; }
-  .mr-vinyl { width: clamp(140px, 32vw, 260px); }
-  .mr-sleeve { width: clamp(112px, 24vw, 190px); margin-left: -16%; }
-  .mr-card { grid-column: 1 / -1; margin: 18px 0 0; }
+  .mr-shell { grid-template-columns: 60px minmax(0, 1fr); gap: 12px; padding: 10px; }
+  .mr-rail { padding: 10px 0; }
+  .mr-rail-brand, .mr-rail-btn { width: 36px; height: 36px; }
+  .mr-page { min-height: calc(100dvh - 20px); }
+  .mr-band {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-content: center;
+    padding: 18px 18px 20px;
+    row-gap: 16px;
+  }
+  .mr-vinyl { width: clamp(150px, 34vw, 250px); }
+  .mr-sleeve { width: clamp(120px, 26vw, 200px); }
+  .mr-card { grid-column: 1 / -1; margin: 0; }
+  .mr-queue-head span { display: none; }
 }
 
+/* ---------- phones: rail on top, and the same tight disc-and-sleeve pair ---------- */
+
 @media (max-width: 620px) {
-  .mr-shell { grid-template-columns: minmax(0, 1fr); padding: 8px; }
-  .mr-rail { flex-direction: row; position: static; height: auto; padding: 8px 12px; }
+  .mr-shell { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 10px; }
+  .mr-rail { flex-direction: row; position: static; height: auto; padding: 8px 12px; gap: 10px; }
   .mr-rail nav { flex-direction: row; }
-  .mr-rail-mark { writing-mode: horizontal-tb; margin: 0 0 0 auto; padding: 0 8px; }
+  .mr-rail-mark { writing-mode: horizontal-tb; margin: 0 0 0 auto; padding: 0 6px; }
+  .mr-page { min-height: calc(100dvh - 16px); }
   .mr-tabs { width: 100%; }
   .mr-tab { flex: 1; justify-content: center; }
   .mr-top-note { display: none; }
-  .mr-band { grid-template-columns: auto auto; padding: 16px 14px 18px; }
-  .mr-vinyl { width: clamp(116px, 40vw, 190px); }
-  .mr-sleeve { width: clamp(92px, 30vw, 150px); margin-left: -12%; }
-  .mr-queue { padding: 12px 12px; }
+  .mr-band { padding: 14px 12px 16px; row-gap: 14px; }
+  .mr-vinyl { width: clamp(122px, 39vw, 190px); }
+  .mr-sleeve { width: clamp(100px, 32vw, 156px); }
+  .mr-card { padding: 16px 14px 14px; }
+  .mr-plate > div { min-height: 30px; padding: 3px 10px; }
+  .mr-play { width: 50px; height: 50px; }
+  .mr-queue { padding: 12px 12px 14px; }
+  .mr-queue-name strong { font-size: 12px; }
   .mr-foot .mr-hint { margin-left: 0; }
 }
