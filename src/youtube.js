@@ -1,34 +1,21 @@
-// One YouTube player for the whole site, with a plain-iframe fallback.
+// The YouTube tape.
 //
-// Two lessons are baked in here, both learned the hard way:
+// The script player (IFrame API) gives seek, volume and events, but it is the part that keeps
+// refusing to play here (the embed reports 105/150 and stops). So the plain `videoseries` embed —
+// the exact player YouTube hands you in Share → Embed — is now the *primary* path: it needs no
+// script, it starts on a click, and with controls=0 it is audio only.
 //
-// 1. The IFrame API *replaces* the element it is given, so it must live inside a node React never
-//    touches — otherwise the player is detached on the next render and goes silent.
-// 2. A player parked off-screen can be refused playback outright. The host is therefore kept
-//    inside the viewport and hidden by clipping, not by position.
-//
-// If the script player cannot start at all, we fall back to the plain `videoseries` embed — the
-// one YouTube hands you in "Share → Embed". It plays the playlist with no API, so it can start and
-// stop but not skip; the page says so rather than pretending.
+// The plain embed has no API, so the page drives it the way a CD player would: every track is a
+// fresh embed with `&index=N`. That gives real randomness (start anywhere in 379 tracks) and working
+// next/previous/shuffle; what it cannot give is a scrub bar, and the page says so instead of
+// drawing a dead slider.
 
 export const TAPE_PLAYLIST = "PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w";
 export const TAPE_HOST_ID = "ct-music-stage";
+// The playlist's own page reports 379 videos. It is only used to pick a random start, so a stale
+// number is harmless: YouTube clamps an index past the end.
+export const TAPE_COUNT = 379;
 
-// The exact embed YouTube gives you for a playlist, minus the video chrome: audio only.
-export const TAPE_FALLBACK_SRC =
-  `https://www.youtube.com/embed/videoseries?list=${TAPE_PLAYLIST}` +
-  "&autoplay=1&controls=0&modestbranding=1&rel=0&playsinline=1&disablekb=1";
-
-let apiPromise = null;
-let player = null;
-let ready = null;
-let order = [];
-let cursor = 0;
-let started = false;
-let skips = 0;
-let mode = "api";
-let fallbackFrame = null;
-let fallbackPlaying = false;
 const listeners = new Set();
 
 export function onTapeEvent(fn) {
@@ -52,186 +39,151 @@ export function shuffled(list, random = Math.random) {
   return out;
 }
 
-function loadApi() {
-  if (apiPromise) return apiPromise;
-  apiPromise = new Promise((resolve, reject) => {
-    if (window.YT?.Player) return resolve(window.YT);
-    const previous = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      try { previous?.(); } catch { /* someone else's callback */ }
-      resolve(window.YT);
-    };
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    script.onerror = () => reject(new Error("YouTube's player script could not load."));
-    document.head.appendChild(script);
-  });
-  return apiPromise;
+export function embedSrc(index = 1, origin) {
+  const safe = Math.min(TAPE_COUNT, Math.max(1, Math.round(Number(index) || 1)));
+  const from = origin || (typeof location !== "undefined" ? location.origin : "");
+  return `https://www.youtube.com/embed/videoseries?list=${TAPE_PLAYLIST}&index=${safe}` +
+    "&autoplay=1&controls=0&modestbranding=1&rel=0&playsinline=1&disablekb=1&iv_load_policy=3" +
+    // enablejsapi only asks the plain embed to *talk* over postMessage; no script player is loaded.
+    // It is how the tape hears "this one is blocked" (105/150) and steps to the next track.
+    "&enablejsapi=1" + (from ? `&origin=${encodeURIComponent(from)}` : "");
 }
 
-const SKIPPABLE = new Set([2, 5, 100, 101, 150]);
+// The errors that mean "this entry will never play in a frame", not "wait a second".
+const BLOCKED = new Set([2, 5, 100, 101, 105, 150]);
+// Three dead entries in a row means the playlist itself is closed to embeds, and no amount of
+// skipping will change that. Then we stop, and say so with a link instead of pretending.
+const GIVE_UP_AFTER = 3;
+
 const host = () => document.getElementById(TAPE_HOST_ID);
 
-const playAt = (index) => {
-  if (!player || !order.length) return;
-  cursor = (index + order.length) % order.length;
-  player.loadVideoById(order[cursor]);
-};
+// Shuffle means starting anywhere: the first press of play lands somewhere in the 379 tracks.
+let index = Math.floor(Math.random() * TAPE_COUNT) + 1;
+let playing = false;
+let frame = null;
+let blocked = 0;
+let error = null;
+let listening = false;
+// The embed has no volume property we can read, so the tape keeps the number itself and pushes it
+// into the frame with the player's own command. That is what lets the room fade out on the way home.
+let level = 70;
 
-function adoptOrder(created) {
-  let list = [];
-  try { list = created.getPlaylist?.() || []; } catch { list = []; }
-  order = shuffled(list.filter(Boolean));
-  cursor = 0;
-  started = false;
-  emit({ type: "order", count: order.length });
+function command(func, args) {
+  try {
+    frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+  } catch { /* a frame that will not listen is still a frame that may play at the old volume */ }
 }
 
-/* ---------- the plain-embed fallback ---------- */
+function applyVolume() {
+  command("setVolume", [Math.round(level)]);
+}
 
-export function useFallback() {
-  const mount = host();
-  if (!mount) return false;
-  mode = "fallback";
-  mount.innerHTML = "";
-  const frame = document.createElement("iframe");
-  frame.src = TAPE_FALLBACK_SRC;
-  frame.title = "YouTube playlist (simple player)";
+function remember(issue) {
+  error = issue;
+  emit({ type: "error", error: issue });
+}
+
+function mount(src) {
+  const node = host();
+  if (!node) return false;
+  node.replaceChildren();
+  frame = document.createElement("iframe");
+  frame.src = src;
+  frame.title = "YouTube playlist";
   frame.allow = "autoplay; encrypted-media; picture-in-picture";
   frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
   frame.setAttribute("frameborder", "0");
-  mount.appendChild(frame);
-  fallbackFrame = frame;
-  fallbackPlaying = true;
-  emit({ type: "mode", mode });
+  node.appendChild(frame);
+  // The embed only starts posting events once someone says "listening" to it.
+  frame.addEventListener("load", () => {
+    listening = false;
+    try {
+      frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: TAPE_HOST_ID }), "*");
+      listening = true;
+      applyVolume();
+    } catch { /* a frame that will not talk is still a frame that may play */ }
+  });
   return true;
 }
 
-export function stopFallback() {
-  if (fallbackFrame?.parentNode) fallbackFrame.parentNode.removeChild(fallbackFrame);
-  fallbackFrame = null;
-  fallbackPlaying = false;
-  emit({ type: "state", state: -1, video: null });
+function unmount() {
+  const node = host();
+  if (node) node.replaceChildren();
+  frame = null;
 }
 
-/* ---------- the script player ---------- */
-
-export function ensureTape() {
-  if (player) return Promise.resolve(player);
-  if (ready) return ready;
-  const mount = host();
-  if (!mount) return Promise.reject(new Error("The music stage is not ready."));
-  ready = (async () => {
-    const YT = await loadApi();
-    player = await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("YouTube's player did not start.")), 9000);
-      const created = new YT.Player(mount, {
-        height: "180",
-        width: "320",
-        playerVars: {
-          listType: "playlist",
-          list: TAPE_PLAYLIST,
-          loop: 1,
-          playsinline: 1,
-          rel: 0,
-          modestbranding: 1,
-          origin: window.location.origin,
-        },
-        events: {
-          onReady: () => {
-            clearTimeout(timeout);
-            adoptOrder(created);
-            resolve(created);
-          },
-          onStateChange: (event) => emit({ type: "state", state: event.data, video: current() }),
-          onError: (event) => {
-            emit({ type: "error", code: event.data, skippable: SKIPPABLE.has(event.data) });
-            if (SKIPPABLE.has(event.data) && skips < 8) {
-              skips += 1;
-              setTimeout(() => playAt(cursor + 1), 400);
-            } else if (!SKIPPABLE.has(event.data)) {
-              emit({ type: "exhausted", code: event.data });
-            }
-          },
-        },
-      });
-    });
-    return player;
-  })().catch((error) => {
-    ready = null;
-    player = null;
-    throw error;
+// The tape hears the embed over postMessage. When YouTube says a track cannot be embedded there
+// (105, 150, 101 — the owner's setting, or a region), the tape does what a CD changer does: skips
+// to the next track on its own, up to three times, and then tells the truth instead of looping.
+if (typeof window !== "undefined") {
+  window.addEventListener("message", (event) => {
+    if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin)) return;
+    let data;
+    try { data = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return }
+    if (!data || typeof data !== "object") return;
+    if (data.event === "onStateChange") {
+      playing = data.info === 1 || data.info === 3;
+      emit({ type: "state", state: data.info });
+      return;
+    }
+    if (data.event !== "onError") return;
+    const code = Number(data.info);
+    if (!BLOCKED.has(code)) return;
+    blocked += 1;
+    if (blocked < GIVE_UP_AFTER && tape.playing()) {
+      remember({ code, gaveUp: false });
+      tape.next();
+      return;
+    }
+    remember({ code, gaveUp: true });
+    // Leave the tape one track on, so a second press of play is not the same dead entry again.
+    index = (index % TAPE_COUNT) + 1;
+    unmount();
+    playing = false;
+    emit({ type: "state", state: -1 });
   });
-  return ready;
-}
-
-function current() {
-  const data = player?.getVideoData?.();
-  if (!data?.video_id) return null;
-  return { id: data.video_id, title: String(data.title || ""), author: String(data.author || "") };
 }
 
 export const tape = {
-  mode: () => mode,
-  status: () => {
-    if (mode === "fallback") return fallbackPlaying ? 1 : -1;
-    return player?.getPlayerState?.() ?? -1;
-  },
-  ready: () => !!player || mode === "fallback",
-  count: () => order.length,
-  index: () => (order.length ? cursor + 1 : 0),
-  playing: () => (mode === "fallback" ? fallbackPlaying : player?.getPlayerState?.() === 1),
-  time: () => (mode === "fallback" ? 0 : Number(player?.getCurrentTime?.() || 0)),
-  duration: () => (mode === "fallback" ? 0 : Number(player?.getDuration?.() || 0)),
-  current,
-  order: (limit = 6) => (order.length ? Array.from({ length: Math.min(limit, order.length) }, (_, i) => order[(cursor + i) % order.length]) : []),
+  mode: () => "embed",
+  ready: () => true,
+  playing: () => playing,
+  state: () => (playing ? 1 : -1),
+  // A plain embed cannot report its position, so the page shows "live" instead of inventing one.
+  time: () => 0,
+  duration: () => 0,
+  count: () => TAPE_COUNT,
+  index: () => index,
+  current: () => null,
+  order: (limit = 6) => Array.from({ length: limit }, (_, i) => ({ index: ((index + i - 1) % TAPE_COUNT) + 1 })),
   play: () => {
-    if (mode === "fallback") { useFallback(); return; }
-    if (!player) return;
-    if (!order.length) adoptOrder(player);
-    if (!order.length) {
-      // An unlisted playlist can answer with no order before it is cued; let YouTube drive rather
-      // than doing nothing at all, which is what silence looked like before.
-      started = true;
-      player.playVideo();
-      return;
-    }
-    if (!started) {
-      started = true;
-      playAt(cursor);
-      return;
-    }
-    started = true;
-    player.playVideo();
+    if (playing && frame) return;
+    error = null;
+    blocked = 0;
+    playing = mount(embedSrc(index));
+    emit({ type: "state", state: playing ? 1 : -1 });
   },
   pause: () => {
-    if (mode === "fallback") { stopFallback(); return; }
-    player?.pauseVideo?.();
+    unmount();
+    playing = false;
+    emit({ type: "state", state: -1 });
   },
-  toggle: () => {
-    if (tape.playing()) tape.pause();
-    else tape.play();
+  toggle: () => { if (playing) tape.pause(); else tape.play(); },
+  next: () => { index = (index % TAPE_COUNT) + 1; playing = mount(embedSrc(index)); },
+  previous: () => { index = index <= 1 ? TAPE_COUNT : index - 1; playing = mount(embedSrc(index)); },
+  shuffle: () => {
+    index = Math.floor(Math.random() * TAPE_COUNT) + 1;
+    playing = mount(embedSrc(index));
   },
-  next: () => {
-    if (mode === "fallback") return;
-    skips = 0;
-    playAt(cursor + 1);
-  },
-  previous: () => {
-    if (mode === "fallback") return;
-    skips = 0;
-    playAt(cursor - 1);
-  },
-  seek: (seconds) => {
-    if (mode === "fallback") return;
-    const total = Number(player?.getDuration?.() || 0);
-    if (!total) return;
-    player.seekTo(Math.min(Math.max(0, Number(seconds) || 0), total - 0.5), true);
-  },
+  // What YouTube refused, if it refused: null, or { code, gaveUp }.
+  error: () => error,
+  listening: () => listening,
+  // The fader works for the tape too, through the player's own command channel.
   volume: (percent) => {
-    if (mode === "fallback" || !player) return;
-    player.setVolume?.(Math.min(100, Math.max(0, Math.round(Number(percent) || 0))));
+    level = Math.min(100, Math.max(0, Number(percent) || 0));
+    applyVolume();
   },
+  level: () => level,
+  seek: () => {},
   playlistUrl: `https://www.youtube.com/playlist?list=${TAPE_PLAYLIST}`,
 };

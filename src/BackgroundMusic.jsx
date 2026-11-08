@@ -12,21 +12,24 @@ export default function BackgroundMusic({ enabled }) {
   const enabledRef = useRef(enabled);
   const duck = useRef(false);
   const scene = useRef('entrance');
+  // Held down while the sound room fades its own audio out on the way home: the two must never be
+  // heard together, and this one comes back up only once the room has gone quiet.
+  const hold = useRef(false);
 
   enabledRef.current = enabled;
 
-  function fade() {
+  function fade(ms = 5000) {
     // Mutes the main music on the Creator page
-    const end = duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
-    
+    const end = hold.current ? 0 : duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
+
     clearInterval(timer.current);
     const a = audio.current;
     if (!a) return;
-    
+
     const start = a.volume;
     const time = performance.now();
     timer.current = setInterval(() => {
-      const p = Math.min(1, (performance.now() - time) / 5000);
+      const p = Math.min(1, (performance.now() - time) / ms);
       a.volume = start + (end - start) * p;
       if (p === 1) clearInterval(timer.current);
     }, 50);
@@ -49,6 +52,13 @@ export default function BackgroundMusic({ enabled }) {
   useEffect(() => {
     const sc = (e) => { scene.current = e.detail; fade(); };
     const tr = (e) => { duck.current = e.detail; fade(); };
+    // The sound room has gone (or has come back): stand down, or come back up after its fade.
+    const room = (e) => {
+      hold.current = !!e.detail;
+      if (hold.current) fade(400);
+      else if (enabledRef.current && audio.current?.paused) start();
+      else fade(1500);
+    };
     
     // Try to start on any click anywhere on the site
     const interaction = () => { 
@@ -57,6 +67,7 @@ export default function BackgroundMusic({ enabled }) {
     
     window.addEventListener('ct-audio-scene', sc);
     window.addEventListener('ct-tribute-audio', tr);
+    window.addEventListener('ct-audio-room', room);
     document.addEventListener('pointerdown', interaction);
     document.addEventListener('keydown', interaction);
 
@@ -67,6 +78,7 @@ export default function BackgroundMusic({ enabled }) {
       clearInterval(timer.current);
       window.removeEventListener('ct-audio-scene', sc);
       window.removeEventListener('ct-tribute-audio', tr);
+      window.removeEventListener('ct-audio-room', room);
       document.removeEventListener('pointerdown', interaction);
       document.removeEventListener('keydown', interaction);
     };

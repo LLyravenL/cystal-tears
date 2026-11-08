@@ -29,6 +29,11 @@ export const radio = {
   pause() {
     element()?.pause();
   },
+  // What the fader is at right now, so a fade can start from there and put it back afterwards.
+  level() {
+    const audio = element();
+    return audio ? Math.round(audio.volume * 100) : 0;
+  },
   volume(percent) {
     const audio = element();
     if (audio) audio.volume = Math.min(1, Math.max(0, Number(percent) / 100));
