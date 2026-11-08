@@ -469,6 +469,29 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
     }),
   );
 
+  // listen.moe's artwork, served from our origin. Their CDN is unreachable on some older phones —
+  // the same phones this station exists for — so the picture takes the same route the page does:
+  // through us, and cached for a day.
+  app.get(
+    "/api/music/moe-cover/:kind/:file",
+    asyncRoute(async (req, res) => {
+      const kind = String(req.params.kind || "").toLowerCase();
+      const file = String(req.params.file || "");
+      if (!/^(covers|artists)$/.test(kind) || !/^[\w.\-]{1,120}\.(jpg|jpeg|png|webp)$/i.test(file))
+        return res.status(400).json({ error: "Invalid image." });
+      const image = await cached(`music-moe-${kind}-${file}`, 86400000, async () => {
+        const r = await fetch(`https://cdn.listen.moe/${kind}/${encodeURIComponent(file)}`, {
+          headers: { "User-Agent": USER_AGENT, Accept: "image/*" },
+          signal: AbortSignal.timeout(9000),
+        });
+        if (!r.ok) throw Object.assign(new Error("Image unavailable."), { status: 404 });
+        return Buffer.from(await r.arrayBuffer());
+      });
+      const type = /\.png$/i.test(file) ? "image/png" : /\.webp$/i.test(file) ? "image/webp" : "image/jpeg";
+      res.set("Content-Type", type).set("Cache-Control", "public, max-age=86400").send(image);
+    }),
+  );
+
   // The DJ's avatar lives on their origin; serving it through us keeps the page free of a second
   // origin that could change its rules, and lets it be cached for a day.
   app.get(
