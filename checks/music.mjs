@@ -2,9 +2,9 @@
 // audio stream is never proxied through this server.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries } from "../server/music.mjs";
+import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, tapeThumb, STATIONS } from "../src/music.js";
-import { shuffled } from "../src/youtube.js";
+import { shuffled, audioSrc, embedSrc } from "../src/youtube.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -118,7 +118,8 @@ const cases = [
   }],
   ["both players live outside the pages", () => {
     assert.ok(/<audio id=\{RADIO_ELEMENT_ID\}/.test(app), "the radio element belongs to the shell");
-    assert.ok(/<div id=\{TAPE_HOST_ID\}/.test(app), "so does the YouTube stage");
+    assert.ok(/<div id=\{TAPE_HOST_ID\}/.test(app), "so does the last-resort YouTube stage");
+    assert.ok(/<audio id=\{TAPE_ELEMENT_ID\}/.test(app), "and the tape's own audio element");
     assert.ok(!/<audio id=\{RADIO_ELEMENT_ID\}/.test(page), "the page must not own the audio");
     assert.ok(/view === "music" && createPortal\(/.test(app), "the Music view is portalled");
     assert.ok(/\["music", "Music", Music\]/.test(app), "and reachable from the navigation");
@@ -130,10 +131,27 @@ const cases = [
     assert.ok(/prefers-reduced-motion/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and respects reduced motion");
     // The plain embed reports no position, so there is no rim scrub and no fake slider: the ring is
     // a read-out, and pretending otherwise is exactly what this page refuses to do.
-    assert.ok(!/role="slider"/.test(page), "no slider pretends to work on a player that cannot seek");
-    assert.ok(/no position/.test(page), "and it says so");
+    assert.ok(/tape\.seek\(/.test(page), "and the tape's bar is a real seek");
   }],
-  ["the tape is the plain embed, starting anywhere in the list", () => {
+  ["the tape is audio taken from a front-end, not a video in a frame", () => {
+    assert.ok(/TAPE_ELEMENT_ID = "ct-tape"/.test(youtube), "an audio element is the player");
+    assert.ok(/latest_version\?id=/.test(youtube), "each track comes as its own audio stream");
+    assert.equal(audioSrc("https://h.test/", "wPgZaUGK4kU"), "https://h.test/latest_version?id=wPgZaUGK4kU&itag=140&local=true", "m4a, not a video track, and proxied by the host");
+    assert.ok(/local=true/.test(youtube), "proxied by the front-end, so the link does not expire");
+    assert.ok(/loadTapeList/.test(youtube) && /\/api\/music\/tape/.test(youtube), "the playlist is read from our own route");
+    assert.ok(!/enablejsapi|iframe_api/.test(youtube), "no embed is asked to play it");
+    assert.ok(/fallbackEmbed/.test(youtube), "the old frame is kept only for the day every front-end is down");
+    // A real position and a real seek, because this is an element we own.
+    assert.ok(/time: \(\) => element\(\)\?\.currentTime/.test(youtube), "the page can show where it is");
+    assert.ok(/seek\(seconds\)/.test(youtube), "and jump");
+    assert.ok(/tapeAudioUrl/.test(server), "the server builds the same URLs");
+    assert.ok(/INVIDIOUS_HOSTS/.test(server) && /PIPED_HOSTS/.test(server), "a chain of front-ends, not one");
+    assert.ok(/music-tape-/.test(server), "the list is cached for hours, not fetched per open tab");
+    assert.equal(tapeItemsFromInvidious({ videos: [{ videoId: "wPgZaUGK4kU", title: "a", author: "b" }] })[0].id, "wPgZaUGK4kU");
+    assert.equal(tapeItemsFromPiped({ relatedStreams: [{ url: "/watch?v=dQw4w9WgXcQ", title: "t" }] })[0].id, "dQw4w9WgXcQ");
+    assert.equal(tapeItemsFromInvidious({ videos: [{ videoId: "nope" }] }).length, 0, "junk ids are dropped");
+  }],
+  ["the tape has real skip, shuffle and a random start", () => {
     const values = [0.1, 0.9, 0.3, 0.7, 0.5, 0.2, 0.8, 0.4, 0.6];
     let i = 0;
     const random = () => values[(i += 1) % values.length];
@@ -143,29 +161,21 @@ const cases = [
     assert.deepEqual([...once].sort(), [...source].sort(), "and nothing is invented");
     assert.notDeepEqual(once, source, "the order actually changes");
     assert.deepEqual(source, ["a", "b", "c", "d", "e", "f", "g", "h"], "the original is not mutated");
-    // The player itself: no script required, audio only, and an index so it can start anywhere.
-    assert.ok(/embed\/videoseries\?list=/.test(youtube), "the plain videoseries embed is the player");
-    assert.ok(/controls=0/.test(youtube), "audio only");
-    assert.ok(/index=\$\{safe\}/.test(youtube), "the embed is driven by index");
-    assert.ok(/Math\.min\(TAPE_COUNT/.test(youtube), "and the index is clamped to the list");
-    assert.ok(!/iframe_api/.test(youtube), "no script player to refuse playback");
+    assert.ok(/next\(\) \{\s*index = \(index % Math\.max/.test(youtube), "next walks the list");
+    assert.ok(/previous\(\) \{[\s\S]{0,120}index = index <= 1 \? total/.test(youtube), "previous wraps");
+    assert.ok(/shuffle\(\) \{[\s\S]{0,120}Math\.random/.test(youtube), "shuffle starts anywhere");
+    assert.ok(/if \(index === 1 && items\.length > 1\) index = Math\.floor\(Math\.random/.test(youtube), "and the first play is already random");
   }],
-  ["the tape has working skip and shuffle without an API", () => {
-    assert.ok(/next: \(\) => \{ index = \(index % TAPE_COUNT\) \+ 1/.test(youtube), "next walks the index");
-    assert.ok(/previous: \(\) => \{ index = index <= 1 \? TAPE_COUNT/.test(youtube), "previous wraps");
-    assert.ok(/shuffle: \(\) => \{[\s\S]{0,120}Math\.random/.test(youtube), "shuffle starts anywhere");
-    assert.ok(/pause: \(\) => \{[\s\S]{0,80}unmount\(\)/.test(youtube), "pause removes the embed, which is the only stop it has");
-    assert.ok(/no seek bar/.test(page), "and the page admits it cannot scrub");
-  }],
-  ["a track YouTube will not embed is skipped instead of looped", () => {
-    assert.ok(/enablejsapi=1/.test(youtube), "the plain embed is asked to report itself");
-    assert.ok(/!\/iframe_api\//.test(youtube) || !/iframe_api/.test(youtube), "without loading the API that kept failing");
-    assert.ok(/105/.test(youtube) && /150/.test(youtube) && /101/.test(youtube), "the refusal codes are named");
-    assert.ok(/BLOCKED\.has\(code\)/.test(youtube), "and recognised");
-    assert.ok(/tape\.next\(\)/.test(youtube), "a blocked entry moves the tape on");
-    assert.ok(/GIVE_UP_AFTER = 3/.test(youtube), "but it stops skipping after three");
-    assert.ok(/Play it on YouTube/.test(page), "then it says where it will play");
-    assert.ok(/youtube(-nocookie)?\\.com\$\//.test(readFileSync(new URL("../src/youtube.js", import.meta.url), "utf8")) || /event\.origin/.test(youtube), "only messages from YouTube are believed");
+  ["a front-end that will not play a track is left behind, not looped", () => {
+    assert.ok(/hostAt \+ 1 < hosts\.length/.test(youtube), "the next front-end gets a turn");
+    assert.ok(/failures < 3/.test(youtube), "then the next track");
+    assert.ok(/gaveUp: true/.test(youtube), "and then it says so");
+    assert.ok(/Open the playlist/.test(page), "with somewhere to go");
+    assert.ok(/error: "No YouTube front-end answered/.test(server), "the route hands the reason back rather than an empty page");
+    // One URL says which front-ends this deployment can actually reach, and TAPE_HOSTS is the knob.
+    assert.ok(/\/api\/music\/tape\/health/.test(server), "a health route instead of guesswork");
+    assert.ok(/Check the sources/.test(page), "offered right where the tape gives up");
+    assert.deepEqual(tapeHosts({ TAPE_HOSTS: " https://mine.test/ , nope ,https://two.test" }).slice(0, 2), ["https://mine.test", "https://two.test"], "an operator can point it at their own instance");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
@@ -182,7 +192,7 @@ const cases = [
     assert.ok(!/overflow: hidden;\s*\n\s*background:\s*\n?\s*radial-gradient\(120% 130%/.test(css), "the band no longer clips the disc");
     assert.ok(/\.mr-band \{[^}]*overflow/.test(css) === false, "no overflow clipping on the band");
     // Every breakpoint keeps two columns for the disc and the sleeve; only the card moves below.
-    assert.ok(/\.mr-band \{ grid-template-columns: auto auto;/.test(css), "narrow layouts keep them side by side");
+    assert.ok(/@media \(max-width: 900px\)[\s\S]*?grid-template-columns: auto auto;/.test(css), "narrow layouts keep them side by side");
     assert.ok(/\.mr-card \{ grid-column: 1 \/ -1;/.test(css), "only the card wraps");
   }],
   ["queues are labelled, and an anime name is a way through", () => {
@@ -200,7 +210,7 @@ const cases = [
     assert.ok(ladder.includes("valvrave the liberator"), "the cleaned name is in the ladder");
     assert.ok(ladder[0].includes("ed 3"), "the raw name is tried first, in case it is real");
     assert.ok(animeQueries("My Hero Academia Season 4 Opening 2").every((q) => !/Season$/.test(q)), "prefixes never end on a stop word");
-    assert.ok(/for \(const attempt of animeQueries/.test(server), "the route walks the ladder");
+    assert.ok(/for \(const attempt of ladder\)/.test(server), "the route walks the ladder");
     assert.ok(/music-cover-" \+ attempt/.test(server), "and caches every attempt");
   }],
   ["the fader is vertical and on the right", () => {
@@ -212,8 +222,37 @@ const cases = [
   ["the room has its own rail and its own way out", () => {
     assert.ok(/className="mr-rail"/.test(page), "its own vertical rail");
     assert.ok(/onClose/.test(page), "the brand and the close button both leave");
-    assert.ok(/<X size=\{17\} \/>/.test(page), "an explicit close button");
+    assert.ok(!/mr-close/.test(page), "no second cross in the corner: the room's own icon is the way out");
+    assert.ok(/<X size=\{17\} \/>/.test(page) === false, "which is exactly one way out, not two");
     assert.ok(/event\.key === "Escape"/.test(page), "and Escape closes the room");
+  }],
+  ["the room borrows the show's own art, and draws a spectrum when there is none", () => {
+    assert.ok(/fetchTMDbArtwork/.test(page), "wide art comes from the same place the title page gets its banner");
+    assert.ok(/SLIDE_MS = 7000/.test(page), "and turns over slowly");
+    assert.ok(/mr-slide/.test(page) && /is-on/.test(page), "one slide lit at a time");
+    assert.ok(/mr-visual/.test(page), "no art, no empty frame: a spectrum instead");
+    assert.ok(/talking about a cross-origin stream/i.test(page), "and it says why it is not a real analyser");
+    assert.ok(/mr-wash/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "washed into the page so the case sits inside the picture");
+    assert.ok(/export async function fetchTMDbArtwork/.test(readFileSync(new URL("../src/catalogue.js", import.meta.url), "utf8")), "one lookup per title, several images back");
+  }],
+  ["every queue row has its own face", () => {
+    assert.ok(/tintFor/.test(page), "a stable tint per song");
+    assert.ok(/mr-thumb/.test(page), "each row draws its own tile");
+    assert.ok(!/isLive && art \? <img/.test(page), "the queue no longer paints the now-playing cover on every row");
+    assert.ok(/\{isLive \? <MusicIcon size=\{14\} \/> : item\.index\}/.test(page), "the tape numbers its rows instead");
+  }],
+  ["an anime name with no AniList entry still gets art", () => {
+    assert.ok(/JIKAN_API/.test(server), "MyAnimeList is asked second");
+    assert.ok(/music-jikan-/.test(server), "and cached like the first answer");
+    assert.equal(jikanMatch({ mal_id: 20, title: "Naruto", images: { webp: { image_url: "a" } } }).id, 20);
+    assert.equal(jikanMatch({ mal_id: 20, images: {} }), null, "no picture is no match");
+    assert.ok(/for \(const attempt of ladder\)/.test(server), "the same ladder of shorter names is walked");
+  }],
+  ["the room keeps playing while you look, and fades when you pick", () => {
+    assert.ok(/carryRoomAudio\.current = true/.test(app), "the redirect carries the audio");
+    assert.ok(/if \(carryRoomAudio\.current\) \{/.test(app), "leaving through it does not fade");
+    assert.ok(/carryingRoomAudio\.current && view !== "search"/.test(app), "but a title, or anywhere else, does");
+    assert.ok(/carryRoomAudio\.current = true;[\s\S]{0,80}nav\("search"\)/.test(app), "the carry is set before the jump");
   }],
   ["leaving the room fades its audio, and the site's music waits its turn", () => {
     assert.ok(/ROOM_FADE_MS = 5000/.test(roomAudio), "five seconds, not a cut");
@@ -229,7 +268,7 @@ const cases = [
     assert.ok(/else fade\(1500\)/.test(background), "and returns gently afterwards");
     assert.ok(/ct-audio-room/.test(background), "over an event of its own");
     // One fader, two sources, and the tape's volume really reaches the frame.
-    assert.ok(/setVolume/.test(youtube) && /event: "command"/.test(youtube), "the tape takes volume commands");
+    assert.ok(/audio\.volume = level \/ 100/.test(youtube), "the tape's volume is the element's own");
     assert.ok(/radio\.volume\(volume\); tape\.volume\(volume\);/.test(page), "the page's fader drives both");
   }],
   ["two sources, one case", () => {
