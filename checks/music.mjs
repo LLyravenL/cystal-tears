@@ -388,6 +388,20 @@ const cases = [
     assert.ok(/animeName: pushed\.anime/.test(page), "and the page hands it to the same cover lookup the radio uses");
     assert.ok(/art0 = isLive \? station\?\.cover \|\| cover\?\.cover/.test(page), "their own art wins; the show's poster is the fallback");
   }],
+  ["a track's name is found three ways, and the card cannot stay stale", () => {
+    // 1. The player names whatever it is holding, before it even plays.
+    assert.ok(/const named = typeof data\.info === "object" && data\.info\?\.videoData/.test(youtube), "the frame's own videoData is read");
+    assert.ok(/track\.title = String\(named\.title\)/.test(youtube), "and becomes the track's title");
+    // 2. Our route asks YouTube, and a front-end if it refuses.
+    assert.ok(/async function askFrontEnd\(item\)/.test(youtube) && /api\/v1\/videos\/\$\{item\.id\}/.test(youtube), "a front-end is asked from the page when the route cannot reach YouTube");
+    assert.ok(/if \(!row\.title && item\.id\) askFrontEnd\(item\)/.test(youtube), "on exactly the rows that came back nameless");
+    // 3. And the card repaints on its own if an event is ever missed.
+    assert.ok(/const settle = setInterval\(\(\) => repaint\(\(n\) => n \+ 1\), 2000\)/.test(page), "a slow settle tick, only while the collection is open");
+    assert.ok(/key=\{\`\$\{id\}:\$\{file\}\`\}/.test(page), "a new track is a new image element, not a reused broken one");
+    assert.ok(/loading=\{size === "small" \? "lazy" : "eager"\}/.test(page), "and the sleeve's frame is not left waiting to be scrolled to");
+    assert.ok(/onClick=\{\(\) => tape\.jump\(item\.index\)\}/.test(page), "the queue row still jumps");
+    assert.ok(/jump\(position\)[\s\S]{0,400}?emit\(\{ type: "track", index \}\)/.test(youtube), "and the jump reports the new track");
+  }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
     assert.ok(/createPortal\(\s*<MusicPage/.test(app), "portalled over the site, like the tribute");

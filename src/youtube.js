@@ -158,6 +158,18 @@ if (typeof window !== "undefined") {
     // A video that has finished is reported as playerState 0 — in `infoDelivery` on the plain
     // embed, and as `onStateChange` on the older player. Either one moves the tape on, the way a
     // CD changer drops to the next disc.
+    // The frame names whatever it is holding — in `initialDelivery` before it plays, in
+    // `infoDelivery` after. That is a title with no request of ours at all.
+    const named = typeof data.info === "object" && data.info?.videoData;
+    if (named?.title) {
+      const track = items.find((item) => item?.id === (named.video_id || frameTrack));
+      if (track && !track.title) {
+        track.title = String(named.title);
+        if (named.author) track.author = String(named.author);
+        emit({ type: "meta" });
+      }
+    }
+
     const reported = data.event === "infoDelivery" ? Number(data.info?.playerState)
       : (data.event === "onStateChange" ? Number(data.info) : NaN);
     if (reported === 1 && mode === "embed") {
@@ -218,6 +230,7 @@ async function startPlayback() {
   heardPlayback = false;
   frameWon = false;
   emit({ type: "state", state: 1 });
+  requestMeta(3);
 
   const audio = element();
   let frameTimer = null;
@@ -369,6 +382,7 @@ async function requestMeta(around = 6) {
       if (row.author) item.author = row.author;
       item.embeddable = !!row.embeddable;
       changed = true;
+      if (!row.title && item.id) askFrontEnd(item);
       if (!row.title) {
         // A name that did not arrive is worth asking for again — twice, and then leave it be.
         const tries = (metaTries.get(row.id) || 0) + 1;
@@ -381,6 +395,25 @@ async function requestMeta(around = 6) {
       metaRetry = setTimeout(() => { metaRetry = null; requestMeta(); }, 6000);
     }
   } catch { /* no titles today */ }
+}
+
+// When our own route cannot reach YouTube — and only then — ask a front-end from the page itself:
+// they answer with CORS open, so a name is still one request away.
+async function askFrontEnd(item) {
+  for (const host of hosts.slice(0, 2)) {
+    try {
+      const response = await fetch(`${host}/api/v1/videos/${item.id}`, { signal: AbortSignal.timeout(6000) });
+      if (!response.ok) continue;
+      const body = await response.json().catch(() => null);
+      if (body?.title) {
+        item.title = String(body.title);
+        item.author = String(body.author || item.author || "");
+        emit({ type: "meta" });
+        return true;
+      }
+    } catch { /* the next one gets a turn */ }
+  }
+  return false;
 }
 
 export const tape = {
