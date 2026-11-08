@@ -2,7 +2,7 @@
 // audio stream is never proxied through this server.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
+import { LISTEN_MOE_STREAM, listenMoeSong, listenMoePayload, splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, thumbSrc, THUMB_FILES, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 
@@ -132,7 +132,7 @@ const cases = [
     // The plain embed reports no position, so the tape has no scrubber at all: instead of a bar that
     // cannot move it offers the tracks that come next.
     assert.ok(!/tape\.seek\(/.test(page), "the tape has no bar pretending to be a seek");
-    assert.ok(/mr-upnext/.test(page) && /tape\.jump\(item\.index\)/.test(page), "it offers the next three tracks instead");
+    assert.ok(/className="mr-now"/.test(page), "what is playing has its own line instead");
   }],
   ["the tape plays the embed first, and audio when a track will not embed", () => {
     // Method 3: the playlist is rebuilt from videos that allow embedding, so the plain embed is the
@@ -183,7 +183,7 @@ const cases = [
     assert.ok(/requestMeta/.test(youtube) && /\/api\/music\/tape\/meta/.test(youtube), "titles arrive a few at a time");
     assert.ok(/\/api\/music\/tape\/meta/.test(server) && /music-oembed-/.test(server), "one cached oEmbed answer each");
     assert.ok(/source: "list"/.test(server), "the route serves the list itself, with no network");
-    assert.ok(/cut\(track\?\.title, 90\)/.test(page), "and the card shows the real track title once it arrives");
+    assert.ok(/className="mr-now"[\s\S]{0,300}?cut\(track\?\.title, 74\)/.test(page), "and the card shows the real track title once it arrives");
   }],
   ["the tape has real skip, shuffle and a random start", () => {
     const values = [0.1, 0.9, 0.3, 0.7, 0.5, 0.2, 0.8, 0.4, 0.6];
@@ -246,11 +246,12 @@ const cases = [
     assert.ok(/avatar=\{account\.auth\.user\?\.avatar\?\.medium \|\| ""\}/.test(app), "which comes from the signed-in profile");
     assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| ""\)/.test(page), "and the radio keeps the station's own art");
   }],
-  ["the controls are round, and the play button is the station's own colour", () => {
+  ["the controls are round, and the play button is warm and quiet", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
     // This rule was accidentally removed once, and the room was left with a grey default button.
-    assert.ok(/\.mr-play \{[^}]*width: 62px;[^}]*border-radius: 50%;/.test(css), "a round, solid play button");
-    assert.ok(/\.mr-play \{[^}]*var\(--mr-tint\)/.test(css), "tinted by the station, so the row is colour coded");
+    assert.ok(/\.mr-play \{[^}]*width: 56px;[^}]*border-radius: 50%;/.test(css), "a round, solid play button");
+    assert.ok(/\.mr-play \{[^}]*#9abb9f[^}]*#6d9077/.test(css), "in the room's own warm sage rather than the DJ's colour");
+    assert.ok(/\.mr-play \{[^}]*box-shadow: 0 5px 12px/.test(css), "with a shadow small enough not to float above the card");
     assert.ok(/\.mr-play:hover/.test(css) && /\.mr-play:active/.test(css), "and it reacts to a thumb");
     assert.ok(/\.mr-glyph \{[^}]*border-radius: 50%;/.test(css), "the glyphs stay round glass");
     assert.ok(/\.mr-glyph:hover \{[^}]*var\(--mr-tint\)/.test(css), "and take the same colour on hover");
@@ -259,10 +260,11 @@ const cases = [
     const radioSource = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8");
     // The manual load() before play() is what old Android browsers choke on: play() rejects and the
     // page blamed permissions for it.
-    const playBody = radioSource.slice(radioSource.indexOf("async play()"), radioSource.indexOf("  pause()"));
+    const playBody = radioSource.slice(radioSource.indexOf("async play("), radioSource.indexOf("  pause()"));
     assert.ok(playBody.length > 200 && !/\.load\(/.test(playBody), "nothing is reloaded ahead of play()");
-    assert.ok(/audio\.dataset\.station !== RADIO_STREAM/.test(radioSource), "the stream is only re-pointed when it has to be");
-    assert.ok(/audio\.src = `\$\{RADIO_STREAM\}/.test(radioSource), "and a refused stream gets one fresh connection");
+    assert.ok(/async play\(stream = RADIO_STREAM\)/.test(radioSource), "the station it is told to play is the one it plays");
+    assert.ok(/audio\.dataset\.station !== stream/.test(radioSource), "the stream is only re-pointed when it has to be");
+    assert.ok(/audio\.src = `\$\{stream\}/.test(radioSource), "and a refused stream gets one fresh connection");
     assert.ok(/issue\?\.name === "NotAllowedError"/.test(radioSource), "a real autoplay refusal is told apart from the rest");
     // The page must stop printing "blocked" for every failure, which is what it used to do.
     assert.ok(/issue\?\.name === "NotSupportedError"/.test(page), "and the room names a stream this browser cannot decode");
@@ -290,6 +292,44 @@ const cases = [
     assert.ok(!/\.mr-backdrop \{[^}]*inset: 0;/.test(css), "no longer behind every pixel of the page");
     // The tape no longer re-renders twice a second for a clock it does not show.
     assert.ok(/if \(!isLive\) return undefined;\s*setNow\(Date\.now\(\)\);/.test(page), "the clock only runs for the live radio");
+  }],
+  ["there is a second station for phones the first one will not play", () => {
+    // R/a/dio's stream is refused by older Android media stacks; listen.moe serves plain MP3.
+    assert.equal(LISTEN_MOE_STREAM, "https://listen.moe/stream", "a stream every browser decodes");
+    const payload = listenMoePayload([
+      { title: { romaji: "Sakura", en: "Cherry" }, artist: { romaji: "Someone" }, albums: [{ image: "art.jpg" }] },
+      { title: "Second", artist: "Two" },
+    ], 1);
+    assert.equal(payload.station, "listen.moe");
+    assert.equal(payload.title, "Sakura", "the title comes out of whichever shape they send");
+    assert.equal(payload.artist, "Someone");
+    assert.equal(payload.cover, "art.jpg", "their album art is the cover");
+    assert.deepEqual(payload.queue.map((q) => q.title), ["Second"], "and their queue is the queue");
+    assert.equal(listenMoeSong({ artist: "nobody" }), null, "a song with no name is not a song");
+    assert.equal(listenMoeSong({ title: "plain" }).title, "plain");
+    // Three places asked, in order, and the first answer wins.
+    assert.ok(/listen\.moe\/api\/v2\/now-playing/.test(server) && /listen\.moe\/graphql/.test(server), "with more than one place to ask");
+    assert.ok(/wanted === "listenmoe"/.test(server), "the route takes the station as a parameter");
+    assert.ok(/throw Object\.assign\(new Error\("listen\.moe did not answer\."\)/.test(server), "and says so plainly when it does not");
+  }],
+  ["the room offers that station as a quiet knob, and picks it by itself on old Android", () => {
+    const radioSource = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8");
+    assert.ok(/export function defaultStation\(\)/.test(radioSource), "a default is worked out, not asked for");
+    assert.ok(radioSource.includes("/Android (") && radioSource.includes("navigator.userAgent"), "the user agent is read for its Android version");
+    assert.ok(radioSource.includes("Number(android[1]) <= 8"), "Android 8 and below start on the station that works");
+    assert.ok(/async play\(stream = RADIO_STREAM\)/.test(radioSource), "the page can hand the player any stream");
+    assert.ok(/localStorage\.setItem\("ct-music-station", next\)/.test(page), "a choice is remembered");
+    assert.ok(/const switchStation = useCallback/.test(page), "and switching is one function");
+    assert.ok(/Having compatibility issues\?/.test(page), "the knob asks, quietly");
+    assert.ok(/className="mr-knob" role="group" aria-label="Choose a station"/.test(page), "as two buttons, pressed state and all");
+    assert.ok(/\/api\/music\/radio\?station=listenmoe/.test(page), "and the page asks for that station's data");
+    const css2 = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    assert.ok(/\.mr-knob button\[aria-pressed="true"\]/.test(css2), "styled as a knob, not a banner");
+  }],
+  ["the collection's card says whose it is, and the track has its own line", () => {
+    assert.ok(/: "Curated by the editor"\}/.test(page), "the heading is the collection's, not a song's");
+    assert.ok(/className="mr-now"[\s\S]{0,400}?className="mr-now"/.test(page) || /\.mr-now \{[^}]*align-items: center/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and the track is centred underneath");
+    assert.ok(!/mr-upnext|mr-chip/.test(page), "the up-next strip is gone with its chips");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
