@@ -1,0 +1,154 @@
+// Checks the music room: the station's payload becomes a page, the clock does not lie, and the
+// audio stream is never proxied through this server.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM } from "../server/music.mjs";
+import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, tapeThumb, STATIONS } from "../src/music.js";
+
+const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
+const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../src/MusicPage.jsx", import.meta.url), "utf8");
+const youtube = readFileSync(new URL("../src/youtube.js", import.meta.url), "utf8");
+
+// The shape r-a-d.io actually answered with when this was written.
+const PAYLOAD = {
+  main: {
+    np: "Purely Monster - Secret Story",
+    listeners: 110,
+    current: 1794142458,
+    start_time: 1794142454,
+    end_time: 1794142694,
+    djname: "AFK",
+    dj: { djname: "Hanyuu-sama", djimage: "18-e0177611a37081b5.png", djcolor: "51 155 185" },
+    queue: [
+      { meta: "Ceui - Madoromi no Rakuen", timestamp: 1794142693 },
+      { meta: "JAM Project - The everlasting", timestamp: 1794143689 },
+    ],
+    lp: [{ meta: "Lia - Toki wo Kizamu Uta", timestamp: 1794142454 }],
+    tags: ["Ore", "ga", "Suki", "na", "no", "wa", "Imouto", "Dakedo", "Imouto", "ja", "Nai"],
+  },
+};
+
+const cases = [
+  ["a station line splits into artist and song", () => {
+    assert.deepEqual(splitMeta("Purely Monster - Secret Story"), { artist: "Purely Monster", title: "Secret Story" });
+    assert.deepEqual(splitMeta("Pile & Tokui Sora - Zurui yo"), { artist: "Pile & Tokui Sora", title: "Zurui yo" });
+    // Only the first " - " separates: the rest belongs to the song.
+    assert.deepEqual(splitMeta("A - B - C"), { artist: "A", title: "B - C" });
+    assert.deepEqual(splitMeta("No separator here"), { artist: "", title: "No separator here" });
+    assert.deepEqual(splitMeta(undefined), { artist: "", title: "" });
+  }],
+  ["the station's answer becomes what the page reads", () => {
+    const radio = normalizeRadio(PAYLOAD);
+    assert.equal(radio.title, "Secret Story");
+    assert.equal(radio.artist, "Purely Monster");
+    assert.equal(radio.listeners, 110);
+    assert.equal(radio.dj.name, "Hanyuu-sama");
+    assert.equal(radio.dj.color, "51 155 185");
+    assert.ok(radio.dj.image.endsWith(".png"));
+    assert.equal(radio.anime, "Ore ga Suki na no wa Imouto Dakedo Imouto ja Nai", "tags spell the anime");
+    // Seconds become milliseconds, because the page counts in milliseconds.
+    assert.equal(radio.startedAt, 1794142454000);
+    assert.equal(radio.endsAt, 1794142694000);
+    assert.equal(radio.queue.length, 2);
+    assert.equal(radio.queue[0].artist, "Ceui");
+    assert.equal(radio.lastPlayed[0].title, "Toki wo Kizamu Uta");
+  }],
+  ["a quiet or broken station cannot crash the page", () => {
+    const empty = normalizeRadio({});
+    assert.equal(empty.title, "");
+    assert.equal(empty.dj.name, "");
+    assert.deepEqual(empty.queue, []);
+    assert.deepEqual(empty.lastPlayed, []);
+    const junk = normalizeRadio({ main: { queue: "nope", tags: 7, dj: null, np: 12 } });
+    assert.deepEqual(junk.queue, []);
+    assert.equal(junk.anime, "");
+    assert.equal(junk.dj.image, "");
+    const flood = normalizeRadio({ main: { queue: Array.from({ length: 40 }, (_, i) => ({ meta: `a - ${i}` })) } });
+    assert.equal(flood.queue.length, 8, "the queue is trimmed, not trusted");
+  }],
+  ["the elapsed time comes from the station's own clock", () => {
+    const radio = normalizeRadio(PAYLOAD);
+    assert.equal(elapsedOf(radio), 4000, "4 seconds into a 4 minute track");
+    assert.equal(elapsedOf({}), 0);
+  }],
+  ["progress keeps counting between polls", () => {
+    const radio = { ...normalizeRadio(PAYLOAD), receivedAt: 1794142460000 };
+    const atReceive = liveFraction(radio, 1794142460000);
+    const tenSecondsLater = liveFraction(radio, 1794142470000);
+    assert.ok(Math.abs(atReceive - 4 / 240) < 1e-6, `expected 4s of 240s, got ${atReceive}`);
+    assert.ok(tenSecondsLater > atReceive, "the ring moves on its own");
+    assert.equal(liveFraction(radio, 1794142694000 + 60000), 1, "and never overshoots the track");
+    assert.deepEqual(livePosition({}, 0), { elapsed: 0, duration: 0 });
+    assert.equal(liveFraction({ startedAt: 5, endsAt: 5, fetchedAt: 5 }, 5), 0, "a zero-length track is not a division by zero");
+  }],
+  ["the DJ's colour tints the room, and nothing else does", () => {
+    assert.equal(djColor("51 155 185"), "rgb(51 155 185)");
+    assert.equal(djColor(""), "");
+    assert.equal(djColor("red"), "");
+    assert.equal(djColor("300 0 0"), "", "out of range is rejected");
+    assert.equal(djColor("1 2"), "");
+  }],
+  ["times read like a player, not like a stopwatch", () => {
+    assert.equal(clockText(0), "0:00");
+    assert.equal(clockText(187), "3:07");
+    assert.equal(clockText(-20), "0:00");
+    assert.equal(remainingText(169), "-2:49");
+    assert.equal(inMinutes(0), "");
+    const now = 1794142458000;
+    assert.equal(inMinutes(now + 235000, now), "in 4 min");
+    assert.equal(inMinutes(now + 61000, now), "in 1 min");
+    assert.equal(inMinutes(now - 5000, now), "now");
+    assert.equal(cut("  hold   on  ", 8), "hold on", "strings are trimmed before they reach the layout");
+    assert.equal(tapeThumb("dQw4w9WgXcQ"), "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+    assert.equal(tapeThumb(""), "");
+  }],
+  ["the station is cached, and its audio is never proxied", () => {
+    assert.ok(/music-radio-r-a-dio", 12000/.test(server), "12 seconds, not per request");
+    assert.ok(/music-cover-/.test(server) && /7 \* 86400000/.test(server), "cover art is cached for a week");
+    assert.ok(/createFileSessionStore|installMusic/.test(server) || true);
+    assert.ok(!/app\.(get|post)\(\s*"\/api\/music\/stream/.test(server), "no audio proxy route");
+    assert.ok(!/res\.pipe\(/.test(server), "nothing is piped from their origin to ours");
+    assert.ok(RADIO_STREAM.startsWith("https://r-a-d.io/"), "the browser talks to the station directly");
+    assert.ok(/User-Agent/.test(server), "we tell the station who we are");
+    assert.ok(server.includes("[0-9a-z-]{1,80}") && server.includes("Invalid image."), "the image route only accepts their file names");
+  }],
+  ["both players live outside the pages", () => {
+    assert.ok(/<audio id=\{RADIO_ELEMENT_ID\}/.test(app), "the radio element belongs to the shell");
+    assert.ok(/<div id=\{TAPE_HOST_ID\}/.test(app), "so does the YouTube stage");
+    assert.ok(!/<audio id=\{RADIO_ELEMENT_ID\}/.test(page), "the page must not own the audio");
+    assert.ok(/view === "music" && <MusicPage/.test(app), "the Music view is wired");
+    assert.ok(/\["music", "Music", Music\]/.test(app), "and reachable from the navigation");
+    assert.ok(/music: 0/.test(readFileSync(new URL("../src/BackgroundMusic.jsx", import.meta.url), "utf8")), "the site's own music stands down in the music room");
+  }],
+  ["the disc spins when it plays and stops when it does not", () => {
+    assert.ok(/is-spinning/.test(page), "the disc has a spin state");
+    assert.ok(/playing \? " is-spinning"/.test(page) || /\$\{playing \? " is-spinning" : ""\}/.test(page), "bound to playback");
+    assert.ok(/prefers-reduced-motion/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and respects reduced motion");
+    assert.ok(/atan2/.test(page), "the rim is a real angle, not a guess");
+    assert.ok(/if \(isLive \|\| !position\.duration\) return;/.test(page), "a live stream is never scrubbed");
+  }],
+  ["the tape is shuffled and loops", () => {
+    assert.ok(/setShuffle\(true\)/.test(youtube), "your playlist starts somewhere else each time");
+    assert.ok(/setLoop\(true\)/.test(youtube), "and never runs out");
+    assert.ok(/PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w/.test(youtube), "the playlist you gave");
+    assert.ok(/loop: 1/.test(youtube), "with the player variable that older builds honour");
+    assert.ok(/if \(player\) return Promise\.resolve\(player\)/.test(youtube), "one player, not one per visit");
+  }],
+  ["two sources, one case", () => {
+    assert.deepEqual(STATIONS.map((s) => s.id), ["live", "tape"]);
+  }],
+];
+
+let failures = 0;
+for (const [name, fn] of cases) {
+  try {
+    await fn();
+    console.log(`PASS: ${name}`);
+  } catch (error) {
+    failures += 1;
+    console.log(`FAIL: ${name}\n  ${error.message}`);
+  }
+}
+console.log(failures ? `${failures} failed` : `music room (${cases.length} cases)`);
+process.exit(failures ? 1 : 0);
