@@ -17,7 +17,7 @@ export default function BackgroundMusic({ enabled }) {
 
   function fade() {
     // Mutes the main music on the Creator page
-    const end = duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0 }[scene.current] ?? 0.5);
+    const end = duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
     
     clearInterval(timer.current);
     const a = audio.current;
