@@ -200,7 +200,7 @@
 .mr-band {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
   margin-top: auto;
@@ -221,9 +221,18 @@
    --mr-case, so portrait is the same tight object as desktop instead of a looser copy of it. */
 .mr-band { --mr-case: clamp(190px, min(26vw, 40vh), 400px); }
 
+/* Flex, not grid: a negative margin on a grid item shrinks its track instead of overlapping, which
+   is why the sleeve kept drifting to the right of the disc. In a flex row it overlaps, as intended. */
+.mr-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
 .mr-vinyl {
   position: relative;
-  align-self: center;
+  flex: 0 0 auto;
   width: var(--mr-case);
   aspect-ratio: 1;
 }
@@ -304,7 +313,7 @@
    proportion at every width. */
 .mr-sleeve {
   position: relative;
-  align-self: center;
+  flex: 0 0 auto;
   margin: 0 0 0 calc(var(--mr-case) * -0.16);
   width: calc(var(--mr-case) * 0.8);
   aspect-ratio: 1;
@@ -624,13 +633,14 @@ button.mr-bar:disabled { cursor: default; }
   .mr-rail-brand, .mr-rail-btn { width: 36px; height: 36px; }
   .mr-page { min-height: calc(100dvh - 20px); }
   .mr-band {
-    grid-template-columns: auto auto;
+    grid-template-columns: minmax(0, 1fr);
     justify-content: center;
     align-content: center;
     padding: 18px 18px 20px;
     row-gap: 16px;
   }
   .mr-band { --mr-case: clamp(150px, 34vw, 250px); }
+  .mr-pair { grid-column: 1 / -1; }
   .mr-card { grid-column: 1 / -1; margin: 0; }
   .mr-queue-head span { display: none; }
 }
@@ -647,7 +657,7 @@ button.mr-bar:disabled { cursor: default; }
   .mr-tab { flex: 1; justify-content: center; }
   .mr-top-note { display: none; }
   .mr-band { padding: 14px 12px 16px; row-gap: 14px; }
-  .mr-band { --mr-case: clamp(124px, 41vw, 196px); }
+  .mr-band { --mr-case: clamp(112px, 37vw, 180px); }
   .mr-card { padding: 16px 14px 14px; }
   .mr-plate > div { min-height: 30px; padding: 3px 10px; }
   .mr-play { width: 50px; height: 50px; }
