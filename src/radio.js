@@ -17,6 +17,31 @@ export function defaultStation() {
 
 const element = () => document.getElementById(RADIO_ELEMENT_ID);
 
+// Nothing is reloaded by hand here: on old Android browsers a manual reload immediately before
+// play() leaves the element with no source it trusts, and play() rejects with a "browser blocked"
+// that has nothing to do with permissions. Set src, then play — every one of them agrees on that.
+async function tune(audio, stream) {
+  if (!audio.getAttribute("src") || audio.dataset.station !== stream) {
+    audio.preload = "none";
+    audio.src = stream;
+    audio.dataset.station = stream;
+  }
+  let failure = null;
+  const watch = () => { failure = failure || audio.error; };
+  audio.addEventListener("error", watch, { once: true });
+  try {
+    await audio.play();
+    if (failure) throw Object.assign(new Error("This browser will not play that stream."), { name: "NotSupportedError" });
+    return true;
+  } catch (issue) {
+    if (issue?.name === "NotAllowedError") throw issue;
+    // A stream the browser has not seen a byte of yet: one fresh connection usually tunes in.
+    audio.src = `${stream}${stream.includes("?") ? "&" : "?"}t=${Date.now()}`;
+    await audio.play();
+    return true;
+  }
+}
+
 export const radio = {
   ready: () => !!element(),
   playing: () => {
@@ -25,32 +50,22 @@ export const radio = {
   },
   // Tuning in always re-connects at the live edge: resuming a paused stream would replay whatever
   // the browser had buffered, which for a DJ'd station means being minutes behind everyone else.
+  // `stream` may be one URL or a list of them, tried in order: a station that serves Vorbis first
+  // and MP3 second is no use to a phone that only decodes the second.
   async play(stream = RADIO_STREAM) {
     const audio = element();
     if (!audio) throw new Error("The radio stage is not ready.");
-    // Nothing is reloaded by hand here: on old Android browsers a manual reload immediately before
-    // play() leaves the element with no source it trusts, and play() rejects with a "browser
-    // blocked" that has nothing to do with permissions. Set src, then play — every one of them
-    // agrees on that.
-    if (!audio.getAttribute("src") || audio.dataset.station !== stream) {
-      audio.preload = "none";
-      audio.src = stream;
-      audio.dataset.station = stream;
-    }
-    try {
-      await audio.play();
-    } catch (issue) {
-      if (issue?.name === "NotAllowedError") throw issue;
-      // A stream the browser has not seen a byte of yet: one fresh connection usually tunes in.
-      audio.src = `${stream}${stream.includes("?") ? "&" : "?"}t=${Date.now()}`;
+    const choices = (Array.isArray(stream) ? stream : [stream]).filter(Boolean);
+    let last = null;
+    for (let i = 0; i < choices.length; i += 1) {
       try {
-        await audio.play();
-      } catch (second) {
-        const error = new Error(second?.message || "This browser will not play the station.");
-        error.name = second?.name || issue?.name || "NotSupportedError";
-        throw error;
+        await tune(audio, choices[i]);
+        return choices[i];
+      } catch (issue) {
+        last = issue;
       }
     }
+    throw last || new Error("No stream answered.");
   },
   pause() {
     element()?.pause();

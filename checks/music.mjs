@@ -2,9 +2,10 @@
 // audio stream is never proxied through this server.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LISTEN_MOE_STREAM, listenMoeSong, listenMoePayload, splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
+import { LISTEN_MOE_STREAM, LISTEN_MOE_STREAMS, listenMoeStation, splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, thumbSrc, THUMB_FILES, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
+import { listenMoeMessage } from "../src/listenmoe.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -178,7 +179,8 @@ const cases = [
     assert.ok(src.startsWith("https://www.youtube.com/embed/HAgf3DjYmDo?"), "the frame is per video");
     assert.ok(/controls=0/.test(src) && /autoplay=1/.test(src), "and stays audio only");
     assert.equal(videoEmbedSrc("nope"), "", "junk is not a video");
-    assert.ok(/infoDelivery[\s\S]{0,80}playerState === 0/.test(youtube), "the end of a video is heard in both of the player's dialects");
+    assert.ok(/infoDelivery" \? Number\(data\.info\?\.playerState\)/.test(youtube), "the end of a video is heard in both of the player's dialects");
+    assert.ok(/const ended = reported === 0;/.test(youtube), "and both of them end the track");
     assert.ok(/if \(ended && mode === "embed"\) \{\s*tape\.next\(\);/.test(youtube), "and moves the tape on by itself");
     assert.ok(/requestMeta/.test(youtube) && /\/api\/music\/tape\/meta/.test(youtube), "titles arrive a few at a time");
     assert.ok(/\/api\/music\/tape\/meta/.test(server) && /music-oembed-/.test(server), "one cached oEmbed answer each");
@@ -294,23 +296,30 @@ const cases = [
     assert.ok(/if \(!isLive\) return undefined;\s*setNow\(Date\.now\(\)\);/.test(page), "the clock only runs for the live radio");
   }],
   ["there is a second station for phones the first one will not play", () => {
-    // R/a/dio's stream is refused by older Android media stacks; listen.moe serves plain MP3.
-    assert.equal(LISTEN_MOE_STREAM, "https://listen.moe/stream", "a stream every browser decodes");
-    const payload = listenMoePayload([
-      { title: { romaji: "Sakura", en: "Cherry" }, artist: { romaji: "Someone" }, albums: [{ image: "art.jpg" }] },
-      { title: "Second", artist: "Two" },
-    ], 1);
-    assert.equal(payload.station, "listen.moe");
-    assert.equal(payload.title, "Sakura", "the title comes out of whichever shape they send");
-    assert.equal(payload.artist, "Someone");
-    assert.equal(payload.cover, "art.jpg", "their album art is the cover");
-    assert.deepEqual(payload.queue.map((q) => q.title), ["Second"], "and their queue is the queue");
-    assert.equal(listenMoeSong({ artist: "nobody" }), null, "a song with no name is not a song");
-    assert.equal(listenMoeSong({ title: "plain" }).title, "plain");
-    // Three places asked, in order, and the first answer wins.
-    assert.ok(/listen\.moe\/api\/v2\/now-playing/.test(server) && /listen\.moe\/graphql/.test(server), "with more than one place to ask");
-    assert.ok(/wanted === "listenmoe"/.test(server), "the route takes the station as a parameter");
-    assert.ok(/throw Object\.assign\(new Error\("listen\.moe did not answer\."\)/.test(server), "and says so plainly when it does not");
+    const moeSource = readFileSync(new URL("../src/listenmoe.js", import.meta.url), "utf8");
+    // From listen.moe's own docs: /stream is Vorbis, /fallback is the MP3. Old Android browsers
+    // decode the second and refuse the first, so the MP3 is tried first.
+    assert.deepEqual(LISTEN_MOE_STREAMS, ["https://listen.moe/fallback", "https://listen.moe/stream"], "plain MP3 first, then the Vorbis one");
+    assert.equal(LISTEN_MOE_STREAM, "https://listen.moe/fallback");
+    const station = listenMoeStation(1);
+    assert.equal(station.station, "listen.moe");
+    assert.equal(station.stream, LISTEN_MOE_STREAM);
+    assert.deepEqual(station.streams, LISTEN_MOE_STREAMS, "the page gets the whole list, not just the first");
+    assert.equal(station.socket, true, "and knows its songs arrive over a socket");
+    // Nothing on the server reaches out for it: a guessed endpoint was what failed before.
+    assert.ok(!/listen\.moe\/api|listen\.moe\/graphql/.test(server), "no speculative HTTP metadata route");
+    assert.ok(/wanted === "listenmoe"/.test(server) && /return res\.json\(listenMoeStation\(\)\)/.test(server), "the route answers at once, from the page's own constants");
+    // The socket protocol: heartbeat in, song and queue out.
+    assert.ok(/wss:\/\/listen\.moe\/gateway_v2/.test(moeSource), "their own gateway");
+    assert.ok(/message\?\.op === 0/.test(moeSource) && /JSON\.stringify\(\{ op: 9, d: message\.d\?\.heartbeat \}\)/.test(moeSource), "answering the heartbeat, or they hang up");
+    const track = listenMoeMessage({ op: 1, t: "TRACK_UPDATE", d: { song: { title: "Ito", artists: [{ name: "Miyuna" }], albums: [{ image: "a.jpg" }] }, listeners: 42 } }, { ready: false, queue: [] });
+    assert.equal(track.title, "Ito");
+    assert.equal(track.artist, "Miyuna", "the artist line is joined from their list");
+    assert.ok(track.cover.endsWith("/covers/a.jpg"), "and their album art becomes the cover");
+    assert.equal(track.listeners, 42);
+    const queued = listenMoeMessage({ op: 1, t: "QUEUE_UPDATE", d: { queue: [{ title: "One" }, { title: "Two" }] } }, track);
+    assert.deepEqual(queued.queue.map((song) => song.title), ["One", "Two"], "their queue is the queue");
+    assert.equal(listenMoeMessage({ op: 0, d: { heartbeat: 1 } }), null, "a heartbeat is not a song");
   }],
   ["the room offers that station as a quiet knob, and picks it by itself on old Android", () => {
     const radioSource = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8");
@@ -330,6 +339,19 @@ const cases = [
     assert.ok(/: "Curated by the editor"\}/.test(page), "the heading is the collection's, not a song's");
     assert.ok(/className="mr-now"[\s\S]{0,400}?className="mr-now"/.test(page) || /\.mr-now \{[^}]*align-items: center/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and the track is centred underneath");
     assert.ok(!/mr-upnext|mr-chip/.test(page), "the up-next strip is gone with its chips");
+  }],
+  ["pressing play is a command, not a wait for the player to arrive", () => {
+    // The frame boots silently while the collection is open, so play() has something to talk to.
+    assert.ok(/async prepare\(\)/.test(youtube), "the tape can boot its player early");
+    assert.ok(/return mountFrame\(id, \{ autoplay: false \}\)/.test(youtube), "without claiming to be playing");
+    assert.ok(/if \(frame && frameTrack === id\) \{[\s\S]{0,220}?command\("playVideo"\)/.test(youtube), "play() tells a booted frame to start instead of replacing it");
+    assert.ok(/}, 1500\);/.test(youtube) && /heardPlayback/.test(youtube), "with a fresh frame as the fallback if the command is ignored");
+    assert.ok(/setTimeout\(\(\) => \{ if \(!playing\) tape\.prepare\(\); \}, 600\)/.test(youtube), "pause boots the next frame in the background");
+    assert.ok(/tape\.prepare\(\);/.test(page), "and the collection tab prepares as soon as it opens");
+    assert.ok(/videoEmbedSrc\(videoId, \{ autoplay = true \} = \{\}\)/.test(youtube), "the silent frame is the same embed with autoplay off");
+    // Two streams, in order, so a phone that refuses the first still tunes in.
+    assert.ok(/Array\.isArray\(stream\) \? stream : \[stream\]/.test(readFileSync(new URL("../src/radio.js", import.meta.url), "utf8")), "the player takes a list of streams");
+    assert.ok(/await radio\.play\(streams\)/.test(page), "and the page hands it the station's list");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
