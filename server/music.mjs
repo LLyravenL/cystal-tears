@@ -8,6 +8,8 @@
 // The stream itself is never proxied. The browser talks to them directly, so their bandwidth bill
 // stays exactly what it would be without us.
 
+import { readFileSync } from "node:fs";
+
 export const RADIO_API = "https://r-a-d.io/api";
 export const RADIO_STREAM = "https://r-a-d.io/main";
 export const RADIO_ATTRIBUTION = "Radio by R/a/dio · r-a-d.io";
@@ -109,6 +111,25 @@ export function oembedUrl(videoId) {
   return `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
 }
 
+// The tape can also be a plain list of videos kept in the repo (data/tape.json). That needs no
+// playlist at all, which is the point: a playlist inherits every video's embedding setting at once,
+// while a list can carry a single unembeddable video and still play the other 199.
+export function tapeIds(env = process.env) {
+  const fromEnv = String(env.TAPE_IDS || "").split(/[\s,]+/).map(videoIdFrom).filter(Boolean);
+  if (fromEnv.length) return [...new Set(fromEnv)];
+  try {
+    const body = JSON.parse(readFileSync(new URL("../data/tape.json", import.meta.url), "utf8"));
+    const ids = (Array.isArray(body) ? body : body.ids || []).map(videoIdFrom).filter(Boolean);
+    return [...new Set(ids)];
+  } catch {
+    return [];
+  }
+}
+
+export function oembedQuery(videoId) {
+  return oembedUrl(videoId);
+}
+
 export function videoIdFrom(value) {
   const text = String(value || "").trim();
   const direct = text.match(/^[\w-]{11}$/);
@@ -172,6 +193,22 @@ export function tapeItemsFromPiped(body) {
 }
 
 const UA = { Accept: "application/json", "User-Agent": USER_AGENT };
+
+// One oEmbed answer per video, cached for a month: the title, who made it, and — because YouTube
+// answers 401/404 for anything the owner has closed to frames — whether it can be embedded at all.
+async function oembedAnswer(videoId, cached) {
+  return cached("music-oembed-" + videoId, 30 * 86400000, async () => {
+    const r = await fetch(oembedUrl(videoId), {
+      headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (r.ok) {
+      const body = await r.json().catch(() => null);
+      return { embeddable: true, title: body?.title || "", author: body?.author_name || "" };
+    }
+    return { embeddable: false, status: r.status, title: "", author: "" };
+  });
+}
 
 async function resolveTape(listId) {
   const invidious = tapeHosts();
@@ -397,6 +434,19 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
     asyncRoute(async (_req, res) => {
       const listId = tapePlaylistId();
       if (process.env.MUSIC_DEMO === "1") return res.json({ ...DEMO_TAPE, playlist: listId });
+      // A list kept in the repo needs no playlist, no front-end and no network: it is just the
+      // tracks, and every one of them is played on its own.
+      const ids = tapeIds();
+      if (ids.length) {
+        return res.json({
+          source: "list",
+          playlist: null,
+          count: ids.length,
+          items: ids.map((id) => ({ id })),
+          hosts: tapeHosts(),
+          audio: true,
+        });
+      }
       try {
         const list = await cached("music-tape-" + listId, 6 * 3600000, () => resolveTape(listId));
         res.json({ ...list, playlist: listId, audio: true });
@@ -440,6 +490,26 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
     }),
   );
 
+  // Titles for the tracks on screen. One oEmbed request per video, answered once a month after that;
+  // ?ids= is capped so a curious client cannot make this expensive.
+  app.get(
+    "/api/music/tape/meta",
+    asyncRoute(async (req, res) => {
+      const ids = [...new Set(String(req.query.ids || "").split(/[\s,]+/).map(videoIdFrom).filter(Boolean))].slice(0, 30);
+      if (!ids.length) return res.json({ results: [] });
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            return { id, ...(await oembedAnswer(id, cached)) };
+          } catch (error) {
+            return { id, embeddable: false, title: "", author: "", error: error.message };
+          }
+        }),
+      );
+      res.json({ results });
+    }),
+  );
+
   // Which videos in a list can actually be embedded? One oEmbed request each, cached for a month:
   // the answer never changes for a given upload. This is the tool for rebuilding the tape.
   app.get(
@@ -451,15 +521,7 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
       const results = await Promise.all(
         ids.map(async (id) => {
           try {
-            const answer = await cached("music-oembed-" + id, 30 * 86400000, async () => {
-              const r = await fetch(oembedUrl(id), { headers: { Accept: "application/json", "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(7000) });
-              if (r.ok) {
-                const body = await r.json().catch(() => null);
-                return { embeddable: true, title: body?.title || "", author: body?.author_name || "" };
-              }
-              return { embeddable: false, status: r.status, title: "", author: "" };
-            });
-            return { id, ...answer };
+            return { id, ...(await oembedAnswer(id, cached)) };
           } catch (error) {
             return { id, embeddable: false, title: "", author: "", error: error.message };
           }

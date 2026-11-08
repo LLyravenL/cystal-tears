@@ -2,9 +2,9 @@
 // audio stream is never proxied through this server.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
+import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, tapeThumb, STATIONS } from "../src/music.js";
-import { shuffled, audioSrc, embedSrc } from "../src/youtube.js";
+import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -164,6 +164,23 @@ const cases = [
     assert.ok(/playlist: listId/.test(server), "the page learns the playlist from the server, not the bundle");
     assert.ok(/if \(body\?\.playlist\) playlist = String\(body\.playlist\)/.test(youtube), "and uses it for the embed and the link");
   }],
+  ["the tape can be a plain list of videos, with no playlist behind it", () => {
+    const ids = tapeIds();
+    assert.ok(ids.length >= 190, `the list in data/tape.json is the tape (${ids.length} tracks)`);
+    assert.equal(new Set(ids).size, ids.length, "no duplicates");
+    assert.ok(ids.every((id) => /^[\w-]{11}$/.test(id)), "every entry is a video id");
+    assert.deepEqual(tapeIds({ TAPE_IDS: "https://youtu.be/HAgf3DjYmDo, rw392gowFu4" }), ["HAgf3DjYmDo", "rw392gowFu4"], "and TAPE_IDS replaces it without a rebuild");
+    // One video at a time, so a single closed video cannot take the other 199 with it.
+    const src = videoEmbedSrc("HAgf3DjYmDo");
+    assert.ok(src.startsWith("https://www.youtube.com/embed/HAgf3DjYmDo?"), "the frame is per video");
+    assert.ok(/controls=0/.test(src) && /autoplay=1/.test(src), "and stays audio only");
+    assert.equal(videoEmbedSrc("nope"), "", "junk is not a video");
+    assert.ok(/data\.info === 0/.test(youtube), "the end of a video moves the tape on");
+    assert.ok(/requestMeta/.test(youtube) && /\/api\/music\/tape\/meta/.test(youtube), "titles arrive a few at a time");
+    assert.ok(/\/api\/music\/tape\/meta/.test(server) && /music-oembed-/.test(server), "one cached oEmbed answer each");
+    assert.ok(/source: "list"/.test(server), "the route serves the list itself, with no network");
+    assert.ok(/cut\(track\?\.title, 90\)/.test(page), "and the card shows the real track title once it arrives");
+  }],
   ["the tape has real skip, shuffle and a random start", () => {
     const values = [0.1, 0.9, 0.3, 0.7, 0.5, 0.2, 0.8, 0.4, 0.6];
     let i = 0;
@@ -183,7 +200,7 @@ const cases = [
     assert.ok(/hostAt \+ 1 < hosts\.length/.test(youtube), "the next front-end gets a turn");
     assert.ok(/failures < 3/.test(youtube), "then the next track");
     assert.ok(/gaveUp: true/.test(youtube), "and then it says so");
-    assert.ok(/Open the playlist/.test(page), "with somewhere to go");
+    assert.ok(/Open it on YouTube/.test(page), "with somewhere to go");
     assert.ok(/error: "No YouTube front-end answered/.test(server), "the route hands the reason back rather than an empty page");
     // One URL says which front-ends this deployment can actually reach, and TAPE_HOSTS is the knob.
     assert.ok(/\/api\/music\/tape\/health/.test(server), "a health route instead of guesswork");
