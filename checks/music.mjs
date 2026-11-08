@@ -153,15 +153,38 @@ const cases = [
   }],
   ["the radio has no transport it cannot honour", () => {
     const transport = page.slice(page.indexOf("mr-transport"), page.indexOf("mr-progress"));
-    assert.ok(transport.includes("{!isLive && ("), "skipping controls only exist for the tape");
-    assert.equal((transport.match(/!isLive/g) || []).length >= 3, true, "every skip control is gated");
+    assert.ok(transport.includes("{!isLive && !fallback && ("), "skipping controls exist only for the real tape player");
+    assert.equal((transport.match(/!isLive && !fallback/g) || []).length, 4, "all four skip controls are gated");
     assert.ok(/isLive \? undefined : "slider"/.test(page), "and the disc is not offered as a slider on live");
+  }],
+  ["a playlist that will not take the script player still plays", () => {
+    assert.ok(/embed\/videoseries\?list=/.test(youtube), "the plain embed is the fallback");
+    assert.ok(/controls=0/.test(youtube), "audio only, no video chrome");
+    assert.ok(/useFallback\(\)/.test(youtube) && /function useFallback/.test(youtube), "and the page can ask for it");
+    assert.ok(/if \(useFallback\(\)\)/.test(page), "it is used automatically when the API player refuses");
+    assert.ok(/exhausted/.test(youtube), "a player that cannot manage the list hands over instead of stalling");
+    assert.ok(/!order\.length[\s\S]{0,220}player\.playVideo\(\)/.test(youtube), "an empty order still plays instead of doing nothing");
+    assert.ok(/left: 50%;[\s\S]{0,120}opacity: 0\.01/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "the host stays in the viewport, hidden by transparency");
   }],
   ["volume is a glyph until it is asked for", () => {
     assert.ok(/const \[volumeOpen, setVolumeOpen\] = useState\(false\)/.test(page), "closed by default");
     assert.ok(/aria-expanded=\{volumeOpen\}/.test(page), "and it says so");
     assert.ok(/className=\{`mr-vol-pop\$\{volumeOpen \? " is-open" : ""\}`\}/.test(page), "the slider slides out of the glyph");
     assert.ok(/tabIndex=\{volumeOpen \? 0 : -1\}/.test(page), "a closed control is not in the tab order");
+  }],
+  ["the room is edge to edge, with a synonym on the rail", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    assert.ok(/\.aero-app\.music-focus \{ padding: 0; \}/.test(css), "no site padding");
+    assert.ok(/\.app-frame\.music-focus \{[^}]*max-width: none/.test(css), "no centred frame");
+    assert.ok(/min-height: 100dvh/.test(css), "it fills the screen");
+    assert.ok(/SOUND ROOM/.test(page), "the rail says something other than MUSIC");
+    assert.ok(!/mr-rail-home/.test(page), "and there is no second way home: the brand already does it");
+  }],
+  ["the fader is vertical and on the right", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    assert.ok(/\.mr-volume \{[^}]*right: 0/.test(css), "the glyph sits at the right end");
+    assert.ok(/transform: rotate\(-90deg\)/.test(css), "and the fader stands up");
+    assert.ok(/\.mr-vol-pop\.is-open \{[^}]*height: 118px/.test(css), "opening grows it upwards");
   }],
   ["the music page has its own rail and the site sidebar steps away", () => {
     assert.ok(/className="mr-rail"/.test(page), "its own vertical rail");

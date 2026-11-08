@@ -1,15 +1,23 @@
-// One YouTube player for the whole site.
+// One YouTube player for the whole site, with a plain-iframe fallback.
 //
-// The IFrame player is created once, inside a node React never touches, because a player that gets
-// unmounted when you leave the Music page stops the music when you go Home.
+// Two lessons are baked in here, both learned the hard way:
 //
-// The playlist is shuffled *here* rather than with player.setShuffle(), which is a deprecated hint
-// that some builds ignore — and a playlist that quietly plays in the order the uploader chose is
-// not a shuffle. We own the order, we own the cursor, and a video that refuses to be embedded is
-// skipped instead of stalling the whole queue.
+// 1. The IFrame API *replaces* the element it is given, so it must live inside a node React never
+//    touches — otherwise the player is detached on the next render and goes silent.
+// 2. A player parked off-screen can be refused playback outright. The host is therefore kept
+//    inside the viewport and hidden by clipping, not by position.
+//
+// If the script player cannot start at all, we fall back to the plain `videoseries` embed — the
+// one YouTube hands you in "Share → Embed". It plays the playlist with no API, so it can start and
+// stop but not skip; the page says so rather than pretending.
 
 export const TAPE_PLAYLIST = "PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w";
 export const TAPE_HOST_ID = "ct-music-stage";
+
+// The exact embed YouTube gives you for a playlist, minus the video chrome: audio only.
+export const TAPE_FALLBACK_SRC =
+  `https://www.youtube.com/embed/videoseries?list=${TAPE_PLAYLIST}` +
+  "&autoplay=1&controls=0&modestbranding=1&rel=0&playsinline=1&disablekb=1";
 
 let apiPromise = null;
 let player = null;
@@ -18,6 +26,9 @@ let order = [];
 let cursor = 0;
 let started = false;
 let skips = 0;
+let mode = "api";
+let fallbackFrame = null;
+let fallbackPlaying = false;
 const listeners = new Set();
 
 export function onTapeEvent(fn) {
@@ -53,15 +64,14 @@ function loadApi() {
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
     script.async = true;
-    script.onerror = () => reject(new Error("YouTube could not be loaded — an extension or the network may be blocking it."));
+    script.onerror = () => reject(new Error("YouTube's player script could not load."));
     document.head.appendChild(script);
   });
   return apiPromise;
 }
 
-// The reasons a video cannot play in an embed. 101 and 150 are "the uploader does not allow it",
-// which is exactly the case that used to leave the player silent forever.
 const SKIPPABLE = new Set([2, 5, 100, 101, 150]);
+const host = () => document.getElementById(TAPE_HOST_ID);
 
 const playAt = (index) => {
   if (!player || !order.length) return;
@@ -69,7 +79,6 @@ const playAt = (index) => {
   player.loadVideoById(order[cursor]);
 };
 
-// The playlist is cued as soon as the player exists, so the first press of play has somewhere to go.
 function adoptOrder(created) {
   let list = [];
   try { list = created.getPlaylist?.() || []; } catch { list = []; }
@@ -79,16 +88,45 @@ function adoptOrder(created) {
   emit({ type: "order", count: order.length });
 }
 
-export function ensureTape(host) {
+/* ---------- the plain-embed fallback ---------- */
+
+export function useFallback() {
+  const mount = host();
+  if (!mount) return false;
+  mode = "fallback";
+  mount.innerHTML = "";
+  const frame = document.createElement("iframe");
+  frame.src = TAPE_FALLBACK_SRC;
+  frame.title = "YouTube playlist (simple player)";
+  frame.allow = "autoplay; encrypted-media; picture-in-picture";
+  frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+  frame.setAttribute("frameborder", "0");
+  mount.appendChild(frame);
+  fallbackFrame = frame;
+  fallbackPlaying = true;
+  emit({ type: "mode", mode });
+  return true;
+}
+
+export function stopFallback() {
+  if (fallbackFrame?.parentNode) fallbackFrame.parentNode.removeChild(fallbackFrame);
+  fallbackFrame = null;
+  fallbackPlaying = false;
+  emit({ type: "state", state: -1, video: null });
+}
+
+/* ---------- the script player ---------- */
+
+export function ensureTape() {
   if (player) return Promise.resolve(player);
   if (ready) return ready;
-  if (!host) return Promise.reject(new Error("The music stage is not ready."));
+  const mount = host();
+  if (!mount) return Promise.reject(new Error("The music stage is not ready."));
   ready = (async () => {
     const YT = await loadApi();
     player = await new Promise((resolve, reject) => {
-      let created = null;
-      const timeout = setTimeout(() => reject(new Error("YouTube did not answer in time. Try again.")), 20000);
-      created = new YT.Player(host, {
+      const timeout = setTimeout(() => reject(new Error("YouTube's player did not start.")), 9000);
+      const created = new YT.Player(mount, {
         height: "180",
         width: "320",
         playerVars: {
@@ -109,10 +147,11 @@ export function ensureTape(host) {
           onStateChange: (event) => emit({ type: "state", state: event.data, video: current() }),
           onError: (event) => {
             emit({ type: "error", code: event.data, skippable: SKIPPABLE.has(event.data) });
-            // One unplayable video must not end the night: move on, but do not loop forever.
             if (SKIPPABLE.has(event.data) && skips < 8) {
               skips += 1;
               setTimeout(() => playAt(cursor + 1), 400);
+            } else if (!SKIPPABLE.has(event.data)) {
+              emit({ type: "exhausted", code: event.data });
             }
           },
         },
@@ -134,20 +173,31 @@ function current() {
 }
 
 export const tape = {
-  ready: () => !!player,
+  mode: () => mode,
+  status: () => {
+    if (mode === "fallback") return fallbackPlaying ? 1 : -1;
+    return player?.getPlayerState?.() ?? -1;
+  },
+  ready: () => !!player || mode === "fallback",
   count: () => order.length,
   index: () => (order.length ? cursor + 1 : 0),
-  playing: () => player?.getPlayerState?.() === 1,
-  state: () => player?.getPlayerState?.() ?? -1,
-  time: () => Number(player?.getCurrentTime?.() || 0),
-  duration: () => Number(player?.getDuration?.() || 0),
+  playing: () => (mode === "fallback" ? fallbackPlaying : player?.getPlayerState?.() === 1),
+  time: () => (mode === "fallback" ? 0 : Number(player?.getCurrentTime?.() || 0)),
+  duration: () => (mode === "fallback" ? 0 : Number(player?.getDuration?.() || 0)),
   current,
-  // What is coming, in our shuffled order, starting after whatever is playing now.
   order: (limit = 6) => (order.length ? Array.from({ length: Math.min(limit, order.length) }, (_, i) => order[(cursor + i) % order.length]) : []),
   play: () => {
+    if (mode === "fallback") { useFallback(); return; }
     if (!player) return;
-    if (!order.length) { adoptOrder(player); }
-    if (!started && order.length) {
+    if (!order.length) adoptOrder(player);
+    if (!order.length) {
+      // An unlisted playlist can answer with no order before it is cued; let YouTube drive rather
+      // than doing nothing at all, which is what silence looked like before.
+      started = true;
+      player.playVideo();
+      return;
+    }
+    if (!started) {
       started = true;
       playAt(cursor);
       return;
@@ -155,18 +205,33 @@ export const tape = {
     started = true;
     player.playVideo();
   },
-  pause: () => player?.pauseVideo?.(),
+  pause: () => {
+    if (mode === "fallback") { stopFallback(); return; }
+    player?.pauseVideo?.();
+  },
   toggle: () => {
-    if (player?.getPlayerState?.() === 1) tape.pause();
+    if (tape.playing()) tape.pause();
     else tape.play();
   },
-  next: () => { skips = 0; playAt(cursor + 1); },
-  previous: () => { skips = 0; playAt(cursor - 1); },
+  next: () => {
+    if (mode === "fallback") return;
+    skips = 0;
+    playAt(cursor + 1);
+  },
+  previous: () => {
+    if (mode === "fallback") return;
+    skips = 0;
+    playAt(cursor - 1);
+  },
   seek: (seconds) => {
+    if (mode === "fallback") return;
     const total = Number(player?.getDuration?.() || 0);
     if (!total) return;
     player.seekTo(Math.min(Math.max(0, Number(seconds) || 0), total - 0.5), true);
   },
-  volume: (percent) => player?.setVolume?.(Math.min(100, Math.max(0, Math.round(Number(percent) || 0)))),
+  volume: (percent) => {
+    if (mode === "fallback" || !player) return;
+    player.setVolume?.(Math.min(100, Math.max(0, Math.round(Number(percent) || 0))));
+  },
   playlistUrl: `https://www.youtube.com/playlist?list=${TAPE_PLAYLIST}`,
 };
