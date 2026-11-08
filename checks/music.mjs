@@ -344,8 +344,17 @@ const cases = [
     // The frame boots silently while the collection is open, so play() has something to talk to.
     assert.ok(/async prepare\(\)/.test(youtube), "the tape can boot its player early");
     assert.ok(/return mountFrame\(id, \{ autoplay: false \}\)/.test(youtube), "without claiming to be playing");
-    assert.ok(/if \(frame && frameTrack === id\) \{[\s\S]{0,220}?command\("playVideo"\)/.test(youtube), "play() tells a booted frame to start instead of replacing it");
+    assert.ok(/function startFrame\(token, id\)/.test(youtube), "the frame is started by one function");
+    assert.ok(/if \(frame && frameTrack === id\) \{[\s\S]{0,120}?command\("playVideo"\)/.test(youtube), "and a booted frame is told to start instead of being replaced");
     assert.ok(/}, 1500\);/.test(youtube) && /heardPlayback/.test(youtube), "with a fresh frame as the fallback if the command is ignored");
+    // The audio path starts first, because it has no player to download; the frame follows.
+    assert.ok(/async function startPlayback\(\)/.test(youtube), "one place starts a track");
+    assert.ok(/frameTimer = setTimeout\(bringTheFrameIn, 1200\)/.test(youtube), "the audio path gets a head start");
+    assert.ok(/audioOk !== false && hosts\.length/.test(youtube), "and a device that already refused it goes straight to the frame");
+    assert.ok(/audioOk = true;\s*mode = "audio";\s*clearTimeout\(frameTimer\);\s*unmountEmbed\(\);/.test(youtube), "the faster path takes over the slower one");
+    assert.ok(/frameWon = true;/.test(youtube) && /element\(\)\?\.pause\(\)/.test(youtube), "and the loser is silenced whichever way it goes");
+    const start = youtube.slice(youtube.indexOf("async function startPlayback"));
+    assert.ok(start.indexOf('emit({ type: "state", state: 1 })') < start.indexOf("audio.play()"), "the button flips on the press, before a byte arrives");
     assert.ok(/setTimeout\(\(\) => \{ if \(!playing\) tape\.prepare\(\); \}, 600\)/.test(youtube), "pause boots the next frame in the background");
     assert.ok(/tape\.prepare\(\);/.test(page), "and the collection tab prepares as soon as it opens");
     assert.ok(/videoEmbedSrc\(videoId, \{ autoplay = true \} = \{\}\)/.test(youtube), "the silent frame is the same embed with autoplay off");
