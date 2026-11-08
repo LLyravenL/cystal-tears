@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { LISTEN_MOE_STREAM, LISTEN_MOE_STREAMS, listenMoeStation, splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, thumbSrc, THUMB_FILES, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
-import { listenMoeMessage } from "../src/listenmoe.js";
+import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -237,16 +237,20 @@ const cases = [
     assert.ok(/\$\{total \|\| "…"\} tracks\.\? · shuffled/.test(page) || /\$\{total \|\| "…"\} tracks/.test(page), "and says '…' until it knows");
   }],
   ["the cover art is the video's own thumbnail, and the label is only yours in the collection", () => {
-    assert.equal(thumbSrc("wPgZaUGK4kU"), "https://i.ytimg.com/vi/wPgZaUGK4kU/maxresdefault.jpg");
+    // The frame every upload has comes first: maxresdefault is missing often enough that starting
+    // there is what left the sleeve blank while the smaller queue still showed.
+    assert.equal(thumbSrc("wPgZaUGK4kU"), "https://i.ytimg.com/vi/wPgZaUGK4kU/hqdefault.jpg");
     assert.equal(thumbSrc("wPgZaUGK4kU", "small"), "https://i.ytimg.com/vi/wPgZaUGK4kU/mqdefault.jpg");
+    assert.equal(thumbSrc("wPgZaUGK4kU", "maxresdefault"), "https://i.ytimg.com/vi/wPgZaUGK4kU/maxresdefault.jpg");
     assert.equal(thumbSrc("nope"), "", "junk has no picture");
     // Not every upload has a maxres frame: walk down instead of leaving a hole.
-    assert.deepEqual(THUMB_FILES, ["maxresdefault", "hqdefault", "mqdefault"], "the big frame falls back to smaller ones");
-    assert.ok(/<Thumb id=\{track\.id\} \/>/.test(page), "the sleeve shows the track's thumbnail");
+    assert.deepEqual(THUMB_FILES, ["hqdefault", "mqdefault", "maxresdefault"], "and the sharp one is only ever a last resort");
+    assert.ok(/fallback = null/.test(page) && /if \(!id \|\| dead\) return fallback/.test(page), "a frame that never arrives becomes the room's own placeholder, not a broken image");
+    assert.ok(/<Thumb\s+id=\{track\?\.id\}/.test(page), "the sleeve shows the track's thumbnail");
     assert.ok(/thumbSrc\(track\.id\)/.test(page), "and the backdrop borrows it too");
-    assert.ok(/const discArt = isLive[\s\S]{0,200}: \(avatar \|\| ""\)/.test(page), "the record's label is your picture in the collection only");
+    assert.ok(/const discArt = isLive[\s\S]{0,200}: \(avatar \|\| thumbSrc\(track\?\.id\) \|\| ""\)/.test(page), "the record's label is your picture in the collection only");
     assert.ok(/avatar=\{account\.auth\.user\?\.avatar\?\.medium \|\| ""\}/.test(app), "which comes from the signed-in profile");
-    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| ""\)/.test(page), "and the radio keeps the station's own art");
+    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| thumbSrc\(track\?\.id\)/.test(page), "and the radio keeps the station's own art");
   }],
   ["the controls are round, and the play button is warm and quiet", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
@@ -344,14 +348,45 @@ const cases = [
     // The frame boots silently while the collection is open, so play() has something to talk to.
     assert.ok(/async prepare\(\)/.test(youtube), "the tape can boot its player early");
     assert.ok(/return mountFrame\(id, \{ autoplay: false \}\)/.test(youtube), "without claiming to be playing");
-    assert.ok(/if \(frame && frameTrack === id\) \{[\s\S]{0,220}?command\("playVideo"\)/.test(youtube), "play() tells a booted frame to start instead of replacing it");
+    assert.ok(/function startFrame\(token, id\)/.test(youtube), "the frame is started by one function");
+    assert.ok(/if \(frame && frameTrack === id\) \{[\s\S]{0,120}?command\("playVideo"\)/.test(youtube), "and a booted frame is told to start instead of being replaced");
     assert.ok(/}, 1500\);/.test(youtube) && /heardPlayback/.test(youtube), "with a fresh frame as the fallback if the command is ignored");
+    // The audio path starts first, because it has no player to download; the frame follows.
+    assert.ok(/async function startPlayback\(\)/.test(youtube), "one place starts a track");
+    assert.ok(/frameTimer = setTimeout\(bringTheFrameIn, 1200\)/.test(youtube), "the audio path gets a head start");
+    assert.ok(/audioOk !== false && hosts\.length/.test(youtube), "and a device that already refused it goes straight to the frame");
+    assert.ok(/audioOk = true;\s*mode = "audio";\s*clearTimeout\(frameTimer\);\s*unmountEmbed\(\);/.test(youtube), "the faster path takes over the slower one");
+    assert.ok(/frameWon = true;/.test(youtube) && /element\(\)\?\.pause\(\)/.test(youtube), "and the loser is silenced whichever way it goes");
+    const start = youtube.slice(youtube.indexOf("async function startPlayback"));
+    assert.ok(start.indexOf('emit({ type: "state", state: 1 })') < start.indexOf("audio.play()"), "the button flips on the press, before a byte arrives");
     assert.ok(/setTimeout\(\(\) => \{ if \(!playing\) tape\.prepare\(\); \}, 600\)/.test(youtube), "pause boots the next frame in the background");
     assert.ok(/tape\.prepare\(\);/.test(page), "and the collection tab prepares as soon as it opens");
     assert.ok(/videoEmbedSrc\(videoId, \{ autoplay = true \} = \{\}\)/.test(youtube), "the silent frame is the same embed with autoplay off");
     // Two streams, in order, so a phone that refuses the first still tunes in.
     assert.ok(/Array\.isArray\(stream\) \? stream : \[stream\]/.test(readFileSync(new URL("../src/radio.js", import.meta.url), "utf8")), "the player takes a list of streams");
     assert.ok(/await radio\.play\(streams\)/.test(page), "and the page hands it the station's list");
+  }],
+  ["the collection repaints when the tape changes, with no clock to lean on", () => {
+    // The tape used to be repainted by the radio's 500ms clock. Once that was gated to the radio,
+    // nothing repainted it: the play button never flipped, the disc never turned, and the queue and
+    // covers only appeared if the list was already in hand at first render.
+    assert.ok(/useEffect\(\(\) => onTapeEvent\(\(\) => repaint\(\(n\) => n \+ 1\)\), \[\]\)/.test(page), "every tape event repaints the card");
+    assert.ok(/const \[, repaint\] = useState\(0\)/.test(page), "as a counter, so the page does not re-render otherwise");
+    assert.ok(/onTapeEvent/.test(youtube) && /emit\(\{ type: "state", state: 1 \}\)/.test(youtube), "and the tape does emit when it plays");
+  }],
+  ["listen.moe names the show a song is from, and says nothing when there is none", () => {
+    const moeSource = readFileSync(new URL("../src/listenmoe.js", import.meta.url), "utf8");
+    assert.ok(/entry\.sources/.test(moeSource), "their sources tag is the show");
+    const anime = listenMoeMessage({ op: 1, t: "TRACK_UPDATE", d: { song: { title: "Theme", artists: [{ name: "Band" }], sources: [{ name: "Kimi no Na wa" }] } } }, { ready: false, queue: [] });
+    assert.equal(anime.anime, "Kimi no Na wa", "the anime name reaches the card");
+    const jpop = listenMoeMessage({ op: 1, t: "TRACK_UPDATE", d: { song: { title: "Pop song", artists: [{ name: "Idol" }], sources: [] } } }, { ready: false, queue: [] });
+    assert.equal(jpop.anime, "", "a J-pop song simply has none");
+    // Artwork: the album cover from their CDN, then the artist's picture, then nothing.
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }], albums: [{ image: "a.jpg" }] }).cover, "https://cdn.listen.moe/covers/a.jpg");
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B", image: "b.jpg" }] }).cover, "https://cdn.listen.moe/artists/b.jpg");
+    assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B" }] }).cover, "");
+    assert.ok(/animeName: pushed\.anime/.test(page), "and the page hands it to the same cover lookup the radio uses");
+    assert.ok(/art0 = isLive \? station\?\.cover \|\| cover\?\.cover/.test(page), "their own art wins; the show's poster is the fallback");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");

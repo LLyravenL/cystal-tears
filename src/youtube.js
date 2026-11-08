@@ -88,6 +88,11 @@ let error = null;
 let frame = null;
 let heardPlayback = false;
 let playCheck = null;
+let playToken = 0;
+let frameWon = false;
+// Whether the front-end audio path is known to work on this device: null unknown, true it played,
+// false it refused. Only a device that has refused gets its player booted ahead of time.
+let audioOk = null;
 let level = 70;
 let failures = 0;
 // The errors that mean "this entry will never play in a frame", not "wait a second".
@@ -136,16 +141,6 @@ function command(func, args = []) {
   } catch { return false; }
 }
 
-function mountEmbed() {
-  const track = items[index - 1];
-  const mounted = mountFrame(track?.id || "", { autoplay: true });
-  if (!mounted) return false;
-  playing = true;
-  heardPlayback = false;
-  emit({ type: "state", state: 1 });
-  return true;
-}
-
 function unmountEmbed() {
   const node = host();
   if (node) node.replaceChildren();
@@ -165,7 +160,14 @@ if (typeof window !== "undefined") {
     // CD changer drops to the next disc.
     const reported = data.event === "infoDelivery" ? Number(data.info?.playerState)
       : (data.event === "onStateChange" ? Number(data.info) : NaN);
-    if (reported === 1 && mode === "embed") { heardPlayback = true; playing = true; return; }
+    if (reported === 1 && mode === "embed") {
+      heardPlayback = true;
+      playing = true;
+      frameWon = true;
+      // Whatever the audio path was doing is now the second player: stop it.
+      element()?.pause();
+      return;
+    }
     const ended = reported === 0;
     if (ended && mode === "embed") {
       tape.next();
@@ -183,6 +185,74 @@ if (typeof window !== "undefined") {
   });
 }
 
+// How a track actually starts. Two ways to play, run in an order that gets sound out fastest:
+//
+//   1. The audio element, fed by a front-end. It has no player to download, so it is usually
+//      speaking within half a second — on an old phone, several seconds before YouTube's player
+//      has even finished arriving.
+//   2. The YouTube frame, which is the guarantee. It is brought in by itself after a moment if the
+//      audio path has not started, and straight away on a device where it already refused once.
+//
+// The button flips on the press, not on the first byte: `playing` is optimistic, and the state is
+// corrected when the frame says it is really playing.
+function startFrame(token, id) {
+  if (token !== playToken || frameWon || mode === "audio") return;
+  if (frame && frameTrack === id) {
+    command("playVideo");
+    // A prewarmed frame that ignores the command still gets replaced, just later.
+    clearTimeout(playCheck);
+    playCheck = setTimeout(() => {
+      if (token !== playToken || heardPlayback || mode !== "embed") return;
+      mountFrame(id, { autoplay: true });
+    }, 1500);
+    return;
+  }
+  mountFrame(id, { autoplay: true });
+}
+
+async function startPlayback() {
+  const token = (playToken += 1);
+  const id = items[index - 1]?.id || "";
+  if (!id) return false;
+  playing = true;
+  heardPlayback = false;
+  frameWon = false;
+  emit({ type: "state", state: 1 });
+
+  const audio = element();
+  let frameTimer = null;
+  const bringTheFrameIn = () => {
+    clearTimeout(frameTimer);
+    startFrame(token, id);
+  };
+
+  if (audio && audioOk !== false && hosts.length) {
+    attach(audio);
+    hostAt = 0;
+    audio.src = audioSrc(hosts[0], id);
+    Promise.resolve(audio.play()).then(() => {
+      if (token !== playToken) { audio.pause(); return; }
+      if (frameWon) { audio.pause(); return; }
+      // The audio path won: keep it, and take the frame away before it can start talking too.
+      audioOk = true;
+      mode = "audio";
+      clearTimeout(frameTimer);
+      unmountEmbed();
+      playing = true;
+      emit({ type: "state", state: 1 });
+    }).catch(() => {
+      audioOk = false;
+      bringTheFrameIn();
+    });
+    // No sound within a moment? The frame comes in behind it, so the wait is never open-ended.
+    frameTimer = setTimeout(bringTheFrameIn, 1200);
+    return true;
+  }
+
+  bringTheFrameIn();
+  return true;
+}
+
 // ---------------------------------------------------------------------------------------------
 // The audio rescue
 
@@ -190,7 +260,13 @@ function attach(audio) {
   if (!audio || audio.dataset.wired) return;
   audio.dataset.wired = "1";
   audio.addEventListener("play", () => { playing = true; error = null; emit({ type: "state", state: 1 }); });
-  audio.addEventListener("pause", () => { playing = false; emit({ type: "state", state: -1 }); });
+  audio.addEventListener("pause", () => {
+    // While the frame is the player, this element pausing is the race being called off — not the
+    // tape stopping.
+    if (mode === "embed") return;
+    playing = false;
+    emit({ type: "state", state: -1 });
+  });
   audio.addEventListener("ended", () => { tape.next(); });
   audio.addEventListener("timeupdate", () => emit({ type: "time", time: audio.currentTime, duration: audio.duration || 0 }));
   audio.addEventListener("error", () => {
@@ -344,7 +420,7 @@ export const tape = {
     const total = Math.max(1, items.length);
     index = Math.min(total, Math.max(1, Math.round(Number(position) || 1)));
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
+    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
     emit({ type: "track", index });
     if (!playing) tape.prepare();
     requestMeta(4);
@@ -361,25 +437,10 @@ export const tape = {
       failures = 0;
       return load(index, { autoplay: true });
     }
-    const id = items[index - 1]?.id || "";
-    // A frame that is already booted for this track is told to start instead of being replaced:
-    // replacing it means waiting for YouTube all over again, which is the delay this avoids.
-    if (frame && frameTrack === id) {
-      playing = true;
-      heardPlayback = false;
-      emit({ type: "state", state: 1 });
-      command("playVideo");
-      clearTimeout(playCheck);
-      playCheck = setTimeout(() => {
-        // It ignored us. Fall back to the frame that plays the moment it loads.
-        if (!playing || heardPlayback || mode !== "embed") return;
-        mountEmbed();
-      }, 1500);
-      return true;
-    }
-    return mountEmbed();
+    return startPlayback();
   },
   pause() {
+    playToken += 1;
     clearTimeout(playCheck);
     element()?.pause();
     unmountEmbed();
@@ -390,7 +451,9 @@ export const tape = {
   },
   /** Boot the player silently, without claiming to be playing. Called when the collection opens. */
   async prepare() {
-    if (playing || mode === "audio") return false;
+    // Booting YouTube's player early only pays off on a device where the audio path refused:
+    // everywhere else the frame would just be a download competing with the stream that works.
+    if (playing || mode === "audio" || audioOk !== false) return false;
     if (!items.length) await loadTapeList().catch(() => {});
     // It may well have started playing while that was in flight.
     if (playing) return false;
@@ -403,7 +466,7 @@ export const tape = {
   next() {
     index = (index % Math.max(1, items.length || TAPE_COUNT)) + 1;
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
+    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
     emit({ type: "track", index });
     if (!playing) tape.prepare();
     requestMeta(4);
@@ -412,7 +475,7 @@ export const tape = {
     const total = Math.max(1, items.length || TAPE_COUNT);
     index = index <= 1 ? total : index - 1;
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
+    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
     emit({ type: "track", index });
     if (!playing) tape.prepare();
     requestMeta(4);
@@ -421,7 +484,7 @@ export const tape = {
     const total = Math.max(1, items.length || TAPE_COUNT);
     index = Math.floor(Math.random() * total) + 1;
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
+    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
     else { tape.prepare(); }
     emit({ type: "track", index });
   },
