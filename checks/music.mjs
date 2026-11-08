@@ -2,7 +2,7 @@
 // audio stream is never proxied through this server.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM } from "../server/music.mjs";
+import { splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, tapeThumb, STATIONS } from "../src/music.js";
 import { shuffled } from "../src/youtube.js";
 
@@ -118,7 +118,7 @@ const cases = [
     assert.ok(/<audio id=\{RADIO_ELEMENT_ID\}/.test(app), "the radio element belongs to the shell");
     assert.ok(/<div id=\{TAPE_HOST_ID\}/.test(app), "so does the YouTube stage");
     assert.ok(!/<audio id=\{RADIO_ELEMENT_ID\}/.test(page), "the page must not own the audio");
-    assert.ok(/view === "music" && <MusicPage/.test(app), "the Music view is wired");
+    assert.ok(/view === "music" && createPortal\(/.test(app), "the Music view is portalled");
     assert.ok(/\["music", "Music", Music\]/.test(app), "and reachable from the navigation");
     assert.ok(/music: 0/.test(readFileSync(new URL("../src/BackgroundMusic.jsx", import.meta.url), "utf8")), "the site's own music stands down in the music room");
   }],
@@ -126,11 +126,12 @@ const cases = [
     assert.ok(/is-spinning/.test(page), "the disc has a spin state");
     assert.ok(/playing \? " is-spinning"/.test(page) || /\$\{playing \? " is-spinning" : ""\}/.test(page), "bound to playback");
     assert.ok(/prefers-reduced-motion/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and respects reduced motion");
-    assert.ok(/atan2/.test(page), "the rim is a real angle, not a guess");
-    assert.ok(/if \(isLive \|\| !position\.duration\) return;/.test(page), "a live stream is never scrubbed");
+    // The plain embed reports no position, so there is no rim scrub and no fake slider: the ring is
+    // a read-out, and pretending otherwise is exactly what this page refuses to do.
+    assert.ok(!/role="slider"/.test(page), "no slider pretends to work on a player that cannot seek");
+    assert.ok(/no position/.test(page), "and it says so");
   }],
-  ["the tape is shuffled here, not by a hint", () => {
-    // A deterministic random so the check can prove the shuffle both moves things and keeps them.
+  ["the tape is the plain embed, starting anywhere in the list", () => {
     const values = [0.1, 0.9, 0.3, 0.7, 0.5, 0.2, 0.8, 0.4, 0.6];
     let i = 0;
     const random = () => values[(i += 1) % values.length];
@@ -140,45 +141,65 @@ const cases = [
     assert.deepEqual([...once].sort(), [...source].sort(), "and nothing is invented");
     assert.notDeepEqual(once, source, "the order actually changes");
     assert.deepEqual(source, ["a", "b", "c", "d", "e", "f", "g", "h"], "the original is not mutated");
-    assert.ok(youtube.includes("loadVideoById"), "we play from our own order, not setShuffle");
+    // The player itself: no script required, audio only, and an index so it can start anywhere.
+    assert.ok(/embed\/videoseries\?list=/.test(youtube), "the plain videoseries embed is the player");
+    assert.ok(/controls=0/.test(youtube), "audio only");
+    assert.ok(/index=\$\{safe\}/.test(youtube), "the embed is driven by index");
+    assert.ok(/Math\.min\(TAPE_COUNT/.test(youtube), "and the index is clamped to the list");
+    assert.ok(!/iframe_api/.test(youtube), "no script player to refuse playback");
   }],
-  ["a video that refuses to be embedded is skipped", () => {
-    assert.ok(/const SKIPPABLE = new Set\(\[2, 5, 100, 101, 150\]\)/.test(youtube), "the unplayable codes are known");
-    assert.ok(/skips < 8/.test(youtube), "and skipping cannot loop forever");
-    assert.ok(/playAt\(cursor \+ 1\)/.test(youtube), "it moves on instead of stalling the queue");
-    assert.ok(/PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w/.test(youtube), "the playlist you gave");
-    assert.ok(/loop: 1/.test(youtube), "with the player variable that older builds honour");
-    assert.ok(/origin: window\.location\.origin/.test(youtube), "the embed declares its origin");
-    assert.ok(/if \(player\) return Promise\.resolve\(player\)/.test(youtube), "one player, not one per visit");
+  ["the tape has working skip and shuffle without an API", () => {
+    assert.ok(/next: \(\) => \{ index = \(index % TAPE_COUNT\) \+ 1/.test(youtube), "next walks the index");
+    assert.ok(/previous: \(\) => \{ index = index <= 1 \? TAPE_COUNT/.test(youtube), "previous wraps");
+    assert.ok(/shuffle: \(\) => \{[\s\S]{0,120}Math\.random/.test(youtube), "shuffle starts anywhere");
+    assert.ok(/pause: \(\) => \{[\s\S]{0,80}unmount\(\)/.test(youtube), "pause removes the embed, which is the only stop it has");
+    assert.ok(/no seek bar/.test(page), "and the page admits it cannot scrub");
   }],
-  ["the radio has no transport it cannot honour", () => {
-    const transport = page.slice(page.indexOf("mr-transport"), page.indexOf("mr-progress"));
-    assert.ok(transport.includes("{!isLive && !fallback && ("), "skipping controls exist only for the real tape player");
-    assert.equal((transport.match(/!isLive && !fallback/g) || []).length, 4, "all four skip controls are gated");
-    assert.ok(/isLive \? undefined : "slider"/.test(page), "and the disc is not offered as a slider on live");
+  ["a track YouTube will not embed is skipped instead of looped", () => {
+    assert.ok(/enablejsapi=1/.test(youtube), "the plain embed is asked to report itself");
+    assert.ok(/!\/iframe_api\//.test(youtube) || !/iframe_api/.test(youtube), "without loading the API that kept failing");
+    assert.ok(/105/.test(youtube) && /150/.test(youtube) && /101/.test(youtube), "the refusal codes are named");
+    assert.ok(/BLOCKED\.has\(code\)/.test(youtube), "and recognised");
+    assert.ok(/tape\.next\(\)/.test(youtube), "a blocked entry moves the tape on");
+    assert.ok(/GIVE_UP_AFTER = 3/.test(youtube), "but it stops skipping after three");
+    assert.ok(/Play it on YouTube/.test(page), "then it says where it will play");
+    assert.ok(/youtube(-nocookie)?\\.com\$\//.test(readFileSync(new URL("../src/youtube.js", import.meta.url), "utf8")) || /event\.origin/.test(youtube), "only messages from YouTube are believed");
   }],
-  ["a playlist that will not take the script player still plays", () => {
-    assert.ok(/embed\/videoseries\?list=/.test(youtube), "the plain embed is the fallback");
-    assert.ok(/controls=0/.test(youtube), "audio only, no video chrome");
-    assert.ok(/useFallback\(\)/.test(youtube) && /function useFallback/.test(youtube), "and the page can ask for it");
-    assert.ok(/if \(useFallback\(\)\)/.test(page), "it is used automatically when the API player refuses");
-    assert.ok(/exhausted/.test(youtube), "a player that cannot manage the list hands over instead of stalling");
-    assert.ok(/!order\.length[\s\S]{0,220}player\.playVideo\(\)/.test(youtube), "an empty order still plays instead of doing nothing");
-    assert.ok(/left: 50%;[\s\S]{0,120}opacity: 0\.01/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "the host stays in the viewport, hidden by transparency");
-  }],
-  ["volume is a glyph until it is asked for", () => {
-    assert.ok(/const \[volumeOpen, setVolumeOpen\] = useState\(false\)/.test(page), "closed by default");
-    assert.ok(/aria-expanded=\{volumeOpen\}/.test(page), "and it says so");
-    assert.ok(/className=\{`mr-vol-pop\$\{volumeOpen \? " is-open" : ""\}`\}/.test(page), "the slider slides out of the glyph");
-    assert.ok(/tabIndex=\{volumeOpen \? 0 : -1\}/.test(page), "a closed control is not in the tab order");
-  }],
-  ["the room is edge to edge, with a synonym on the rail", () => {
+  ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
-    assert.ok(/\.aero-app\.music-focus \{ padding: 0; \}/.test(css), "no site padding");
-    assert.ok(/\.app-frame\.music-focus \{[^}]*max-width: none/.test(css), "no centred frame");
-    assert.ok(/min-height: 100dvh/.test(css), "it fills the screen");
+    assert.ok(/createPortal\(\s*<MusicPage/.test(app), "portalled over the site, like the tribute");
+    assert.ok(/document\.body\.style\.overflow = "hidden"/.test(app), "the site behind it cannot scroll");
+    assert.ok(/\.mr-room \{[^}]*position: fixed;[^}]*inset: 0;/.test(css), "fixed to the viewport");
+    assert.ok(/min-height: 100%/.test(css), "full height, no frame around it");
     assert.ok(/SOUND ROOM/.test(page), "the rail says something other than MUSIC");
     assert.ok(!/mr-rail-home/.test(page), "and there is no second way home: the brand already does it");
+    assert.ok(!/music-focus/.test(app), "the old sidebar-fade hack is gone with it");
+  }],
+  ["the disc is never cut in half, and sits beside the sleeve at every size", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    assert.ok(!/overflow: hidden;\s*\n\s*background:\s*\n?\s*radial-gradient\(120% 130%/.test(css), "the band no longer clips the disc");
+    assert.ok(/\.mr-band \{[^}]*overflow/.test(css) === false, "no overflow clipping on the band");
+    // Every breakpoint keeps two columns for the disc and the sleeve; only the card moves below.
+    assert.ok(/\.mr-band \{ grid-template-columns: auto auto;/.test(css), "narrow layouts keep them side by side");
+    assert.ok(/\.mr-card \{ grid-column: 1 \/ -1;/.test(css), "only the card wraps");
+  }],
+  ["queues are labelled, and an anime name is a way through", () => {
+    assert.ok(/<h2>Queue<\/h2>/.test(page), "the list says it is a queue");
+    assert.ok(/aria-label="Queue"/.test(page), "and so does the region");
+    assert.ok(/mr-anime-link/.test(page), "the anime name is a link when we have a match");
+    assert.ok(/onClick=\{\(\) => onOpenAnime\(cover\)\}/.test(page), "which opens the anime page");
+    assert.ok(/onClick=\{\(\) => onSearch\(station\.animeName \|\| station\.anime\)\}/.test(page), "and searches it when AniList has no match");
+  }],
+  ["a cover is found even when the station adds the theme to the name", () => {
+    assert.equal(cleanAnimeName("valvrave the liberator ed 3"), "valvrave the liberator");
+    assert.equal(cleanAnimeName("clannad after story op1"), "clannad after story");
+    assert.equal(cleanAnimeName("air ost"), "air");
+    const ladder = animeQueries("valvrave the liberator ed 3");
+    assert.ok(ladder.includes("valvrave the liberator"), "the cleaned name is in the ladder");
+    assert.ok(ladder[0].includes("ed 3"), "the raw name is tried first, in case it is real");
+    assert.ok(animeQueries("My Hero Academia Season 4 Opening 2").every((q) => !/Season$/.test(q)), "prefixes never end on a stop word");
+    assert.ok(/for \(const attempt of animeQueries/.test(server), "the route walks the ladder");
+    assert.ok(/music-cover-" \+ attempt/.test(server), "and caches every attempt");
   }],
   ["the fader is vertical and on the right", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
@@ -186,12 +207,11 @@ const cases = [
     assert.ok(/transform: rotate\(-90deg\)/.test(css), "and the fader stands up");
     assert.ok(/\.mr-vol-pop\.is-open \{[^}]*height: 118px/.test(css), "opening grows it upwards");
   }],
-  ["the music page has its own rail and the site sidebar steps away", () => {
+  ["the room has its own rail and its own way out", () => {
     assert.ok(/className="mr-rail"/.test(page), "its own vertical rail");
-    assert.ok(/onHome/.test(page), "with a way back to the site");
-    assert.ok(/\$\{view === "music" \? " music-focus" : ""\}/.test(app), "the frame knows when the music room is open");
-    assert.ok(/\.app-frame\.music-focus \.sidebar\s*\{[^}]*opacity: 0/.test(readFileSync(new URL("../src/music.css", import.meta.url), "utf8")), "and fades the sidebar out");
-    assert.ok(/view !== "title" && view !== "music" && pageHeader/.test(app), "the site topbar is gone in here too");
+    assert.ok(/onClose/.test(page), "the brand and the close button both leave");
+    assert.ok(/<X size=\{17\} \/>/.test(page), "an explicit close button");
+    assert.ok(/event\.key === "Escape"/.test(page), "and Escape closes the room");
   }],
   ["two sources, one case", () => {
     assert.deepEqual(STATIONS.map((s) => s.id), ["live", "tape"]);
