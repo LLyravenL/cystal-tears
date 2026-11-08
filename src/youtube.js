@@ -57,6 +57,15 @@ export function embedSrc(index = 1, list = playlist) {
     "&enablejsapi=1" + (typeof location !== "undefined" ? `&origin=${encodeURIComponent(location.origin)}` : "");
 }
 
+/** The embed for a single video: no playlist, so one closed video cannot take the rest with it. */
+export function videoEmbedSrc(videoId) {
+  const id = String(videoId || "").trim();
+  if (!/^[\w-]{11}$/.test(id)) return "";
+  return `https://www.youtube.com/embed/${id}?autoplay=1&controls=0&modestbranding=1&rel=0&playsinline=1` +
+    "&disablekb=1&iv_load_policy=3&enablejsapi=1" +
+    (typeof location !== "undefined" ? `&origin=${encodeURIComponent(location.origin)}` : "");
+}
+
 /** One stable audio URL per track, proxied by the front-end so it neither expires nor binds to an IP. */
 export function audioSrc(host, videoId, itag = 140) {
   const base = String(host || "").replace(/\/+$/, "");
@@ -95,7 +104,8 @@ function mountEmbed() {
   if (!node) return false;
   node.replaceChildren();
   frame = document.createElement("iframe");
-  frame.src = embedSrc(index);
+  const track = items[index - 1];
+  frame.src = (track?.id && videoEmbedSrc(track.id)) || embedSrc(index);
   frame.title = "YouTube playlist";
   frame.allow = "autoplay; encrypted-media; picture-in-picture";
   frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
@@ -124,7 +134,13 @@ if (typeof window !== "undefined") {
     if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin)) return;
     let data;
     try { data = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return }
-    if (!data || typeof data !== "object" || data.event !== "onError") return;
+    if (!data || typeof data !== "object") return;
+    if (data.event === "onStateChange" && data.info === 0 && mode === "embed") {
+      // One video, finished: the tape moves on by itself, like a CD changer.
+      tape.next();
+      return;
+    }
+    if (data.event !== "onError") return;
     const code = Number(data.info);
     if (!BLOCKED.has(code) || mode !== "embed") return;
     failures += 1;
@@ -175,6 +191,7 @@ export async function loadTapeList() {
       listState = "ready";
       if (index === 1 && items.length > 1) index = Math.floor(Math.random() * items.length) + 1;
       emit({ type: "list", count: items.length });
+      requestMeta();
       return items;
     } catch (issue) {
       listState = "failed";
@@ -219,6 +236,34 @@ async function switchToAudio() {
   await load(index, { autoplay: true });
 }
 
+// Titles are decoration: they arrive from YouTube's oEmbed endpoint a few at a time, once a month
+// per video, and the tape plays perfectly well without them.
+const metaAsked = new Set();
+
+async function requestMeta(around = 6) {
+  if (!items.length) return;
+  const ids = [];
+  for (let i = 0; i < around; i += 1) {
+    const item = items[(index + i - 1) % items.length];
+    if (item?.id && !item.title && !metaAsked.has(item.id)) { metaAsked.add(item.id); ids.push(item.id); }
+  }
+  if (!ids.length) return;
+  try {
+    const response = await fetch(`/api/music/tape/meta?ids=${ids.join(",")}`, { credentials: "same-origin" });
+    const body = await response.json().catch(() => null);
+    let changed = false;
+    for (const row of body?.results || []) {
+      const item = items.find((entry) => entry.id === row.id);
+      if (!item) continue;
+      if (row.title) item.title = row.title;
+      if (row.author) item.author = row.author;
+      item.embeddable = !!row.embeddable;
+      changed = true;
+    }
+    if (changed) emit({ type: "meta" });
+  } catch { /* no titles today */ }
+}
+
 export const tape = {
   /** "embed" while the plain player is doing the work, "audio" once it has taken over. */
   mode: () => mode,
@@ -229,6 +274,7 @@ export const tape = {
   state: () => (playing ? 1 : -1),
   loading: () => listState === "loading",
   playlist: () => playlist,
+  source: () => (playlist ? "playlist" : "list"),
   count: () => items.length || TAPE_COUNT,
   index: () => index,
   items: () => items,
@@ -247,9 +293,9 @@ export const tape = {
   async play() {
     if (playing) return true;
     error = null;
+    if (!items.length) await loadTapeList().catch(() => {});
     if (mode === "audio") {
       failures = 0;
-      await loadTapeList().catch(() => {});
       return load(index, { autoplay: true });
     }
     return mountEmbed();
@@ -266,6 +312,7 @@ export const tape = {
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
     emit({ type: "track", index });
+    requestMeta(4);
   },
   previous() {
     const total = Math.max(1, items.length || TAPE_COUNT);
@@ -273,6 +320,7 @@ export const tape = {
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else mountEmbed(); }
     emit({ type: "track", index });
+    requestMeta(4);
   },
   shuffle() {
     const total = Math.max(1, items.length || TAPE_COUNT);

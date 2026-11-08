@@ -224,6 +224,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
   const notice = isLive ? stationError : "";
   const tapeError = isLive ? null : tape.error();
 
+  const track = isLive ? null : tape.current();
   const rows = isLive
     ? [
         ["Anime", animeName || "—"],
@@ -231,10 +232,11 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
         ["Listeners", station?.listeners ? `${station.listeners} listening` : "—"],
       ]
     : [
-        ["Playlist", "early 2000s/2010s"],
         ["Tracks", `${tape.count()} · shuffled`],
         ["Playing", `track ${tape.index()} of ${tape.count()}`],
       ];
+  // Where the tape goes when you want the real thing: the playlist if there is one, this video if not.
+  const tapeLink = track?.id ? `https://www.youtube.com/watch?v=${track.id}` : tape.playlistUrl;
 
   return (
     <section className="mr-room" role="dialog" aria-modal="true" aria-label="Light music club" style={{ "--mr-tint": tint }}>
@@ -275,6 +277,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
             </header>
 
             <div className="mr-band">
+              {/* The disc and the sleeve are one object: a flex pair, so the sleeve laps the disc's
+                  edge and the pair itself stays centred at every width. */}
+              <div className="mr-pair">
               <div className="mr-vinyl">
                 <div className={`mr-disc${playing ? " is-spinning" : ""}`}>
                   <span className="mr-disc-sheen" aria-hidden="true" />
@@ -293,16 +298,19 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                 {art0 ? <img src={art0} alt="" /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
                 <figcaption>{isLive ? animeName || "cover art" : "YouTube playlist"}</figcaption>
               </figure>
+              </div>
 
               <div className="mr-card">
                 <div>
                   <h1 className="mr-track">
-                    {isLive ? (cut(station?.title, 90) || "Tuning in…") : "Your YouTube tape"}
+                    {isLive
+                      ? (cut(station?.title, 90) || "Tuning in…")
+                      : (cut(track?.title, 90) || "Your YouTube tape")}
                   </h1>
                   <p className="mr-artist">
                     {isLive
                       ? (cut(station?.artist, 60) || (station?.title ? "R/a/dio" : "the station is quiet"))
-                      : "shuffled here, starting anywhere in the list"}
+                      : (cut(track?.author, 60) || "shuffled here, starting anywhere in the list")}
                   </p>
                 </div>
 
@@ -391,7 +399,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                     {tapeError.gaveUp
                       ? <>
                           {tapeError.message}{" "}
-                          <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open the playlist</a>
+                          <a href={tapeLink} target="_blank" rel="noreferrer noopener">Open it on YouTube</a>
                           {" · "}
                           <a href="/api/music/tape/health" target="_blank" rel="noreferrer noopener">Check the sources</a>
                           {" · "}
@@ -440,7 +448,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
               <p>
                 {isLive
                   ? <>Full-length tracks, mixed live by a human. Radio by <a href="https://r-a-d.io" target="_blank" rel="noreferrer noopener">R/a/dio</a>.</>
-                  : <>Audio only, through a YouTube front-end. <a href={tape.playlistUrl} target="_blank" rel="noreferrer noopener">Open on YouTube</a>.</>}
+                  : <>Audio only, track by track. <a href={tapeLink} target="_blank" rel="noreferrer noopener">Open on YouTube</a>.</>}
               </p>
               <p className="mr-hint">{isLive ? "Live radio has nothing to seek — that is the DJ's job." : "Tap the bar to jump; shuffle starts somewhere new."}</p>
             </footer>
