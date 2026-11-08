@@ -41,8 +41,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(247, 245, 238, 0.55) 0%, rgba(247, 245, 238, 0.78) 40%, rgba(244, 242, 234, 0.95) 72%, var(--mr-paper) 100%),
-    radial-gradient(120% 90% at 50% 8%, rgba(255, 255, 255, 0.5), transparent 60%);
+    linear-gradient(180deg, rgba(247, 245, 238, 0.42) 0%, rgba(247, 245, 238, 0.66) 38%, rgba(244, 242, 234, 0.74) 78%, rgba(244, 242, 234, 0.8) 100%),
+    radial-gradient(120% 90% at 50% 8%, rgba(255, 255, 255, 0.45), transparent 60%);
 }
 
 /* No anime name, so no art: a quiet spectrum instead — decorative, because a cross-origin stream
@@ -206,13 +206,15 @@
   margin-top: auto;
   padding: 26px 30px;
   border-radius: 26px;
+  /* Translucent on purpose: the show's art is behind the case, not above it — the glass is what
+     lets the pictures blend into the player instead of stopping at its edge. */
   background:
-    radial-gradient(120% 130% at 8% 30%, rgba(255, 255, 255, 0.92), transparent 60%),
-    linear-gradient(160deg, rgba(238, 243, 236, 0.94), rgba(230, 236, 229, 0.92) 55%, rgba(234, 240, 232, 0.95));
+    radial-gradient(120% 130% at 8% 30%, rgba(255, 255, 255, 0.78), transparent 60%),
+    linear-gradient(160deg, rgba(238, 243, 236, 0.74), rgba(230, 236, 229, 0.66) 55%, rgba(234, 240, 232, 0.72));
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 22px 44px rgba(60, 59, 48, 0.1);
-  backdrop-filter: blur(18px) saturate(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  backdrop-filter: blur(22px) saturate(1.12);
+  -webkit-backdrop-filter: blur(22px) saturate(1.12);
 }
 
 .mr-vinyl {
@@ -342,7 +344,7 @@
   margin-left: 28px;
   padding: 24px 24px 20px;
   border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.66));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.6));
   border: 1px solid rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px) saturate(1.15);
   -webkit-backdrop-filter: blur(20px) saturate(1.15);
