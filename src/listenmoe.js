@@ -11,10 +11,11 @@
 export const LISTEN_MOE_STREAMS = ["https://listen.moe/fallback", "https://listen.moe/stream"];
 const GATEWAY = "wss://listen.moe/gateway_v2";
 const COVERS = "https://cdn.listen.moe/covers/";
+const ARTISTS = "https://cdn.listen.moe/artists/";
 
 let socket = null;
 let retry = null;
-let state = { ready: false, title: "", artist: "", cover: "", listeners: 0, queue: [] };
+let state = { ready: false, title: "", artist: "", anime: "", cover: "", listeners: 0, queue: [] };
 const watchers = new Set();
 
 export function onListenMoe(fn) {
@@ -28,32 +29,38 @@ function emit() {
   }
 }
 
-/** One of their songs, in any of the shapes they send them. */
+// One of their songs, in any of the shapes they send them. `sources` is the show a song was written
+// for — that is where an anime name comes from when there is one, and it is simply absent for the
+// J-pop songs that were never a theme. Artwork is the album cover, falling back to the artist's own
+// picture, both served from their CDN.
 export function listenMoeEntry(entry) {
   if (!entry || typeof entry !== "object") return null;
   const title = String(entry.title || "").trim();
   if (!title) return null;
   const artists = Array.isArray(entry.artists) ? entry.artists : [];
   const artist = artists.map((one) => one?.nameRomaji || one?.name || "").filter(Boolean).join(", ");
+  const sources = Array.isArray(entry.sources) ? entry.sources : [];
+  const anime = sources.map((one) => one?.nameRomaji || one?.name || "").filter(Boolean).join(", ");
   const album = Array.isArray(entry.albums) ? entry.albums[0] : null;
-  const image = String(album?.image || "").trim();
-  return {
-    title,
-    artist,
-    cover: image ? (/^https?:/.test(image) ? image : COVERS + image) : "",
-  };
+  const albumImage = String(album?.image || "").trim();
+  const artistImage = String(artists[0]?.image || "").trim();
+  const cover = albumImage ? (/^https?:/.test(albumImage) ? albumImage : COVERS + albumImage)
+    : artistImage ? (/^https?:/.test(artistImage) ? artistImage : ARTISTS + artistImage)
+      : "";
+  return { title, artist, anime, cover };
 }
 
 /** A socket message, folded into the state the card reads. Pure, so the checks can call it. */
 export function listenMoeMessage(message, current = state) {
   if (!message || message.op !== 1 || !message.d) return null;
   if (message.t === "TRACK_UPDATE" && message.d.song) {
-    const song = listenMoeEntry(message.d.song) || { title: "", artist: "", cover: "" };
+    const song = listenMoeEntry(message.d.song) || { title: "", artist: "", anime: "", cover: "" };
     return {
       ...current,
       ready: true,
       title: song.title,
       artist: song.artist,
+      anime: song.anime,
       cover: song.cover,
       listeners: Number(message.d.listeners) || current.listeners || 0,
     };
