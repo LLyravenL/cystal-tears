@@ -124,11 +124,15 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const [faderOpen, setFaderOpen] = useState(false);
   const isLive = source === "live";
 
-  // One clock for the page: the ring, the elapsed time and the queue countdowns all read from it.
+  // One clock for the radio: the ring and the elapsed time read from it. The collection has no
+  // clock at all — it used to re-render twice a second for a read-out it no longer shows, which is
+  // what made the tape stutter on a slow phone.
   useEffect(() => {
+    if (!isLive) return undefined;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, []);
+  }, [isLive]);
 
   useEffect(() => {
     const escape = (event) => { if (event.key === "Escape") onClose?.(); };
@@ -203,8 +207,16 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       try {
         if (radio.playing()) radio.pause();
         else await radio.play();
-      } catch {
-        setStationError("The browser blocked the radio. Press play once more.");
+      } catch (issue) {
+        // "Blocked" was being printed for every failure, including the ones that have nothing to do
+        // with permissions.
+        setStationError(
+          issue?.name === "NotAllowedError"
+            ? "The browser blocked the radio. Press play once more."
+            : issue?.name === "NotSupportedError"
+              ? "This browser will not play the station's stream — try another browser or app."
+              : (issue?.message || "The radio did not start."),
+        );
       }
       return;
     }
@@ -320,12 +332,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                   <h1 className="mr-track">
                     {isLive
                       ? (cut(station?.title, 90) || "Tuning in…")
-                      : (cut(track?.title, 90) || "From the collection")}
+                      : (cut(track?.title, 90) || (total ? `Track ${tape.index()} of ${total}` : "Loading the collection…"))}
                   </h1>
                   <p className="mr-artist">
                     {isLive
                       ? (cut(station?.artist, 60) || (station?.title ? "R/a/dio" : "the station is quiet"))
-                      : (cut(track?.author, 60) || "curated by the editor")}
+                      : (cut(track?.author, 60) || (track?.title ? "YouTube" : "curated by the editor"))}
                   </p>
                 </div>
 
@@ -433,13 +445,6 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                     {tapeError.gaveUp
                       ? <>{tapeError.message} Try again in a minute.</>
                       : <>Track {tape.index()} would not play — moving on.</>}
-                  </p>
-                )}
-                {!isLive && (
-                  <p className="mr-note">
-                    {tape.mode() === "embed"
-                      ? <>Curated by the editor. Audio only — the collection plays in the background with no video, and a track that will not embed is skipped.</>
-                      : <>Audio only, straight from a YouTube front-end: nothing is downloaded and no video is shown.</>}
                   </p>
                 )}
               </div>

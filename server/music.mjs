@@ -198,16 +198,45 @@ const UA = { Accept: "application/json", "User-Agent": USER_AGENT };
 // answers 401/404 for anything the owner has closed to frames — whether it can be embedded at all.
 async function oembedAnswer(videoId, cached) {
   return cached("music-oembed-" + videoId, 30 * 86400000, async () => {
-    const r = await fetch(oembedUrl(videoId), {
-      headers: { Accept: "application/json", "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(7000),
-    });
-    if (r.ok) {
-      const body = await r.json().catch(() => null);
-      return { embeddable: true, title: body?.title || "", author: body?.author_name || "" };
+    let embeddable = true;
+    let status = 0;
+    try {
+      const r = await fetch(oembedUrl(videoId), {
+        headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (r.ok) {
+        const body = await r.json().catch(() => null);
+        return { embeddable: true, title: body?.title || "", author: body?.author_name || "" };
+      }
+      embeddable = false;
+      status = r.status;
+    } catch {
+      // YouTube unreachable (a blocked egress, a bad minute): the title is still worth chasing
+      // somewhere else rather than leaving the room with nothing to print.
+      embeddable = false;
     }
-    return { embeddable: false, status: r.status, title: "", author: "" };
+    const named = await titleFromFrontEnd(videoId);
+    return { embeddable, status, title: named?.title || "", author: named?.author || "" };
   });
+}
+
+// A title, when YouTube's own answer is out of reach: ask the front-ends we already use for audio.
+// Two of them, not all of them, because nobody should wait on a list of mirrors to see a song name.
+async function titleFromFrontEnd(videoId) {
+  for (const host of tapeHosts().slice(0, 2)) {
+    try {
+      const r = await fetch(`${host}/api/v1/videos/${videoId}`, {
+        headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (r.ok) {
+        const body = await r.json().catch(() => null);
+        if (body?.title) return { title: String(body.title), author: String(body.author || "") };
+      }
+    } catch { /* the next one gets a turn */ }
+  }
+  return null;
 }
 
 async function resolveTape(listId) {
