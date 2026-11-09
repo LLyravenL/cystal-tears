@@ -878,6 +878,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {/* The sound room is a page of its own — portalled over the site, the way the tribute is. */}
       {view === "music" && createPortal(
         <MusicPage
+          avatar={account.auth.user?.avatar?.medium || ""}
           onClose={() => nav("home")}
           onSearch={(name) => {
             carryRoomAudio.current = true;
