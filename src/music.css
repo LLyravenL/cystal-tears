@@ -171,7 +171,7 @@
   padding: 2px 4px 10px;
   /* How far the player is held down from the tabs. It only shows where the room is taller than the
      screen — a phone — which is exactly where the case used to crowd the top edge. */
-  --mr-drop: clamp(18px, 3.6vh, 52px);
+  --mr-drop: clamp(44px, 9.5vh, 128px);
 }
 
 .mr-top {
@@ -721,7 +721,7 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
   .mr-shell { grid-template-columns: 60px minmax(0, 1fr); gap: 12px; padding: 10px; }
   .mr-rail { padding: 10px 0; }
   .mr-rail-brand, .mr-rail-btn { width: 36px; height: 36px; }
-  .mr-page { min-height: calc(100dvh - 20px); --mr-drop: clamp(30px, 6.4vh, 74px); }
+  .mr-page { min-height: calc(100dvh - 20px); --mr-drop: clamp(38px, 8vh, 100px); }
   .mr-band {
     grid-template-columns: minmax(0, 1fr);
     justify-content: center;

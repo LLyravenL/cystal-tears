@@ -10,6 +10,14 @@
     <meta name="apple-mobile-web-app-title" content="Crystal Tears" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The station streams, the cover art lookups and the video thumbnails are the only origins
+         this page talks to directly. Naming them here saves a DNS + TLS round trip on the first
+         song, which on a slow phone is most of the wait before anything appears. -->
+    <link rel="preconnect" href="https://r-a.d.io" crossorigin />
+    <link rel="preconnect" href="https://listen.moe" crossorigin />
+    <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
+    <link rel="dns-prefetch" href="https://cdn.listen.moe" />
+    <link rel="dns-prefetch" href="https://i.ytimg.com" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="icon" type="image/jpeg" href="/site-icon.jpg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
