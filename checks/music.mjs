@@ -504,6 +504,17 @@ const cases = [
     assert.equal(getMalId(21087), 30276, "in both directions");
     assert.ok(/rel="preconnect"/.test(readFileSync(new URL("../index.html", import.meta.url), "utf8")), "the origins the page streams from are named up front");
   }],
+  ["a long name is clipped by the card, not chopped in advance", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    // A short title must be shown whole; only one that does not fit is cut, and the browser does that.
+    for (const pattern of [/cut\(station\?\.title/, /cut\(station\?\.artist/, /cut\(station\?\.dj/, /cut\(item\.title, 64\)/, /cut\(item\.author/, /cut\(station\?\.animeName/]) {
+      assert.ok(!pattern.test(page), `no character-count cut for ${pattern}`);
+    }
+    assert.ok(/overflow-wrap: anywhere/.test(css), "a title with no spaces breaks inside the card");
+    assert.ok(/-webkit-line-clamp: 2/.test(css), "and two lines is the most it takes");
+    assert.ok(/\.mr-anime-name \{[^}]*text-overflow: ellipsis/.test(css), "the anime row ellipsises its own label");
+    assert.ok(/\.mr-queue-name strong \{[^}]*text-overflow: ellipsis/.test(css), "so does a queue row");
+  }],
   ["the collection never ends, and the slideshow never goes blank", () => {
     // One lap done, the reel is reordered rather than replayed.
     assert.ok(/if \(index >= total\) reshuffle\(\)/.test(youtube), "a finished pass reshuffles before it repeats");

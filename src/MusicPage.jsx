@@ -387,7 +387,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const fraction = position.duration ? clamp01(position.elapsed / position.duration) : 0;
   const playing = isLive ? radio.playing() : tape.playing();
 
-  const animeName = cut(station?.animeName || station?.anime, 46);
+  const animeName = station?.animeName || station?.anime || "";
   const tint = djColor(station?.dj?.color) || "rgb(120 152 128)";
   const canOpenAnime = !!cover?.id && !!onOpenAnime;
   // No match at all? The name is still a way out of the room: hand it to the site's own search.
@@ -414,7 +414,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const rows = isLive
     ? [
         ["Anime", animeName || "—"],
-        ["DJ", cut(station?.dj?.name, 28) || "Auto DJ"],
+        ["DJ", station?.dj?.name || "Auto DJ"],
         ["Listeners", station?.listeners ? `${station.listeners} listening` : "—"],
       ]
     : [
@@ -504,12 +504,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                 <div>
                   <h1 className="mr-track">
                     {isLive
-                      ? (cut(station?.title, 90) || (playing ? (station?.station || "R/a/dio") : "Tuning in…"))
+                      ? (station?.title || (playing ? (station?.station || "R/a/dio") : "Tuning in…"))
                       : "Curated by the editor"}
                   </h1>
                   <p className="mr-artist">
                     {isLive
-                      ? (cut(station?.artist, 60) || (playing ? "on air" : (station?.title ? (station?.station || "R/a/dio") : "the station is quiet")))
+                      ? (station?.artist || (playing ? "on air" : (station?.title ? (station?.station || "R/a/dio") : "the station is quiet")))
                       : "the club's collection, shuffled for everyone"}
                   </p>
                 </div>
@@ -521,11 +521,11 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                       <dd>
                         {label === "Anime" && canOpenAnime ? (
                           <button type="button" className="mr-anime-link" onClick={() => onOpenAnime(cover)}>
-                            {value} <ArrowUpRight size={13} />
+                            <span className="mr-anime-name">{value}</span> <ArrowUpRight size={13} />
                           </button>
                         ) : label === "Anime" && canSearchAnime ? (
                           <button type="button" className="mr-anime-link" title="Search this anime" onClick={() => onSearch(station.animeName || station.anime)}>
-                            {value} <ArrowUpRight size={13} />
+                            <span className="mr-anime-name">{value}</span> <ArrowUpRight size={13} />
                           </button>
                         ) : value}
                       </dd>
@@ -652,8 +652,8 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                       <span className="mr-queue-name">
                         {/* The collection's rows stay short on purpose: a long title pushes the
                             number on the right out of the row. */}
-                        <strong>{isLive ? (cut(item.title, 64) || "—") : `Track ${item.index}`}</strong>
-                        <small>{isLive ? cut(item.author || item.artist, 48) : ""}</small>
+                        <strong>{isLive ? (item.title || "—") : `Track ${item.index}`}</strong>
+                        <small>{isLive ? (item.author || item.artist || "") : ""}</small>
                       </span>
                       <span className="mr-queue-when">{isLive ? (i === 0 ? "next" : `#${i + 1}`) : `#${i + 1}`}</span>
                     </>
