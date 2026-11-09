@@ -199,7 +199,8 @@ const cases = [
     assert.deepEqual([...once].sort(), [...source].sort(), "and nothing is invented");
     assert.notDeepEqual(once, source, "the order actually changes");
     assert.deepEqual(source, ["a", "b", "c", "d", "e", "f", "g", "h"], "the original is not mutated");
-    assert.ok(/next\(\) \{\s*index = \(index % Math\.max/.test(youtube), "next walks the list");
+    assert.ok(/next\(\) \{\s*const total = Math\.max\(1, items\.length \|\| TAPE_COUNT\);/.test(youtube), "next walks the list");
+    assert.ok(/index = \(index % Math\.max\(1, items\.length \|\| TAPE_COUNT\)\) \+ 1/.test(youtube), "one step at a time, wrapping at the end");
     assert.ok(/previous\(\) \{[\s\S]{0,120}index = index <= 1 \? total/.test(youtube), "previous wraps");
     assert.ok(/shuffle\(\) \{[\s\S]{0,120}Math\.random/.test(youtube), "shuffle starts anywhere");
     assert.ok(/if \(index === 1 && items\.length > 1\) index = Math\.floor\(Math\.random/.test(youtube), "and the first play is already random");
@@ -403,8 +404,11 @@ const cases = [
     // 2. Our route asks YouTube, and a front-end if it refuses.
     assert.ok(/async function askFrontEnd\(item\)/.test(youtube) && /api\/v1\/videos\/\$\{item\.id\}/.test(youtube), "a front-end is asked from the page when the route cannot reach YouTube");
     assert.ok(/if \(!row\.title && item\.id\) askFrontEnd\(item\)/.test(youtube), "on exactly the rows that came back nameless");
+    assert.ok(/frontAsked\.has\(item\.id\)/.test(youtube), "once per video, so the retry loop cannot storm it");
     // 3. And the card repaints on its own if an event is ever missed.
-    assert.ok(/const settle = setInterval\(\(\) => repaint\(\(n\) => n \+ 1\), 2000\)/.test(page), "a slow settle tick, only while the collection is open");
+    // 3. And the card repaints on its own if an event is ever missed — but only when something moved.
+    assert.ok(/const settle = setInterval\(\(\) => \{/.test(page) && /\}, 2000\)/.test(page), "a slow settle tick, only while the collection is open");
+    assert.ok(/if \(next === signature\) return;/.test(page), "which costs nothing when the card is already right");
     assert.ok(/key=\{\`\$\{id\}:\$\{file\}\`\}/.test(page), "a new track is a new image element, not a reused broken one");
     assert.ok(/loading=\{size === "small" \? "lazy" : "eager"\}/.test(page), "and the sleeve's frame is not left waiting to be scrolled to");
     assert.ok(/onClick=\{\(\) => tape\.jump\(item\.index\)\}/.test(page), "the queue row still jumps");
@@ -499,6 +503,43 @@ const cases = [
     assert.equal(getAniListId(30276), 21087, "and the pairs still answer");
     assert.equal(getMalId(21087), 30276, "in both directions");
     assert.ok(/rel="preconnect"/.test(readFileSync(new URL("../index.html", import.meta.url), "utf8")), "the origins the page streams from are named up front");
+  }],
+  ["a long name is clipped by the card, not chopped in advance", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    // A short title must be shown whole; only one that does not fit is cut, and the browser does that.
+    for (const pattern of [/cut\(station\?\.title/, /cut\(station\?\.artist/, /cut\(station\?\.dj/, /cut\(item\.title, 64\)/, /cut\(item\.author/, /cut\(station\?\.animeName/]) {
+      assert.ok(!pattern.test(page), `no character-count cut for ${pattern}`);
+    }
+    assert.ok(/overflow-wrap: anywhere/.test(css), "a title with no spaces breaks inside the card");
+    assert.ok(/-webkit-line-clamp: 2/.test(css), "and two lines is the most it takes");
+    assert.ok(/\.mr-anime-name \{[^}]*text-overflow: ellipsis/.test(css), "the anime row ellipsises its own label");
+    assert.ok(/\.mr-queue-name strong \{[^}]*text-overflow: ellipsis/.test(css), "so does a queue row");
+  }],
+  ["the collection never ends, and the slideshow never goes blank", () => {
+    // One lap done, the reel is reordered rather than replayed.
+    assert.ok(/if \(index >= total\) reshuffle\(\)/.test(youtube), "a finished pass reshuffles before it repeats");
+    assert.ok(/function reshuffle\(\)/.test(youtube) && /items = played \? \[\.\.\.shuffled\(rest\), played\]/.test(youtube), "the song just played goes to the back of the next lap");
+    assert.ok(/index = \(index % Math\.max\(1, items\.length \|\| TAPE_COUNT\)\) \+ 1/.test(youtube), "and the reel still wraps, so it has no end");
+    // Slideshows only rotate through pictures that actually load.
+    assert.ok(/function loadable\(urls\)/.test(page), "a picture is checked before it joins the slideshow");
+    assert.ok(/\.then\(\(list\) => loadable\(list\)\)/.test(page), "the wide-art lookup is filtered through it");
+    assert.ok(/img\.onload = \(\) => resolve\(url\)/.test(page) && /img\.onerror = \(\) => resolve\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
+    assert.ok(/if \(art\.length < 2\) \{ setSlide\(0\); return undefined; \}/.test(page), "and a single picture is simply left alone");
+  }],
+  ["a station's picture falls back instead of breaking", () => {
+    const music = readFileSync(new URL("../src/music.js", import.meta.url), "utf8");
+    // Their artwork filenames are ordinary names; the route used to refuse every one of them.
+    assert.ok(!/\[\\\\w\.\\\\-\)\]\{1,120\}/.test(server), "the cover route no longer refuses every real filename");
+    assert.ok(server.includes("!file.includes(\"..\")"), "only a path that could walk out of the folder is refused");
+    assert.ok(server.includes("/\\.(jpe?g|png|webp|gif)$/i.test(file)"), "and the name only has to end in an image");
+    // The sleeve walks: their album art, then the show's poster, then the room's own placeholder.
+    assert.ok(/sources=\{\[station\?\.cover, cover\?\.cover\]\}/.test(page), "the sleeve falls back to the anime's own art");
+    assert.ok(/fallback=\{<span className="mr-sleeve-empty">/.test(page), "and then to the music mark, not a broken frame");
+    assert.ok(/sources=\{\[station\?\.dj\?\.image[^\]]*cover\?\.cover\]\}/.test(page), "the record's label does the same");
+    assert.ok(/onError=\{\(\) => setStep\(\(at\) => at \+ 1\)\}/.test(page), "by stepping down the list when a picture fails");
+    // A station that sends a session start leaves an impossible clock behind.
+    assert.deepEqual(livePosition({ startedAt: 1000, endsAt: 1000 + 600 * 1000, fetchedAt: 1000 + 429 * 60 * 1000, receivedAt: 1000 + 429 * 60 * 1000 }, 1000 + 429 * 60 * 1000), { elapsed: 0, duration: 0 }, "an impossible clock is no clock");
+    assert.deepEqual(livePosition({ startedAt: 1000, endsAt: 1000 + 300000, fetchedAt: 1000 + 60000, receivedAt: 1000 + 60000 }, 1000 + 60000), { elapsed: 60000, duration: 300000 }, "a real one still reads");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");

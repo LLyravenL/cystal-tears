@@ -402,6 +402,9 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  /* A long title with no spaces in it used to push past the card's edge: let it break inside. */
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .mr-artist { margin: 0; font-size: 12.5px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -425,6 +428,12 @@
   color: var(--mr-ink-soft);
 }
 .mr-plate dt::after { content: ":"; }
+.mr-anime-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mr-plate dd {
   margin: 0;
   min-width: 0;
@@ -439,6 +448,7 @@
   align-items: center;
   gap: 4px;
   max-width: 100%;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: none;
