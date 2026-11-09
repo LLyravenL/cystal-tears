@@ -87,6 +87,18 @@ function Thumb({ id, size = "max", className = "", fallback = null }) {
   );
 }
 
+// Only pictures that really arrive join the rotation. A slide whose image is missing leaves the room
+// blank behind the case until the next one comes round — which is what "the art disappeared" looked
+// like eleven seconds after the song changed.
+function loadable(urls) {
+  return Promise.all(urls.map((url) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(url);
+    img.onerror = () => resolve("");
+    img.src = url;
+  }))).then((list) => list.filter(Boolean));
+}
+
 // One picture, with the next one already named. Their artwork is not always where they say it is,
 // so a broken image is never shown: it walks the list, then gives up into the caller's placeholder.
 function Art({ sources, fallback, className = "" }) {
@@ -268,6 +280,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         // than one wide image of a show, and one frozen picture behind a player looks like a poster.
         const name = match?.title?.english || match?.title?.romaji || title;
         fetchTMDbArtwork(name, 5)
+          .then((list) => loadable(list))
           .then((list) => { if (!cancel && list.length) setArt((current) => [...new Set([...list, ...current])].slice(0, 6)); })
           .catch(() => {});
       })
