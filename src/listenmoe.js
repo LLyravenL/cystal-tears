@@ -16,6 +16,10 @@ const artwork = (kind, file) => (file ? `/api/music/moe-cover/${kind}/${encodeUR
 
 let socket = null;
 let retry = null;
+let watchdog = null;
+// A socket that opens into nothing is worse than no socket: an old browser can hold a connection in
+// limbo forever, and the room would sit at "tuning in" while the stream plays. Give it this long.
+const CONNECT_TIMEOUT = 12000;
 let state = { ready: false, title: "", artist: "", anime: "", cover: "", listeners: 0, queue: [] };
 const watchers = new Set();
 
@@ -82,6 +86,8 @@ export function connectListenMoe() {
     return;
   }
   socket.addEventListener("open", () => {
+    clearTimeout(watchdog);
+    watchdog = null;
     state = { ...state, ready: true };
     emit();
   });
@@ -100,16 +106,23 @@ export function connectListenMoe() {
     socket = null;
     state = { ...state, ready: false };
     emit();
+    clearTimeout(watchdog);
+    watchdog = null;
     clearTimeout(retry);
-    retry = setTimeout(connectListenMoe, 15000);
+    retry = setTimeout(connectListenMoe, 10000);
   };
   socket.addEventListener("close", drop);
   socket.addEventListener("error", () => { try { socket?.close(); } catch { /* already gone */ } });
+  // Nothing arrived and nothing failed: hang up ourselves so the retry can do its work.
+  clearTimeout(watchdog);
+  watchdog = setTimeout(() => { try { socket?.close(); } catch { /* already gone */ } }, CONNECT_TIMEOUT);
 }
 
 export function disconnectListenMoe() {
   clearTimeout(retry);
+  clearTimeout(watchdog);
   retry = null;
+  watchdog = null;
   try { socket?.close(); } catch { /* already gone */ }
   socket = null;
   state = { ...state, ready: false };
