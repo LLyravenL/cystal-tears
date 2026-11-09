@@ -169,9 +169,21 @@
   min-width: 0;
   min-height: calc(100dvh - 28px);
   padding: 2px 4px 10px;
+  /* How far the player is held down from the tabs. It only shows where the room is taller than the
+     screen — a phone — which is exactly where the case used to crowd the top edge. */
+  --mr-drop: clamp(8px, 1.6vh, 18px);
 }
 
-.mr-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.mr-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  /* The case is held down from the tabs on purpose. Where the room fits the screen, the band's own
+     auto margin already sits it low; where the room is taller than the screen — a phone — this is
+     what keeps the player off the top edge. */
+  margin-bottom: var(--mr-drop, 8px);
+}
 
 .mr-tabs {
   display: inline-flex;
@@ -217,7 +229,6 @@
   align-items: stretch;
   gap: 0;
   margin-top: auto;
-  padding: 26px 30px;
   border-radius: 26px;
   /* Translucent on purpose: the show's art is behind the case, not above it — the glass is what
      lets the pictures blend into the player instead of stopping at its edge. */
@@ -704,7 +715,7 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
   .mr-shell { grid-template-columns: 60px minmax(0, 1fr); gap: 12px; padding: 10px; }
   .mr-rail { padding: 10px 0; }
   .mr-rail-brand, .mr-rail-btn { width: 36px; height: 36px; }
-  .mr-page { min-height: calc(100dvh - 20px); }
+  .mr-page { min-height: calc(100dvh - 20px); --mr-drop: clamp(16px, 3.2vh, 30px); }
   .mr-band {
     grid-template-columns: minmax(0, 1fr);
     justify-content: center;
@@ -725,7 +736,7 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
   .mr-rail { flex-direction: row; position: static; height: auto; padding: 8px 12px; gap: 10px; }
   .mr-rail nav { flex-direction: row; }
   .mr-rail-mark { writing-mode: horizontal-tb; margin: 0 0 0 auto; padding: 0 6px; }
-  .mr-page { min-height: calc(100dvh - 16px); }
+  .mr-page { min-height: calc(100dvh - 16px); --mr-drop: clamp(22px, 5vh, 46px); }
   .mr-tabs { width: 100%; }
   .mr-tab { flex: 1; justify-content: center; }
   .mr-top-note { display: none; }

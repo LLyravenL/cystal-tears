@@ -248,9 +248,11 @@ const cases = [
     assert.ok(/fallback = null/.test(page) && /if \(!id \|\| dead\) return fallback/.test(page), "a frame that never arrives becomes the room's own placeholder, not a broken image");
     assert.ok(/<Thumb\s+id=\{track\?\.id\}/.test(page), "the sleeve shows the track's thumbnail");
     assert.ok(/thumbSrc\(track\.id\)/.test(page), "and the backdrop borrows it too");
-    assert.ok(/const discArt = isLive[\s\S]{0,200}: \(avatar \|\| thumbSrc\(track\?\.id\) \|\| ""\)/.test(page), "the record's label is your picture in the collection only");
-    assert.ok(/avatar=\{account\.auth\.user\?\.avatar\?\.medium \|\| ""\}/.test(app), "which comes from the signed-in profile");
-    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}:\s*\(avatar \|\| thumbSrc\(track\?\.id\)/.test(page), "and the radio keeps the station's own art");
+    // The room is shared, so its record cannot show whoever happens to be looking at it.
+    assert.ok(/const CLUB_LABEL = "\/club-avatar\.jpg"/.test(page), "one picture on the collection's label");
+    assert.ok(/const discArt = isLive[\s\S]{0,220}: CLUB_LABEL;/.test(page), "the same one for a visitor and a signed-out stranger alike");
+    assert.ok(!/avatar=\{account\.auth\.user/.test(app), "nobody's own profile is pasted onto it");
+    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}: CLUB_LABEL/.test(page), "and the radio keeps the station's own art");
   }],
   ["the controls are round, and the play button is warm and quiet", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
@@ -414,6 +416,40 @@ const cases = [
     assert.ok(/\.mr-queue-when \{[^}]*white-space: nowrap/.test(css), "the rank never wraps out of its box");
     assert.ok(/\.mr-queue-name \{[^}]*min-width: 0/.test(css), "and the name is the part that gives way");
   }],
+  ["the player is held down, and lower still on a phone", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    assert.ok(/\.mr-page \{[^}]*--mr-drop: clamp\(/.test(css), "the case is dropped from the tabs on purpose");
+    assert.ok(/\.mr-top \{[^}]*margin-bottom: var\(--mr-drop/.test(css), "and that is the gap it uses");
+    const phone = css.slice(css.indexOf("@media (max-width: 620px)"));
+    assert.ok(/--mr-drop: clamp\(22px/.test(phone), "deeper on a phone, where the case crowded the top edge");
+  }],
+  ["the room starts on R/a/dio, and only leaves it when a phone refuses it", () => {
+    const radioSource = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8");
+    assert.ok(/export function defaultStation\(\) \{\s*return "rad";/.test(radioSource), "everyone hears R/a/dio first");
+    assert.ok(!/return android && Number\(android\[1\]\) <= 8 \? "listenmoe" : "rad"/.test(radioSource), "no phone is moved off it before the fact");
+    assert.ok(/export function oldAndroid\(\)/.test(radioSource), "but the phones that cannot decode it are known");
+    assert.ok(/NotSupportedError" && stationId !== "listenmoe" && oldAndroid\(\)/.test(page), "and are rescued on the first refusal");
+  }],
+  ["a station that has not named a track is asked again quickly, and never emptied", () => {
+    assert.ok(/timer = setTimeout\(tick, waiting \? 5000 : 20000\)/.test(page), "five seconds while the room is still tuning in");
+    assert.ok(/const waiting = !station\?\.title \|\| !!stationError/.test(page), "which is exactly when there is nothing on the card");
+    assert.ok(/if \(!merged\[key\] && current\?\.\[key\]\) merged\[key\] = current\[key\]/.test(page), "a blank answer keeps the last known song");
+    assert.ok(/if \(!merged\.queue\?\.length && current\?\.queue\?\.length\) merged\.queue = current\.queue/.test(page), "and the queue it had");
+    assert.ok(/RADIO_HOSTS = \[RADIO_API, "https:\/\/r-a\.d\.io\/api"\]/.test(server), "the station is asked on both of its own hosts");
+  }],
+  ["a socket that never answers is hung up on, not waited on forever", () => {
+    const moe = readFileSync(new URL("../src/listenmoe.js", import.meta.url), "utf8");
+    assert.ok(/const CONNECT_TIMEOUT = \d+/.test(moe), "a socket gets a deadline");
+    assert.ok(/watchdog = setTimeout\(\(\) => \{ try \{ socket\?\.close\(\)/.test(moe), "and is closed when it passes");
+    assert.ok(/retry = setTimeout\(connectListenMoe, 10000\)/.test(moe), "with a retry ten seconds later");
+    assert.ok(/const notice = isLive && !station\?\.title \? stationError : "";/.test(page), "and a known song is never replaced by an error");
+  }],
+  ["the title page is handed the id it actually speaks", () => {
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    assert.ok(/const aniListId = match\.idAniList \|\| match\.id;/.test(app), "the room knows it by AniList id");
+    assert.ok(/const malId = match\.idMal \|\| getMalId\(aniListId\) \|\| match\.id;/.test(app), "and hands over the MAL one");
+    assert.ok(/openTitle\(\{ id: malId, idAniList: aniListId, idMal: malId,/.test(app), "which is what Jikan is asked for");
+  }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
     assert.ok(/createPortal\(\s*<MusicPage/.test(app), "portalled over the site, like the tribute");
@@ -481,7 +517,7 @@ const cases = [
   }],
   ["the room borrows the show's own art, and draws a spectrum when there is none", () => {
     assert.ok(/fetchTMDbArtwork/.test(page), "wide art comes from the same place the title page gets its banner");
-    assert.ok(/SLIDE_MS = 7000/.test(page), "and turns over slowly");
+    assert.ok(/SLIDE_MS = 11000/.test(page), "and turns over every eleven seconds");
     assert.ok(/mr-slide/.test(page) && /is-on/.test(page), "one slide lit at a time");
     assert.ok(/mr-visual/.test(page), "no art, no empty frame: a spectrum instead");
     assert.ok(/talking about a cross-origin stream/i.test(page), "and it says why it is not a real analyser");
