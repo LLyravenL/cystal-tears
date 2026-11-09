@@ -71,40 +71,84 @@
 /* ---------- the two controls that need no keys at all ---------- */
 
 /* Silk hands the D-pad to its own cursor, so a page cannot rely on key events there. What it can
-   still do is press something: these two are large, always in the same place, and scroll a page. */
-.tv-pad {
+   still do is press something: these two scroll the page, and they are the only thing this site
+   adds for a television.
+
+   They are cut from the same glass as everything else here — the panel tint, the white hairline,
+   the highlight along the top edge, the soft cast shadow — but the blur is left out on purpose.
+   A frosted panel has to be re-blurred whenever what is behind it moves, and these sit over a page
+   that is scrolling: exactly the frame a stick cannot afford. The gradient does the same work for
+   the eye and costs nothing to draw. */
+
+.tv .tv-pad {
   position: fixed;
-  right: 16px;
-  bottom: 22px;
+  right: 22px;
+  bottom: 26px;
   z-index: 1200;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  padding: 9px;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background:
+    linear-gradient(160deg, rgba(241, 255, 255, 0.6), rgba(212, 242, 246, 0.34) 55%, rgba(150, 214, 205, 0.26));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.3),
+    0 18px 44px rgba(22, 78, 103, 0.16) !important;
+  backdrop-filter: none;
   pointer-events: auto;
 }
-.tv-pad-btn {
-  width: 62px;
-  height: 62px;
+.tv .tv-pad-btn {
+  position: relative;
+  width: 64px;
+  height: 64px;
   padding: 0;
-  border-radius: 50%;
-  border: 2px solid rgba(60, 59, 48, 0.32);
-  background: rgba(255, 255, 255, 0.9);
-  color: #3c3b30;
-  font-size: 20px;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.94), rgba(232, 251, 252, 0.72) 52%, rgba(205, 238, 240, 0.64));
+  color: #164858;
+  font-size: 15px;
   line-height: 1;
   display: grid;
   place-items: center;
-  opacity: 0.72;
+  opacity: 1;
   cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -2px 5px rgba(120, 180, 190, 0.2),
+    0 4px 12px rgba(22, 78, 103, 0.12) !important;
 }
-.tv-pad-btn:hover,
-.tv-pad-btn:focus { opacity: 1; }
-
-/* At an end of the page the button that would do nothing is not offered at all. */
-.tv-pad[data-at-top="1"] .tv-pad-btn[data-direction="up"],
-.tv-pad[data-at-bottom="1"] .tv-pad-btn[data-direction="down"] {
-  opacity: 0.12;
+/* The sheen along the top of the glass. */
+.tv .tv-pad-btn::before {
+  content: "";
+  position: absolute;
+  inset: 2px 2px auto;
+  height: 46%;
+  border-radius: 18px 18px 50% 50% / 18px 18px 60% 60%;
+  background: linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0));
   pointer-events: none;
+}
+.tv .tv-pad-btn:hover,
+.tv .tv-pad-btn:focus {
+  background:
+    linear-gradient(155deg, #ffffff, rgba(240, 255, 255, 0.92) 52%, rgba(219, 248, 250, 0.86));
+  color: #0d3b4a;
+}
+.tv .tv-pad-btn:active {
+  transform: translateY(1px);
+}
+
+/* At an end of the page the button that would do nothing steps back rather than disappearing, so
+   the rail keeps its shape and the other end stays exactly where the hand expects it. */
+.tv .tv-pad[data-at-top="1"] .tv-pad-btn[data-direction="up"],
+.tv .tv-pad[data-at-bottom="1"] .tv-pad-btn[data-direction="down"] {
+  opacity: 0.24;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
 }
 
 /* A section that can be a stop does not need a ring round its whole body. */
@@ -123,75 +167,16 @@
   filter: none !important;
 }
 
-/* ---------- the page is one column, and the sidebar sits on top of it ---------- */
+/* ---------- the sidebar stays where it is ---------- */
 
-/* A sticky column of links two hundred pixels wide is not reachable with a remote: it is pinned to
-   the viewport and clipped by its own `overflow: hidden`, so half of it is simply not on the page
-   any more. On a television it becomes a plain bar across the top — part of the same document, so
-   the same scroll that moves the shelves also reaches it. */
-.tv .app-frame {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  max-width: none;
+/* The site keeps the shape it has everywhere else: a column of links on the left, the page beside
+   it. The only change on a set is that the column is allowed to scroll inside itself instead of
+   being clipped by `overflow: hidden` — so the options further down it can still be reached. */
+.tv .sidebar {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.tv .sidebar,
-.tv .sidebar.open {
-  display: flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  pointer-events: auto !important;
-  position: static;
-  top: auto;
-  min-height: 0;
-  height: auto;
-  width: auto;
-  overflow: visible !important;
-  padding: 14px 18px;
-  border-radius: 18px;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  box-shadow: none !important;
-  transform: none !important;
-  inset: auto !important;
-}
-.tv .sidebar .brand {
-  margin: 0 18px 0 0;
-  padding: 0;
-  flex: 0 0 auto;
-}
-.tv .sidebar .nav-label,
-.tv .sidebar .nav-divider,
-.tv .sidebar .sidebar-close,
-.tv .sidebar .sidebar-foot { display: none !important; }
-.tv .sidebar nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.tv .sidebar .nav-item {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  padding: 9px 14px !important;
-  border-radius: 12px;
-}
-.tv .sidebar .tribute-link,
-.tv .sidebar .sidebar-developer,
-.tv .sidebar .sidebar-developer button {
-  flex: 0 0 auto;
-  margin: 0;
-}
-.tv .sidebar .sidebar-developer > button:not(.lock-site) span small { display: none; }
-.tv .sidebar .sidebar-developer button img { width: 26px; height: 26px; }
-
-/* The workspace and its first heading must not be pushed down by a hero that fills the screen. */
-.tv .spotlight { min-height: 0; }
-
-/* The feature no longer rotates on a set, so a pause button would be a control that does nothing.
-   The dots stay: they are how a person chooses which feature to look at. */
-.tv .spotlight-pause { display: none !important; }
-.tv .workspace { padding-top: 0; }
 
 /* ---------- do not paint what nobody is looking at ---------- */
 
@@ -209,87 +194,4 @@
    place: one element, repainted only when the selection moves. Put it back. */
 .tv :focus {
   box-shadow: 0 0 0 8px rgba(111, 149, 121, 0.3) !important;
-}
-
-/* ---------- the boxes ---------- */
-
-/* The first screen a television draws. Nine large targets, each one a jump: this is the navigation
-   that needs no key events, no scrolling and no focus hunting. */
-.tv .tv-hub { margin: 0 0 20px; }
-.tv-hub-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 14px;
-}
-.tv .tv-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 4px;
-  min-height: 92px;
-  padding: 16px 18px;
-  text-align: left;
-  border-radius: 16px;
-  border: 2px solid rgba(60, 59, 48, 0.22);
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(214, 245, 247, 0.86));
-  color: #23404a;
-  cursor: pointer;
-}
-.tv .tv-box strong {
-  font-family: "Manrope", sans-serif;
-  font-size: 19px;
-  font-weight: 750;
-  letter-spacing: -0.3px;
-}
-.tv .tv-box small {
-  font-size: 12px;
-  opacity: 0.7;
-}
-.tv .tv-box:focus-visible,
-.tv .tv-box:hover {
-  border-color: #6f9579;
-}
-.tv-box-info strong { font-size: 16px; }
-.tv-hub-report {
-  margin: 12px 0 0;
-  padding: 14px 16px;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  word-break: break-word;
-  border-radius: 14px;
-  border: 1px solid rgba(60, 59, 48, 0.22);
-  background: rgba(255, 255, 255, 0.9);
-  color: #23404a;
-  max-height: 40vh;
-  overflow-y: auto;
-}
-
-/* ---------- a set we did not recognise ---------- */
-
-/* Shown only where a television is suspected and not confirmed. One press is the difference
-   between the site working and the site being unusable, so this is a big target, not a link. */
-.ct-tv-offer {
-  position: fixed;
-  left: 16px;
-  bottom: 18px;
-  z-index: 1300;
-  padding: 12px 18px;
-  border-radius: 14px;
-  border: 2px solid rgba(60, 59, 48, 0.28);
-  background: rgba(255, 255, 255, 0.94);
-  color: #23404a;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  cursor: pointer;
-}
-
-/* One card is one box: nothing inside it can change its neighbours' layout, so the browser can lay
-   out and paint a card on its own. */
-.tv .card,
-.tv .poster-link,
-.tv .anime-card {
-  contain: layout paint style;
 }
