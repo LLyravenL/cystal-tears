@@ -1,14 +1,15 @@
-// src/id-mapper.js
-import { arm } from '@kawaiioverflow/arm';
+// MAL id <-> AniList id.
+//
+// The pairs live in id-map.js, a flat array: [mal, anilist, mal, anilist, …]. That file is built
+// from @kawaiioverflow/arm by scripts/build-id-map.mjs. Reading the package directly put two
+// megabytes of titles and episode counts into the page's first load for the sake of these numbers.
+import { ID_PAIRS as pairs } from "./id-map.js";
 
-// Build a fast lookup map (MAL ID -> AniList ID) once on startup.
 const malToAniListMap = new Map();
 const aniListToMalMap = new Map();
-for (const entry of arm) {
-  if (entry.mal_id && entry.anilist_id) {
-    malToAniListMap.set(entry.mal_id, entry.anilist_id);
-    aniListToMalMap.set(entry.anilist_id, entry.mal_id);
-  }
+for (let i = 0; i < pairs.length; i += 2) {
+  malToAniListMap.set(pairs[i], pairs[i + 1]);
+  aniListToMalMap.set(pairs[i + 1], pairs[i]);
 }
 
 /**
