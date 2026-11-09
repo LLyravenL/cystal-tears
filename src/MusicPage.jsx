@@ -14,15 +14,17 @@ import "./music.css";
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number(value) || 0));
 
-// The club's own picture, on the label of every record in the collection — the same one for a
-// signed-in visitor, a signed-out one, and everyone else in the room.
-const CLUB_LABEL = "/club-avatar.jpg";
 
 // 72 hairline ticks around the disc, the way a jewel case tray is printed.
 const TICKS = Array.from({ length: 72 }, (_, i) => i * 5);
 
 // The backdrop turns over slowly: one piece of the show's art every seven seconds.
 const SLIDE_MS = 11000;
+
+// Where the station knob remembers a choice. The old key is deliberately not read: it was filled in
+// by a default that used to put older phones on the second station, so a value there is not a
+// choice anybody made. A real switch is remembered under this one from now on.
+const STATION_KEY = "ct-music-station-2";
 
 function Rim({ fraction }) {
   const circumference = 2 * Math.PI * 94;
@@ -124,11 +126,11 @@ function Backdrop({ art, index, playing }) {
   );
 }
 
-export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
+export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const [source, setSource] = useState("live");
   const [stationId, setStationId] = useState(() => {
     if (typeof localStorage === "undefined") return "rad";
-    return localStorage.getItem("ct-music-station") || defaultStation();
+    return localStorage.getItem(STATION_KEY) || defaultStation();
   });
   const [now, setNow] = useState(() => Date.now());
   const [station, setStation] = useState(null);
@@ -289,7 +291,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
     if (next === stationId) return;
     const wasPlaying = radio.playing();
     setStationId(next);
-    try { localStorage.setItem("ct-music-station", next); } catch { /* private mode */ }
+    try { localStorage.setItem(STATION_KEY, next); } catch { /* private mode */ }
     radio.pause();
     try {
       const data = await apiJson(next === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio", { timeout: 12000 });
@@ -363,11 +365,10 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
   // A tape track's cover art is its own thumbnail; the radio's is the show it comes from.
   const art0 = isLive ? station?.cover || cover?.cover || "" : "";
   const backdrop = isLive ? art : (track?.id ? [thumbSrc(track.id)] : []);
-  // The record's label is the same picture for everyone in the club: the room is shared, so it
-  // cannot be whoever happens to be looking at it.
+  // The label is yours when the site knows you, and the record's own art when it does not.
   const discArt = isLive
     ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : station?.cover || "")
-    : (CLUB_LABEL || thumbSrc(track?.id) || "");
+    : (avatar || thumbSrc(track?.id) || "");
   const upNext = isLive ? [] : tape.upNext(3);
   const rows = isLive
     ? [
@@ -431,24 +432,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                   <span className="mr-disc-sheen" aria-hidden="true" />
                   <span className="mr-disc-grooves" aria-hidden="true" />
                   <span className="mr-disc-label" aria-hidden="true">
-                    {discArt ? (
-                      <img
-                        src={discArt}
-                        alt=""
-                        // The club's picture is one file anybody can drop in; until it is there,
-                        // the label falls back to the record's own art rather than a broken frame.
-                        onError={(event) => {
-                          const img = event.currentTarget;
-                          const next = thumbSrc(track?.id);
-                          if (next && img.dataset.fallback !== "1") {
-                            img.dataset.fallback = "1";
-                            img.src = next;
-                          } else {
-                            img.style.visibility = "hidden";
-                          }
-                        }}
-                      />
-                    ) : <Disc3 size={24} />}
+                    {discArt ? <img src={discArt} alt="" /> : <Disc3 size={24} />}
                   </span>
                   <span className="mr-disc-hole" aria-hidden="true" />
                 </div>
