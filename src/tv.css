@@ -67,3 +67,146 @@
 .tv .poster-link:focus img { transform: none; }
 .tv .shelf-row,
 .tv .anime-grid { scroll-behavior: auto; }
+
+/* ---------- the two controls that need no keys at all ---------- */
+
+/* Silk hands the D-pad to its own cursor, so a page cannot rely on key events there. What it can
+   still do is press something: these two are large, always in the same place, and scroll a page. */
+.tv-pad {
+  position: fixed;
+  right: 16px;
+  bottom: 22px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+}
+.tv-pad-btn {
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(60, 59, 48, 0.32);
+  background: rgba(255, 255, 255, 0.9);
+  color: #3c3b30;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  opacity: 0.72;
+  cursor: pointer;
+}
+.tv-pad-btn:hover,
+.tv-pad-btn:focus { opacity: 1; }
+
+/* At an end of the page the button that would do nothing is not offered at all. */
+.tv-pad[data-at-top="1"] .tv-pad-btn[data-direction="up"],
+.tv-pad[data-at-bottom="1"] .tv-pad-btn[data-direction="down"] {
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+/* A section that can be a stop does not need a ring round its whole body. */
+.tv .tv-stop:focus { outline-offset: -4px !important; }
+
+/* ---------- paint less ---------- */
+
+/* Blurred shadows are the second most expensive thing on a page after blur itself, and there are
+   dozens of them here. A set gets borders and flat fills instead: from three metres away the
+   difference is invisible, and every scroll costs a fraction of the repaint. */
+.tv *,
+.tv *::before,
+.tv *::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+/* ---------- the page is one column, and the sidebar sits on top of it ---------- */
+
+/* A sticky column of links two hundred pixels wide is not reachable with a remote: it is pinned to
+   the viewport and clipped by its own `overflow: hidden`, so half of it is simply not on the page
+   any more. On a television it becomes a plain bar across the top — part of the same document, so
+   the same scroll that moves the shelves also reaches it. */
+.tv .app-frame {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: none;
+}
+.tv .sidebar,
+.tv .sidebar.open {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  position: static;
+  top: auto;
+  min-height: 0;
+  height: auto;
+  width: auto;
+  overflow: visible !important;
+  padding: 14px 18px;
+  border-radius: 18px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  box-shadow: none !important;
+  transform: none !important;
+  inset: auto !important;
+}
+.tv .sidebar .brand {
+  margin: 0 18px 0 0;
+  padding: 0;
+  flex: 0 0 auto;
+}
+.tv .sidebar .nav-label,
+.tv .sidebar .nav-divider,
+.tv .sidebar .sidebar-close,
+.tv .sidebar .sidebar-foot { display: none !important; }
+.tv .sidebar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tv .sidebar .nav-item {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 9px 14px !important;
+  border-radius: 12px;
+}
+.tv .sidebar .tribute-link,
+.tv .sidebar .sidebar-developer,
+.tv .sidebar .sidebar-developer button {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.tv .sidebar .sidebar-developer > button:not(.lock-site) span small { display: none; }
+.tv .sidebar .sidebar-developer button img { width: 26px; height: 26px; }
+
+/* The workspace and its first heading must not be pushed down by a hero that fills the screen. */
+.tv .spotlight { min-height: 0; }
+
+/* The feature no longer rotates on a set, so a pause button would be a control that does nothing.
+   The dots stay: they are how a person chooses which feature to look at. */
+.tv .spotlight-pause { display: none !important; }
+.tv .workspace { padding-top: 0; }
+
+/* ---------- do not paint what nobody is looking at ---------- */
+
+/* A shelf that is a screen and a half below the fold does not need to be laid out or painted until
+   it arrives. The reserved size keeps the scroll bar honest while it is skipped. */
+.tv .shelf,
+.tv .home-for-you,
+.tv .anime-grid,
+.tv .discover-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 430px;
+}
+
+/* The flat-fill rule above also flattened the focus ring, which is the one shadow that earns its
+   place: one element, repainted only when the selection moves. Put it back. */
+.tv :focus {
+  box-shadow: 0 0 0 8px rgba(111, 149, 121, 0.3) !important;
+}
