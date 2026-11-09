@@ -821,6 +821,33 @@ const cases = [
       assert.ok(!/matchAll\(/.test(text), `${name} does not use matchAll, which an old WebView lacks`);
     }
   }],
+  ["a long title stays inside its box on a narrow phone", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    // Every place the case takes its size must state a plain value before the clamp(): a browser
+    // that does not know clamp() drops the whole declaration, and a 260px case on a 360px phone
+    // puts the disc and the sleeve past the right edge — caption and all.
+    const blocks = [...css.matchAll(/--mr-case: (clamp\([^;]*\));/g)];
+    assert.ok(blocks.length >= 3, "the case is sized at every breakpoint");
+    for (const block of blocks) {
+      const before = css.slice(Math.max(0, block.index - 400), block.index);
+      const plain = [...before.matchAll(/--mr-case: ([^;\n]+);/g)].pop();
+      assert.ok(plain && !/clamp\(|min\(|max\(/.test(plain[1]), `a plain size comes before ${block[1]}`);
+    }
+    // A rounded row is a box, and the name inside it is cut by that box rather than drawn past it.
+    const plateRow = css.slice(css.indexOf(".mr-plate > div {"), css.indexOf(".mr-plate dt {"));
+    assert.ok(/overflow: hidden;/.test(plateRow), "a plate row clips what is in it");
+    assert.ok(/min-width: 0;/.test(plateRow), "and may be narrower than its content");
+    const name = css.slice(css.indexOf(".mr-anime-name {"), css.indexOf(".mr-plate dd {"));
+    assert.ok(/display: block;/.test(name), "the anime name is a block, so overflow and ellipsis apply to it");
+    assert.ok(/text-overflow: ellipsis;/.test(name) && /white-space: nowrap;/.test(name), "and it ends in an ellipsis");
+    const link = css.slice(css.indexOf(".mr-anime-link {"), css.indexOf(".mr-anime-link > svg"));
+    assert.ok(/width: 100%;/.test(link) && /max-width: 100%;/.test(link), "the link fills the row and no more");
+    assert.ok(/\.mr-anime-link > svg \{ flex: 0 0 auto; \}/.test(css), "the arrow never shrinks the text away");
+    for (const tag of ["strong", "small"]) {
+      const rule = css.match(new RegExp(`\\.mr-queue-name ${tag} \\{[^}]*\\}`))[0];
+      assert.ok(/display: block;/.test(rule) && /text-overflow: ellipsis;/.test(rule), `a queue row's ${tag} is cut, not spilled`);
+    }
+  }],
   ["the case behind the disc is a shade faded — and the disc is not", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
     // The rule that paints the pane holding the disc and the sleeve.

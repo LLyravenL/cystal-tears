@@ -428,6 +428,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  /* A rounded row is a box: a long anime name is clipped by it, never drawn past its right edge. */
+  overflow: hidden;
   min-height: 34px;
   padding: 4px 12px;
   border-radius: 999px;
@@ -443,7 +446,10 @@
 }
 .mr-plate dt::after { content: ":"; }
 .mr-anime-name {
+  display: block;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -461,6 +467,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   padding: 0;
@@ -474,6 +481,7 @@
   text-decoration-color: rgba(78, 107, 86, 0.4);
   text-underline-offset: 3px;
 }
+.mr-anime-link > svg { flex: 0 0 auto; }
 .mr-anime-link:hover { text-decoration-color: var(--mr-sage-deep); }
 
 /* Three cells: empty, the transport (so the play button is optically centred), and the fader at the
@@ -686,8 +694,8 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
 .mr-thumb img { width: 100%; height: 100%; object-fit: cover; }
 
 .mr-queue-name { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-.mr-queue-name strong { font-size: 12.5px; font-weight: 600; color: #35342c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mr-queue-name small { font-size: 10.5px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-queue-name strong { display: block; max-width: 100%; font-size: 12.5px; font-weight: 600; color: #35342c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-queue-name small { display: block; max-width: 100%; font-size: 10.5px; color: var(--mr-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-queue-when {
   flex: 0 0 auto;
   margin-left: auto;
@@ -753,7 +761,13 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
     padding: 18px 18px 20px;
     row-gap: 16px;
   }
-  .mr-band { --mr-case: clamp(150px, 34vw, 250px); }
+  .mr-band {
+    /* A browser without clamp() keeps the last valid line, so the plain one has to come first —
+       otherwise every old WebView keeps the desktop 260px case, and on a phone the disc and the
+       sleeve together run past the right edge and their captions go with them. */
+    --mr-case: 34vw;
+    --mr-case: clamp(150px, 34vw, 250px);
+  }
   .mr-pair { grid-column: 1 / -1; }
   .mr-card { grid-column: 1 / -1; margin: 0; }
   .mr-queue-head span { display: none; }
@@ -771,7 +785,10 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
   .mr-tab { flex: 1; justify-content: center; }
   .mr-top-note { display: none; }
   .mr-band { padding: 14px 12px 16px; row-gap: 14px; }
-  .mr-band { --mr-case: clamp(112px, 37vw, 180px); }
+  .mr-band {
+    --mr-case: 37vw;
+    --mr-case: clamp(112px, 37vw, 180px);
+  }
   .mr-card { padding: 16px 14px 14px; }
   .mr-plate > div { min-height: 30px; padding: 3px 10px; }
   .mr-queue { padding: 12px 12px 14px; }
