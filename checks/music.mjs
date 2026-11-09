@@ -199,7 +199,8 @@ const cases = [
     assert.deepEqual([...once].sort(), [...source].sort(), "and nothing is invented");
     assert.notDeepEqual(once, source, "the order actually changes");
     assert.deepEqual(source, ["a", "b", "c", "d", "e", "f", "g", "h"], "the original is not mutated");
-    assert.ok(/next\(\) \{\s*index = \(index % Math\.max/.test(youtube), "next walks the list");
+    assert.ok(/next\(\) \{\s*const total = Math\.max\(1, items\.length \|\| TAPE_COUNT\);/.test(youtube), "next walks the list");
+    assert.ok(/index = \(index % Math\.max\(1, items\.length \|\| TAPE_COUNT\)\) \+ 1/.test(youtube), "one step at a time, wrapping at the end");
     assert.ok(/previous\(\) \{[\s\S]{0,120}index = index <= 1 \? total/.test(youtube), "previous wraps");
     assert.ok(/shuffle\(\) \{[\s\S]{0,120}Math\.random/.test(youtube), "shuffle starts anywhere");
     assert.ok(/if \(index === 1 && items\.length > 1\) index = Math\.floor\(Math\.random/.test(youtube), "and the first play is already random");
@@ -502,6 +503,17 @@ const cases = [
     assert.equal(getAniListId(30276), 21087, "and the pairs still answer");
     assert.equal(getMalId(21087), 30276, "in both directions");
     assert.ok(/rel="preconnect"/.test(readFileSync(new URL("../index.html", import.meta.url), "utf8")), "the origins the page streams from are named up front");
+  }],
+  ["the collection never ends, and the slideshow never goes blank", () => {
+    // One lap done, the reel is reordered rather than replayed.
+    assert.ok(/if \(index >= total\) reshuffle\(\)/.test(youtube), "a finished pass reshuffles before it repeats");
+    assert.ok(/function reshuffle\(\)/.test(youtube) && /items = played \? \[\.\.\.shuffled\(rest\), played\]/.test(youtube), "the song just played goes to the back of the next lap");
+    assert.ok(/index = \(index % Math\.max\(1, items\.length \|\| TAPE_COUNT\)\) \+ 1/.test(youtube), "and the reel still wraps, so it has no end");
+    // Slideshows only rotate through pictures that actually load.
+    assert.ok(/function loadable\(urls\)/.test(page), "a picture is checked before it joins the slideshow");
+    assert.ok(/\.then\(\(list\) => loadable\(list\)\)/.test(page), "the wide-art lookup is filtered through it");
+    assert.ok(/img\.onload = \(\) => resolve\(url\)/.test(page) && /img\.onerror = \(\) => resolve\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
+    assert.ok(/if \(art\.length < 2\) \{ setSlide\(0\); return undefined; \}/.test(page), "and a single picture is simply left alone");
   }],
   ["a station's picture falls back instead of breaking", () => {
     const music = readFileSync(new URL("../src/music.js", import.meta.url), "utf8");

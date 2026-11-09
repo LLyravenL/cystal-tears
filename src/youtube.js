@@ -422,6 +422,16 @@ async function askFrontEnd(item) {
   return false;
 }
 
+// A new order for the next lap. The track that just played goes to the back, so the lap is a full
+// one and the same song cannot come round twice in a row.
+function reshuffle() {
+  if (items.length < 2) return;
+  const played = items[index - 1] || null;
+  const rest = items.filter((item) => item !== played);
+  items = played ? [...shuffled(rest), played] : shuffled(rest);
+  index = 0;
+}
+
 export const tape = {
   /** "embed" while the plain player is doing the work, "audio" once it has taken over. */
   mode: () => mode,
@@ -503,6 +513,10 @@ export const tape = {
   },
   toggle() { if (playing) tape.pause(); else tape.play(); },
   next() {
+    const total = Math.max(1, items.length || TAPE_COUNT);
+    // A whole pass earns a new order. The reel never ends, and hearing the same sequence start over
+    // from the top is how you notice a loop; reshuffling means a second lap is a different record.
+    if (index >= total) reshuffle();
     index = (index % Math.max(1, items.length || TAPE_COUNT)) + 1;
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
