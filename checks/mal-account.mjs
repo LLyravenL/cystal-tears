@@ -5,6 +5,7 @@ import {
   mapMalAccountEntry,
   parseMalDate,
   parseMalProfile,
+  sharpMalImage,
   validMalUsername,
 } from "../server/mal-account.mjs";
 
@@ -136,6 +137,25 @@ const cases = [
   ["malformed successful responses are reported as upstream failures", async () => {
     const cache = fixtureCache({ 0: "not json" });
     await assert.rejects(createMalAccountResolver({ cache })("User"), (error) => error.status === 502);
+  }],
+  ["an imported picture is the upload, not the 100px thumbnail MAL lists them by", () => {
+    // MAL's public list rows point at `…/r/100x140/images/…`: that title resized for a table. It is
+    // the blur that follows an import onto a card several times wider than 100px.
+    assert.equal(
+      sharpMalImage("https://cdn.myanimelist.net/r/100x140/images/anime/1517/142072.jpg"),
+      "https://cdn.myanimelist.net/images/anime/1517/142072.jpg",
+      "the resize is dropped",
+    );
+    assert.equal(
+      sharpMalImage("https://cdn.myanimelist.net/images/anime/1517/142072l.jpg"),
+      "https://cdn.myanimelist.net/images/anime/1517/142072.jpg",
+      "and so is the `l`",
+    );
+    assert.equal(sharpMalImage("https://cdn.myanimelist.net/x.jpg"), "https://cdn.myanimelist.net/x.jpg", "a picture with nothing to unfold is returned as it is");
+    assert.equal(sharpMalImage(""), "", "and nothing stays nothing");
+    const entry = mapMalAccountEntry({ ...row(1517), anime_image_path: "https://cdn.myanimelist.net/r/100x140/images/anime/1517/142072.jpg" });
+    assert.equal(entry.media.coverImage.large, "https://cdn.myanimelist.net/images/anime/1517/142072.jpg", "an imported entry carries the sharp one");
+    assert.equal(entry.media.bannerImage, "https://cdn.myanimelist.net/images/anime/1517/142072.jpg", "and its banner follows the same picture");
   }],
   ["invalid usernames fail without any upstream request", async () => {
     const cache = fixtureCache({ 0: [] });

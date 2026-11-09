@@ -87,7 +87,9 @@ function Thumb({ anime, className = "", banner = false }) {
   // served from this site, because a phone on Android 6 loads the page and then cannot reach the CDN
   // that holds it. A browser that can reach the CDN never asks for the hop.
   const sources = [];
-  for (const url of [banner ? anime?.bannerImage : null, anime?.coverImage?.sharp, coverOf(anime)]) {
+  // `sharpenArt` is what fixes a card that was saved before any of this existed: MAL's list
+  // thumbnails are 100px wide, and it is their address, not the card, that says so.
+  for (const url of [banner ? anime?.bannerImage : null, anime?.coverImage?.sharp, sharpenArt(coverOf(anime))]) {
     if (!url || sources.includes(url)) continue;
     sources.push(url);
     const hop = artProxy(url);
@@ -244,12 +246,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   const saved = useMemo(() => Object.entries(manualList).map(([id, item]) => {
     const parsedTitle = typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" };
-    const cover = item?.cover || item?.coverImage?.large || WORLD;
+    // Older saves kept MAL's 100×140 list thumbnail; its own address can be unfolded to the upload.
+    const cover = sharpenArt(item?.cover || item?.coverImage?.large || WORLD);
     return {
       ...(typeof item === "string" ? { title: parsedTitle } : item),
       id: Number(id),
       title: parsedTitle,
-      coverImage: { large: cover },
+      coverImage: { sharp: cover, large: cover },
       bannerImage: item?.bannerImage || cover,
       importManaged: item?.isImported === true
     };
@@ -318,7 +321,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         if (!newItems[id] || newItems[id].isImported) {
           newItems[id] = {
             title: media.title.english || media.title.romaji,
-            cover: media.coverImage?.large || media.coverImage?.medium,
+            cover: sharpenArt(media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium),
             format: media.format,
             seasonYear: media.seasonYear,
             importedScore: entry.score,
@@ -568,12 +571,14 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     if (manualList[id]) {
       setWatchlist((prev) => { const next = { ...prev }; delete next[id]; return next; });
     } else {
-      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: coverOf(anime), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", isImported: false } }));
+      // Saved at the upload's own size, so the list is sharp from the first day and not only after
+      // someone re-opens every card.
+      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: sharpenArt(coverOf(anime)), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", isImported: false } }));
     }
   }
   
   function record(anime, ep, v = variant) {
-    setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
+    setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: sharpenArt(coverOf(anime)) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
   }
   
   function openTitle(anime, ep = 1, v = "sub") {
