@@ -187,15 +187,16 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
   // interval whenever the first answer failed.
   const waiting = !station?.title || !!stationError;
   useEffect(() => {
-    // listen.moe keeps its own socket open, so there is nothing to poll: the metadata is pushed.
-    if (isMoe) return undefined;
     let cancel = false;
     let timer = null;
     const tick = async () => {
       if (cancel) return;
       await loadStation();
       if (cancel) return;
-      timer = setTimeout(tick, waiting ? 5000 : 20000);
+      // listen.moe's song is read by the server now (their gateway lives there, not in the page),
+      // so it refreshes on a clock like the first station — a little slower, because their songs
+      // change slowly and their artwork is cached for a day.
+      timer = setTimeout(tick, isMoe ? 15000 : waiting ? 5000 : 20000);
     };
     tick();
     return () => { cancel = true; clearTimeout(timer); };
@@ -206,19 +207,23 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
     if (!isMoe) { listenMoe.disconnect(); return undefined; }
     listenMoe.connect();
     const off = onListenMoe((pushed) => {
-      setStation((current) => ({
-        ...(current || { station: "listen.moe", streams: LISTEN_MOE_STREAMS }),
-        station: "listen.moe",
-        title: pushed.title,
-        artist: pushed.artist,
-        // Their `sources` tag is the show a song was written for; J-pop songs simply have none.
-        anime: pushed.anime,
-        animeName: pushed.anime,
-        cover: pushed.cover,
-        listeners: pushed.listeners,
-        queue: pushed.queue,
-        receivedAt: Date.now(),
-      }));
+      setStation((current) => {
+        const base = current || { station: "listen.moe", streams: LISTEN_MOE_STREAMS };
+        const merged = { ...base, station: "listen.moe", receivedAt: Date.now() };
+        // A song names itself completely, so a push with a title replaces all of it — including an
+        // anime that is absent because the song never was a theme. A push with no title (the
+        // socket opening, a queue update) leaves the card exactly as it was.
+        if (pushed.title) {
+          merged.title = pushed.title;
+          merged.artist = pushed.artist;
+          merged.anime = pushed.anime;
+          merged.animeName = pushed.anime;
+          merged.cover = pushed.cover;
+        }
+        if (pushed.listeners) merged.listeners = pushed.listeners;
+        if (pushed.queue?.length) merged.queue = pushed.queue;
+        return merged;
+      });
     });
     return () => { off(); listenMoe.disconnect(); };
   }, [isMoe]);
@@ -362,7 +367,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
   // cannot be whoever happens to be looking at it.
   const discArt = isLive
     ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : station?.cover || "")
-    : CLUB_LABEL;
+    : (CLUB_LABEL || thumbSrc(track?.id) || "");
   const upNext = isLive ? [] : tape.upNext(3);
   const rows = isLive
     ? [
@@ -426,7 +431,24 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
                   <span className="mr-disc-sheen" aria-hidden="true" />
                   <span className="mr-disc-grooves" aria-hidden="true" />
                   <span className="mr-disc-label" aria-hidden="true">
-                    {discArt ? <img src={discArt} alt="" /> : <Disc3 size={24} />}
+                    {discArt ? (
+                      <img
+                        src={discArt}
+                        alt=""
+                        // The club's picture is one file anybody can drop in; until it is there,
+                        // the label falls back to the record's own art rather than a broken frame.
+                        onError={(event) => {
+                          const img = event.currentTarget;
+                          const next = thumbSrc(track?.id);
+                          if (next && img.dataset.fallback !== "1") {
+                            img.dataset.fallback = "1";
+                            img.src = next;
+                          } else {
+                            img.style.visibility = "hidden";
+                          }
+                        }}
+                      />
+                    ) : <Disc3 size={24} />}
                   </span>
                   <span className="mr-disc-hole" aria-hidden="true" />
                 </div>
