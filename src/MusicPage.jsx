@@ -9,6 +9,7 @@ import { radio, defaultStation, oldAndroid } from "./radio.js";
 import { listenMoe, onListenMoe, LISTEN_MOE_STREAMS } from "./listenmoe.js";
 import { RADIO_STREAM } from "./music.js";
 import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
+import { tvMode } from "./tv.js";
 import { fetchTMDbArtwork } from "./catalogue.js";
 import "./music.css";
 
@@ -128,14 +129,18 @@ function tintFor(text) {
 }
 
 const Backdrop = memo(function Backdrop({ art, index, playing }) {
-  const hasArt = art.length > 0;
+  // A television paints one picture, not six: the rest are layers its compositor pays for.
+  const tv = tvMode();
+  const active = art.length ? index % art.length : 0;
+  const slides = tv ? art.slice(active, active + 1) : art;
+  const hasArt = slides.length > 0;
   return (
     <div className="mr-backdrop" aria-hidden="true">
       {hasArt
-        ? art.map((url, i) => (
+        ? slides.map((url, i) => (
             <div
               key={url + i}
-              className={`mr-slide${i === index % art.length ? " is-on" : ""}`}
+              className={`mr-slide${tv || i === active ? " is-on" : ""}`}
               style={{ backgroundImage: `url("${url}")` }}
             />
           ))
@@ -180,7 +185,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   useEffect(() => {
     if (!isLive) return undefined;
     setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 500);
+    // A set does not need the ring to move twice a second; four times a second less work is the
+    // difference between a calm page and a stuttering one on a stick.
+    const timer = setInterval(() => setNow(Date.now()), tvMode() ? 2000 : 500);
     return () => clearInterval(timer);
   }, [isLive]);
 
@@ -279,6 +286,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         // The same slow slideshow the title page shows, but several frames of it: TMDB holds more
         // than one wide image of a show, and one frozen picture behind a player looks like a poster.
         const name = match?.title?.english || match?.title?.romaji || title;
+        // One wide picture is plenty on a television: the rest are downloads and memory it cannot
+        // spare, for a slideshow it will not be shown.
+        if (tvMode()) return;
         fetchTMDbArtwork(name, 5)
           .then((list) => loadable(list))
           .then((list) => { if (!cancel && list.length) setArt((current) => [...new Set([...list, ...current])].slice(0, 6)); })
@@ -292,7 +302,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   useEffect(() => { radio.volume(volume); tape.volume(volume); }, [volume]);
 
   useEffect(() => {
-    if (art.length < 2) { setSlide(0); return undefined; }
+    if (art.length < 2 || tvMode()) { setSlide(0); return undefined; }
     const timer = setInterval(() => setSlide((i) => i + 1), SLIDE_MS);
     return () => clearInterval(timer);
   }, [art.length]);
