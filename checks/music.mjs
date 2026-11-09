@@ -7,6 +7,7 @@ import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColo
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
 import { moeEntry, moeMessage, moeState } from "../server/moe-gateway.mjs";
+import { getAniListId, getMalId } from "../src/id-mapper.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -479,6 +480,25 @@ const cases = [
     assert.ok(/const aniListId = match\.idAniList \|\| match\.id;/.test(app), "the room knows it by AniList id");
     assert.ok(/const malId = match\.idMal \|\| getMalId\(aniListId\) \|\| match\.id;/.test(app), "and hands over the MAL one");
     assert.ok(/openTitle\(\{ id: malId, idAniList: aniListId, idMal: malId,/.test(app), "which is what Jikan is asked for");
+  }],
+  ["the room names both stations, and the first load is not a title database", () => {
+    // Who is actually choosing the music now that there are two stations.
+    assert.ok(/automatic DJ\. Radio by/.test(page), "listen.moe is described for what it is");
+    assert.ok(/mixed live by a human DJ/.test(page), "and so is R/a/dio");
+    assert.ok(/href="https:\/\/listen\.moe"/.test(page), "both are credited");
+    assert.ok(!/standing beside it/.test(page), "and neither is explained against the other");
+    assert.ok(/from the club's own shelf/.test(page), "the collection says where its tracks come from");
+    assert.ok(/the station decides what plays next/.test(page), "and neither claims a seek bar it does not have");
+
+    // The id table, not the package it was made from: 2 MB of titles were in the first load.
+    const mapper = readFileSync(new URL("../src/id-mapper.js", import.meta.url), "utf8");
+    assert.ok(/from "\.\/id-map\.js"/.test(mapper), "the mapper reads a flat pair table");
+    assert.ok(!/from "@kawaiioverflow\/arm"/.test(mapper), "and no longer imports the whole arm package");
+    assert.ok(readFileSync(new URL("../src/id-map.js", import.meta.url), "utf8").startsWith("// Generated"), "generated, so it can be refreshed");
+    assert.ok(readFileSync(new URL("../scripts/build-id-map.mjs", import.meta.url), "utf8").includes("@kawaiioverflow/arm"), "by a script that still knows the source");
+    assert.equal(getAniListId(30276), 21087, "and the pairs still answer");
+    assert.equal(getMalId(21087), 30276, "in both directions");
+    assert.ok(/rel="preconnect"/.test(readFileSync(new URL("../index.html", import.meta.url), "utf8")), "the origins the page streams from are named up front");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
