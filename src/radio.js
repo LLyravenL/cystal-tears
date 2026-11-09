@@ -7,12 +7,19 @@ import { RADIO_STREAM } from "./music.js";
 
 export const RADIO_ELEMENT_ID = "ct-radio";
 
-// Android 8 and older ship media stacks that will not decode R/a/dio's stream. Nobody should have
-// to know that, so the room starts those phones on listen.moe and leaves a switch for everyone else.
+// Everyone starts on R/a/dio: it is the station the room is built around, and nobody should be
+// moved off it before they have heard a song. Android 8 and older ship media stacks that will not
+// decode its stream, so those phones are handed listen.moe the moment the first play is refused —
+// a rescue, not a guess made before the fact.
 export function defaultStation() {
-  if (typeof navigator === "undefined") return "rad";
+  return "rad";
+}
+
+/** Android 8 and older: the phones that cannot decode the first station's stream. */
+export function oldAndroid() {
+  if (typeof navigator === "undefined") return false;
   const android = /Android (\d+(?:\.\d+)?)/i.exec(String(navigator.userAgent || ""));
-  return android && Number(android[1]) <= 8 ? "listenmoe" : "rad";
+  return !!android && Number(android[1]) <= 8;
 }
 
 const element = () => document.getElementById(RADIO_ELEMENT_ID);

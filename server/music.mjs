@@ -11,6 +11,9 @@
 import { readFileSync } from "node:fs";
 
 export const RADIO_API = "https://r-a-d.io/api";
+// Their API answers on both of their own hostnames. A datacenter host is sometimes refused by one
+// of them and not the other, so the room asks both before it decides the station is quiet.
+const RADIO_HOSTS = [RADIO_API, "https://r-a.d.io/api"];
 
 // The second station. R/a/dio serves its stream in a way some older Android browsers will not
 // decode, so the room offers one that speaks plain MP3 to everyone. From listen.moe's own docs:
@@ -456,14 +459,28 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
         return res.json({ ...demo, demo: true });
       }
       const data = await cached("music-radio-r-a-dio", 12000, async () => {
-        const r = await fetch(RADIO_API, {
-          headers: { Accept: "application/json", "User-Agent": USER_AGENT },
-          signal: AbortSignal.timeout(9000),
-        });
-        if (!r.ok) throw Object.assign(new Error("The radio is quiet right now."), { status: 502 });
-        const body = await r.json().catch(() => null);
-        if (!body?.main) throw Object.assign(new Error("The radio sent an unreadable answer."), { status: 502 });
-        return normalizeRadio(body);
+        let refused = null;
+        for (const host of RADIO_HOSTS) {
+          try {
+            const r = await fetch(host, {
+              headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+              signal: AbortSignal.timeout(9000),
+            });
+            if (!r.ok) {
+              refused = Object.assign(new Error("The radio is quiet right now."), { status: 502 });
+              continue;
+            }
+            const body = await r.json().catch(() => null);
+            if (!body?.main) {
+              refused = Object.assign(new Error("The radio sent an unreadable answer."), { status: 502 });
+              continue;
+            }
+            return normalizeRadio(body);
+          } catch (error) {
+            refused = error;
+          }
+        }
+        throw refused || Object.assign(new Error("The radio is quiet right now."), { status: 502 });
       });
       res.json(data);
     }),
