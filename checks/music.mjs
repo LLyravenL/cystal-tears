@@ -8,7 +8,7 @@ import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
 import { moeEntry, moeMessage, moeState } from "../server/moe-gateway.mjs";
 import { getAniListId, getMalId } from "../src/id-mapper.js";
-import { artChain, artProxy, artHostAllowed, ART_HOSTS } from "../src/art.js";
+import { artChain, artProxy, artHostAllowed, sharpenArt, ART_HOSTS } from "../src/art.js";
 import { sharpMalCover, mapJikanAnime } from "../src/catalogue.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
@@ -768,12 +768,56 @@ const cases = [
     assert.equal(mal.coverImage.sharp, "https://cdn.myanimelist.net/images/anime/1/1.jpg", "a Jikan card carries both");
     assert.equal(mal.coverImage.large, "https://cdn.myanimelist.net/images/anime/1/1l.jpg", "with the old one kept as the fallback");
     // The card walks: sharp, its hop, the large one, then the placeholder.
-    assert.ok(/for \(const url of \[banner \? anime\?\.bannerImage : null, anime\?\.coverImage\?\.sharp, coverOf\(anime\)\]\)/.test(app), "the card tries the sharp picture first");
+    assert.ok(/for \(const url of \[banner \? anime\?\.bannerImage : null, anime\?\.coverImage\?\.sharp, sharpenArt\(coverOf\(anime\)\)\]\)/.test(app), "the card tries the sharp picture first");
     assert.ok(/const hop = artProxy\(url\);/.test(app), "and follows every third-party address with the same picture from this site");
     // For You asks AniList for the big file; it used to ask for the 460px one and upscale it.
     const forYou = readFileSync(new URL("../src/forYou.js", import.meta.url), "utf8");
     assert.ok(!/coverImage \{ large \}/.test(forYou), "no query still asks for the small cover");
     assert.equal((forYou.match(/coverImage \{ extraLarge large \}/g) || []).length, 2, "both recommendation queries ask for the big one");
+  }],
+  ["a picture is asked for at the size it was uploaded", () => {
+    // Three addresses that name a smaller copy, and the upload behind each of them.
+    assert.equal(sharpenArt("https://cdn.myanimelist.net/r/100x140/images/anime/1517/142072.jpg"), "https://cdn.myanimelist.net/images/anime/1517/142072.jpg", "MAL's list thumbnail unfolds to the picture");
+    assert.equal(sharpenArt("https://cdn.myanimelist.net/images/anime/1517/142072l.jpg"), "https://cdn.myanimelist.net/images/anime/1517/142072.jpg", "and so does its `l`");
+    assert.equal(sharpenArt("https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b1-abc.jpg"), "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/b1-abc.jpg", "AniList's medium folder is the same picture as its large");
+    assert.equal(sharpenArt("https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/b1-abc.jpg"), "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/b1-abc.jpg", "a large one is left alone");
+    assert.equal(sharpenArt("/aero-world.jpg"), "/aero-world.jpg", "and so is a picture of our own");
+    // The list is where the blur was seen: saves keep MAL thumbnails from before any of this.
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    assert.ok(/const cover = sharpenArt\(item\?\.cover \|\| item\?\.coverImage\?\.large \|\| WORLD\)/.test(app), "a saved card is unfolded when it is read");
+    assert.ok(/cover: sharpenArt\(coverOf\(anime\)\)/.test(app), "and a new save keeps the upload");
+    assert.ok(/cover: sharpenArt\(media\.coverImage\?\.extraLarge \|\| media\.coverImage\?\.large/.test(app), "an import keeps it too");
+    assert.ok(/anime\?\.coverImage\?\.sharp, sharpenArt\(coverOf\(anime\)\)\]/.test(app), "and the card itself asks for the sharpest address it can name");
+    // AniList's own library listing is asked for the big file, so an import has one to keep.
+    const index = readFileSync(new URL("../server/index.mjs", import.meta.url), "utf8");
+    assert.ok(/coverImage\{extraLarge large medium\}/.test(index), "the library query asks for extraLarge");
+  }],
+  ["the case behind the disc is a shade faded — and the disc is not", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    // The rule that paints the pane holding the disc and the sleeve.
+    const rule = (selector) => {
+      const at = css.indexOf(`${selector} {`);
+      assert.ok(at >= 0, `${selector} is still there`);
+      const end = css.indexOf("\n}", at);
+      return css.slice(at, end === -1 ? at + 600 : end);
+    };
+    const band = rule(".mr-band");
+    // Only the paint: the gradients, not the border or the shadow around them.
+    const from = band.indexOf("background:");
+    const paint = band.slice(from, band.indexOf(";", from));
+    const alphas = [...paint.matchAll(/rgba\([^)]*?(0?\.\d+)\s*\)/g)].map((m) => Number(m[1]));
+    assert.ok(alphas.length >= 4, "the case is painted with its two gradients");
+    // Faded, not gone: every layer of the pane is under 0.7 where it used to be 0.66–0.78, and the
+    // strongest one is still well above half.
+    assert.ok(Math.max(...alphas) <= 0.66, `the glass sits further back than it did (brightest ${Math.max(...alphas)})`);
+    assert.ok(Math.max(...alphas) >= 0.5, "but it is still a pane, not a hole");
+    assert.ok(/backdrop-filter: blur\(22px\)/.test(band), "and it is still glass");
+    // What the fade must never touch: the record and its sleeve.
+    for (const selector of [".mr-disc", ".mr-sleeve", ".mr-vinyl"]) {
+      const block = rule(selector);
+      assert.ok(!/\n\s*opacity:/.test(block), `${selector} itself is not faded`);
+      assert.ok(!/\n\s*filter:/.test(block), `${selector} is not washed out either`);
+    }
   }],
   ["the room survives an old browser, and does not blur what a phone cannot afford", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
