@@ -654,6 +654,31 @@ const cases = [
     assert.ok(/audio\.volume = level \/ 100/.test(youtube), "the tape's volume is the element's own");
     assert.ok(/radio\.volume\(volume\); tape\.volume\(volume\);/.test(page), "the page's fader drives both");
   }],
+  ["a long mix is streamed differently from a song", () => {
+    // Fifty minutes through a front-end is one long file that buffers ahead by very little; a stall
+    // twenty minutes in is a stall you hear and cannot skip past. YouTube's own player is built for
+    // hour-long uploads, so a long track asks the frame first — the reverse of the short case.
+    assert.ok(/const LONG_TRACK_SECONDS = 20 \* 60;/.test(youtube), "twenty minutes is where a track stops being a song");
+    assert.ok(/const isLongTrack = \(track\) => Number\(track\?\.seconds\) > LONG_TRACK_SECONDS;/.test(youtube), "read from the length the list already carries");
+    assert.ok(/frameFirst = isLongTrack\(track\) && !frameRefused\.has\(id\)/.test(youtube), "a long mix starts on the frame");
+    assert.ok(/if \(frameFirst\) \{\n    mode = "embed";\n    element\(\)\?\.pause\(\);/.test(youtube), "and the audio element is stood down first, without the button flickering");
+    assert.ok(/frameRefused\.add\(frameTrack\)/.test(youtube), "a refusal is remembered, so pressing play does not ask the same closed door twice");
+    assert.ok(/if \(mode === "audio" && !isLongTrack\(items\[index - 1\]\)\)/.test(youtube), "and pressing play on a long mix does not send it down the front-end path");
+    assert.ok(/function startCurrent\(\)/.test(youtube), "one door for \"start whatever is on the deck\"");
+    assert.ok((youtube.match(/if \(playing\) startCurrent\(\);/g) || []).length >= 3, "next, previous and shuffle all go through it");
+  }],
+  ["a stream that goes quiet is noticed, not waited on", () => {
+    // Nothing is reported to the page when a proxy simply stops sending: the socket stays open. The
+    // only way to notice is a timer, and the only cure is a different connection at the same point.
+    assert.ok(/const STALL_GRACE_MS = 6000;/.test(youtube), "six seconds of silence is a stall, not thinking");
+    assert.ok(/audio\.addEventListener\("waiting", watchForStall\)/.test(youtube) && /audio\.addEventListener\("stalled", watchForStall\)/.test(youtube), "both ways a stream goes quiet");
+    assert.ok(/function resumeOn\(audio, at\)/.test(youtube), "and the next front-end picks the track up where it was");
+    assert.ok(/if \(resume > 1\) \{ try \{ audio\.currentTime = resume; \}/.test(youtube), "at the point it had reached, when that stream will seek");
+    assert.ok(/if \(stallTries >= Math\.min\(2, hosts\.length\)\) return;/.test(youtube), "bounded: two front-ends, then leave it to the error path");
+    assert.ok(/audio\.preload = "auto";/.test(youtube), "and the browser is allowed to read ahead");
+    assert.ok(!/emit\(\{ type: "time"/.test(youtube), "the four-a-second time event is gone: there is no read-out for it to feed");
+    assert.ok(/const backdrop = useMemo\(/.test(page), "and the stage is not rebuilt on every repaint");
+  }],
   ["two sources, one case", () => {
     assert.deepEqual(STATIONS.map((s) => s.id), ["live", "tape"]);
   }],

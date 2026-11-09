@@ -14,6 +14,12 @@
 // notices and switches to audio on its own. Both paths are audio only: the frame is kept at 1%
 // opacity, and the audio path never had a picture to begin with.
 //
+// There is a third thing worth knowing, and it is about length rather than permission. A song is
+// four minutes and a mix is fifty: the front-ends hand the browser one long file that buffers ahead
+// by very little, and a stall twenty minutes in is a stall you hear and cannot skip past. YouTube's
+// own player is built for hour-long uploads, so a long track asks the frame first and keeps the
+// audio path as its rescue — the reverse of the short case, where the front-end is a second quicker.
+//
 // The playlist id comes from the server (`/api/music/tape`), so swapping it for the rebuilt one is
 // an environment variable — TAPE_PLAYLIST_ID — and not a rebuild.
 
@@ -97,6 +103,27 @@ let level = 70;
 let failures = 0;
 // The errors that mean "this entry will never play in a frame", not "wait a second".
 const BLOCKED = new Set([2, 5, 100, 101, 105, 150]);
+
+// A four-minute song and a fifty-minute mix are not the same stream. The front-ends hand the browser
+// one long file with no idea where it might stall, and a stall twenty minutes in is a stall you hear
+// and cannot skip past; YouTube's own player is built for hour-long uploads and keeps a buffer ahead
+// of itself. So a long track asks the frame first and keeps the audio path as its rescue — the
+// reverse of the short case, where the front-end is a full second quicker to speak.
+const LONG_TRACK_SECONDS = 20 * 60;
+const isLongTrack = (track) => Number(track?.seconds) > LONG_TRACK_SECONDS;
+
+// Which path this track started on, and how many front-ends a stall has already been moved through.
+let frameFirst = false;
+let stallTries = 0;
+// Long mixes are the ones most likely to be blocked in a frame, and the one place where trying
+// twice costs the listener half a minute. A refusal is remembered per video.
+const frameRefused = new Set();
+
+// A stream can also go quiet without ever raising an error: the socket is open, the bytes have
+// stopped, and nothing is reported to the page. Waiting for an error that never comes is how a
+// forty-minute mix turns into four minutes of music and dead air.
+const STALL_GRACE_MS = 6000;
+let stallTimer = null;
 
 function remember(issue) {
   error = issue;
@@ -188,6 +215,16 @@ if (typeof window !== "undefined") {
     if (data.event !== "onError") return;
     const code = Number(data.info);
     if (!BLOCKED.has(code) || mode !== "embed") return;
+    // A long track was sent to the frame on purpose, so one refusal is not bad luck to be skipped
+    // past — it is the answer, and the audio path is the one that has to carry this mix. Nothing is
+    // reported: the mix plays either way, and which door it came through is our business, not the
+    // listener's.
+    if (frameFirst) {
+      frameFirst = false;
+      frameRefused.add(frameTrack);
+      tape.preferAudio();
+      return;
+    }
     failures += 1;
     remember({ code, gaveUp: false, message: `YouTube will not embed track ${index} (error ${code}).` });
     // One refusal is bad luck; two in a row means this playlist still cannot be embedded, and the
@@ -222,15 +259,47 @@ function startFrame(token, id) {
   mountFrame(id, { autoplay: true });
 }
 
+/**
+ * Start whatever is on the deck, by whichever path suits it: the frame for a long mix, the
+ * front-end for a song.
+ */
+function startCurrent() {
+  const track = items[index - 1];
+  if (track && isLongTrack(track) && !frameRefused.has(track.id)) {
+    // The audio element has to be taken out of the way first, and told this is a change of record
+    // rather than the tape stopping, or the button would flicker off and on again.
+    mode = "embed";
+    element()?.pause();
+    return startPlayback();
+  }
+  if (mode === "audio") return load(index, { autoplay: true });
+  return startPlayback();
+}
+
 async function startPlayback() {
   const token = (playToken += 1);
-  const id = items[index - 1]?.id || "";
+  const track = items[index - 1];
+  const id = track?.id || "";
   if (!id) return false;
   playing = true;
   heardPlayback = false;
   frameWon = false;
+  stallTries = 0;
+  // Reset here rather than only on the long path: a short track after a long one must not inherit
+  // the long one's order.
+  frameFirst = isLongTrack(track) && !frameRefused.has(id);
   emit({ type: "state", state: 1 });
   requestMeta(3);
+
+  // A mix of half an hour or more: the frame carries it, and the front-ends are the fallback. The
+  // audio element is stopped first — it may still be holding the previous record — and told this is
+  // a change of record rather than the tape stopping.
+  if (frameFirst) {
+    mode = "embed";
+    element()?.pause();
+    mountFrame(id, { autoplay: true });
+    return true;
+  }
 
   const audio = element();
   let frameTimer = null;
@@ -281,7 +350,27 @@ function attach(audio) {
     emit({ type: "state", state: -1 });
   });
   audio.addEventListener("ended", () => { tape.next(); });
-  audio.addEventListener("timeupdate", () => emit({ type: "time", time: audio.currentTime, duration: audio.duration || 0 }));
+
+  // There is no read-out of position anywhere in the collection, so a `timeupdate` event existed
+  // only to repaint the whole page four times a second — for as long as music played, which on a
+  // long mix is the entire evening. The event is still heard here, but only to tell the stall
+  // watcher that sound is still coming out.
+  audio.addEventListener("timeupdate", () => { clearTimeout(stallTimer); });
+
+  const watchForStall = () => {
+    if (mode !== "audio" || !playing) return;
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      if (mode !== "audio" || !playing || audio.paused) return;
+      if (stallTries >= Math.min(2, hosts.length)) return; // tried enough: leave it to the error path
+      stallTries += 1;
+      hostAt = (hostAt + 1) % Math.max(1, hosts.length);
+      resumeOn(audio, audio.currentTime);
+    }, STALL_GRACE_MS);
+  };
+  audio.addEventListener("waiting", watchForStall);
+  audio.addEventListener("stalled", watchForStall);
+  audio.addEventListener("playing", () => clearTimeout(stallTimer));
   audio.addEventListener("error", () => {
     if (mode !== "audio") return;
     if (hostAt + 1 < hosts.length) {
@@ -294,6 +383,27 @@ function attach(audio) {
     remember({ code: 0, gaveUp: true, message: "No YouTube front-end would play this playlist." });
     tape.pause();
   });
+}
+
+/**
+ * Pick the same track up again on a different front-end, at the point it had reached.
+ *
+ * A stalled stream cannot be nursed back: the connection has to be replaced. The position is put
+ * back once the new one knows its own length — and if that stream will not seek, it plays from its
+ * own beginning rather than staying silent, which is the better of the two failures.
+ */
+function resumeOn(audio, at) {
+  const track = items[index - 1];
+  if (!audio || !track || !hosts.length) return;
+  const resume = Math.max(0, Number(at) || 0);
+  const place = () => {
+    audio.removeEventListener("loadedmetadata", place);
+    if (resume > 1) { try { audio.currentTime = resume; } catch { /* a stream that will not seek */ } }
+    Promise.resolve(audio.play()).catch(() => {});
+  };
+  audio.addEventListener("loadedmetadata", place);
+  audio.src = audioSrc(hosts[hostAt], track.id);
+  try { audio.load(); } catch { /* the element keeps the source it had */ }
 }
 
 export async function loadTapeList() {
@@ -328,6 +438,10 @@ async function load(position, { autoplay = false } = {}) {
   const track = items[position - 1];
   if (!audio || !track) return false;
   attach(audio);
+  stallTries = 0;
+  // Let the browser read ahead. On a long file that buffer is the only thing standing between a
+  // slow minute on the network and a hole in the music.
+  audio.preload = "auto";
   audio.src = audioSrc(hosts[hostAt] || "", track.id);
   audio.volume = Math.min(1, Math.max(0, level / 100));
   if (!autoplay) return true;
@@ -406,7 +520,10 @@ const frontAsked = new Set();
 async function askFrontEnd(item) {
   if (!item?.id || frontAsked.has(item.id)) return false;
   frontAsked.add(item.id);
-  for (const host of hosts.slice(0, 2)) {
+  // While a track is playing, one front-end at a time: a name is decoration, and three requests in
+  // flight are three requests competing with the stream for the same connection.
+  const reach = playing && mode === "audio" ? 1 : 2;
+  for (const host of hosts.slice(0, reach)) {
     try {
       const response = await fetch(`${host}/api/v1/videos/${item.id}`, { signal: AbortSignal.timeout(6000) });
       if (!response.ok) continue;
@@ -469,7 +586,7 @@ export const tape = {
     const total = Math.max(1, items.length);
     index = Math.min(total, Math.max(1, Math.round(Number(position) || 1)));
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
+    if (playing) startCurrent();
     emit({ type: "track", index });
     if (!playing) tape.prepare();
     requestMeta(4);
@@ -482,7 +599,7 @@ export const tape = {
       remember({ code: 0, gaveUp: true, message: "The collection could not be read — try again in a minute." });
       return false;
     }
-    if (mode === "audio") {
+    if (mode === "audio" && !isLongTrack(items[index - 1])) {
       failures = 0;
       return load(index, { autoplay: true });
     }
@@ -491,6 +608,8 @@ export const tape = {
   pause() {
     playToken += 1;
     clearTimeout(playCheck);
+    clearTimeout(stallTimer);
+    stallTries = 0;
     element()?.pause();
     unmountEmbed();
     playing = false;
@@ -519,7 +638,7 @@ export const tape = {
     if (index >= total) reshuffle();
     index = (index % Math.max(1, items.length || TAPE_COUNT)) + 1;
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
+    if (playing) startCurrent();
     emit({ type: "track", index });
     if (!playing) tape.prepare();
     requestMeta(4);
@@ -528,7 +647,7 @@ export const tape = {
     const total = Math.max(1, items.length || TAPE_COUNT);
     index = index <= 1 ? total : index - 1;
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
+    if (playing) startCurrent();
     emit({ type: "track", index });
     if (!playing) tape.prepare();
     requestMeta(4);
@@ -537,7 +656,7 @@ export const tape = {
     const total = Math.max(1, items.length || TAPE_COUNT);
     index = Math.floor(Math.random() * total) + 1;
     hostAt = 0;
-    if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }
+    if (playing) startCurrent();
     else { tape.prepare(); }
     emit({ type: "track", index });
   },
