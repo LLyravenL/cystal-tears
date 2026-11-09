@@ -101,10 +101,34 @@ function Thumb({ id, size = "max", className = "", fallback = null }) {
 function loadable(urls) {
   return Promise.all(urls.map((url) => new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve(url);
-    img.onerror = () => resolve("");
+    // A picture that neither arrives nor fails — a stalled proxy, a CDN that has gone quiet — would
+    // hold the whole slideshow behind it. Give it a deadline and let the next address have its turn.
+    const deadline = setTimeout(() => resolve(""), 9000);
+    const settle = (value) => { clearTimeout(deadline); resolve(value); };
+    img.onload = () => settle(url);
+    img.onerror = () => settle("");
     img.src = url;
   }))).then((list) => list.filter(Boolean));
+}
+
+/**
+ * The artwork found for a title, for the life of the page.
+ *
+ * The room is mounted and unmounted as you come and go, so its state is lost each visit — and with
+ * it the answer to a lookup that costs a round trip to AniList. A small map keeps the last few
+ * answers, so a song heard twice shows its art immediately the second time.
+ */
+const coverMemory = new Map();
+
+function coverFor(title) {
+  return coverMemory.get(String(title || "").toLowerCase()) || null;
+}
+
+function rememberCover(title, match) {
+  const key = String(title || "").toLowerCase();
+  if (!key || !match) return;
+  if (coverMemory.size > 40) coverMemory.delete(coverMemory.keys().next().value);
+  coverMemory.set(key, match);
 }
 
 /**
@@ -320,27 +344,53 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     setCover(null);
     if (!title) { setArt([]); return undefined; }
     let cancel = false;
-    apiJson(`/api/music/cover?q=${encodeURIComponent(title)}`, { timeout: 20000 })
-      .then((data) => {
+
+    const draw = (match) => {
+      if (cancel) return;
+      setCover(match);
+      // Tried before it is shown: the slideshow is a CSS background, and a background that 404s is
+      // simply a blank room. Whatever arrives — from the CDN or from this site — is what is used.
+      const seed = artChain([match?.bannerImage, match?.cover], true).filter(Boolean);
+      loadable(seed).then((ok) => { if (!cancel && ok.length) setArt(onePerPicture(ok)); });
+      // The same slow slideshow the title page shows, but several frames of it: TMDB holds more than
+      // one wide image of a show, and one frozen picture behind a player looks like a poster.
+      const name = match?.title?.english || match?.title?.romaji || title;
+      // One wide picture is plenty on a television: the rest are downloads and memory it cannot
+      // spare, for a slideshow it will not be shown.
+      if (tvMode()) return;
+      fetchTMDbArtwork(name, 5)
+        .then((list) => loadable(artChain(list, true)))
+        .then((list) => { if (!cancel && list.length) setArt((current) => onePerPicture([...list, ...current]).slice(0, 6)); })
+        .catch(() => {});
+    };
+
+    // A title the page has already looked up needs no second answer. This is what makes coming back
+    // into the room — or back to a song heard an hour ago — show its art at once instead of waiting
+    // on a request that may be slow, or failing until the next song.
+    const remembered = coverFor(title);
+    if (remembered) { draw(remembered); return () => { cancel = true; }; }
+
+    const ask = async () => {
+      // An answer is not the same thing as an answer that arrived. The first lookup after a page
+      // loads can be a busy AniList rather than a missing show, and losing the artwork for a whole
+      // song over that is not something a listener can fix by waiting — so it asks again, twice.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
         if (cancel) return;
-        const match = data?.match || null;
-        setCover(match);
-        // Tried before it is shown: the slideshow is a CSS background, and a background that 404s is
-        // simply a blank room. Whatever arrives — from the CDN or from this site — is what is used.
-        const seed = artChain([match?.bannerImage, match?.cover], true).filter(Boolean);
-        loadable(seed).then((ok) => { if (!cancel && ok.length) setArt(onePerPicture(ok)); });
-        // The same slow slideshow the title page shows, but several frames of it: TMDB holds more
-        // than one wide image of a show, and one frozen picture behind a player looks like a poster.
-        const name = match?.title?.english || match?.title?.romaji || title;
-        // One wide picture is plenty on a television: the rest are downloads and memory it cannot
-        // spare, for a slideshow it will not be shown.
-        if (tvMode()) return;
-        fetchTMDbArtwork(name, 5)
-          .then((list) => loadable(artChain(list, true)))
-          .then((list) => { if (!cancel && list.length) setArt((current) => onePerPicture([...list, ...current]).slice(0, 6)); })
-          .catch(() => {});
-      })
-      .catch(() => { if (!cancel) { setCover(null); setArt([]); } });
+        try {
+          const data = await apiJson(`/api/music/cover?q=${encodeURIComponent(title)}`, { timeout: 15000 });
+          if (cancel) return;
+          const match = data?.match || null;
+          if (match) { rememberCover(title, match); draw(match); return; }
+          // "Looked, and there is no such show" is an answer: nothing to retry.
+          if (!data?.error) { setArt([]); return; }
+        } catch { /* a failed request is the one case worth asking again */ }
+        if (cancel) return;
+        if (attempt < 3) await new Promise((done) => setTimeout(done, 1500 * 2 ** attempt));
+      }
+      if (!cancel) setArt([]);
+    };
+    ask();
+
     return () => { cancel = true; };
   }, [station?.animeName, station?.anime]);
 
