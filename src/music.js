@@ -43,10 +43,14 @@ export function liveFraction(radio, nowMs = Date.now()) {
 
 export function livePosition(radio, nowMs = Date.now()) {
   if (!radio?.startedAt || !radio?.endsAt) return { elapsed: 0, duration: 0 };
-  return {
-    elapsed: (radio.fetchedAt - radio.startedAt) + Math.max(0, nowMs - (radio.receivedAt || radio.fetchedAt)),
-    duration: radio.endsAt - radio.startedAt,
-  };
+  const duration = radio.endsAt - radio.startedAt;
+  const elapsed = (radio.fetchedAt - radio.startedAt) + Math.max(0, nowMs - (radio.receivedAt || radio.fetchedAt));
+  // Some broadcasts send a session start instead of a song start, which reads as "429:31 / -2687:09"
+  // — a clock that is nonsense is worse than no clock, so the page falls back to saying "live".
+  if (!(duration > 0) || elapsed < 0 || elapsed > duration || duration > 6 * 3600 * 1000) {
+    return { elapsed: 0, duration: 0 };
+  }
+  return { elapsed, duration };
 }
 
 // "51 155 185" is the DJ's own colour. Returns a CSS colour, or an empty string when the station
