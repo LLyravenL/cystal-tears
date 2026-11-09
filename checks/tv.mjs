@@ -112,4 +112,15 @@ assert.equal(isTv("Mozilla/5.0 (Linux; Android 9; AFTMM Build/PS7233) AppleWebKi
 assert.equal(isTv("Mozilla/5.0 (Linux; Android 9; AFTKA) Silk/120.3", ""), true, "and so is every other Fire TV model");
 assert.equal(isTv("Mozilla/5.0 (Linux; Android 9; KFTRWI) Silk/116.4", "", (q) => ({ matches: q.includes("coarse") })), false, "while a Fire tablet still gets the ordinary site");
 
-console.log("tv (54 cases)");
+// The buttons are cut from the site's own glass: the panel tint, the white hairline, the highlight
+// along the top, the soft cast shadow — and no blur, because a frosted panel over a scrolling page
+// has to be re-blurred every frame, which is the one cost a stick cannot pay.
+const rail = (css.match(/\.tv \.tv-pad \{[\s\S]*?\}/) || [""])[0];
+const key = (css.match(/\.tv \.tv-pad-btn \{[\s\S]*?\}/) || [""])[0];
+assert.ok(/linear-gradient\(160deg, rgba\(241, 255, 255/.test(rail) && /border: 1px solid rgba\(255, 255, 255, 0.72\)/.test(rail), "the rail drinks the same tint as every other pane");
+assert.ok(/inset 0 1px 0 rgba\(255, 255, 255, 0.92\)/.test(rail) && /0 18px 44px rgba\(22, 78, 103, 0.16\) !important/.test(rail), "with the highlight and the soft shadow the glass here always has");
+assert.ok(/backdrop-filter: none/.test(rail), "and no blur, which would have to redraw on every frame of the scroll");
+assert.ok(/border-radius: 20px/.test(key) && /inset 0 1px 0 #ffffff/.test(key) && /::before/.test(css), "each key is the same rounded glass, with a sheen along its top edge");
+assert.ok(/opacity: 1;/.test(key) && /opacity: 0\.24;/.test(css), "opaque enough to read, and only dimmed at the end of the page");
+
+console.log("tv (58 cases)");
