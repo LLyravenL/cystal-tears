@@ -2,7 +2,7 @@
 // button goes back, and a television gets a ring it can see plus a cheaper page to paint.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isTv, pickNext, revealDelta, tvMode } from "../src/tv.js";
+import { isTv, looksLikeTv, pickNext, revealDelta, tvMode } from "../src/tv.js";
 
 const tv = readFileSync(new URL("../src/tv.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/tv.css", import.meta.url), "utf8");
@@ -51,7 +51,7 @@ assert.equal(isTv(fireTab, "", (q) => ({ matches: q.includes("none") })), true, 
 assert.ok(/installTv\(\)/.test(main), "the app installs it on boot");
 assert.ok(/import "\.\/tv\.css"/.test(main), "and its style sheet");
 assert.ok(/root\.classList\.add\("tv"\)/.test(tv), "a set gets a class to hang the layout on");
-assert.ok(/if \(!isTv\(\)\) return \(\) => \{\};/.test(tv), "and nothing happens anywhere else");
+assert.ok(/if \(isTv\(\)\) return boot\(\);/.test(tv) && /if \(!looksLikeTv\(\)\) return \(\) => \{\};/.test(tv), "a set is wired up, a phone is left alone, and a maybe gets the switch");
 assert.ok(/document\.addEventListener\("keydown", onKey, true\)/.test(tv), "one listener, at the top");
 assert.ok(/byCode = \{ 37: "left", 38: "up", 39: "right", 40: "down" \}/.test(tv), "older remotes only send key codes");
 assert.ok(/if \(typing\(active\)\) return;/.test(tv), "a text field keeps its arrows");
@@ -82,7 +82,7 @@ assert.ok(focusin && revealsOnFocus, "whatever the browser's own cursor lands on
 assert.ok(/const SECTION_SELECTOR = "main > section, \.shelf, \.anime-grid, \.discover-section, \.spotlight"/.test(tv), "every section is a place the cursor can stop");
 assert.ok(/if \(!el\.hasAttribute\("tabindex"\)\) el\.tabIndex = 0;/.test(tv), "and can hold focus");
 assert.ok(/function nudge\(fraction\)/.test(tv), "the on-screen buttons move the page a fraction of a screen");
-assert.ok(/pad\.append\(button\("up", "▲", "Scroll up"\), button\("down", "▼", "Scroll down"\)\)/.test(tv), "two large buttons, one for each way");
+assert.ok(/pad\.append\(button\("up", "▲", "Scroll up"\), grid, button\("down", "▼", "Scroll down"\)\)/.test(tv), "three large buttons: up, home, down");
 assert.ok(/el\.addEventListener\("pointerdown", \(\) => \{ stop\(\); hold = setInterval/.test(tv), "and a held press keeps going");
 assert.ok(/pad\.dataset\.atTop/.test(tv) && /\.tv-pad\[data-at-top="1"\]/.test(css), "a button with nothing left to do is taken away");
 assert.ok(/getElementById\("site-navigation"\)\?\.removeAttribute\("inert"\)/.test(tv), "the navigation bar is focusable on a set even in a narrow window");
@@ -96,4 +96,23 @@ assert.ok(/function columnScroller\(\)/.test(tv), "a scroll gesture moves the co
 assert.ok(/const inRoom = room \? scrollerOf\(room, "y"\) : null;/.test(tv), "the room on screen before the page behind it");
 assert.ok(/\/\* The flat-fill rule above[\s\S]{0,200}box-shadow: 0 0 0 8px/.test(css), "and the focus ring keeps its glow after the shadows are flattened");
 
-console.log("tv (49 cases)");
+
+// The box method: a home screen of large targets, each one a jump.
+assert.ok(/\.tv-box/.test(css) && /grid-template-columns: repeat\(auto-fit, minmax\(190px, 1fr\)\)/.test(css), "the boxes are a grid of large targets");
+assert.ok(/export function jumpTo\(selector\)/.test(tv), "and a box jumps the page to its section");
+assert.ok(/const delta = Math.round\(rect\.top\) - 14;/.test(tv), "the section lands at the top of the screen, not merely somewhere on it");
+assert.ok(/try \{ first\.focus\(\{ preventScroll: true \}\); \}/.test(tv), "and the cursor is left inside it, ready for the next press");
+assert.ok(/if \(jumpTo\("#tv-hub"\)\) return;/.test(tv), "the middle button on the pad goes back to the boxes");
+assert.ok(/export function tvReport\(\)/.test(tv) && /tv-hub-report/.test(css), "a set can be asked what it actually reports");
+assert.ok(/document\.addEventListener\("click", onPress, true\)/.test(tv), "including a press of its cursor when no key ever arrives");
+assert.ok(/const offer = document\.createElement\("button"\);/.test(tv) && /\.ct-tv-offer/.test(css), "a set we did not recognise gets one big switch instead of nothing");
+assert.ok(/document\.dispatchEvent\(new CustomEvent\("ct-tv-on"/.test(tv), "switching it on tells the app to draw the boxes");
+assert.ok(/document\.addEventListener\("ct-tv-on", on\)/.test(readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8")), "and the app is listening");
+
+// A Fire TV Stick reports a coarse pointer through Silk; that must never switch the set off again.
+assert.equal(isTv("Mozilla/5.0 (Linux; Android 9; AFTMM Build/PS7233) AppleWebKit/537.36 Silk/116.4", "", (q) => ({ matches: q.includes("coarse") })), true, "a named Fire TV is a set even when it claims a coarse pointer");
+assert.equal(isTv("Mozilla/5.0 (Linux; Android 9; AFTKA) Silk/120.3", ""), true, "and so is every other Fire TV model");
+assert.equal(looksLikeTv("Mozilla/5.0 (Linux; Android 9; KFTRWI) Silk/116.4"), true, "a Silk browser we cannot place is offered the switch");
+assert.equal(looksLikeTv("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/120"), false, "a computer is not");
+
+console.log("tv (61 cases)");
