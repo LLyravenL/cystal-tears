@@ -2,7 +2,7 @@
 // audio stream is never proxied through this server.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LISTEN_MOE_STREAM, LISTEN_MOE_STREAMS, listenMoeStation, splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
+import { addTapeItems, mergeTapeList, TAPE_MAX_TRACKS, TAPE_MAX_PAGES, LISTEN_MOE_STREAM, LISTEN_MOE_STREAMS, listenMoeStation, splitMeta, normalizeRadio, elapsedOf, RADIO_STREAM, cleanAnimeName, animeQueries, jikanMatch, tapeAudioUrl, tapeItemsFromInvidious, tapeItemsFromPiped, tapeHosts, tapePlaylistId, tapeIds, videoIdFrom, TAPE_PLAYLIST } from "../server/music.mjs";
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, thumbSrc, THUMB_FILES, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
@@ -678,6 +678,50 @@ const cases = [
     assert.ok(/audio\.preload = "auto";/.test(youtube), "and the browser is allowed to read ahead");
     assert.ok(!/emit\(\{ type: "time"/.test(youtube), "the four-a-second time event is gone: there is no read-out for it to feed");
     assert.ok(/const backdrop = useMemo\(/.test(page), "and the stage is not rebuilt on every repaint");
+  }],
+  ["a playlist is read to its end, not to its first page", () => {
+    // Invidious answers with at most two hundred videos per request; a club with three hundred and
+    // seventy songs was being told it had two hundred.
+    const page = (from, count, prefix = "v") => Array.from({ length: count }, (_, i) => ({ id: `${prefix}${String(from + i).padStart(10, "0")}`.slice(-11), title: `track ${from + i}` }));
+    const all = [];
+    const seen = new Set();
+    addTapeItems(all, page(0, 200), seen);
+    addTapeItems(all, page(200, 170), seen);
+    assert.equal(all.length, 370, "three hundred and seventy is three hundred and seventy");
+    // An instance that ignores `page` hands the same two hundred back; nothing may be counted twice.
+    const repeat = [];
+    addTapeItems(repeat, page(0, 200), new Set());
+    const before = repeat.length;
+    addTapeItems(repeat, page(0, 200), new Set(repeat.map((t) => t.id)));
+    assert.equal(repeat.length, before, "a repeated page adds nothing");
+    assert.equal(new Set(repeat.map((t) => t.id)).size, repeat.length, "and no id is ever printed twice");
+    // A ceiling, so a runaway playlist cannot hold the room hostage.
+    const huge = [];
+    addTapeItems(huge, page(0, 300), new Set(), 250);
+    assert.equal(huge.length, 250, "the ceiling holds");
+    assert.equal(TAPE_MAX_TRACKS, 2000, "and is far above any real playlist");
+    assert.ok(TAPE_MAX_PAGES >= 12, "with enough pages to reach it");
+    // Both front-ends are paged, each in its own dialect.
+    assert.ok(/\?page=\$\{page\}/.test(server), "Invidious pages with ?page=");
+    assert.ok(/\?nextpage=\$\{encodeURIComponent\(token\)\}/.test(server), "Piped pages with the token it hands back");
+    assert.ok(/if \(items\.length === before\) break;/.test(server), "and a page that adds nothing ends the walk");
+    assert.ok(/music-tape-2-/.test(server), "the answer cached before this change is retired by a new key");
+  }],
+  ["the tape is the whole playlist, not the first page of it", () => {
+    // The list in data/tape.json was built from one page of this playlist and then treated as the
+    // whole tape: two hundred tracks while the playlist had three hundred and seventy.
+    const video = (n) => ({ id: `id${String(n).padStart(9, "0")}`, title: `track ${n}` });
+    const playlist = Array.from({ length: 370 }, (_, i) => video(i));
+    const listIds = Array.from({ length: 200 }, (_, i) => video(i).id);
+    const merged = mergeTapeList(playlist, listIds);
+    assert.equal(merged.length, 370, "three hundred and seventy, with the list adding nothing new");
+    assert.equal(new Set(merged.map((t) => t.id)).size, 370, "and nothing twice");
+    assert.equal(merged[0].id, video(0).id, "in the playlist's own order");
+    // Anything only the repo list knows about is still there — no track is lost either way.
+    const withExtra = mergeTapeList(playlist.slice(0, 3), ["aaaaaaaaaaa", video(1).id]);
+    assert.deepEqual(withExtra.map((t) => t.id), [video(0).id, video(1).id, video(2).id, "aaaaaaaaaaa"], "a list-only track is appended");
+    assert.ok(/mergeTapeList\(list\.items, ids\)/.test(server), "the route takes the union rather than choosing one");
+    assert.ok(/\{ \.\.\.list, items, count: items\.length, playlist: listId, audio: true \}/.test(server), "and reports the number it actually has");
   }],
   ["two sources, one case", () => {
     assert.deepEqual(STATIONS.map((s) => s.id), ["live", "tape"]);
