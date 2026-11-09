@@ -811,8 +811,11 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
       try {
         const ladder = animeQueries(q);
         for (const attempt of ladder) {
-          const data = await cached("music-cover-" + attempt.toLowerCase(), 7 * 86400000, () =>
-            anilist(
+          // Cache the answer, not the reply. An AniList that is rate-limiting answers with an empty
+          // shape, and caching that for a week is how a show lost its artwork until someone
+          // happened to reload at the right moment.
+          const media = await cached("music-cover-" + attempt.toLowerCase(), 7 * 86400000, async () => {
+            const data = await anilist(
               `query ($q: String) {
                 Page(page: 1, perPage: 3) {
                   media(search: $q, type: ANIME, sort: SEARCH_MATCH) {
@@ -821,9 +824,12 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
                 }
               }`,
               { q: attempt },
-            ),
-          );
-          const media = data?.Page?.media?.[0] || null;
+            );
+            const list = data?.Page?.media;
+            // A reply without the shape we asked for is a failure, not a show without artwork.
+            if (!Array.isArray(list)) throw new Error("AniList did not answer.");
+            return list[0] || null;
+          });
           if (!media) continue;
           return res.json({
             match: {
@@ -843,22 +849,27 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
 
         // AniList found nothing: ask MyAnimeList through Jikan before giving up on the artwork.
         for (const attempt of ladder) {
+          // Same rule for MyAnimeList: a refused or empty answer is a failure, and a failure must
+          // never be remembered for a week as "this show has no picture".
           const body = await cached("music-jikan-" + attempt.toLowerCase(), 7 * 86400000, async () => {
             const r = await fetch(
               `${JIKAN_API}/anime?q=${encodeURIComponent(attempt)}&limit=3&sfw`,
               { headers: { Accept: "application/json", "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(9000) },
             );
-            if (!r.ok) return null;
-            return r.json().catch(() => null);
-          });
+            if (!r.ok) throw new Error(`MyAnimeList answered ${r.status}.`);
+            const parsed = await r.json().catch(() => null);
+            if (!parsed) throw new Error("MyAnimeList answered nothing.");
+            return parsed;
+          }).catch(() => null);
           const match = jikanMatch((body?.data || [])[0]);
           if (match) return res.json({ match: { ...match, matchedQuery: attempt } });
         }
         res.json({ match: null });
       } catch (error) {
-        // Artwork is decoration: a busy or unhappy AniList must never break the radio.
+        // Artwork is decoration: a busy or unhappy AniList must never break the radio. It is told
+        // apart from a show that has no picture, though — the page asks again when a lookup fails.
         log(`music cover lookup failed: ${error.message}`);
-        res.json({ match: null });
+        res.json({ match: null, error: error.message || "lookup failed" });
       }
     }),
   );
