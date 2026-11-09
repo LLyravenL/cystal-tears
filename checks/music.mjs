@@ -328,13 +328,13 @@ const cases = [
     assert.deepEqual(queued.queue.map((song) => song.title), ["One", "Two"], "their queue is the queue");
     assert.equal(listenMoeMessage({ op: 0, d: { heartbeat: 1 } }), null, "a heartbeat is not a song");
   }],
-  ["the room offers that station as a quiet knob, and picks it by itself on old Android", () => {
+  ["the room offers that station as a quiet knob, and only leaves R/a/dio when refused", () => {
     const radioSource = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8");
     assert.ok(/export function defaultStation\(\)/.test(radioSource), "a default is worked out, not asked for");
     assert.ok(radioSource.includes("/Android (") && radioSource.includes("navigator.userAgent"), "the user agent is read for its Android version");
-    assert.ok(radioSource.includes("Number(android[1]) <= 8"), "Android 8 and below start on the station that works");
+    assert.ok(radioSource.includes("Number(android[1]) <= 8"), "Android 8 and below are known by name");
     assert.ok(/async play\(stream = RADIO_STREAM\)/.test(radioSource), "the page can hand the player any stream");
-    assert.ok(/localStorage\.setItem\("ct-music-station", next\)/.test(page), "a choice is remembered");
+    assert.ok(/localStorage\.setItem\(STATION_KEY, next\)/.test(page), "a choice is remembered");
     assert.ok(/const switchStation = useCallback/.test(page), "and switching is one function");
     assert.ok(/Having compatibility issues\?/.test(page), "the knob asks, quietly");
     assert.ok(/className="mr-knob" role="group" aria-label="Choose a station"/.test(page), "as two buttons, pressed state and all");
@@ -435,6 +435,9 @@ const cases = [
     assert.ok(/export function defaultStation\(\) \{\s*return "rad";/.test(radioSource), "everyone hears R/a/dio first");
     assert.ok(!/return android && Number\(android\[1\]\) <= 8 \? "listenmoe" : "rad"/.test(radioSource), "no phone is moved off it before the fact");
     assert.ok(/export function oldAndroid\(\)/.test(radioSource), "but the phones that cannot decode it are known");
+    // The knob must not come back on listen.moe because a previous default wrote it there.
+    assert.ok(/const STATION_KEY = "ct-music-station-2"/.test(page), "the knob remembers a real switch, under a fresh key");
+    assert.ok(!/getItem\("ct-music-station"\)/.test(page), "and never reads the value the old default left behind");
     assert.ok(/NotSupportedError" && stationId !== "listenmoe" && oldAndroid\(\)/.test(page), "and are rescued on the first refusal");
   }],
   ["a station that has not named a track is asked again quickly, and never emptied", () => {
