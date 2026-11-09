@@ -1,0 +1,52 @@
+/* Television: the same site, seen from a sofa.
+   `installTv()` puts `.tv` on <html> when the browser says it is a set-top box. Everything here is
+   additive — nothing changes for a phone, a tablet or a desk. */
+
+/* ---------- focus you can see across a room ---------- */
+
+.tv :focus {
+  outline: 4px solid #6f9579 !important;
+  outline-offset: 3px !important;
+  border-radius: 10px;
+  /* Programmatic focus (which is what an arrow press causes) is not always "focus-visible", so the
+     ring is drawn for focus itself here. */
+  box-shadow: 0 0 0 8px rgba(111, 149, 121, 0.28), 0 18px 34px rgba(20, 40, 28, 0.18) !important;
+}
+
+/* A card shows its play button on hover, which a remote can never do. Focus is the hover. */
+.tv .poster-link:focus .poster-play,
+.tv .poster-link:focus-visible .poster-play {
+  opacity: 1;
+}
+.tv .poster-link:focus img {
+  transform: scale(1.035);
+}
+
+/* ---------- text at a distance ---------- */
+
+.tv .nav-item { font-size: 15px; }
+.tv .card-name { font-size: 14px; }
+.tv .card-meta { font-size: 12.5px; }
+.tv .section-heading h2 { font-size: 23px; }
+.tv .mr-track { font-size: 30px; }
+.tv .mr-artist { font-size: 15px; }
+.tv .mr-queue-name strong { font-size: 15px; }
+.tv .mr-queue-name small { font-size: 12.5px; }
+.tv .mr-plate dd { font-size: 14px; }
+.tv .mr-tab { padding: 10px 20px; }
+
+/* ---------- cheap to paint ---------- */
+
+/* Every pane on this site is frosted glass. A television's GPU pays for that on every frame, and
+   the look survives without it: the panes keep their gradients, borders and shadows. */
+.tv *,
+.tv *::before,
+.tv *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Slow decorative motion is the first thing to make a stick stutter. */
+.tv .mr-disc.is-spinning { animation-duration: 24s; }
+.tv .mr-visual i { animation: none; transform: scaleY(0.4); }
+.tv .mr-slide { transition: opacity 900ms ease; }
