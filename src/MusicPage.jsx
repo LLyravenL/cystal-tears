@@ -577,7 +577,11 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
             <section className="mr-queue" aria-label="Queue">
               <header className="mr-queue-head">
                 <h2>Queue</h2>
-                <span>{isLive ? "next on air, mixed live by the station" : `next in the collection · ${total || "…"} tracks`}</span>
+                <span>
+                  {isLive
+                    ? (isMoe ? "next in their own rotation, played in order" : "next on air, mixed live by a human DJ")
+                    : `next in the collection · ${total || "…"} tracks`}
+                </span>
               </header>
               <ol>
                 {queue.length === 0 && (
@@ -628,11 +632,27 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
             <footer className="mr-foot">
               <p>
-                {isLive
-                  ? <>Full-length tracks, mixed live by a human. Radio by <a href="https://r-a-d.io" target="_blank" rel="noreferrer noopener">R/a/dio</a>.</>
-                  : <>Audio only, track by track. Curated by the editor, shuffled for everyone in the club.</>}
+                {isLive ? (
+                  isMoe ? (
+                    <>Full-length tracks, chosen from their own library by an automatic DJ. Radio by{" "}
+                      <a href="https://listen.moe" target="_blank" rel="noreferrer noopener">listen.moe</a>.
+                    </>
+                  ) : (
+                    <>Full-length tracks, mixed live by a human DJ. Radio by{" "}
+                      <a href="https://r-a.d.io" target="_blank" rel="noreferrer noopener">R/a/dio</a>, with{" "}
+                      <a href="https://listen.moe" target="_blank" rel="noreferrer noopener">listen.moe</a>{" "}
+                      standing beside it.
+                    </>
+                  )
+                ) : (
+                  <>Audio only, track by track, from the club's own shelf. Curated by the editor, shuffled for everyone in the room.</>
+                )}
               </p>
-              <p className="mr-hint">{isLive ? "Live radio has nothing to seek — that is the DJ's job." : "Tap a track to jump there; shuffle starts somewhere new."}</p>
+              <p className="mr-hint">
+                {isLive
+                  ? (isMoe ? "Live radio has nothing to seek — the station decides what plays next." : "Live radio has nothing to seek — that is the DJ's job.")
+                  : "Tap a track to jump there; shuffle starts somewhere new."}
+              </p>
             </footer>
           </div>
         </div>
