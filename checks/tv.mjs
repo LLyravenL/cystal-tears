@@ -2,7 +2,7 @@
 // button goes back, and a television gets a ring it can see plus a cheaper page to paint.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isTv, pickNext } from "../src/tv.js";
+import { isTv, pickNext, revealDelta, tvMode } from "../src/tv.js";
 
 const tv = readFileSync(new URL("../src/tv.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/tv.css", import.meta.url), "utf8");
@@ -22,6 +22,12 @@ assert.equal(pickNext(D, grid, "down"), C, "and a card between rows still finds 
 assert.equal(pickNext(A, grid, "up"), null, "there is nothing above the top row");
 assert.equal(pickNext(A, grid, "left"), null, "nor to the left of the first column");
 assert.equal(pickNext(A, grid, "sideways"), null, "an unknown direction moves nowhere");
+
+// Scrolling arithmetic: a card already comfortably on screen is not scrolled to at all.
+assert.equal(revealDelta({ top: 200, bottom: 260 }, { top: 0, height: 540 }), 0, "a card in the middle stays put");
+assert.ok(revealDelta({ top: 900, bottom: 960 }, { top: 0, height: 540 }) > 0, "one below the fold pulls the page down");
+assert.ok(revealDelta({ top: -200, bottom: -140 }, { top: 0, height: 540 }) < 0, "one above it pushes the page up");
+assert.equal(revealDelta(null, { top: 0, height: 540 }), 0, "and nothing is nothing");
 
 // Straight ahead beats off to the side, even when the side one is slightly nearer.
 const straight = { x: 0, y: 300, w: 100, h: 100 };
@@ -49,7 +55,11 @@ assert.ok(/if \(!isTv\(\)\) return \(\) => \{\};/.test(tv), "and nothing happens
 assert.ok(/document\.addEventListener\("keydown", onKey, true\)/.test(tv), "one listener, at the top");
 assert.ok(/byCode = \{ 37: "left", 38: "up", 39: "right", 40: "down" \}/.test(tv), "older remotes only send key codes");
 assert.ok(/if \(typing\(active\)\) return;/.test(tv), "a text field keeps its arrows");
-assert.ok(/scrollIntoView\(\{ block: "nearest", inline: "nearest" \}\)/.test(tv), "and focus scrolls itself into view");
+assert.ok(/scrollIntoView\?\.\(\{ block: "nearest", inline: "nearest" \}\)/.test(tv), "and focus scrolls itself into view");
+    assert.ok(/function reveal\(el\)/.test(tv), "by hand first: scrollIntoView is unreliable on a set-top browser");
+    assert.ok(/function scrollPage\(direction\)/.test(tv), "and with nowhere to focus, the page itself moves");
+    assert.ok(/event.key === "PageDown" \|\| event.keyCode === 34/.test(tv), "a page key scrolls a page");
+    assert.ok(/function scrollerOf\(el, axis = "y"\)/.test(tv), "the nearest column or row is found per axis");
 assert.ok(/history\.back\(\)/.test(tv), "back goes back");
 assert.ok(/document\.dispatchEvent\(new KeyboardEvent\("keydown", \{ key: "Escape"/.test(tv), "and closes a room first");
 assert.ok(/el\.closest\("\.mr-host"\)/.test(tv), "the hidden players are not stops");
@@ -65,4 +75,4 @@ assert.ok(/\.tv \.poster-link:focus \.poster-play/.test(css), "and hover-only af
 assert.ok(/backdrop-filter: none !important/.test(css), "the frosted glass is turned off: it is what a set cannot afford");
 assert.ok(/\.tv \.nav-item \{ font-size: 15px; \}/.test(css), "text sized for a distance");
 
-console.log("tv (29 cases)");
+console.log("tv (36 cases)");
