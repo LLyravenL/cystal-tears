@@ -639,9 +639,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                     </>
                   ) : (
                     <>Full-length tracks, mixed live by a human DJ. Radio by{" "}
-                      <a href="https://r-a.d.io" target="_blank" rel="noreferrer noopener">R/a/dio</a>, with{" "}
-                      <a href="https://listen.moe" target="_blank" rel="noreferrer noopener">listen.moe</a>{" "}
-                      standing beside it.
+                      <a href="https://r-a.d.io" target="_blank" rel="noreferrer noopener">R/a/dio</a>.
                     </>
                   )
                 ) : (

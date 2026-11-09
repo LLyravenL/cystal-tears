@@ -486,6 +486,7 @@ const cases = [
     assert.ok(/automatic DJ\. Radio by/.test(page), "listen.moe is described for what it is");
     assert.ok(/mixed live by a human DJ/.test(page), "and so is R/a/dio");
     assert.ok(/href="https:\/\/listen\.moe"/.test(page), "both are credited");
+    assert.ok(!/standing beside it/.test(page), "and neither is explained against the other");
     assert.ok(/from the club's own shelf/.test(page), "the collection says where its tracks come from");
     assert.ok(/the station decides what plays next/.test(page), "and neither claims a seek bar it does not have");
 
