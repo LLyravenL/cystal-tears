@@ -442,7 +442,7 @@ app.get(
     if (req.session.library && req.session.library.at > Date.now() - 180000)
       return res.json(req.session.library.data);
     const libraryRevision = req.session.libraryRevision;
-    const query = `query($id:Int){MediaListCollection(userId:$id,type:ANIME){lists{name status isCustomList entries{id status score(format:POINT_10_DECIMAL) progress repeat updatedAt media{id title{english romaji} coverImage{large medium} bannerImage episodes format seasonYear averageScore genres status isAdult}}}}}`;
+    const query = `query($id:Int){MediaListCollection(userId:$id,type:ANIME){lists{name status isCustomList entries{id status score(format:POINT_10_DECIMAL) progress repeat updatedAt media{id title{english romaji} coverImage{extraLarge large medium} bannerImage episodes format seasonYear averageScore genres status isAdult}}}}}`;
     const d = await anilist(
       query,
       { id: req.session.viewer.id },
