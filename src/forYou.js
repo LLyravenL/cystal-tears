@@ -12,7 +12,7 @@ const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 10) {
             id
             idMal
             title { english romaji native }
-            coverImage { large }
+            coverImage { extraLarge large }
             format
             seasonYear
             averageScore
@@ -400,7 +400,7 @@ export function genreDiscoveryQuery(genres, perPage = 24) {
     .filter((genre) => typeof genre === "string" && genre.trim())
     .map((genre) => JSON.stringify(genre.trim()))
     .join(",");
-  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}], type: ANIME, isAdult: false, sort: SCORE_DESC) { id idMal title { english romaji native } coverImage { large } format seasonYear averageScore popularity genres isAdult } } }`;
+  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}], type: ANIME, isAdult: false, sort: SCORE_DESC) { id idMal title { english romaji native } coverImage { extraLarge large } format seasonYear averageScore popularity genres isAdult } } }`;
 }
 
 /** Discovery payload -> cards (adult titles and MAL-less entries removed). */
