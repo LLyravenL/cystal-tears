@@ -9,6 +9,7 @@
 // stays exactly what it would be without us.
 
 import { readFileSync } from "node:fs";
+import { connect as connectMoe, moeState, moeMessage, moeEntry } from "./moe-gateway.mjs";
 
 export const RADIO_API = "https://r-a-d.io/api";
 // Their API answers on both of their own hostnames. A datacenter host is sometimes refused by one
@@ -328,23 +329,30 @@ export function normalizeRadio(body = {}) {
   };
 }
 
-// No network, no guessing: the station is described, the page listens to its socket for the rest.
+// The station, plus whichever song its gateway has most recently announced. The socket lives on
+// this server (see moe-gateway.mjs): the page fetches this route like any other, which is the one
+// thing that works on every browser we have met.
 export function listenMoeStation(fetchedAt = Date.now()) {
+  connectMoe();
+  const moe = moeState();
   return {
     station: "listen.moe",
     stream: LISTEN_MOE_STREAM,
     streams: [...LISTEN_MOE_STREAMS],
-    title: "",
-    artist: "",
-    anime: "",
-    animeName: "",
-    listeners: 0,
-    cover: "",
+    title: moe.title,
+    artist: moe.artist,
+    anime: moe.anime,
+    animeName: moe.anime,
+    listeners: moe.listeners,
+    cover: moe.cover,
     startedAt: 0,
     endsAt: 0,
     fetchedAt,
+    // When the gateway last spoke, so the page can tell a live song from a remembered one.
+    announcedAt: moe.at || 0,
+    onAir: !!moe.ready && !!moe.title,
     dj: { name: "listen.moe", image: "", color: "" },
-    queue: [],
+    queue: moe.queue,
     socket: true,
   };
 }
