@@ -34,6 +34,37 @@ export function artHostAllowed(url) {
   }
 }
 
+/**
+ * The same picture, at the size it was uploaded.
+ *
+ * Three hosts hand out shrunken copies under a name that says so, and every one of them looks like
+ * a blur on a card that draws it bigger:
+ *   - MyAnimeList writes `…/r/100x140/images/…` for a list thumbnail, and `…/images/…` is the upload;
+ *   - MAL's `l` before the extension means "large" (≈425px), and dropping it gives the upload again;
+ *   - AniList keeps the same cover at `/cover/small|medium|large/`, so the folder is the size.
+ * Anything else is returned untouched.
+ */
+export function sharpenArt(url) {
+  const text = String(url || "").trim();
+  if (!text) return "";
+  // A query string can carry MAL's cache-buster; it belongs to whichever file we ask for.
+  const [path, query = ""] = text.split(/\?(.*)$/s);
+  const suffix = query ? `?${query}` : "";
+
+  const resized = path.match(/^(https?:\/\/cdn\.myanimelist\.net)\/r\/\d+x\d+(\/images\/.+)$/i);
+  const base = resized ? `${resized[1]}${resized[2]}` : path;
+
+  if (/^https?:\/\/cdn\.myanimelist\.net\/images\//i.test(base)) {
+    const large = base.match(/^(.*)l\.(jpe?g|png|webp)$/i);
+    if (large) return `${large[1]}.${large[2]}${suffix}`;
+  }
+
+  const anilist = base.match(/^(https?:\/\/s4\.anilist\.co\/.+\/cover)\/(small|medium)\/(.+)$/i);
+  if (anilist) return `${anilist[1]}/large/${anilist[3]}${suffix}`;
+
+  return resized ? `${base}${suffix}` : text;
+}
+
 /** The same picture, served by our own origin. Empty when the URL is not one we may fetch. */
 export function artProxy(url) {
   const text = String(url || "").trim();
