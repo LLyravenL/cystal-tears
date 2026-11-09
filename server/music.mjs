@@ -205,6 +205,57 @@ export function tapeItemsFromPiped(body) {
     .filter((video) => /^[\w-]{11}$/.test(video.id));
 }
 
+// Twelve pages of two hundred is far more than any club playlist; the ceiling is there so a runaway
+// or hostile playlist cannot hold the room hostage, not because anyone will reach it.
+export const TAPE_MAX_TRACKS = 2000;
+export const TAPE_MAX_PAGES = 12;
+// A whole playlist is read in one go and then cached for six hours, so the first visitor may wait a
+// few seconds for a second and third page. Not indefinitely: past this the list is what it is.
+const TAPE_PAGE_BUDGET_MS = 20000;
+
+/**
+ * The tape as a whole: every track of the playlist, in the playlist's order, plus anything the repo's
+ * own list knows about that the playlist no longer returns.
+ *
+ * The list in `data/tape.json` was built from a single page of this playlist — two hundred of them —
+ * and then taken as the whole tape, which is why the room kept saying two hundred while the playlist
+ * had three hundred and seventy. The union is the tape: no track is lost either way.
+ */
+export function mergeTapeList(items = [], ids = []) {
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    const id = String(item?.id || "");
+    if (!/^[\w-]{11}$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(item);
+  }
+  for (const value of ids) {
+    const id = String(value || "").trim();
+    if (!/^[\w-]{11}$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id });
+  }
+  return out;
+}
+
+/**
+ * Add the tracks of one page to the list, skipping any video already in it.
+ *
+ * Pure on purpose: an instance that ignores `page` answers with the same two hundred every time, and
+ * the only thing that stops that from becoming an endless loop is remembering what has been seen.
+ */
+export function addTapeItems(all = [], page = [], seen = new Set(), limit = TAPE_MAX_TRACKS) {
+  for (const item of page) {
+    if (all.length >= limit) break;
+    const id = String(item?.id || "");
+    if (!/^[\w-]{11}$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    all.push(item);
+  }
+  return all;
+}
+
 const UA = { Accept: "application/json", "User-Agent": USER_AGENT };
 
 // One oEmbed answer per video, cached for a month: the title, who made it, and — because YouTube
@@ -252,21 +303,49 @@ async function titleFromFrontEnd(videoId) {
   return null;
 }
 
+/**
+ * Every video in a playlist, not just the first pageful.
+ *
+ * Invidious pages with `?page=`, Piped with the `nextpage` token it hands back, and both stop on
+ * their own: a page that adds nothing new — an instance that ignored the number, or the last page —
+ * ends the walk rather than being asked again.
+ */
 async function resolveTape(listId) {
   const invidious = tapeHosts();
+  const started = Date.now();
+  const outOfTime = () => Date.now() - started > TAPE_PAGE_BUDGET_MS;
   for (const host of invidious) {
     try {
-      const r = await fetch(`${host}/api/v1/playlists/${listId}`, { headers: UA, signal: AbortSignal.timeout(9000) });
-      if (!r.ok) continue;
-      const items = tapeItemsFromInvidious(await r.json());
+      const items = [];
+      const seen = new Set();
+      for (let page = 1; page <= TAPE_MAX_PAGES && !outOfTime() && items.length < TAPE_MAX_TRACKS; page += 1) {
+        const r = await fetch(`${host}/api/v1/playlists/${listId}${page > 1 ? `?page=${page}` : ""}`, { headers: UA, signal: AbortSignal.timeout(9000) });
+        if (!r.ok) break;
+        const body = await r.json().catch(() => null);
+        const before = items.length;
+        addTapeItems(items, tapeItemsFromInvidious(body), seen);
+        if (items.length === before) break; // the last page, or an instance that ignores `page`
+        const total = Number(body?.videoCount) || 0;
+        if (total && items.length >= total) break;
+      }
       if (items.length) return { host, source: "invidious", hosts: [host, ...invidious.filter((h) => h !== host)], count: items.length, items };
     } catch { /* the next front-end gets a turn */ }
   }
   for (const host of PIPED_HOSTS) {
     try {
-      const r = await fetch(`${host}/playlists/${listId}`, { headers: UA, signal: AbortSignal.timeout(9000) });
-      if (!r.ok) continue;
-      const items = tapeItemsFromPiped(await r.json());
+      const items = [];
+      const seen = new Set();
+      let token = "";
+      for (let page = 1; page <= TAPE_MAX_PAGES && !outOfTime() && items.length < TAPE_MAX_TRACKS; page += 1) {
+        const r = await fetch(`${host}/playlists/${listId}${token ? `?nextpage=${encodeURIComponent(token)}` : ""}`, { headers: UA, signal: AbortSignal.timeout(9000) });
+        if (!r.ok) break;
+        const body = await r.json().catch(() => null);
+        const before = items.length;
+        addTapeItems(items, tapeItemsFromPiped(body), seen);
+        if (items.length === before) break;
+        token = String(body?.nextpage || "");
+        if (!token) break;
+      }
       // Piped lists the playlist but is not a media host here: the audio still comes from Invidious,
       // whose URL for a track is stable and proxied.
       if (items.length) return { host: invidious[0], source: "piped", hosts: invidious, count: items.length, items };
@@ -549,20 +628,26 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
       // A list kept in the repo needs no playlist, no front-end and no network: it is just the
       // tracks, and every one of them is played on its own.
       const ids = tapeIds();
-      if (ids.length) {
-        return res.json({
-          source: "list",
-          playlist: null,
-          count: ids.length,
-          items: ids.map((id) => ({ id })),
-          hosts: tapeHosts(),
-          audio: true,
-        });
-      }
       try {
-        const list = await cached("music-tape-" + listId, 6 * 3600000, () => resolveTape(listId));
-        res.json({ ...list, playlist: listId, audio: true });
+        // The key carries the version: an answer cached before the playlist was read to its end has
+        // two hundred tracks in it, but `cached` is handed an already merged answer, so the merge
+        // lives here, outside it.
+        const list = await cached("music-tape-2-" + listId, 6 * 3600000, () => resolveTape(listId));
+        const items = ids.length ? mergeTapeList(list.items, ids) : list.items;
+        return res.json({ ...list, items, count: items.length, playlist: listId, audio: true });
       } catch (error) {
+        // A list kept in the repo needs no playlist, no front-end and no network: it is just the
+        // tracks, and every one of them is played on its own.
+        if (ids.length) {
+          return res.json({
+            source: "list",
+            playlist: null,
+            count: ids.length,
+            items: ids.map((id) => ({ id })),
+            hosts: tapeHosts(),
+            audio: true,
+          });
+        }
         log(`music tape lookup failed: ${error.message}`);
         res.json({ playlist: listId, items: [], hosts: tapeHosts(), count: 0, error: "No YouTube front-end answered. The playlist is still on YouTube." });
       }

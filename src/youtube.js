@@ -56,7 +56,10 @@ export function shuffled(list, random = Math.random) {
 
 /** The plain embed, exactly the player YouTube hands out in Share → Embed. */
 export function embedSrc(index = 1, list = playlist) {
-  const safe = Math.min(TAPE_COUNT, Math.max(1, Math.round(Number(index) || 1)));
+  // The ceiling is the list we actually hold, not the constant: a playlist is read to its end now,
+  // so it is longer than the one this constant was measured on.
+  const total = items.length || TAPE_COUNT;
+  const safe = Math.min(total, Math.max(1, Math.round(Number(index) || 1)));
   return `https://www.youtube.com/embed/videoseries?list=${list}&index=${safe}` +
     "&autoplay=1&controls=0&modestbranding=1&rel=0&playsinline=1&disablekb=1&iv_load_policy=3" +
     // Only so the embed can tell us when it refuses a track; no API script is loaded.
