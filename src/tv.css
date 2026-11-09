@@ -46,7 +46,24 @@
   -webkit-backdrop-filter: none !important;
 }
 
-/* Slow decorative motion is the first thing to make a stick stutter. */
-.tv .mr-disc.is-spinning { animation-duration: 24s; }
+/* ---------- reduce motion: a set is not a place for animation ---------- */
+
+/* Anything that fades, slides or pulses is a frame the stick has to draw. Nothing here carries
+   meaning, so on a television it is simply still. */
+.tv *,
+.tv *::before,
+.tv *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+.tv .mr-disc.is-spinning { animation: none; }
 .tv .mr-visual i { animation: none; transform: scaleY(0.4); }
-.tv .mr-slide { transition: opacity 900ms ease; }
+.tv .mr-slide { transition: none; }
+
+/* The hover lifts and poster zooms are decoration too, and on a set they cost a repaint each. */
+.tv .poster-link:focus img { transform: none; }
+.tv .shelf-row,
+.tv .anime-grid { scroll-behavior: auto; }
