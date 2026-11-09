@@ -415,7 +415,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const total = isLive ? 0 : tape.count();
   // A tape track's cover art is its own thumbnail; the radio's is the show it comes from.
   const art0 = isLive ? station?.cover || cover?.cover || "" : "";
-  const backdrop = isLive ? art : (track?.id ? [thumbSrc(track.id)] : []);
+  // A new array on every render would defeat the memo inside Backdrop and repaint the whole stage
+  // for nothing — which on a long mix is a whole evening of needless work.
+  const backdrop = useMemo(
+    () => (isLive ? art : (track?.id ? [thumbSrc(track.id)] : [])),
+    [isLive, art, track],
+  );
   // The label is yours when the site knows you, and the record's own art when it does not.
   const discArt = isLive
     ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : station?.cover || "")
