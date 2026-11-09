@@ -6,6 +6,7 @@ import { LISTEN_MOE_STREAM, LISTEN_MOE_STREAMS, listenMoeStation, splitMeta, nor
 import { clockText, remainingText, inMinutes, liveFraction, livePosition, djColor, cut, thumbSrc, THUMB_FILES, STATIONS } from "../src/music.js";
 import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
+import { moeEntry, moeMessage, moeState } from "../server/moe-gateway.mjs";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -250,9 +251,10 @@ const cases = [
     assert.ok(/thumbSrc\(track\.id\)/.test(page), "and the backdrop borrows it too");
     // The room is shared, so its record cannot show whoever happens to be looking at it.
     assert.ok(/const CLUB_LABEL = "\/club-avatar\.jpg"/.test(page), "one picture on the collection's label");
-    assert.ok(/const discArt = isLive[\s\S]{0,220}: CLUB_LABEL;/.test(page), "the same one for a visitor and a signed-out stranger alike");
+    assert.ok(/const discArt = isLive[\s\S]{0,220}: \(CLUB_LABEL \|\| thumbSrc\(track\?\.id\)/.test(page), "the same one for a visitor and a signed-out stranger alike");
+    assert.ok(/img\.dataset\.fallback !== "1"/.test(page), "and the record's own art stands in until that file is there");
     assert.ok(!/avatar=\{account\.auth\.user/.test(app), "nobody's own profile is pasted onto it");
-    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}: CLUB_LABEL/.test(page), "and the radio keeps the station's own art");
+    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,200}: \(CLUB_LABEL/.test(page), "and the radio keeps the station's own art");
   }],
   ["the controls are round, and the play button is warm and quiet", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
@@ -390,7 +392,8 @@ const cases = [
     assert.ok(/\/api\/music\/moe-cover\/:kind\/:file/.test(server), "the route that serves it");
     assert.ok(/cdn\.listen\.moe\/\$\{kind\}/.test(server), "fetches the CDN once and caches for a day");
     assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B" }] }).cover, "");
-    assert.ok(/animeName: pushed\.anime/.test(page), "and the page hands it to the same cover lookup the radio uses");
+    assert.ok(/merged\.animeName = pushed\.anime/.test(page), "and the page hands it to the same cover lookup the radio uses");
+    assert.ok(/if \(pushed\.title\) \{/.test(page), "a song with a title replaces the whole card, anime included or absent");
     assert.ok(/art0 = isLive \? station\?\.cover \|\| cover\?\.cover/.test(page), "their own art wins; the show's poster is the fallback");
   }],
   ["a track's name is found three ways, and the card cannot stay stale", () => {
@@ -421,7 +424,7 @@ const cases = [
     assert.ok(/\.mr-page \{[^}]*--mr-drop: clamp\(/.test(css), "the case is dropped from the tabs on purpose");
     assert.ok(/\.mr-top \{[^}]*margin-bottom: var\(--mr-drop/.test(css), "and that is the gap it uses");
     const phone = css.slice(css.indexOf("@media (max-width: 620px)"));
-    assert.ok(/--mr-drop: clamp\(22px/.test(phone), "deeper on a phone, where the case crowded the top edge");
+    assert.ok(/--mr-drop: clamp\(46px, 11vh/.test(phone), "deeper on a phone, where the case crowded the top edge");
   }],
   ["the room starts on R/a/dio, and only leaves it when a phone refuses it", () => {
     const radioSource = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8");
@@ -431,11 +434,31 @@ const cases = [
     assert.ok(/NotSupportedError" && stationId !== "listenmoe" && oldAndroid\(\)/.test(page), "and are rescued on the first refusal");
   }],
   ["a station that has not named a track is asked again quickly, and never emptied", () => {
-    assert.ok(/timer = setTimeout\(tick, waiting \? 5000 : 20000\)/.test(page), "five seconds while the room is still tuning in");
+    assert.ok(/timer = setTimeout\(tick, isMoe \? 15000 : waiting \? 5000 : 20000\)/.test(page), "five seconds while the room is still tuning in, and a steady clock for the second station");
+    assert.ok(/connectMoe\(\)/.test(server) && /const moe = moeState\(\)/.test(server), "whose song is read by the server, not the page");
+    assert.ok(/GATEWAY = "wss:\/\/listen\.moe\/gateway_v2"/.test(readFileSync(new URL("../server/moe-gateway.mjs", import.meta.url), "utf8")), "from their gateway");
     assert.ok(/const waiting = !station\?\.title \|\| !!stationError/.test(page), "which is exactly when there is nothing on the card");
     assert.ok(/if \(!merged\[key\] && current\?\.\[key\]\) merged\[key\] = current\[key\]/.test(page), "a blank answer keeps the last known song");
     assert.ok(/if \(!merged\.queue\?\.length && current\?\.queue\?\.length\) merged\.queue = current\.queue/.test(page), "and the queue it had");
     assert.ok(/RADIO_HOSTS = \[RADIO_API, "https:\/\/r-a\.d\.io\/api"\]/.test(server), "the station is asked on both of its own hosts");
+  }],
+  ["the second station's song is read by the server, and survives the shapes their gateway sends", () => {
+    const gateway = readFileSync(new URL("../server/moe-gateway.mjs", import.meta.url), "utf8");
+    // Their queue wraps each entry in `{ song: … }`; their track update does not. Both are read.
+    const wrapped = moeEntry({ id: "1", song: { title: "Nested", artists: [{ name: "Band" }] } });
+    assert.equal(wrapped.title, "Nested", "a wrapped queue entry still names its song");
+    const queued = moeMessage({ op: 1, t: "QUEUE_UPDATE", d: { queue: [{ song: { title: "Next one", artists: [{ name: "B" }] } }] } }, moeState());
+    assert.deepEqual(queued.queue.map((one) => one.title), ["Next one"], "so the queue is not silently empty");
+    const track = moeMessage({ op: 1, t: "TRACK_UPDATE", d: { listeners: 91, song: { title: "Kioku", artists: [{ name: "Tomatsu Haruka", image: "haruka.jpg" }], albums: [{ image: "kioku.jpg" }], sources: [{ nameRomaji: "Ghost ship" }] } } }, moeState());
+    assert.equal(track.title, "Kioku");
+    assert.equal(track.artist, "Tomatsu Haruka");
+    assert.equal(track.anime, "Ghost ship", "the show, when the song has one");
+    assert.equal(track.cover, "/api/music/moe-cover/covers/kioku.jpg", "and its art through our own origin");
+    assert.equal(track.listeners, 91);
+    // Their heartbeat is a number we have to give straight back, or they hang up.
+    assert.ok(/message\??\.op === 0/.test(gateway) && /JSON\.stringify\(\{ op: 9, d: message\.d\?\.heartbeat \}\)/.test(gateway), "the heartbeat is echoed");
+    assert.ok(/silence = setTimeout/.test(gateway) && /SILENCE_LIMIT/.test(gateway), "and a socket that goes quiet is reopened");
+    assert.ok(/retry = setTimeout\(connect, 10000\)/.test(gateway), "ten seconds later");
   }],
   ["a socket that never answers is hung up on, not waited on forever", () => {
     const moe = readFileSync(new URL("../src/listenmoe.js", import.meta.url), "utf8");
