@@ -17,8 +17,18 @@
 //   - two large on-screen scroll buttons sit at the edge of the page, reachable by Silk's pointer
 //     cursor or by whatever focus the browser does hand round;
 //   - and the page is made cheap enough that a stick can draw it while doing either.
+//
+// The last piece is the one that survived a real Fire TV: **boxes**. Every destination on the home
+// screen becomes a large box — Spotlight, Search, Continue Watching, For You, My List, Popular,
+// This Season, Upcoming — sitting together at the top of the page, and pressing a box jumps the
+// page to that section. Nothing has to be scrolled *to*, nothing depends on a key event arriving,
+// and the whole site is one press away from the first screen it draws.
 
-const TV_PATTERN = /(?:Silk|AFT[A-Z]|Fire\s?TV|FireTV|SmartTV|Tizen|Web0S|webOS|BRAVIA|NetCast|HbbTV|Android\s?TV|Google\s?TV|Roku)/i;
+// A model name that only a set-top box reports. These are trusted outright: a Fire TV Stick calls
+// itself AFTMM, an LG set calls itself Web0S, and none of them is ever a phone.
+const SET_TOP = /(?:AFT[A-Z0-9]{2}|Fire\s?TV|FireTV|SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|NetCast|HbbTV|Android\s?TV|Google\s?TV|Roku|CrKey)/i;
+// Everything that might be a set, used only to decide whether to offer the switch below.
+const TV_PATTERN = /(?:Silk|AFT[A-Z]|Fire\s?TV|FireTV|SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|NetCast|HbbTV|Android\s?TV|Google\s?TV|Roku|CrKey)/i;
 
 const SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [role="button"], [role="tab"]';
@@ -109,6 +119,10 @@ export function isTv(userAgent = typeof navigator === "undefined" ? "" : navigat
   if (/[?&]tv=1(?:&|$)/.test(search)) return true;
   const ua = String(userAgent || "");
   if (!TV_PATTERN.test(ua)) return false;
+  // A named set-top box is one, whatever its pointer claims to be. Silk on a Fire TV Stick used to
+  // be refused here because it reported a coarse pointer, which is how the television layout ended
+  // up switched off on the one device it was written for.
+  if (SET_TOP.test(ua)) return true;
   if (typeof media === "function") {
     try {
       const coarse = media("(pointer: coarse)");
@@ -118,6 +132,24 @@ export function isTv(userAgent = typeof navigator === "undefined" ? "" : navigat
     } catch { /* an old engine without matchMedia reads as a set */ }
   }
   return true;
+}
+
+/**
+ * Might this be a television we failed to recognise? Used only to offer a one-press switch, never to
+ * switch anything on by itself.
+ */
+export function looksLikeTv(userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent, width = typeof window === "undefined" ? 0 : window.innerWidth) {
+  if (typeof localStorage !== "undefined") {
+    try { if (localStorage.getItem("ct-tv") === "1") return false; } catch { /* private mode */ }
+  }
+  if (TV_PATTERN.test(String(userAgent || ""))) return true;
+  // A big screen with no pointer of any kind, and no name to go on.
+  if (typeof window === "undefined") return false;
+  try {
+    const none = window.matchMedia("(hover: none) and (pointer: none)");
+    const fine = window.matchMedia("(pointer: fine)");
+    return Boolean(none?.matches && !fine?.matches && width >= 1000);
+  } catch { return false; }
 }
 
 /** How this device should be asked to scroll: a set has no patience for a long smooth glide. */
@@ -241,6 +273,60 @@ function columnScroller() {
   return inRoom || pageScroller();
 }
 
+/**
+ * Jump the page to something, and leave the remote's cursor on it.
+ *
+ * This is what a box on the television home screen does. No scrolling *towards* a section and no
+ * key events: one press, and the section is at the top of the screen with its first card focused.
+ */
+export function jumpTo(selector) {
+  if (typeof document === "undefined") return null;
+  const el = typeof selector === "string" ? document.querySelector(selector) : selector;
+  if (!el) return null;
+  const column = columnScroller();
+  const rect = el.getBoundingClientRect();
+  const delta = Math.round(rect.top) - 14;
+  if (column) column.scrollTop += delta;
+  else window.scrollBy(0, delta);
+  const first = el.querySelector(SELECTOR) || el;
+  try { first.focus({ preventScroll: true }); } catch { /* an element that cannot hold focus */ }
+  return el;
+}
+
+// The last few things the remote did, kept so that a set which will not behave can be asked what it
+// is actually sending. Nothing is uploaded anywhere: the panel reads it out on the screen in front
+// of the person holding the remote.
+const inputs = [];
+function noteInput(text) {
+  inputs.push(text);
+  if (inputs.length > 8) inputs.shift();
+}
+
+function describeFocus() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return "nothing";
+  const name = el.getAttribute?.("aria-label") || el.dataset?.tvBox || el.textContent?.trim().slice(0, 24) || "";
+  return `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.split(/\s+/)[0] : ""} ${name}`.trim();
+}
+
+/** A plain-text description of this television, for the panel on the home screen. */
+export function tvReport() {
+  if (typeof document === "undefined") return "";
+  const media = (q) => { try { return window.matchMedia(q).matches ? "yes" : "no"; } catch { return "?"; } };
+  const column = pageScroller();
+  const top = column ? column.scrollTop : (window.scrollY || 0);
+  const span = column ? column.scrollHeight - column.clientHeight : (document.body?.scrollHeight || 0) - window.innerHeight;
+  return [
+    `layout: ${document.documentElement.classList.contains("tv") ? "television" : "desktop"}`,
+    `screen: ${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio || 1}`,
+    `hover:none ${media("(hover: none)")} · pointer:coarse ${media("(pointer: coarse)")} · pointer:none ${media("(pointer: none)")} · pointer:fine ${media("(pointer: fine)")}`,
+    `scroll: ${Math.round(top)} / ${Math.round(Math.max(0, span))}`,
+    `focus: ${describeFocus()}`,
+    `remote: ${inputs.length ? inputs.join("  ") : "nothing yet"}`,
+    `ua: ${navigator.userAgent}`,
+  ].join("\n");
+}
+
 /** Move the page by a fraction of a screen, for the on-screen buttons and for held presses. */
 function nudge(fraction) {
   const column = columnScroller();
@@ -278,7 +364,24 @@ function buildPad() {
     for (const type of ["pointerup", "pointercancel", "pointerleave", "blur"]) el.addEventListener(type, stop);
     return el;
   };
-  pad.append(button("up", "▲", "Scroll up"), button("down", "▼", "Scroll down"));
+  // The middle one is the way home: back to the boxes, from anywhere on the page.
+  const grid = document.createElement("button");
+  grid.type = "button";
+  grid.className = "tv-pad-btn tv-pad-home";
+  grid.textContent = "▦";
+  grid.setAttribute("aria-label", "Back to the menu boxes");
+  grid.tabIndex = 0;
+  grid.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    // The boxes are the home screen. From any other page there is nothing to jump to, so this is
+    // the top of the one that is open.
+    if (jumpTo("#tv-hub")) return;
+    const column = columnScroller();
+    if (column) column.scrollTop = 0;
+    else window.scrollTo?.(0, 0);
+  });
+  pad.append(button("up", "▲", "Scroll up"), grid, button("down", "▼", "Scroll down"));
 
   // At either end the button that cannot do anything goes away instead of pressing and doing nothing.
   const sync = () => {
@@ -318,16 +421,14 @@ function markSections() {
 }
 
 /**
- * Wire the remote up. Called once, from main.jsx, after the app has mounted.
- * Returns a function that detaches everything, which the checks use.
+ * Wire a television up. Returns a function that detaches everything, which the checks use.
  */
-export function installTv() {
-  if (typeof document === "undefined") return () => {};
-  if (!isTv()) return () => {};
-
+function boot() {
   const root = document.documentElement;
   root.classList.add("tv");
   root.dataset.pointer = "remote";
+  // React decides what to draw from this, and it is not watching the class.
+  try { document.dispatchEvent(new CustomEvent("ct-tv-on")); } catch { /* an engine without CustomEvent */ }
 
   // Anything that behaves like a button should be able to *hold* focus, which a plain element with
   // a role cannot do until it is given a tab index. Sections are marked for the same reason: they
@@ -360,6 +461,7 @@ export function installTv() {
   const byCode = { 37: "left", 38: "up", 39: "right", 40: "down" };
 
   const onKey = (event) => {
+    noteInput(`key:${event.key || "?"}/${event.keyCode || 0}`);
     const direction = directions[event.key] || byCode[event.keyCode];
     const active = document.activeElement;
 
@@ -409,6 +511,10 @@ export function installTv() {
   };
 
   document.addEventListener("keydown", onKey, true);
+  // Silk may never send a key at all; a press of its cursor still shows up here, which is how the
+  // panel on the home screen can say whether the remote reaches the page.
+  const onPress = (event) => noteInput(`press:${event.target?.tagName || "?"}`);
+  document.addEventListener("click", onPress, true);
 
   // Give the remote somewhere to start: the first thing that can be pressed.
   const start = () => {
@@ -422,8 +528,37 @@ export function installTv() {
     clearTimeout(timer);
     clearInterval(adoptTimer);
     document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("click", onPress, true);
     document.removeEventListener("focusin", onFocus, true);
     pad.remove();
     root.classList.remove("tv");
   };
+}
+
+/**
+ * Called once, from main.jsx, after the app has mounted.
+ *
+ * A set we recognise is wired straight up. A device that merely *might* be one — a set whose user
+ * agent we do not know, a Fire TV whose model name changed — gets one large button instead, because
+ * being wrong about detection must never be the difference between a working site and a dead one.
+ */
+export function installTv() {
+  if (typeof document === "undefined") return () => {};
+  if (isTv()) return boot();
+  if (!looksLikeTv()) return () => {};
+
+  const offer = document.createElement("button");
+  offer.type = "button";
+  offer.className = "ct-tv-offer";
+  offer.textContent = "TV mode";
+  offer.title = "Switch on the television layout";
+  let stop = null;
+  offer.addEventListener("click", (event) => {
+    event.preventDefault();
+    try { localStorage.setItem("ct-tv", "1"); } catch { /* private mode */ }
+    offer.remove();
+    stop = boot();
+  });
+  document.body.append(offer);
+  return () => { offer.remove(); stop?.(); };
 }

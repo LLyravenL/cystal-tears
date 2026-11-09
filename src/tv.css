@@ -210,3 +210,86 @@
 .tv :focus {
   box-shadow: 0 0 0 8px rgba(111, 149, 121, 0.3) !important;
 }
+
+/* ---------- the boxes ---------- */
+
+/* The first screen a television draws. Nine large targets, each one a jump: this is the navigation
+   that needs no key events, no scrolling and no focus hunting. */
+.tv .tv-hub { margin: 0 0 20px; }
+.tv-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+.tv .tv-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 92px;
+  padding: 16px 18px;
+  text-align: left;
+  border-radius: 16px;
+  border: 2px solid rgba(60, 59, 48, 0.22);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(214, 245, 247, 0.86));
+  color: #23404a;
+  cursor: pointer;
+}
+.tv .tv-box strong {
+  font-family: "Manrope", sans-serif;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+.tv .tv-box small {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.tv .tv-box:focus-visible,
+.tv .tv-box:hover {
+  border-color: #6f9579;
+}
+.tv-box-info strong { font-size: 16px; }
+.tv-hub-report {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-radius: 14px;
+  border: 1px solid rgba(60, 59, 48, 0.22);
+  background: rgba(255, 255, 255, 0.9);
+  color: #23404a;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* ---------- a set we did not recognise ---------- */
+
+/* Shown only where a television is suspected and not confirmed. One press is the difference
+   between the site working and the site being unusable, so this is a big target, not a link. */
+.ct-tv-offer {
+  position: fixed;
+  left: 16px;
+  bottom: 18px;
+  z-index: 1300;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 2px solid rgba(60, 59, 48, 0.28);
+  background: rgba(255, 255, 255, 0.94);
+  color: #23404a;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+}
+
+/* One card is one box: nothing inside it can change its neighbours' layout, so the browser can lay
+   out and paint a card on its own. */
+.tv .card,
+.tv .poster-link,
+.tv .anime-card {
+  contain: layout paint style;
+}
