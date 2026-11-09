@@ -792,6 +792,35 @@ const cases = [
     const index = readFileSync(new URL("../server/index.mjs", import.meta.url), "utf8");
     assert.ok(/coverImage\{extraLarge large medium\}/.test(index), "the library query asks for extraLarge");
   }],
+  ["nothing uses a helper it forgot to import", () => {
+    // The bug this exists for: `sharpenArt` was used in App.jsx four times and imported never. A
+    // build does not complain — rollup quietly treats an unknown name as a global — and the site
+    // then dies with "sharpenArt is not defined" on the first card it draws.
+    const importsFrom = (file, module) => {
+      const match = file.match(new RegExp(`import \\{([^}]*)\\} from ["'][^"']*${module.replace(".", "\\.")}["']`));
+      return match ? match[1].split(",").map((name) => name.trim().split(" as ").pop().trim()) : [];
+    };
+    const files = [
+      ["../src/App.jsx", readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8")],
+      ["../src/MusicPage.jsx", readFileSync(new URL("../src/MusicPage.jsx", import.meta.url), "utf8")],
+    ];
+    const artExports = [...readFileSync(new URL("../src/art.js", import.meta.url), "utf8").matchAll(/export (?:function|const) (\w+)/g)].map((m) => m[1]);
+    assert.ok(artExports.includes("sharpenArt") && artExports.includes("artProxy"), "art.js still exports the helpers");
+    for (const [name, text] of files) {
+      const imported = new Set(importsFrom(text, "art.js"));
+      for (const helper of artExports) {
+        if (!new RegExp(`\\b${helper}\\s*\\(`).test(text)) continue;
+        assert.ok(imported.has(helper), `${name} imports ${helper} before using it`);
+      }
+    }
+    // A regex flag a browser cannot parse takes the whole module with it, and the same "is not
+    // defined" follows. Android 6 is a target of this build, so its syntax is the syntax here.
+    for (const [name, text] of files.concat([["../src/art.js", readFileSync(new URL("../src/art.js", import.meta.url), "utf8")]])) {
+      assert.ok(!/\/\?(?:\.\*)\\\)?\/s\b/.test(text), `${name} has no dotAll regex`);
+      assert.ok(!/\/s[;,) ]/.test(text.replace(/https?:\/\//g, "")), `${name} has no /s regex flag`);
+      assert.ok(!/matchAll\(/.test(text), `${name} does not use matchAll, which an old WebView lacks`);
+    }
+  }],
   ["the case behind the disc is a shade faded — and the disc is not", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
     // The rule that paints the pane holding the disc and the sleeve.
