@@ -79,16 +79,18 @@ export function artProxy(url) {
  * help and the proxy would refuse them.
  */
 export function artChain(urls = [], proxyFirst = false) {
-  const direct = [];
-  const proxied = [];
+  const out = [];
   for (const value of urls) {
     const url = String(value || "").trim();
     if (!url) continue;
-    if (!direct.includes(url)) direct.push(url);
     const hop = artProxy(url);
-    if (hop && !proxied.includes(hop)) proxied.push(hop);
+    // Each picture keeps its place in the list, with its own second address right behind it — or in
+    // front of it, in the room, where the device is known to need the near one. Hoisting every hop
+    // above every original was wrong: the DJ's picture is already ours and has no hop at all, so it
+    // ended up behind the album art it was supposed to stand in front of.
+    for (const candidate of hop ? (proxyFirst ? [hop, url] : [url, hop]) : [url]) {
+      if (!out.includes(candidate)) out.push(candidate);
+    }
   }
-  // A room that is *known* to draw on a device which cannot reach the CDN asks for the near address
-  // first; everywhere else the direct one is quicker and the proxy is only the safety net.
-  return proxyFirst ? [...proxied, ...direct] : [...direct, ...proxied];
+  return out;
 }
