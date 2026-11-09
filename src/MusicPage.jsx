@@ -10,6 +10,7 @@ import { listenMoe, onListenMoe, LISTEN_MOE_STREAMS } from "./listenmoe.js";
 import { RADIO_STREAM } from "./music.js";
 import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
 import { tvMode } from "./tv.js";
+import { artChain, artProxy } from "./art.js";
 import { fetchTMDbArtwork } from "./catalogue.js";
 import "./music.css";
 
@@ -69,19 +70,25 @@ function Thumb({ id, size = "max", className = "", fallback = null }) {
   const [step, setStep] = useState(0);
   const [dead, setDead] = useState(false);
   useEffect(() => { setStep(0); setDead(false); }, [id]);
-  if (!id || dead) return fallback;
-  const file = size === "small" ? "small" : THUMB_FILES[step];
+  // The sizes that exist, each followed by the same picture served from this site: a phone that
+  // cannot reach the thumbnail CDN still gets the cover, and a browser that can never asks.
+  const tries = useMemo(() => {
+    const direct = (size === "small" ? ["small"] : THUMB_FILES).map((file) => thumbSrc(id, file)).filter(Boolean);
+    return [...direct, ...direct.map((url) => artProxy(url)).filter(Boolean)];
+  }, [id, size]);
+  if (!id || dead || !tries.length) return fallback;
+  const src = tries[Math.min(step, tries.length - 1)];
   return (
     <img
-      key={`${id}:${file}`}
+      key={`${id}:${src}`}
       className={className}
-      src={thumbSrc(id, file)}
+      src={src}
       alt=""
       loading={size === "small" ? "lazy" : "eager"}
       decoding="async"
       onError={() => {
         // Nothing left to try: show the room's own placeholder rather than a broken frame.
-        if (step + 1 < THUMB_FILES.length) setStep(step + 1);
+        if (step + 1 < tries.length) setStep(step + 1);
         else setDead(true);
       }}
     />
@@ -98,6 +105,25 @@ function loadable(urls) {
     img.onerror = () => resolve("");
     img.src = url;
   }))).then((list) => list.filter(Boolean));
+}
+
+/**
+ * One address per picture.
+ *
+ * A picture is listed twice — its own address, and the same picture served from this site — so that
+ * whichever one the device can reach is there to try. Once both have been tried, only the first that
+ * actually arrived is kept, or the slideshow would show every poster twice in a row.
+ */
+function onePerPicture(urls) {
+  const seen = new Set();
+  const out = [];
+  for (const url of urls) {
+    const base = url.startsWith("/api/art?u=") ? decodeURIComponent(url.slice("/api/art?u=".length)) : url;
+    if (seen.has(base)) continue;
+    seen.add(base);
+    out.push(url);
+  }
+  return out;
 }
 
 // One picture, with the next one already named. Their artwork is not always where they say it is,
@@ -210,8 +236,13 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         // where it is blank (a hiccup, or listen.moe, whose song comes over its socket), the last
         // known value stays on the card.
         const merged = { ...(current || {}), ...data };
+        // An answer with no song in it is a hiccup, and the last song stays on the card. An answer
+        // with a *different* song is a new song: its show is whatever it says, even when what it
+        // says is nothing. Keeping the old anime on that answer is how the jewel case used to sit
+        // there showing the previous show's art for the whole of the next track.
+        const sameTrack = !data?.title || data.title === current?.title;
         for (const key of ["title", "artist", "anime", "animeName", "cover"]) {
-          if (!merged[key] && current?.[key]) merged[key] = current[key];
+          if (!merged[key] && current?.[key] && sameTrack) merged[key] = current[key];
         }
         if (!merged.queue?.length && current?.queue?.length) merged.queue = current.queue;
         if (!(Number(merged.listeners) > 0) && Number(current?.listeners) > 0) merged.listeners = current.listeners;
@@ -227,21 +258,30 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // Twenty was enough for a healthy station but left the room saying "tuning in" for a whole
   // interval whenever the first answer failed.
   const waiting = !station?.title || !!stationError;
+  // The station says when the song ends. Asking just after that, rather than up to twenty seconds
+  // later on a fixed clock, is what makes the title — and the artwork that follows it — turn over
+  // with the music instead of lagging behind it.
+  const endsAt = Number(station?.endsAt) || 0;
   useEffect(() => {
+    // While the tape is playing the station card is not on screen. A request and a re-render every
+    // ten seconds is exactly the main-thread work a long mix does not need, so the clock is stopped
+    // and started again the moment the radio is asked for.
+    if (!isLive) return undefined;
     let cancel = false;
     let timer = null;
     const tick = async () => {
       if (cancel) return;
       await loadStation();
       if (cancel) return;
+      const due = endsAt ? Math.max(3000, Math.min(10000, endsAt - Date.now() + 1500)) : 10000;
       // listen.moe's song is read by the server now (their gateway lives there, not in the page),
       // so it refreshes on a clock like the first station — a little slower, because their songs
       // change slowly and their artwork is cached for a day.
-      timer = setTimeout(tick, isMoe ? 15000 : waiting ? 5000 : 20000);
+      timer = setTimeout(tick, isMoe ? 15000 : waiting ? 5000 : due);
     };
     tick();
     return () => { cancel = true; clearTimeout(timer); };
-  }, [loadStation, isMoe, waiting]);
+  }, [loadStation, isMoe, waiting, endsAt, isLive]);
 
   // The second station's songs, queue and listener count arrive over its WebSocket.
   useEffect(() => {
@@ -274,15 +314,21 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // queries through AniList, then MyAnimeList, so a song with a name but no art still finds its show.
   useEffect(() => {
     const title = station?.animeName || station?.anime;
-    if (!title) { setCover(null); setArt([]); return undefined; }
+    // A new song never wears the previous show's poster while its own is being looked up. The wide
+    // banner behind the room is left alone: it is a background, and a background that blinks out on
+    // every song change reads as a fault, not as a change.
+    setCover(null);
+    if (!title) { setArt([]); return undefined; }
     let cancel = false;
     apiJson(`/api/music/cover?q=${encodeURIComponent(title)}`, { timeout: 20000 })
       .then((data) => {
         if (cancel) return;
         const match = data?.match || null;
         setCover(match);
-        const seed = [match?.bannerImage, match?.cover].filter(Boolean);
-        setArt(seed);
+        // Tried before it is shown: the slideshow is a CSS background, and a background that 404s is
+        // simply a blank room. Whatever arrives — from the CDN or from this site — is what is used.
+        const seed = artChain([match?.bannerImage, match?.cover], true).filter(Boolean);
+        loadable(seed).then((ok) => { if (!cancel && ok.length) setArt(onePerPicture(ok)); });
         // The same slow slideshow the title page shows, but several frames of it: TMDB holds more
         // than one wide image of a show, and one frozen picture behind a player looks like a poster.
         const name = match?.title?.english || match?.title?.romaji || title;
@@ -290,8 +336,8 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         // spare, for a slideshow it will not be shown.
         if (tvMode()) return;
         fetchTMDbArtwork(name, 5)
-          .then((list) => loadable(list))
-          .then((list) => { if (!cancel && list.length) setArt((current) => [...new Set([...list, ...current])].slice(0, 6)); })
+          .then((list) => loadable(artChain(list, true)))
+          .then((list) => { if (!cancel && list.length) setArt((current) => onePerPicture([...list, ...current]).slice(0, 6)); })
           .catch(() => {});
       })
       .catch(() => { if (!cancel) { setCover(null); setArt([]); } });
@@ -441,7 +487,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     <section className="mr-room" role="dialog" aria-modal="true" aria-label="Light music club" style={{ "--mr-tint": tint }}>
       <div className="mr-stage">
         <Backdrop
-          art={isLive && !art.length && station?.cover ? [station.cover] : backdrop}
+          art={isLive && !art.length && station?.cover ? artChain([station.cover], true) : backdrop}
           index={slide}
           playing={playing}
         />
@@ -489,7 +535,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                   <span className="mr-disc-grooves" aria-hidden="true" />
                   <span className="mr-disc-label" aria-hidden="true">
                     {isLive
-                      ? <Art sources={[station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : "", station?.cover, cover?.cover]} fallback={<Disc3 size={24} />} />
+                      ? <Art sources={artChain([station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : "", station?.cover, cover?.cover], true)} fallback={<Disc3 size={24} />} />
                       : (discArt ? <img src={discArt} alt="" /> : <Disc3 size={24} />)}
                   </span>
                   <span className="mr-disc-hole" aria-hidden="true" />
@@ -501,7 +547,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                 {isLive
                   ? (
                     <Art
-                      sources={[station?.cover, cover?.cover]}
+                      sources={artChain([station?.cover, cover?.cover], true)}
                       fallback={<span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
                     />
                   )

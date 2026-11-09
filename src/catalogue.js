@@ -262,7 +262,8 @@ export const mapJikanAnime = (a) => {
     id: id,
     idMal: id,
     title: { english: titleEnglish, romaji: titleRomaji, native: titleNative },
-    coverImage: { large: largeImg, medium: a.images?.jpg?.image_url || fallbackImg },
+    // `sharp` is tried first by every card, `large` is the fallback the moment it is missing.
+    coverImage: { sharp: sharpMalCover(largeImg), large: largeImg, medium: a.images?.jpg?.image_url || fallbackImg },
     bannerImage: bannerImg, 
     description: a.synopsis || "",
     episodes: a.episodes || 0, 
@@ -283,6 +284,20 @@ export const mapJikanAnime = (a) => {
 };
 
 /**
+ * The sharpest version of a MyAnimeList picture.
+ *
+ * Jikan hands out MAL's "large" file, which is about 425×600 — fine on a phone, soft on a card that
+ * is drawn bigger than that on a desktop. MAL keeps the upload itself one step up, at the same path
+ * with the `l` before the extension removed, so `…/142072l.jpg` becomes `…/142072.jpg`. If that file
+ * is not there the <img> falls back to the large one, which is exactly where this started.
+ */
+export const sharpMalCover = (url) => {
+  const text = String(url || "");
+  const match = text.match(/^(https?:\/\/cdn\.myanimelist\.net\/.+)l\.(jpe?g|png|webp)$/i);
+  return match ? `${match[1]}.${match[2]}` : "";
+};
+
+/**
  * Maps AniList data to our internal app format.
  */
 export const mapAniListAnime = (al) => {
@@ -292,8 +307,11 @@ export const mapAniListAnime = (al) => {
     idMal: al.idMal,
     idAniList: al.id,
     title: al.title || { english: "Unknown Title" },
-    coverImage: { 
-      large: al.coverImage?.extraLarge || al.coverImage?.large || al.coverImage?.medium || "/aero-world.jpg" 
+    coverImage: {
+      // extraLarge is up to 1000px; every For You query asks for it now, so a card is never
+      // upscaled from the 460px thumbnail it used to get.
+      sharp: al.coverImage?.extraLarge || "",
+      large: al.coverImage?.extraLarge || al.coverImage?.large || al.coverImage?.medium || "/aero-world.jpg",
     },
     bannerImage: al.bannerImage || al.coverImage?.extraLarge || "/aero-world.jpg",
     description: al.description || "",
