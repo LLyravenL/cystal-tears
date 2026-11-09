@@ -5,9 +5,18 @@
 // arrows — which means a *focus* that moves in the direction the arrow points, not the tab order —
 // and the focus has to be visible from a sofa, three metres away.
 //
-// So this module does four small things: decides whether it is on a television, moves focus
-// spatially when it is, turns the remote's back button into the browser's back button, and adds a
-// class that the style sheet uses for a bigger, calmer, cheaper layout.
+// One hard-won fact about Silk, the Fire TV browser: it keeps most of the remote for itself. Only
+// Play/Pause reliably reaches the page there — the D-pad, Select and Back are consumed by the
+// browser's own focus cursor. (Amazon's own documentation says the arrows "move the focus" rather
+// than describing them as page events, and projects like firetv-key-bridge exist precisely because
+// Silk will not hand them over.) So spatial navigation below is the half of the story that works in
+// a WebView or on Android TV; the other half has to work with *no key events at all*:
+//
+//   - every section is made a focus stop, and scrolls itself into view when the browser's own
+//     cursor lands on it, so a D-pad that only moves focus still moves the page;
+//   - two large on-screen scroll buttons sit at the edge of the page, reachable by Silk's pointer
+//     cursor or by whatever focus the browser does hand round;
+//   - and the page is made cheap enough that a stick can draw it while doing either.
 
 const TV_PATTERN = /(?:Silk|AFT[A-Z]|Fire\s?TV|FireTV|SmartTV|Tizen|Web0S|webOS|BRAVIA|NetCast|HbbTV|Android\s?TV|Google\s?TV|Roku)/i;
 
@@ -66,14 +75,18 @@ export function pickNext(current, candidates, direction) {
 function boxes() {
   const out = [];
   const nodes = document.querySelectorAll(SELECTOR);
+  // Only things within a screen and a half of the viewport are stops. Measuring a page of two
+  // hundred cards on every key press is what made the remote feel like it was not responding.
+  const top = -window.innerHeight * 0.6;
+  const bottom = window.innerHeight * 1.6;
   for (const el of nodes) {
+    // `offsetParent` is null for anything not rendered, and costs a fraction of getComputedStyle.
+    if (el.offsetParent === null && el !== document.activeElement) continue;
     if (el.closest('[aria-hidden="true"]')) continue;
     if (el.closest(".mr-host")) continue; // the players are kept in the page but out of the way
     const rect = el.getBoundingClientRect();
     if (rect.width < 6 || rect.height < 6) continue;
-    const style = window.getComputedStyle(el);
-    if (style.visibility === "hidden" || style.display === "none") continue;
-    if (Number(style.opacity) === 0) continue;
+    if (rect.bottom < top || rect.top > bottom) continue;
     out.push({ x: rect.left, y: rect.top, w: rect.width, h: rect.height, el });
   }
   return out;
@@ -153,7 +166,7 @@ function reveal(el) {
   const rect = el.getBoundingClientRect();
   const delta = revealDelta(rect, { top: 0, height: window.innerHeight });
   if (delta) {
-    const column = scrollerOf(el, "y");
+    const column = scrollerOf(el, "y") || pageScroller();
     if (column) column.scrollTop += delta;
     else window.scrollBy(0, delta);
   }
@@ -166,12 +179,22 @@ function reveal(el) {
   }
 }
 
+/** The thing that scrolls the whole document, whatever this layout decided it should be. */
+function pageScroller() {
+  const root = document.scrollingElement || document.documentElement;
+  if (root && root.scrollHeight > root.clientHeight + 8) return root;
+  for (const el of document.querySelectorAll("main, .main, #root > *, .app-frame")) {
+    if (el && el.scrollHeight > el.clientHeight + 8) return el;
+  }
+  return null;
+}
+
 /** Move the page itself when there is nowhere left to move focus. */
 function scrollPage(direction) {
   const active = document.activeElement;
   if (direction === "up" || direction === "down") {
     const step = Math.round(window.innerHeight * 0.62) * (direction === "down" ? 1 : -1);
-    const column = active ? scrollerOf(active, "y") : null;
+    const column = columnScroller();
     if (column) column.scrollTop += step;
     else window.scrollBy(0, step);
     return;
@@ -205,6 +228,96 @@ function goBack() {
 }
 
 /**
+ * The column a scroll gesture should move: whatever the focused control sits in (a shelf, a room),
+ * else the room on screen, else the page. The old code assumed the page and silently did nothing
+ * whenever it was not.
+ */
+function columnScroller() {
+  const active = document.activeElement;
+  const fromFocus = active && active !== document.body ? scrollerOf(active, "y") : null;
+  if (fromFocus) return fromFocus;
+  const room = document.querySelector(".mr-room");
+  const inRoom = room ? scrollerOf(room, "y") : null;
+  return inRoom || pageScroller();
+}
+
+/** Move the page by a fraction of a screen, for the on-screen buttons and for held presses. */
+function nudge(fraction) {
+  const column = columnScroller();
+  const step = Math.round(window.innerHeight * fraction);
+  if (column) column.scrollTop += step;
+  else window.scrollBy(0, step);
+}
+
+/**
+ * Two large scroll buttons at the edge of the page: the one control that needs no keys at all.
+ *
+ * They are also the answer to "the remote will not scroll": Silk hands its D-pad to its own cursor,
+ * but it can still click whatever that cursor lands on, and this is the biggest thing on the page.
+ * A press steps a third of a screen, and holding one keeps going, which is how a person expects a
+ * scroll bar to behave.
+ */
+function buildPad() {
+  const pad = document.createElement("div");
+  pad.className = "tv-pad";
+  pad.setAttribute("role", "group");
+  pad.setAttribute("aria-label", "Scroll the page");
+  const button = (direction, glyph, label) => {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "tv-pad-btn";
+    el.dataset.direction = direction;
+    el.textContent = glyph;
+    el.setAttribute("aria-label", label);
+    el.tabIndex = 0;
+    let hold = 0;
+    const stop = () => { clearInterval(hold); hold = 0; };
+    el.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); nudge(direction === "up" ? -0.3 : 0.3); });
+    // A click already covers a single press; these only add the "keep going" of a held button.
+    el.addEventListener("pointerdown", () => { stop(); hold = setInterval(() => nudge(direction === "up" ? -0.3 : 0.3), 220); });
+    for (const type of ["pointerup", "pointercancel", "pointerleave", "blur"]) el.addEventListener(type, stop);
+    return el;
+  };
+  pad.append(button("up", "▲", "Scroll up"), button("down", "▼", "Scroll down"));
+
+  // At either end the button that cannot do anything goes away instead of pressing and doing nothing.
+  const sync = () => {
+    const column = columnScroller();
+    const top = column ? column.scrollTop : window.scrollY;
+    const span = column ? column.scrollHeight - column.clientHeight : document.body.scrollHeight - window.innerHeight;
+    pad.dataset.atTop = top <= 8 ? "1" : "0";
+    pad.dataset.atBottom = top >= span - 8 ? "1" : "0";
+  };
+  sync();
+  window.addEventListener("scroll", sync, { passive: true });
+  window.addEventListener("resize", sync, { passive: true });
+  document.addEventListener("scroll", sync, { passive: true, capture: true });
+
+  document.body.append(pad);
+  pad.sync = sync;
+  return pad;
+}
+
+/**
+ * Make every section a focus stop that brings itself into view.
+ *
+ * On Silk the arrows move the browser's own focus cursor rather than sending key events, so the
+ * only way to move the page is to give the cursor something to land on further down. A section that
+ * scrolls itself into view on focus does exactly that — and costs nothing on a device where keys do
+ * arrive, because focusing a card inside a section does not fire the section's own handler.
+ */
+const SECTION_SELECTOR = "main > section, .shelf, .anime-grid, .discover-section, .spotlight";
+
+function markSections() {
+  for (const el of document.querySelectorAll(SECTION_SELECTOR)) {
+    if (el.dataset.tvStop === "1") continue;
+    el.dataset.tvStop = "1";
+    if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
+    el.classList.add("tv-stop");
+  }
+}
+
+/**
  * Wire the remote up. Called once, from main.jsx, after the app has mounted.
  * Returns a function that detaches everything, which the checks use.
  */
@@ -217,12 +330,30 @@ export function installTv() {
   root.dataset.pointer = "remote";
 
   // Anything that behaves like a button should be able to *hold* focus, which a plain element with
-  // a role cannot do until it is given a tab index.
+  // a role cannot do until it is given a tab index. Sections are marked for the same reason: they
+  // are the only stops a D-pad that never sends key events can still reach.
   const adopt = () => {
     for (const el of document.querySelectorAll('[role="button"]:not([tabindex])')) el.tabIndex = 0;
+    markSections();
+    // A narrow window puts the whole navigation behind a hamburger and marks it `inert`; on a set
+    // the bar is always on screen, so it must be focusable again.
+    document.getElementById("site-navigation")?.removeAttribute("inert");
   };
   adopt();
-  const adoptTimer = setInterval(adopt, 2000);
+  const adoptTimer = setInterval(adopt, 3000);
+  const pad = buildPad();
+
+  // The browser's own focus cursor is the only pointer a Silk remote gives us. Whatever it lands
+  // on, bring it into view by hand — this is what makes a set whose arrows never reach the page
+  // still able to travel down a long page.
+  const onFocus = (event) => {
+    const target = event.target;
+    if (!target || target === document.body) return;
+    if (target.closest?.(".tv-pad")) return; // the buttons are fixed in place
+    reveal(target);
+    pad.sync();
+  };
+  document.addEventListener("focusin", onFocus, true);
 
   const directions = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
   // Not every set agrees on `event.key`: the older remotes only fill in a key code.
@@ -291,6 +422,8 @@ export function installTv() {
     clearTimeout(timer);
     clearInterval(adoptTimer);
     document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("focusin", onFocus, true);
+    pad.remove();
     root.classList.remove("tv");
   };
 }
