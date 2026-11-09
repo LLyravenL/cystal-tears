@@ -41,7 +41,7 @@ function mediaFormat(value) {
 export function sharpMalImage(raw) {
   const text = typeof raw === "string" && raw.startsWith("https://") ? raw : "";
   if (!text) return "";
-  const [path, query = ""] = text.split(/\?(.*)$/s);
+  const [path, query = ""] = text.split(/\?([\s\S]*)$/);
   const suffix = query ? `?${query}` : "";
   let base = path;
   const resized = base.match(/^(https?:\/\/cdn\.myanimelist\.net)\/r\/\d+x\d+(\/images\/.+)$/i);

@@ -48,7 +48,7 @@ export function sharpenArt(url) {
   const text = String(url || "").trim();
   if (!text) return "";
   // A query string can carry MAL's cache-buster; it belongs to whichever file we ask for.
-  const [path, query = ""] = text.split(/\?(.*)$/s);
+  const [path, query = ""] = text.split(/\?([\s\S]*)$/);
   const suffix = query ? `?${query}` : "";
 
   const resized = path.match(/^(https?:\/\/cdn\.myanimelist\.net)\/r\/\d+x\d+(\/images\/.+)$/i);
