@@ -29,6 +29,9 @@
   top: 0;
   left: 0;
   right: 0;
+  /* A browser that does not know clamp() drops the whole declaration, and the art would collapse
+     to nothing. The plain height is what an old Android WebView gets; the clamp() follows it. */
+  height: 420px;
   height: clamp(260px, 58vh, 660px);
   z-index: 0;
   overflow: hidden;
@@ -247,7 +250,12 @@
 
 /* One size, one ratio: the sleeve, the disc and the overlap between them are all derived from
    --mr-case, so portrait is the same tight object as desktop instead of a looser copy of it. */
-.mr-band { --mr-case: clamp(190px, min(26vw, 40vh), 400px); }
+.mr-band {
+  /* Same reasoning: without this line an old browser has no --mr-case at all and the whole case
+     collapses to zero width. */
+  --mr-case: 260px;
+  --mr-case: clamp(190px, min(26vw, 40vh), 400px);
+}
 
 /* Flex, not grid: a negative margin on a grid item shrinks its track instead of overlapping, which
    is why the sleeve kept drifting to the right of the disc. In a flex row it overlaps, as intended. */
@@ -262,6 +270,7 @@
   position: relative;
   flex: 0 0 auto;
   width: var(--mr-case);
+  height: var(--mr-case);
   aspect-ratio: 1;
 }
 
@@ -344,6 +353,7 @@
   flex: 0 0 auto;
   margin: 0 0 0 calc(var(--mr-case) * -0.16);
   width: calc(var(--mr-case) * 0.8);
+  height: calc(var(--mr-case) * 0.8);
   aspect-ratio: 1;
   border-radius: 12px;
   background: #fff;
@@ -763,4 +773,25 @@ button.mr-queue-row:hover { background: rgba(255, 255, 255, 0.92); }
   .mr-queue { padding: 12px 12px 14px; }
   .mr-queue-name strong { font-size: 12px; }
   .mr-foot .mr-hint { margin-left: 0; }
+}
+
+/* ---------- old browsers, and the blur a phone cannot afford ---------- */
+
+/* A blurred pane has to be re-blurred whenever anything under it moves — a tap, a scroll, a frame
+   of the disc turning. On a phone that is the stutter you hear a moment after touching the room,
+   and it is the single most expensive thing on this page. The panes keep their tint, their hairline
+   and their shadow; on a touch screen the blur is simply not there. */
+@media (hover: none) {
+  .mr-room *,
+  .mr-room *::before,
+  .mr-room *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  /* The mask is a full-width alpha pass over the art on every repaint. The wash inside the backdrop
+     already melts the picture into the page, so nothing is lost by dropping it. */
+  .mr-backdrop {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
 }

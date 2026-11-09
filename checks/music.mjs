@@ -8,6 +8,8 @@ import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
 import { moeEntry, moeMessage, moeState } from "../server/moe-gateway.mjs";
 import { getAniListId, getMalId } from "../src/id-mapper.js";
+import { artChain, artProxy, artHostAllowed, ART_HOSTS } from "../src/art.js";
+import { sharpMalCover, mapJikanAnime } from "../src/catalogue.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -248,7 +250,10 @@ const cases = [
     assert.equal(thumbSrc("nope"), "", "junk has no picture");
     // Not every upload has a maxres frame: walk down instead of leaving a hole.
     assert.deepEqual(THUMB_FILES, ["hqdefault", "mqdefault", "maxresdefault"], "and the sharp one is only ever a last resort");
-    assert.ok(/fallback = null/.test(page) && /if \(!id \|\| dead\) return fallback/.test(page), "a frame that never arrives becomes the room's own placeholder, not a broken image");
+    assert.ok(/fallback = null/.test(page) && /if \(!id \|\| dead \|\| !tries\.length\) return fallback/.test(page), "a frame that never arrives becomes the room's own placeholder, not a broken image");
+    // ...and every frame it does try has a second address on this site, for the devices that cannot
+    // reach the thumbnail CDN at all.
+    assert.ok(/return \[\.\.\.direct, \.\.\.direct\.map\(\(url\) => artProxy\(url\)\)\.filter\(Boolean\)\]/.test(page), "each size is followed by the same picture from this site");
     assert.ok(/<Thumb\s+id=\{track\?\.id\}/.test(page), "the sleeve shows the track's thumbnail");
     assert.ok(/thumbSrc\(track\.id\)/.test(page), "and the backdrop borrows it too");
     // Yours when the site knows you; the record's own art when it does not.
@@ -409,7 +414,7 @@ const cases = [
     // 3. And the card repaints on its own if an event is ever missed — but only when something moved.
     assert.ok(/const settle = setInterval\(\(\) => \{/.test(page) && /\}, 2000\)/.test(page), "a slow settle tick, only while the collection is open");
     assert.ok(/if \(next === signature\) return;/.test(page), "which costs nothing when the card is already right");
-    assert.ok(/key=\{\`\$\{id\}:\$\{file\}\`\}/.test(page), "a new track is a new image element, not a reused broken one");
+    assert.ok(/key=\{\`\$\{id\}:\$\{src\}\`\}/.test(page), "a new track is a new image element, not a reused broken one");
     assert.ok(/loading=\{size === "small" \? "lazy" : "eager"\}/.test(page), "and the sleeve's frame is not left waiting to be scrolled to");
     assert.ok(/onClick=\{\(\) => tape\.jump\(item\.index\)\}/.test(page), "the queue row still jumps");
     assert.ok(/jump\(position\)[\s\S]{0,400}?emit\(\{ type: "track", index \}\)/.test(youtube), "and the jump reports the new track");
@@ -446,11 +451,19 @@ const cases = [
     assert.ok(/NotSupportedError" && stationId !== "listenmoe" && oldAndroid\(\)/.test(page), "and are rescued on the first refusal");
   }],
   ["a station that has not named a track is asked again quickly, and never emptied", () => {
-    assert.ok(/timer = setTimeout\(tick, isMoe \? 15000 : waiting \? 5000 : 20000\)/.test(page), "five seconds while the room is still tuning in, and a steady clock for the second station");
+    assert.ok(/timer = setTimeout\(tick, isMoe \? 15000 : waiting \? 5000 : due\)/.test(page), "five seconds while the room is still tuning in, and a clock tuned to the song for the second station");
+    // The station says when the song ends; asking just after that is what makes the card turn over
+    // with the music instead of up to twenty seconds later.
+    assert.ok(/const endsAt = Number\(station\?\.endsAt\) \|\| 0;/.test(page), "the song's own end time is read");
+    assert.ok(/Math\.max\(3000, Math\.min\(10000, endsAt - Date\.now\(\) \+ 1500\)\)/.test(page), "and the next look is scheduled for just after it");
+    // Every request is a re-render, and every re-render is a chance to drop a frame of the mix.
+    assert.ok(/\[loadStation, isMoe, waiting, endsAt, isLive\]/.test(page), "the clock belongs to the radio only");
+    assert.ok(/if \(!isLive\) return undefined;\n    let cancel = false;/.test(page), "so nothing is asked for while the tape is playing");
     assert.ok(/connectMoe\(\)/.test(server) && /const moe = moeState\(\)/.test(server), "whose song is read by the server, not the page");
     assert.ok(/GATEWAY = "wss:\/\/listen\.moe\/gateway_v2"/.test(readFileSync(new URL("../server/moe-gateway.mjs", import.meta.url), "utf8")), "from their gateway");
     assert.ok(/const waiting = !station\?\.title \|\| !!stationError/.test(page), "which is exactly when there is nothing on the card");
-    assert.ok(/if \(!merged\[key\] && current\?\.\[key\]\) merged\[key\] = current\[key\]/.test(page), "a blank answer keeps the last known song");
+    assert.ok(/if \(!merged\[key\] && current\?\.\[key\] && sameTrack\) merged\[key\] = current\[key\]/.test(page), "a blank answer keeps the last known song");
+    assert.ok(/const sameTrack = !data\?\.title \|\| data\.title === current\?\.title;/.test(page), "but a new song brings its own show with it, even when that is no show at all");
     assert.ok(/if \(!merged\.queue\?\.length && current\?\.queue\?\.length\) merged\.queue = current\.queue/.test(page), "and the queue it had");
     assert.ok(/RADIO_HOSTS = \[RADIO_API, "https:\/\/r-a\.d\.io\/api"\]/.test(server), "the station is asked on both of its own hosts");
   }],
@@ -522,7 +535,7 @@ const cases = [
     assert.ok(/index = \(index % Math\.max\(1, items\.length \|\| TAPE_COUNT\)\) \+ 1/.test(youtube), "and the reel still wraps, so it has no end");
     // Slideshows only rotate through pictures that actually load.
     assert.ok(/function loadable\(urls\)/.test(page), "a picture is checked before it joins the slideshow");
-    assert.ok(/\.then\(\(list\) => loadable\(list\)\)/.test(page), "the wide-art lookup is filtered through it");
+    assert.ok(/\.then\(\(list\) => loadable\(artChain\(list, true\)\)\)/.test(page), "the wide-art lookup is filtered through it, and served from this site first");
     assert.ok(/img\.onload = \(\) => resolve\(url\)/.test(page) && /img\.onerror = \(\) => resolve\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
     assert.ok(/if \(art\.length < 2 \|\| tvMode\(\)\) \{ setSlide\(0\); return undefined; \}/.test(page), "and a single picture is simply left alone");
     // A television paints one slide, not six, and skips the wide-art downloads it will not show.
@@ -536,9 +549,9 @@ const cases = [
     assert.ok(server.includes("!file.includes(\"..\")"), "only a path that could walk out of the folder is refused");
     assert.ok(server.includes("/\\.(jpe?g|png|webp|gif)$/i.test(file)"), "and the name only has to end in an image");
     // The sleeve walks: their album art, then the show's poster, then the room's own placeholder.
-    assert.ok(/sources=\{\[station\?\.cover, cover\?\.cover\]\}/.test(page), "the sleeve falls back to the anime's own art");
+    assert.ok(/sources=\{artChain\(\[station\?\.cover, cover\?\.cover\], true\)\}/.test(page), "the sleeve falls back to the anime's own art, and asks this site for it first");
     assert.ok(/fallback=\{<span className="mr-sleeve-empty">/.test(page), "and then to the music mark, not a broken frame");
-    assert.ok(/sources=\{\[station\?\.dj\?\.image[^\]]*cover\?\.cover\]\}/.test(page), "the record's label does the same");
+    assert.ok(/sources=\{artChain\(\[station\?\.dj\?\.image[^\]]*cover\?\.cover\], true\)\}/.test(page), "the record's label does the same");
     assert.ok(/onError=\{\(\) => setStep\(\(at\) => at \+ 1\)\}/.test(page), "by stepping down the list when a picture fails");
     // A station that sends a session start leaves an impossible clock behind.
     assert.deepEqual(livePosition({ startedAt: 1000, endsAt: 1000 + 600 * 1000, fetchedAt: 1000 + 429 * 60 * 1000, receivedAt: 1000 + 429 * 60 * 1000 }, 1000 + 429 * 60 * 1000), { elapsed: 0, duration: 0 }, "an impossible clock is no clock");
@@ -722,6 +735,57 @@ const cases = [
     assert.deepEqual(withExtra.map((t) => t.id), [video(0).id, video(1).id, video(2).id, "aaaaaaaaaaa"], "a list-only track is appended");
     assert.ok(/mergeTapeList\(list\.items, ids\)/.test(server), "the route takes the union rather than choosing one");
     assert.ok(/\{ \.\.\.list, items, count: items\.length, playlist: listId, audio: true \}/.test(server), "and reports the number it actually has");
+  }],
+  // A phone on Android 6 loads this room and then cannot reach the CDN that holds the art. The same
+  // picture, fetched by our own server, arrives anyway — and a browser that can reach the CDN never
+  // pays for the hop.
+  ["a picture has a second address for the devices that cannot reach the first", () => {
+    const cover = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/b1-abc.jpg";
+    assert.equal(artHostAllowed(cover), true, "AniList's CDN is artwork this site uses");
+    assert.equal(artHostAllowed("https://example.com/x.jpg"), false, "and it is not a general-purpose proxy");
+    assert.equal(artHostAllowed("javascript:alert(1)"), false, "nor a way to run anything");
+    assert.equal(artProxy(cover), `/api/art?u=${encodeURIComponent(cover)}`, "the hop is this site's own address");
+    assert.equal(artProxy("/101-cover.webp"), "", "a same-origin picture needs no hop");
+    // Direct first, the hop behind it: an <img> only walks to the next address when one fails.
+    assert.deepEqual(artChain([cover]), [cover, artProxy(cover)], "direct, then the hop");
+    // In the room, where the picture is a CSS background that cannot walk, the hop comes first.
+    assert.deepEqual(artChain([cover], true), [artProxy(cover), cover], "the room asks for the near address first");
+    assert.deepEqual(artChain(["/local.webp"]), ["/local.webp"], "a local picture is left alone");
+    assert.ok(ART_HOSTS.includes("cdn.myanimelist.net") && ART_HOSTS.includes("image.tmdb.org"), "both of the other hosts are there too");
+    // The route itself refuses anything else, and never streams something that is not a picture.
+    assert.ok(/app\.get\(\s*\n\s*"\/api\/art"/.test(server), "the server has the route");
+    const allowlist = server.includes("^https?:$/.test(url.protocol)") && server.includes("ART_HOSTS.has(url.hostname.toLowerCase())");
+    assert.ok(allowlist, "an allowlist, checked on the server as well as in the page");
+    assert.ok(server.includes("/^image\\//i.test(type)"), "and only pictures are handed back");
+  }],
+  ["a card is drawn from the sharpest picture there is", function () {
+    // Jikan hands out MAL's "large" file (~425×600). MAL keeps the upload one step up, at the same
+    // path with the `l` before the extension removed.
+    assert.equal(sharpMalCover("https://cdn.myanimelist.net/images/anime/1517/142072l.jpg"), "https://cdn.myanimelist.net/images/anime/1517/142072.jpg", "the upload itself, not the thumbnail");
+    assert.equal(sharpMalCover("https://cdn.myanimelist.net/images/anime/1517/142072.jpg"), "", "nothing to do for a picture that has no smaller sibling");
+    assert.equal(sharpMalCover("https://s4.anilist.co/x.jpg"), "", "and none for another host");
+    const mal = mapJikanAnime({ mal_id: 1, title: "x", images: { jpg: { large_image_url: "https://cdn.myanimelist.net/images/anime/1/1l.jpg", image_url: "https://cdn.myanimelist.net/images/anime/1/1.jpg" } } });
+    assert.equal(mal.coverImage.sharp, "https://cdn.myanimelist.net/images/anime/1/1.jpg", "a Jikan card carries both");
+    assert.equal(mal.coverImage.large, "https://cdn.myanimelist.net/images/anime/1/1l.jpg", "with the old one kept as the fallback");
+    // The card walks: sharp, its hop, the large one, then the placeholder.
+    assert.ok(/for \(const url of \[banner \? anime\?\.bannerImage : null, anime\?\.coverImage\?\.sharp, coverOf\(anime\)\]\)/.test(app), "the card tries the sharp picture first");
+    assert.ok(/const hop = artProxy\(url\);/.test(app), "and follows every third-party address with the same picture from this site");
+    // For You asks AniList for the big file; it used to ask for the 460px one and upscale it.
+    const forYou = readFileSync(new URL("../src/forYou.js", import.meta.url), "utf8");
+    assert.ok(!/coverImage \{ large \}/.test(forYou), "no query still asks for the small cover");
+    assert.equal((forYou.match(/coverImage \{ extraLarge large \}/g) || []).length, 2, "both recommendation queries ask for the big one");
+  }],
+  ["the room survives an old browser, and does not blur what a phone cannot afford", () => {
+    const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
+    // A browser that does not know clamp() or min() drops the whole declaration, and the art — the
+    // only thing on the page that is a picture — collapses to nothing.
+    assert.ok(/height: 420px;\n  height: clamp\(260px, 58vh, 660px\);/.test(css), "the backdrop has a plain height before the clamp");
+    assert.ok(/--mr-case: 260px;\n  --mr-case: clamp\(190px, min\(26vw, 40vh\), 400px\);/.test(css), "and the case has a plain width before its clamp");
+    assert.ok(/height: var\(--mr-case\);\n  aspect-ratio: 1;/.test(css), "the disc is square even where aspect-ratio is not understood");
+    // A blurred pane is re-blurred on every tap and every frame under it: the stutter heard a moment
+    // after touching the room on a phone.
+    assert.ok(/@media \(hover: none\) \{[\s\S]{0,700}backdrop-filter: none !important;/.test(css), "a touch screen gets no blur in the room at all");
+    assert.ok(/@media \(hover: none\) \{[\s\S]{0,900}-webkit-mask-image: none !important;/.test(css), "and no alpha mask over the art on every repaint");
   }],
   ["two sources, one case", () => {
     assert.deepEqual(STATIONS.map((s) => s.id), ["live", "tape"]);
