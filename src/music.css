@@ -228,7 +228,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
-  margin-top: auto;
+  /* No auto margin: with one, the case floated to wherever the queue below left room for it, so
+     listen.moe (an empty queue) sat low and the other two sat high. Its top is now the same gap
+     from the tabs on all three sections, which is what "the same height" has to mean. */
+  margin-top: 0;
+  padding: 26px 30px;
   border-radius: 26px;
   /* Translucent on purpose: the show's art is behind the case, not above it — the glass is what
      lets the pictures blend into the player instead of stopping at its edge. */
@@ -605,7 +609,9 @@ button.mr-bar:disabled { cursor: default; }
 /* ---------- the queue ---------- */
 
 .mr-queue {
-  margin-top: 2px;
+  /* On a screen taller than the room, the slack sits between the player and the queue, so the case
+     still starts at the same height on all three sections. */
+  margin-top: auto;
   padding: 14px 18px 16px;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.74);
