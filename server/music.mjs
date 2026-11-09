@@ -502,7 +502,10 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
     asyncRoute(async (req, res) => {
       const kind = String(req.params.kind || "").toLowerCase();
       const file = String(req.params.file || "");
-      if (!/^(covers|artists)$/.test(kind) || !/^[\w.\-]{1,120}\.(jpg|jpeg|png|webp)$/i.test(file))
+      // Their filenames are not tidy — spaces, plus signs, commas, apostrophes. What is refused is a
+      // path that could walk out of the folder; the rest is passed through encoded.
+      const clean = /^[^/\\?#\u0000-\u001f]{1,140}$/.test(file) && !file.includes("..");
+      if (!/^(covers|artists)$/.test(kind) || !clean || !/\.(jpe?g|png|webp|gif)$/i.test(file))
         return res.status(400).json({ error: "Invalid image." });
       const image = await cached(`music-moe-${kind}-${file}`, 86400000, async () => {
         const r = await fetch(`https://cdn.listen.moe/${kind}/${encodeURIComponent(file)}`, {
@@ -512,7 +515,7 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
         if (!r.ok) throw Object.assign(new Error("Image unavailable."), { status: 404 });
         return Buffer.from(await r.arrayBuffer());
       });
-      const type = /\.png$/i.test(file) ? "image/png" : /\.webp$/i.test(file) ? "image/webp" : "image/jpeg";
+      const type = /\.png$/i.test(file) ? "image/png" : /\.webp$/i.test(file) ? "image/webp" : /\.gif$/i.test(file) ? "image/gif" : "image/jpeg";
       res.set("Content-Type", type).set("Cache-Control", "public, max-age=86400").send(image);
     }),
   );

@@ -398,8 +398,14 @@ async function requestMeta(around = 6) {
 }
 
 // When our own route cannot reach YouTube — and only then — ask a front-end from the page itself:
-// they answer with CORS open, so a name is still one request away.
+// they answer with CORS open, so a name is still one request away. Asked once per video: the retry
+// loop used to re-ask for every nameless row on every pass, which on a slow phone is a dozen
+// requests in flight at once.
+const frontAsked = new Set();
+
 async function askFrontEnd(item) {
+  if (!item?.id || frontAsked.has(item.id)) return false;
+  frontAsked.add(item.id);
   for (const host of hosts.slice(0, 2)) {
     try {
       const response = await fetch(`${host}/api/v1/videos/${item.id}`, { signal: AbortSignal.timeout(6000) });

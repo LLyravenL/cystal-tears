@@ -403,8 +403,11 @@ const cases = [
     // 2. Our route asks YouTube, and a front-end if it refuses.
     assert.ok(/async function askFrontEnd\(item\)/.test(youtube) && /api\/v1\/videos\/\$\{item\.id\}/.test(youtube), "a front-end is asked from the page when the route cannot reach YouTube");
     assert.ok(/if \(!row\.title && item\.id\) askFrontEnd\(item\)/.test(youtube), "on exactly the rows that came back nameless");
+    assert.ok(/frontAsked\.has\(item\.id\)/.test(youtube), "once per video, so the retry loop cannot storm it");
     // 3. And the card repaints on its own if an event is ever missed.
-    assert.ok(/const settle = setInterval\(\(\) => repaint\(\(n\) => n \+ 1\), 2000\)/.test(page), "a slow settle tick, only while the collection is open");
+    // 3. And the card repaints on its own if an event is ever missed — but only when something moved.
+    assert.ok(/const settle = setInterval\(\(\) => \{/.test(page) && /\}, 2000\)/.test(page), "a slow settle tick, only while the collection is open");
+    assert.ok(/if \(next === signature\) return;/.test(page), "which costs nothing when the card is already right");
     assert.ok(/key=\{\`\$\{id\}:\$\{file\}\`\}/.test(page), "a new track is a new image element, not a reused broken one");
     assert.ok(/loading=\{size === "small" \? "lazy" : "eager"\}/.test(page), "and the sleeve's frame is not left waiting to be scrolled to");
     assert.ok(/onClick=\{\(\) => tape\.jump\(item\.index\)\}/.test(page), "the queue row still jumps");
@@ -499,6 +502,21 @@ const cases = [
     assert.equal(getAniListId(30276), 21087, "and the pairs still answer");
     assert.equal(getMalId(21087), 30276, "in both directions");
     assert.ok(/rel="preconnect"/.test(readFileSync(new URL("../index.html", import.meta.url), "utf8")), "the origins the page streams from are named up front");
+  }],
+  ["a station's picture falls back instead of breaking", () => {
+    const music = readFileSync(new URL("../src/music.js", import.meta.url), "utf8");
+    // Their artwork filenames are ordinary names; the route used to refuse every one of them.
+    assert.ok(!/\[\\\\w\.\\\\-\)\]\{1,120\}/.test(server), "the cover route no longer refuses every real filename");
+    assert.ok(server.includes("!file.includes(\"..\")"), "only a path that could walk out of the folder is refused");
+    assert.ok(server.includes("/\\.(jpe?g|png|webp|gif)$/i.test(file)"), "and the name only has to end in an image");
+    // The sleeve walks: their album art, then the show's poster, then the room's own placeholder.
+    assert.ok(/sources=\{\[station\?\.cover, cover\?\.cover\]\}/.test(page), "the sleeve falls back to the anime's own art");
+    assert.ok(/fallback=\{<span className="mr-sleeve-empty">/.test(page), "and then to the music mark, not a broken frame");
+    assert.ok(/sources=\{\[station\?\.dj\?\.image[^\]]*cover\?\.cover\]\}/.test(page), "the record's label does the same");
+    assert.ok(/onError=\{\(\) => setStep\(\(at\) => at \+ 1\)\}/.test(page), "by stepping down the list when a picture fails");
+    // A station that sends a session start leaves an impossible clock behind.
+    assert.deepEqual(livePosition({ startedAt: 1000, endsAt: 1000 + 600 * 1000, fetchedAt: 1000 + 429 * 60 * 1000, receivedAt: 1000 + 429 * 60 * 1000 }, 1000 + 429 * 60 * 1000), { elapsed: 0, duration: 0 }, "an impossible clock is no clock");
+    assert.deepEqual(livePosition({ startedAt: 1000, endsAt: 1000 + 300000, fetchedAt: 1000 + 60000, receivedAt: 1000 + 60000 }, 1000 + 60000), { elapsed: 60000, duration: 300000 }, "a real one still reads");
   }],
   ["the room is its own page, not a panel inside the site", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");

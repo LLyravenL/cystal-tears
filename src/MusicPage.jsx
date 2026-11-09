@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Play, Pause, SkipBack, SkipForward, Shuffle, Volume2, VolumeX,
   Radio as RadioIcon, Music as MusicIcon, Disc3, AlertCircle, ArrowUpRight,
@@ -87,6 +87,26 @@ function Thumb({ id, size = "max", className = "", fallback = null }) {
   );
 }
 
+// One picture, with the next one already named. Their artwork is not always where they say it is,
+// so a broken image is never shown: it walks the list, then gives up into the caller's placeholder.
+function Art({ sources, fallback, className = "" }) {
+  const list = sources.filter(Boolean);
+  const key = list.join("|");
+  const [step, setStep] = useState(0);
+  useEffect(() => { setStep(0); }, [key]);
+  if (!list.length || step >= list.length) return fallback;
+  return (
+    <img
+      key={list[step]}
+      className={className}
+      src={list[step]}
+      alt=""
+      decoding="async"
+      onError={() => setStep((at) => at + 1)}
+    />
+  );
+}
+
 /** A stable tint per song: the same artist always looks the same, and no two rows look alike. */
 function tintFor(text) {
   const value = String(text || "");
@@ -95,7 +115,7 @@ function tintFor(text) {
   return `hsl(${hash} 30% 66%)`;
 }
 
-function Backdrop({ art, index, playing }) {
+const Backdrop = memo(function Backdrop({ art, index, playing }) {
   const hasArt = art.length > 0;
   return (
     <div className="mr-backdrop" aria-hidden="true">
@@ -124,7 +144,7 @@ function Backdrop({ art, index, playing }) {
       <div className="mr-wash" />
     </div>
   );
-}
+});
 
 export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const [source, setSource] = useState("live");
@@ -277,9 +297,17 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // play is a command rather than a wait for the player to arrive.
   useEffect(() => {
     if (isLive) return undefined;
-    // A slow settle: one repaint every two seconds so the card cannot stay stale if an event is
-    // missed — a fraction of the old twice-a-second clock, and only while the collection is open.
-    const settle = setInterval(() => repaint((n) => n + 1), 2000);
+    // A slow settle: every two seconds, and only a repaint if something actually moved. A clock that
+    // repaints regardless was stutter on a slow phone for nothing; this keeps the guarantee (a
+    // missed event can no longer strand the card) without the work.
+    let signature = "";
+    const settle = setInterval(() => {
+      const track = tape.current();
+      const next = `${tape.index()}/${tape.count()}/${tape.playing()}/${track?.id || ""}/${track?.title || ""}/${track?.author || ""}`;
+      if (next === signature) return;
+      signature = next;
+      repaint((n) => n + 1);
+    }, 2000);
     tape.prepare();
     const timer = setTimeout(() => { if (!tape.playing()) tape.prepare(); }, 2500);
     return () => { clearInterval(settle); clearTimeout(timer); };
@@ -432,7 +460,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                   <span className="mr-disc-sheen" aria-hidden="true" />
                   <span className="mr-disc-grooves" aria-hidden="true" />
                   <span className="mr-disc-label" aria-hidden="true">
-                    {discArt ? <img src={discArt} alt="" /> : <Disc3 size={24} />}
+                    {isLive
+                      ? <Art sources={[station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : "", station?.cover, cover?.cover]} fallback={<Disc3 size={24} />} />
+                      : (discArt ? <img src={discArt} alt="" /> : <Disc3 size={24} />)}
                   </span>
                   <span className="mr-disc-hole" aria-hidden="true" />
                 </div>
@@ -441,7 +471,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
               <figure className="mr-sleeve">
                 {isLive
-                  ? (art0 ? <img src={art0} alt="" /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>)
+                  ? (
+                    <Art
+                      sources={[station?.cover, cover?.cover]}
+                      fallback={<span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
+                    />
+                  )
                   : (
                     <Thumb
                       id={track?.id}
