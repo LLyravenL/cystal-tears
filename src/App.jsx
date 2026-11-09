@@ -50,7 +50,7 @@ const forYouTasteCache = (() => {
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
-import { scrollBehaviour } from './tv.js';
+import { isTv, scrollBehaviour } from './tv.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -1048,6 +1048,12 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
   const [visible, setVisible] = useState(() => !document.hidden);
   const current = index % Math.max(1, heroes.length);
   const hero = heroes[current];
+  // A television gets one feature, held still. Sliding between six banners every eleven seconds is
+  // six banner downloads and a repaint a stick cannot spare, and on a set that has been asked to
+  // reduce motion, a slideshow is exactly the thing that must not happen.
+  const tv = isTv();
+  const slides = tv && heroes.length ? [heroes[current]] : heroes;
+  const activeSlide = tv ? 0 : current;
   
   useEffect(() => {
     const handleVisibility = () => setVisible(!document.hidden);
@@ -1056,7 +1062,7 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
   }, []);
   
   useEffect(() => {
-    if (paused || !visible || heroes.length < 2) return;
+    if (paused || !visible || heroes.length < 2 || isTv()) return;
     const timeout = setTimeout(() => setIndex((i) => (i + 1) % heroes.length), 11000);
     return () => clearTimeout(timeout);
   }, [index, heroes.length, paused, visible]);
@@ -1064,9 +1070,9 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
   return (
     <section className={`hero spotlight${paused || !visible ? " feature-paused" : ""}`} aria-label="Featured anime" aria-roledescription="carousel">
       <div className="spotlight-artwork" aria-hidden="true">
-        {heroes.length ? (
-          heroes.map((anime, i) => (
-            <div key={anime.id} className={`spotlight-image${i === current ? " active" : ""}`} style={{ backgroundImage: `url(${anime.bannerImage || coverOf(anime)})`, "--feature-backdrop": `url(${anime.bannerImage || coverOf(anime)})`, "--cover-native-width": `${anime.coverNativeWidth || 460}px`, "--banner-native-width": `${anime.bannerNativeWidth || anime.coverNativeWidth || 460}px` }}>
+        {slides.length ? (
+          slides.map((anime, i) => (
+            <div key={anime.id} className={`spotlight-image${i === activeSlide ? " active" : ""}`} style={{ backgroundImage: `url(${anime.bannerImage || coverOf(anime)})`, "--feature-backdrop": `url(${anime.bannerImage || coverOf(anime)})`, "--cover-native-width": `${anime.coverNativeWidth || 460}px`, "--banner-native-width": `${anime.bannerNativeWidth || anime.coverNativeWidth || 460}px` }}>
               <picture>
                 <source media="(max-width:760px)" srcSet={coverOf(anime)} />
                 <img src={anime.bannerImage || coverOf(anime)} alt="" />
