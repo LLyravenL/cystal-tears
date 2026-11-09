@@ -15,36 +15,6 @@ const SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [role="button"], [role="tab"]';
 
 /**
- * Is this a television? The user agent usually says so; `?tv=1` says so for testing.
- *
- * The user agent alone is not enough: a Fire *tablet* also says "Silk", and a tablet is a finger,
- * not a remote. So a device that reports a coarse pointer and no hover — a finger — is refused
- * unless it also looks like a set-top box by name.
- */
-export function isTv(userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent, search = typeof location === "undefined" ? "" : location.search, media = typeof window === "undefined" ? null : (query) => window.matchMedia(query)) {
-  if (typeof localStorage !== "undefined") {
-    try {
-      if (localStorage.getItem("ct-tv") === "1") return true;
-      if (localStorage.getItem("ct-tv") === "0") return false;
-    } catch { /* private mode */ }
-  }
-  if (/[?&]tv=1(?:&|$)/.test(search)) return true;
-  const ua = String(userAgent || "");
-  if (!TV_PATTERN.test(ua)) return false;
-  if (typeof media === "function") {
-    try {
-      const coarse = media("(pointer: coarse)");
-      const none = media("(hover: none) and (pointer: none)");
-      // A finger: a Fire tablet, not a Fire TV.
-      if (coarse?.matches && !none?.matches) return false;
-    } catch { /* an old engine without matchMedia reads as a set */ }
-  }
-  return true;
-}
-
-const centre = (box) => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
-
-/**
  * The next thing to focus, in the direction an arrow points.
  *
  * Pure and rectangular on purpose: every candidate is `{x, y, w, h}` in the same coordinate space,
@@ -107,6 +77,108 @@ function boxes() {
     out.push({ x: rect.left, y: rect.top, w: rect.width, h: rect.height, el });
   }
   return out;
+}
+
+/**
+ * Is this a television? The user agent usually says so; `?tv=1` says so for testing.
+ *
+ * The user agent alone is not enough: a Fire *tablet* also says "Silk", and a tablet is a finger,
+ * not a remote. So a device that reports a coarse pointer and no hover — a finger — is refused
+ * unless it also looks like a set-top box by name.
+ */
+export function isTv(userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent, search = typeof location === "undefined" ? "" : location.search, media = typeof window === "undefined" ? null : (query) => window.matchMedia(query)) {
+  if (typeof localStorage !== "undefined") {
+    try {
+      if (localStorage.getItem("ct-tv") === "1") return true;
+      if (localStorage.getItem("ct-tv") === "0") return false;
+    } catch { /* private mode */ }
+  }
+  if (/[?&]tv=1(?:&|$)/.test(search)) return true;
+  const ua = String(userAgent || "");
+  if (!TV_PATTERN.test(ua)) return false;
+  if (typeof media === "function") {
+    try {
+      const coarse = media("(pointer: coarse)");
+      const none = media("(hover: none) and (pointer: none)");
+      // A finger: a Fire tablet, not a Fire TV.
+      if (coarse?.matches && !none?.matches) return false;
+    } catch { /* an old engine without matchMedia reads as a set */ }
+  }
+  return true;
+}
+
+/** How this device should be asked to scroll: a set has no patience for a long smooth glide. */
+export function scrollBehaviour() {
+  return tvMode() ? "auto" : "smooth";
+}
+
+/** Is the page in television mode right now? Used to slow its clocks and still its pictures. */
+export function tvMode() {
+  return typeof document !== "undefined" && document.documentElement.classList.contains("tv");
+}
+
+const centre = (box) => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
+
+/**
+ * How far to move a scroll container so `rect` sits comfortably inside it.
+ * Pure, so the arithmetic can be tested: a rectangle already in the comfortable band returns 0,
+ * one above it returns a negative amount, one below a positive amount.
+ */
+export function revealDelta(rect, view, margin = 0.12) {
+  if (!rect || !view) return 0;
+  const pad = Math.round(view.height * margin);
+  const top = view.top ?? 0;
+  const bottom = top + view.height;
+  if (rect.top < top + pad) return Math.round(rect.top - (top + pad));
+  if (rect.bottom > bottom - pad) return Math.round(rect.bottom - (bottom - pad));
+  return 0;
+}
+
+/** The nearest thing that actually scrolls, starting at the element itself. */
+function scrollerOf(el, axis = "y") {
+  let node = el;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const style = window.getComputedStyle(node);
+    const scrolls = axis === "y"
+      ? /(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 4
+      : /(auto|scroll|overlay)/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 4;
+    if (scrolls) return node;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+/** Put an element in the comfortable middle of the screen, whatever it is inside of. */
+function reveal(el) {
+  const rect = el.getBoundingClientRect();
+  const delta = revealDelta(rect, { top: 0, height: window.innerHeight });
+  if (delta) {
+    const column = scrollerOf(el, "y");
+    if (column) column.scrollTop += delta;
+    else window.scrollBy(0, delta);
+  }
+  // A row wider than the screen (a shelf) scrolls sideways to keep its card in view.
+  const row = scrollerOf(el, "x");
+  if (row) {
+    const rowRect = row.getBoundingClientRect();
+    if (rect.left < rowRect.left + 40) row.scrollLeft -= rowRect.left + 40 - rect.left;
+    else if (rect.right > rowRect.right - 40) row.scrollLeft += rect.right - (rowRect.right - 40);
+  }
+}
+
+/** Move the page itself when there is nowhere left to move focus. */
+function scrollPage(direction) {
+  const active = document.activeElement;
+  if (direction === "up" || direction === "down") {
+    const step = Math.round(window.innerHeight * 0.62) * (direction === "down" ? 1 : -1);
+    const column = active ? scrollerOf(active, "y") : null;
+    if (column) column.scrollTop += step;
+    else window.scrollBy(0, step);
+    return;
+  }
+  const step = Math.round(window.innerWidth * 0.7) * (direction === "right" ? 1 : -1);
+  const row = (active && scrollerOf(active, "x")) || scrollerOf(document.querySelector(".shelf-row, .anime-grid") || document.body, "x");
+  if (row) row.scrollLeft += step;
 }
 
 // Where the arrows belong to the control rather than to the page: a text field wants its caret,
@@ -174,12 +246,21 @@ export function installTv() {
       if (next) {
         event.preventDefault();
         next.el.focus({ preventScroll: true });
-        next.el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        // Scroll by hand rather than trusting scrollIntoView: on a set-top browser the native call
+        // often does nothing, which is why the page would not move at all.
+        reveal(next.el);
+        next.el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
         return;
       }
-      if (direction === "left" || direction === "right") event.preventDefault();
+      // Nowhere to go: move the page instead of doing nothing.
+      event.preventDefault();
+      scrollPage(direction);
       return;
     }
+
+    // Some remotes have a page key as well as the four arrows.
+    if (event.key === "PageDown" || event.keyCode === 34) { event.preventDefault(); scrollPage("down"); return; }
+    if (event.key === "PageUp" || event.keyCode === 33) { event.preventDefault(); scrollPage("up"); return; }
 
     // The select button: a control that only *looks* like a button has to be clicked by hand.
     if (event.key === "Enter" || event.keyCode === 13) {
