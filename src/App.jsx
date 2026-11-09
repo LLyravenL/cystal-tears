@@ -50,7 +50,7 @@ const forYouTasteCache = (() => {
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
-import { isTv, scrollBehaviour } from './tv.js';
+import { isTv, scrollBehaviour, jumpTo, tvReport } from './tv.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -174,6 +174,14 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [discoverSearch, setDiscoverSearch] = useState(true);
   const [genre, setGenre] = useState("All");
   const [menu, setMenu] = useState(false);
+  // A set we did not recognise can still switch the television layout on with one press; this is
+  // what makes the boxes appear when that happens.
+  const [tv, setTv] = useState(() => isTv());
+  useEffect(() => {
+    const on = () => setTv(true);
+    document.addEventListener("ct-tv-on", on);
+    return () => document.removeEventListener("ct-tv-on", on);
+  }, []);
   const [compact, setCompact] = useState(() => matchMedia("(max-width:760px)").matches);
   const menuButton = useRef(null);
   const sidebarRef = useRef(null);
@@ -598,7 +606,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   const busy = catalogLoading && !catalog.popular.length;
   const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["together", "Watch2Gether", Users]];
-  const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
+  const shelf = (name, items, key, subtitle) => <Shelf key={key} anchor={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
     <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? `Open ${accountProvider} profile` : "Sign in with AniList or MyAnimeList"}>
@@ -764,6 +772,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "home" && (
             <>
+              {tv && <TvHub />}
               <Spotlight heroes={heroes} saved={manualList} onWatch={openTitle} onSave={toggleSave} />
               <div className="home-tools">{pageHeader}</div>
               <div className="discovery-strip">
@@ -775,7 +784,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               {catalogError && <ErrorNotice text={catalogError} retry={() => setReload((x) => x + 1)} />}
               <div className="home-shelves">
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
-                <section className="home-for-you" aria-label="For You">
+                <section className="home-for-you" id="shelf-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
                     <Shelf title="For You" subtitle={forYouSubtitle(manualList)} items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
@@ -789,7 +798,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                     </>
                   )}
                 </section>
-                {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={manualList} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
+                {saved.length > 0 && <Shelf title="My List" anchor="list" subtitle="Keep your favourites close." items={saved} saved={manualList} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
@@ -1042,6 +1051,49 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
 
+// The home screen as a television sees it: every destination is a box, and a box is a jump. No
+// scrolling *towards* a section, no arrow keys, no focus cursor hunting along a page — one press and
+// you are there, with the section's first card focused. This is the only navigation that survived a
+// real Fire TV Stick, where Silk keeps the D-pad and hands the page a pointer cursor instead.
+const TV_BOXES = [
+  ["Spotlight", ".spotlight", "Tonight's feature"],
+  ["Search", ".home-tools", "Find a title"],
+  ["Continue Watching", "#shelf-history", "Pick up where you left off"],
+  ["For You", "#shelf-for-you", "Chosen from your list"],
+  ["My List", "#shelf-list", "Everything you saved"],
+  ["Popular", "#shelf-popular", "What everyone is watching"],
+  ["This Season", "#shelf-season", "Airing right now"],
+  ["Upcoming", "#shelf-upcoming", "On the horizon"],
+];
+
+function TvHub() {
+  const [open, setOpen] = useState(false);
+  const [report, setReport] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setReport(tvReport());
+    const timer = setInterval(() => setReport(tvReport()), 800);
+    return () => clearInterval(timer);
+  }, [open]);
+  return (
+    <section className="tv-hub" id="tv-hub" aria-label="Television menu">
+      <div className="tv-hub-grid">
+        {TV_BOXES.map(([label, target, note]) => (
+          <button key={label} type="button" className="tv-box" data-tv-box={label} onClick={() => jumpTo(target)}>
+            <strong>{label}</strong>
+            <small>{note}</small>
+          </button>
+        ))}
+        <button type="button" className="tv-box tv-box-info" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          <strong>This TV</strong>
+          <small>{open ? "hide the report" : "what it reports"}</small>
+        </button>
+      </div>
+      {open && <pre className="tv-hub-report">{report}</pre>}
+    </section>
+  );
+}
+
 function Spotlight({ heroes, saved, onWatch, onSave }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -1141,7 +1193,7 @@ function HistoryThumb({ anime }) {
 function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
   const row = useRef(null);
   return (
-    <section className="home-history" aria-label="Continue Watching">
+    <section className="home-history" id="shelf-history" aria-label="Continue Watching">
       <div className="section-heading">
         <div><h2>Continue Watching</h2><p>Your story, right where you left your episode selection.</p></div>
         {items.length > 0 && (
@@ -1299,10 +1351,13 @@ function HeartRibbon({title,onLeft,onRight}) {
   </div>;
 }
 
-function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll }) {
+function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll, anchor }) {
   const ref = useRef(null);
+  // A television draws a shelf in one row and scrolls it sideways, so cards beyond the first
+  // sixteen are never on screen at once. Not building them is the cheapest frame the stick can get.
+  const shown = isTv() && items.length > 16 ? items.slice(0, 16) : items;
   return (
-    <section className="shelf">
+    <section className="shelf" id={anchor ? `shelf-${anchor}` : undefined}>
       <div className="section-heading">
         <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
         <div className="shelf-actions">
@@ -1312,7 +1367,7 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll 
         </div>
       </div>
       <div className="shelf-row" ref={ref}>
-        {loading ? Array.from({ length: 5 }, (_, i) => <div className="skeleton-card" key={i}><div /><span /><small /></div>) : items.map((a) => <AnimeCard key={a.id} anime={a} saved={!!saved[a.id]} onWatch={onWatch} onSave={onSave} />)}
+        {loading ? Array.from({ length: 5 }, (_, i) => <div className="skeleton-card" key={i}><div /><span /><small /></div>) : shown.map((a) => <AnimeCard key={a.id} anime={a} saved={!!saved[a.id]} onWatch={onWatch} onSave={onSave} />)}
       </div>
       {!loading && !items.length && <p className="muted">No titles available right now.</p>}
     </section>
