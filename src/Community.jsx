@@ -122,7 +122,7 @@ async function loadAniListAccount(username, { fresh = false } = {}) {
               id
               idMal
               title { english romaji }
-              coverImage { large medium }
+              coverImage { extraLarge large medium }
               bannerImage
               episodes
               duration
