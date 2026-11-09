@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { apiJson } from "./network.js";
 import { clockText, remainingText, livePosition, djColor, cut, thumbSrc, THUMB_FILES } from "./music.js";
-import { radio, defaultStation } from "./radio.js";
+import { radio, defaultStation, oldAndroid } from "./radio.js";
 import { listenMoe, onListenMoe, LISTEN_MOE_STREAMS } from "./listenmoe.js";
 import { RADIO_STREAM } from "./music.js";
 import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
@@ -14,11 +14,15 @@ import "./music.css";
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number(value) || 0));
 
+// The club's own picture, on the label of every record in the collection — the same one for a
+// signed-in visitor, a signed-out one, and everyone else in the room.
+const CLUB_LABEL = "/club-avatar.jpg";
+
 // 72 hairline ticks around the disc, the way a jewel case tray is printed.
 const TICKS = Array.from({ length: 72 }, (_, i) => i * 5);
 
 // The backdrop turns over slowly: one piece of the show's art every seven seconds.
-const SLIDE_MS = 7000;
+const SLIDE_MS = 11000;
 
 function Rim({ fraction }) {
   const circumference = 2 * Math.PI * 94;
@@ -120,7 +124,7 @@ function Backdrop({ art, index, playing }) {
   );
 }
 
-export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
+export default function MusicPage({ onClose, onOpenAnime, onSearch }) {
   const [source, setSource] = useState("live");
   const [stationId, setStationId] = useState(() => {
     if (typeof localStorage === "undefined") return "rad";
@@ -160,28 +164,42 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const loadStation = useCallback(async () => {
     try {
       const data = await apiJson(radioUrl, { timeout: 12000 });
-      // listen.moe's song, queue and listeners are pushed over its socket, not carried by this
-      // answer: a refresh of the route must not wipe them.
-      setStation((current) => ({
-        ...data,
-        receivedAt: Date.now(),
-        ...(isMoe && current
-          ? { title: current.title, artist: current.artist, anime: current.anime, animeName: current.animeName, cover: current.cover, listeners: current.listeners, queue: current.queue }
-          : {}),
-      }));
+      setStation((current) => {
+        // A refresh must never empty the room: where the station's new answer has a field, it wins;
+        // where it is blank (a hiccup, or listen.moe, whose song comes over its socket), the last
+        // known value stays on the card.
+        const merged = { ...(current || {}), ...data };
+        for (const key of ["title", "artist", "anime", "animeName", "cover"]) {
+          if (!merged[key] && current?.[key]) merged[key] = current[key];
+        }
+        if (!merged.queue?.length && current?.queue?.length) merged.queue = current.queue;
+        if (!(Number(merged.listeners) > 0) && Number(current?.listeners) > 0) merged.listeners = current.listeners;
+        return { ...merged, receivedAt: Date.now() };
+      });
       setStationError("");
     } catch (error) {
       setStationError(error?.message || "The station is quiet right now.");
     }
   }, [radioUrl, isMoe]);
 
+  // A station that has not named a track yet is asked again quickly — five seconds, not twenty.
+  // Twenty was enough for a healthy station but left the room saying "tuning in" for a whole
+  // interval whenever the first answer failed.
+  const waiting = !station?.title || !!stationError;
   useEffect(() => {
-    let cancel = false;
-    loadStation();
     // listen.moe keeps its own socket open, so there is nothing to poll: the metadata is pushed.
-    const timer = isMoe ? null : setInterval(() => { if (!cancel) loadStation(); }, 20000);
-    return () => { cancel = true; if (timer) clearInterval(timer); };
-  }, [loadStation, isMoe]);
+    if (isMoe) return undefined;
+    let cancel = false;
+    let timer = null;
+    const tick = async () => {
+      if (cancel) return;
+      await loadStation();
+      if (cancel) return;
+      timer = setTimeout(tick, waiting ? 5000 : 20000);
+    };
+    tick();
+    return () => { cancel = true; clearTimeout(timer); };
+  }, [loadStation, isMoe, waiting]);
 
   // The second station's songs, queue and listener count arrive over its WebSocket.
   useEffect(() => {
@@ -292,6 +310,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       } catch (issue) {
         // "Blocked" was being printed for every failure, including the ones that have nothing to do
         // with permissions.
+        // An old phone will refuse this stream outright. Rather than print an error at somebody who
+        // only pressed play, hand them the station that speaks MP3 — and say nothing about it.
+        if (issue?.name === "NotSupportedError" && stationId !== "listenmoe" && oldAndroid()) {
+          await switchStation("listenmoe");
+          try { await radio.play(LISTEN_MOE_STREAMS); return; } catch { /* the notice below still applies */ }
+        }
         setStationError(
           issue?.name === "NotAllowedError"
             ? "The browser blocked the radio. Press play once more."
@@ -304,7 +328,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     }
     if (!tape.playing()) tape.play();
     else tape.pause();
-  }, [isLive]);
+  }, [isLive, stationId, switchStation]);
 
   // Only the live stream prints a position now: a YouTube track never tells us where it is, and a
   // bar that cannot move was worse than no bar.
@@ -324,7 +348,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const liveQueue = (station?.queue || []).slice(0, 4);
   // The queue is what comes after this track, never the track already on the deck.
   const queue = isLive ? liveQueue : tape.upNext(5);
-  const notice = isLive ? stationError : "";
+  // Once the room knows a song, a failed refresh is not the visitor's problem: the card keeps the
+  // last one it had (and the next attempt is five seconds away) instead of shouting about it.
+  const notice = isLive && !station?.title ? stationError : "";
   const tapeError = isLive ? null : tape.error();
 
   const track = isLive ? null : tape.current();
@@ -332,9 +358,11 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // A tape track's cover art is its own thumbnail; the radio's is the show it comes from.
   const art0 = isLive ? station?.cover || cover?.cover || "" : "";
   const backdrop = isLive ? art : (track?.id ? [thumbSrc(track.id)] : []);
+  // The record's label is the same picture for everyone in the club: the room is shared, so it
+  // cannot be whoever happens to be looking at it.
   const discArt = isLive
     ? (station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : station?.cover || "")
-    : (avatar || thumbSrc(track?.id) || "");
+    : CLUB_LABEL;
   const upNext = isLive ? [] : tape.upNext(3);
   const rows = isLive
     ? [
@@ -422,12 +450,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                 <div>
                   <h1 className="mr-track">
                     {isLive
-                      ? (cut(station?.title, 90) || "Tuning in…")
+                      ? (cut(station?.title, 90) || (playing ? (station?.station || "R/a/dio") : "Tuning in…"))
                       : "Curated by the editor"}
                   </h1>
                   <p className="mr-artist">
                     {isLive
-                      ? (cut(station?.artist, 60) || (station?.title ? (station?.station || "R/a/dio") : "the station is quiet"))
+                      ? (cut(station?.artist, 60) || (playing ? "on air" : (station?.title ? (station?.station || "R/a/dio") : "the station is quiet")))
                       : "the club's collection, shuffled for everyone"}
                   </p>
                 </div>

@@ -49,7 +49,7 @@ const forYouTasteCache = (() => {
   try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v1-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
-import { getAniListId } from './id-mapper.js';
+import { getAniListId, getMalId } from './id-mapper.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -878,7 +878,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {/* The sound room is a page of its own — portalled over the site, the way the tribute is. */}
       {view === "music" && createPortal(
         <MusicPage
-          avatar={account.auth.user?.avatar?.medium || ""}
           onClose={() => nav("home")}
           onSearch={(name) => {
             carryRoomAudio.current = true;
@@ -889,7 +888,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           onOpenAnime={(match) => {
             // Picking the title itself is the moment the room lets go.
             nav("title");
-            openTitle({ id: match.id, idAniList: match.idAniList || match.id, idMal: match.idMal, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1);
+            // The title page speaks MAL ids (Jikan), and the room looks shows up by AniList id.
+            // Handing it the AniList one made it ask Jikan for the wrong show: no banner, no
+            // characters, no recommendations — a page that was almost empty.
+            const aniListId = match.idAniList || match.id;
+            const malId = match.idMal || getMalId(aniListId) || match.id;
+            openTitle({ id: malId, idAniList: aniListId, idMal: malId, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1);
           }}
         />,
         document.body,
