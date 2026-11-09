@@ -239,12 +239,13 @@
   border-radius: 26px;
   /* Translucent on purpose: the show's art is behind the case, not above it — the glass is what
      lets the pictures blend into the player instead of stopping at its edge.
-     The pane itself sits a shade further back than the picture it holds: a little less white in
-     the glass, a little less shadow under it, so the disc and the sleeve read as lying *on* the
-     room rather than pasted into a card. Neither of them is faded — only the case behind them. */
+     The fade lives at the top and nowhere else. The pane opens almost clear above, where the art
+     and the sleeve are, and settles into a solid colour as it goes down, so the case has a floor
+     instead of ending in another see-through edge. Neither the disc nor the sleeve is faded —
+     only the case behind them. */
   background:
-    radial-gradient(120% 130% at 8% 30%, rgba(255, 255, 255, 0.64), transparent 60%),
-    linear-gradient(160deg, rgba(238, 243, 236, 0.58), rgba(230, 236, 229, 0.50) 55%, rgba(234, 240, 232, 0.56));
+    radial-gradient(120% 130% at 8% 30%, rgba(255, 255, 255, 0.30), transparent 62%),
+    linear-gradient(180deg, rgba(238, 243, 236, 0.42) 0%, rgba(233, 239, 232, 0.68) 44%, rgba(234, 240, 232, 0.97) 100%);
   border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow: 0 20px 40px rgba(60, 59, 48, 0.07);
   backdrop-filter: blur(22px) saturate(1.12);

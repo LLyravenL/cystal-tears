@@ -834,12 +834,19 @@ const cases = [
     // Only the paint: the gradients, not the border or the shadow around them.
     const from = band.indexOf("background:");
     const paint = band.slice(from, band.indexOf(";", from));
-    const alphas = [...paint.matchAll(/rgba\([^)]*?(0?\.\d+)\s*\)/g)].map((m) => Number(m[1]));
-    assert.ok(alphas.length >= 4, "the case is painted with its two gradients");
-    // Faded, not gone: every layer of the pane is under 0.7 where it used to be 0.66–0.78, and the
-    // strongest one is still well above half.
-    assert.ok(Math.max(...alphas) <= 0.66, `the glass sits further back than it did (brightest ${Math.max(...alphas)})`);
-    assert.ok(Math.max(...alphas) >= 0.5, "but it is still a pane, not a hole");
+    const layers = paint.split("gradient(").slice(1);
+    assert.equal(layers.length, 2, "the case is painted with its two gradients");
+    const alphas = (layer) => [...layer.matchAll(/rgba\([^)]*?(0?\.\d+)\s*\)/g)].map((m) => Number(m[1]));
+    // The fade is at the top only: a vertical gradient that opens nearly clear where the art is and
+    // settles into a solid colour as it goes down, so the case has a floor.
+    assert.ok(/^180deg,/.test(layers[1].trim()), "the pane's own paint runs top to bottom");
+    const stops = alphas(layers[1]);
+    assert.equal(stops.length, 3, "three stops: faded, half-way, solid");
+    assert.ok(stops[0] <= 0.5, `the top of the case is faded (${stops[0]})`);
+    assert.ok(stops.every((a, i) => i === 0 || a > stops[i - 1]), "and it only gets more solid as it goes down");
+    assert.ok(stops[stops.length - 1] >= 0.9, `the bottom is solid colour (${stops[stops.length - 1]})`);
+    // The sheen must not undo the fade at the top-left corner it sits in.
+    assert.ok(Math.max(...alphas(layers[0])) <= 0.35, "the highlight is a sheen, not a wash");
     assert.ok(/backdrop-filter: blur\(22px\)/.test(band), "and it is still glass");
     // What the fade must never touch: the record and its sleeve.
     for (const selector of [".mr-disc", ".mr-sleeve", ".mr-vinyl"]) {
