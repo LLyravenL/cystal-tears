@@ -1,0 +1,68 @@
+// Checks television support: an arrow press moves focus in that direction, the remote's back
+// button goes back, and a television gets a ring it can see plus a cheaper page to paint.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { isTv, pickNext } from "../src/tv.js";
+
+const tv = readFileSync(new URL("../src/tv.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/tv.css", import.meta.url), "utf8");
+const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+
+// A little grid: A at the top left, B to its right, C underneath A, D between the rows.
+const A = { x: 0, y: 0, w: 100, h: 100 };
+const B = { x: 200, y: 0, w: 100, h: 100 };
+const C = { x: 0, y: 220, w: 100, h: 100 };
+const D = { x: 120, y: 120, w: 100, h: 100 };
+const grid = [A, B, C, D];
+
+assert.equal(pickNext(A, grid, "right"), B, "right goes right");
+assert.equal(pickNext(B, grid, "left"), A, "and back again");
+assert.equal(pickNext(A, grid, "down"), C, "down takes the card directly below, not the one off to the side");
+assert.equal(pickNext(D, grid, "down"), C, "and a card between rows still finds its way down");
+assert.equal(pickNext(A, grid, "up"), null, "there is nothing above the top row");
+assert.equal(pickNext(A, grid, "left"), null, "nor to the left of the first column");
+assert.equal(pickNext(A, grid, "sideways"), null, "an unknown direction moves nowhere");
+
+// Straight ahead beats off to the side, even when the side one is slightly nearer.
+const straight = { x: 0, y: 300, w: 100, h: 100 };
+const diagonal = { x: 400, y: 260, w: 100, h: 100 };
+assert.equal(pickNext(A, [straight, diagonal], "down"), straight, "the card underneath wins over one three columns over");
+
+// What counts as a television.
+assert.equal(isTv("Mozilla/5.0 (Linux; Android 9; AFTMM Build/PS7233) AppleWebKit/537.36 Silk/116.4", ""), true, "a Fire TV Stick on Silk");
+assert.equal(isTv("Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36", ""), true, "a Samsung set");
+assert.equal(isTv("Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36", ""), true, "an LG set");
+assert.equal(isTv("Mozilla/5.0 (Linux; Android 13; Pixel 7) Chrome/120", ""), false, "a phone is not");
+assert.equal(isTv("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/120", ""), false, "nor is a computer");
+assert.equal(isTv("Mozilla/5.0 (Macintosh) Chrome/120", "?tv=1"), true, "and a desk can ask for it");
+
+// A Fire *tablet* also says Silk; a finger is not a remote.
+const fireTab = "Mozilla/5.0 (Linux; Android 9; KFTRWI) Silk/116.4";
+assert.equal(isTv(fireTab, "", (q) => ({ matches: q.includes("coarse") })), false, "a Fire tablet with a finger is left alone");
+assert.equal(isTv(fireTab, "", (q) => ({ matches: q.includes("none") })), true, "the same browser with no pointer at all is a set");
+
+// The wiring.
+assert.ok(/installTv\(\)/.test(main), "the app installs it on boot");
+assert.ok(/import "\.\/tv\.css"/.test(main), "and its style sheet");
+assert.ok(/root\.classList\.add\("tv"\)/.test(tv), "a set gets a class to hang the layout on");
+assert.ok(/if \(!isTv\(\)\) return \(\) => \{\};/.test(tv), "and nothing happens anywhere else");
+assert.ok(/document\.addEventListener\("keydown", onKey, true\)/.test(tv), "one listener, at the top");
+assert.ok(/byCode = \{ 37: "left", 38: "up", 39: "right", 40: "down" \}/.test(tv), "older remotes only send key codes");
+assert.ok(/if \(typing\(active\)\) return;/.test(tv), "a text field keeps its arrows");
+assert.ok(/scrollIntoView\(\{ block: "nearest", inline: "nearest" \}\)/.test(tv), "and focus scrolls itself into view");
+assert.ok(/history\.back\(\)/.test(tv), "back goes back");
+assert.ok(/document\.dispatchEvent\(new KeyboardEvent\("keydown", \{ key: "Escape"/.test(tv), "and closes a room first");
+assert.ok(/el\.closest\("\.mr-host"\)/.test(tv), "the hidden players are not stops");
+assert.ok(/closest\('\[aria-hidden="true"\]'\)/.test(tv), "hidden things are not stops");
+const activeRoleTest = /getAttribute\?\.\("role"\) === "button"/.test(tv) && /\.click\(\)/.test(tv);
+assert.ok(/role="button"\]\:not\(\[tabindex\]\)/.test(tv), "a control that only looks like a button is given a tab index");
+assert.ok(activeRoleTest, "and the select button clicks it");
+assert.ok(/\["checkbox", "radio", "button", "submit"\]/.test(tv), "while a slider and a text field keep their arrows");
+
+// The picture: a ring, the hover affordances, less paint.
+assert.ok(/\.tv :focus \{[\s\S]{0,240}outline: 4px solid/.test(css), "a ring you can see from the sofa");
+assert.ok(/\.tv \.poster-link:focus \.poster-play/.test(css), "and hover-only affordances answer to focus");
+assert.ok(/backdrop-filter: none !important/.test(css), "the frosted glass is turned off: it is what a set cannot afford");
+assert.ok(/\.tv \.nav-item \{ font-size: 15px; \}/.test(css), "text sized for a distance");
+
+console.log("tv (29 cases)");
