@@ -21,6 +21,11 @@ const TICKS = Array.from({ length: 72 }, (_, i) => i * 5);
 // The backdrop turns over slowly: one piece of the show's art every seven seconds.
 const SLIDE_MS = 11000;
 
+// Where the station knob remembers a choice. The old key is deliberately not read: it was filled in
+// by a default that used to put older phones on the second station, so a value there is not a
+// choice anybody made. A real switch is remembered under this one from now on.
+const STATION_KEY = "ct-music-station-2";
+
 function Rim({ fraction }) {
   const circumference = 2 * Math.PI * 94;
   return (
@@ -125,7 +130,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const [source, setSource] = useState("live");
   const [stationId, setStationId] = useState(() => {
     if (typeof localStorage === "undefined") return "rad";
-    return localStorage.getItem("ct-music-station") || defaultStation();
+    return localStorage.getItem(STATION_KEY) || defaultStation();
   });
   const [now, setNow] = useState(() => Date.now());
   const [station, setStation] = useState(null);
@@ -286,7 +291,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     if (next === stationId) return;
     const wasPlaying = radio.playing();
     setStationId(next);
-    try { localStorage.setItem("ct-music-station", next); } catch { /* private mode */ }
+    try { localStorage.setItem(STATION_KEY, next); } catch { /* private mode */ }
     radio.pause();
     try {
       const data = await apiJson(next === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio", { timeout: 12000 });
