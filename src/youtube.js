@@ -398,8 +398,14 @@ async function requestMeta(around = 6) {
 }
 
 // When our own route cannot reach YouTube — and only then — ask a front-end from the page itself:
-// they answer with CORS open, so a name is still one request away.
+// they answer with CORS open, so a name is still one request away. Asked once per video: the retry
+// loop used to re-ask for every nameless row on every pass, which on a slow phone is a dozen
+// requests in flight at once.
+const frontAsked = new Set();
+
 async function askFrontEnd(item) {
+  if (!item?.id || frontAsked.has(item.id)) return false;
+  frontAsked.add(item.id);
   for (const host of hosts.slice(0, 2)) {
     try {
       const response = await fetch(`${host}/api/v1/videos/${item.id}`, { signal: AbortSignal.timeout(6000) });
@@ -414,6 +420,16 @@ async function askFrontEnd(item) {
     } catch { /* the next one gets a turn */ }
   }
   return false;
+}
+
+// A new order for the next lap. The track that just played goes to the back, so the lap is a full
+// one and the same song cannot come round twice in a row.
+function reshuffle() {
+  if (items.length < 2) return;
+  const played = items[index - 1] || null;
+  const rest = items.filter((item) => item !== played);
+  items = played ? [...shuffled(rest), played] : shuffled(rest);
+  index = 0;
 }
 
 export const tape = {
@@ -497,6 +513,10 @@ export const tape = {
   },
   toggle() { if (playing) tape.pause(); else tape.play(); },
   next() {
+    const total = Math.max(1, items.length || TAPE_COUNT);
+    // A whole pass earns a new order. The reel never ends, and hearing the same sequence start over
+    // from the top is how you notice a loop; reshuffling means a second lap is a different record.
+    if (index >= total) reshuffle();
     index = (index % Math.max(1, items.length || TAPE_COUNT)) + 1;
     hostAt = 0;
     if (playing) { if (mode === "audio") load(index, { autoplay: true }); else startPlayback(); }

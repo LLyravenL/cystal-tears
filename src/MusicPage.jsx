@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Play, Pause, SkipBack, SkipForward, Shuffle, Volume2, VolumeX,
   Radio as RadioIcon, Music as MusicIcon, Disc3, AlertCircle, ArrowUpRight,
@@ -87,6 +87,38 @@ function Thumb({ id, size = "max", className = "", fallback = null }) {
   );
 }
 
+// Only pictures that really arrive join the rotation. A slide whose image is missing leaves the room
+// blank behind the case until the next one comes round — which is what "the art disappeared" looked
+// like eleven seconds after the song changed.
+function loadable(urls) {
+  return Promise.all(urls.map((url) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(url);
+    img.onerror = () => resolve("");
+    img.src = url;
+  }))).then((list) => list.filter(Boolean));
+}
+
+// One picture, with the next one already named. Their artwork is not always where they say it is,
+// so a broken image is never shown: it walks the list, then gives up into the caller's placeholder.
+function Art({ sources, fallback, className = "" }) {
+  const list = sources.filter(Boolean);
+  const key = list.join("|");
+  const [step, setStep] = useState(0);
+  useEffect(() => { setStep(0); }, [key]);
+  if (!list.length || step >= list.length) return fallback;
+  return (
+    <img
+      key={list[step]}
+      className={className}
+      src={list[step]}
+      alt=""
+      decoding="async"
+      onError={() => setStep((at) => at + 1)}
+    />
+  );
+}
+
 /** A stable tint per song: the same artist always looks the same, and no two rows look alike. */
 function tintFor(text) {
   const value = String(text || "");
@@ -95,7 +127,7 @@ function tintFor(text) {
   return `hsl(${hash} 30% 66%)`;
 }
 
-function Backdrop({ art, index, playing }) {
+const Backdrop = memo(function Backdrop({ art, index, playing }) {
   const hasArt = art.length > 0;
   return (
     <div className="mr-backdrop" aria-hidden="true">
@@ -124,7 +156,7 @@ function Backdrop({ art, index, playing }) {
       <div className="mr-wash" />
     </div>
   );
-}
+});
 
 export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const [source, setSource] = useState("live");
@@ -248,6 +280,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         // than one wide image of a show, and one frozen picture behind a player looks like a poster.
         const name = match?.title?.english || match?.title?.romaji || title;
         fetchTMDbArtwork(name, 5)
+          .then((list) => loadable(list))
           .then((list) => { if (!cancel && list.length) setArt((current) => [...new Set([...list, ...current])].slice(0, 6)); })
           .catch(() => {});
       })
@@ -277,9 +310,17 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // play is a command rather than a wait for the player to arrive.
   useEffect(() => {
     if (isLive) return undefined;
-    // A slow settle: one repaint every two seconds so the card cannot stay stale if an event is
-    // missed — a fraction of the old twice-a-second clock, and only while the collection is open.
-    const settle = setInterval(() => repaint((n) => n + 1), 2000);
+    // A slow settle: every two seconds, and only a repaint if something actually moved. A clock that
+    // repaints regardless was stutter on a slow phone for nothing; this keeps the guarantee (a
+    // missed event can no longer strand the card) without the work.
+    let signature = "";
+    const settle = setInterval(() => {
+      const track = tape.current();
+      const next = `${tape.index()}/${tape.count()}/${tape.playing()}/${track?.id || ""}/${track?.title || ""}/${track?.author || ""}`;
+      if (next === signature) return;
+      signature = next;
+      repaint((n) => n + 1);
+    }, 2000);
     tape.prepare();
     const timer = setTimeout(() => { if (!tape.playing()) tape.prepare(); }, 2500);
     return () => { clearInterval(settle); clearTimeout(timer); };
@@ -346,7 +387,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const fraction = position.duration ? clamp01(position.elapsed / position.duration) : 0;
   const playing = isLive ? radio.playing() : tape.playing();
 
-  const animeName = cut(station?.animeName || station?.anime, 46);
+  const animeName = station?.animeName || station?.anime || "";
   const tint = djColor(station?.dj?.color) || "rgb(120 152 128)";
   const canOpenAnime = !!cover?.id && !!onOpenAnime;
   // No match at all? The name is still a way out of the room: hand it to the site's own search.
@@ -373,7 +414,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const rows = isLive
     ? [
         ["Anime", animeName || "—"],
-        ["DJ", cut(station?.dj?.name, 28) || "Auto DJ"],
+        ["DJ", station?.dj?.name || "Auto DJ"],
         ["Listeners", station?.listeners ? `${station.listeners} listening` : "—"],
       ]
     : [
@@ -432,7 +473,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                   <span className="mr-disc-sheen" aria-hidden="true" />
                   <span className="mr-disc-grooves" aria-hidden="true" />
                   <span className="mr-disc-label" aria-hidden="true">
-                    {discArt ? <img src={discArt} alt="" /> : <Disc3 size={24} />}
+                    {isLive
+                      ? <Art sources={[station?.dj?.image ? `/api/music/dj-image/${station.dj.image}` : "", station?.cover, cover?.cover]} fallback={<Disc3 size={24} />} />
+                      : (discArt ? <img src={discArt} alt="" /> : <Disc3 size={24} />)}
                   </span>
                   <span className="mr-disc-hole" aria-hidden="true" />
                 </div>
@@ -441,7 +484,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
               <figure className="mr-sleeve">
                 {isLive
-                  ? (art0 ? <img src={art0} alt="" /> : <span className="mr-sleeve-empty"><MusicIcon size={28} /></span>)
+                  ? (
+                    <Art
+                      sources={[station?.cover, cover?.cover]}
+                      fallback={<span className="mr-sleeve-empty"><MusicIcon size={28} /></span>}
+                    />
+                  )
                   : (
                     <Thumb
                       id={track?.id}
@@ -456,12 +504,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                 <div>
                   <h1 className="mr-track">
                     {isLive
-                      ? (cut(station?.title, 90) || (playing ? (station?.station || "R/a/dio") : "Tuning in…"))
+                      ? (station?.title || (playing ? (station?.station || "R/a/dio") : "Tuning in…"))
                       : "Curated by the editor"}
                   </h1>
                   <p className="mr-artist">
                     {isLive
-                      ? (cut(station?.artist, 60) || (playing ? "on air" : (station?.title ? (station?.station || "R/a/dio") : "the station is quiet")))
+                      ? (station?.artist || (playing ? "on air" : (station?.title ? (station?.station || "R/a/dio") : "the station is quiet")))
                       : "the club's collection, shuffled for everyone"}
                   </p>
                 </div>
@@ -473,11 +521,11 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                       <dd>
                         {label === "Anime" && canOpenAnime ? (
                           <button type="button" className="mr-anime-link" onClick={() => onOpenAnime(cover)}>
-                            {value} <ArrowUpRight size={13} />
+                            <span className="mr-anime-name">{value}</span> <ArrowUpRight size={13} />
                           </button>
                         ) : label === "Anime" && canSearchAnime ? (
                           <button type="button" className="mr-anime-link" title="Search this anime" onClick={() => onSearch(station.animeName || station.anime)}>
-                            {value} <ArrowUpRight size={13} />
+                            <span className="mr-anime-name">{value}</span> <ArrowUpRight size={13} />
                           </button>
                         ) : value}
                       </dd>
@@ -604,8 +652,8 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                       <span className="mr-queue-name">
                         {/* The collection's rows stay short on purpose: a long title pushes the
                             number on the right out of the row. */}
-                        <strong>{isLive ? (cut(item.title, 64) || "—") : `Track ${item.index}`}</strong>
-                        <small>{isLive ? cut(item.author || item.artist, 48) : ""}</small>
+                        <strong>{isLive ? (item.title || "—") : `Track ${item.index}`}</strong>
+                        <small>{isLive ? (item.author || item.artist || "") : ""}</small>
                       </span>
                       <span className="mr-queue-when">{isLive ? (i === 0 ? "next" : `#${i + 1}`) : `#${i + 1}`}</span>
                     </>
