@@ -50,6 +50,7 @@ const forYouTasteCache = (() => {
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
+import { scrollBehaviour } from './tv.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -487,7 +488,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     if (label) setSection(label);
     setMenu(false);
     document.querySelector(".workspace")?.scrollTo({ top: 0, behavior: "instant" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehaviour() });
   }
   
   // Browser history for the in-app screens. Each screen is a history entry whose state holds
@@ -1141,7 +1142,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
           <div className="shelf-actions">
             <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
             <span className="shelf-total">{items.length} {items.length === 1 ? "story" : "stories"}</span>
-            <HeartRibbon title="Continue Watching" onLeft={()=>row.current?.scrollBy({left:-600,behavior:"smooth"})} onRight={()=>row.current?.scrollBy({left:600,behavior:"smooth"})}/>
+            <HeartRibbon title="Continue Watching" onLeft={()=>row.current?.scrollBy({left:-600,behavior:scrollBehaviour()})} onRight={()=>row.current?.scrollBy({left:600,behavior:scrollBehaviour()})}/>
           </div>
         )}
       </div>
@@ -1301,7 +1302,7 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll 
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
           {onAll && <button onClick={onAll}>See all <ChevronRight size={13} /></button>}
-          <HeartRibbon title={title} onLeft={()=>ref.current?.scrollBy({left:-430,behavior:"smooth"})} onRight={()=>ref.current?.scrollBy({left:430,behavior:"smooth"})}/>
+          <HeartRibbon title={title} onLeft={()=>ref.current?.scrollBy({left:-430,behavior:scrollBehaviour()})} onRight={()=>ref.current?.scrollBy({left:430,behavior:scrollBehaviour()})}/>
         </div>
       </div>
       <div className="shelf-row" ref={ref}>

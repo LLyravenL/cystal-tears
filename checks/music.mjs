@@ -524,7 +524,10 @@ const cases = [
     assert.ok(/function loadable\(urls\)/.test(page), "a picture is checked before it joins the slideshow");
     assert.ok(/\.then\(\(list\) => loadable\(list\)\)/.test(page), "the wide-art lookup is filtered through it");
     assert.ok(/img\.onload = \(\) => resolve\(url\)/.test(page) && /img\.onerror = \(\) => resolve\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
-    assert.ok(/if \(art\.length < 2\) \{ setSlide\(0\); return undefined; \}/.test(page), "and a single picture is simply left alone");
+    assert.ok(/if \(art\.length < 2 \|\| tvMode\(\)\) \{ setSlide\(0\); return undefined; \}/.test(page), "and a single picture is simply left alone");
+    // A television paints one slide, not six, and skips the wide-art downloads it will not show.
+    assert.ok(/const slides = tv \? art\.slice\(active, active \+ 1\) : art;/.test(page), "a set is given a single slide");
+    assert.ok(/if \(tvMode\(\)\) return;/.test(page), "and no extra artwork to hold in memory");
   }],
   ["a station's picture falls back instead of breaking", () => {
     const music = readFileSync(new URL("../src/music.js", import.meta.url), "utf8");
