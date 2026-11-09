@@ -750,6 +750,14 @@ const cases = [
     assert.deepEqual(artChain([cover]), [cover, artProxy(cover)], "direct, then the hop");
     // In the room, where the picture is a CSS background that cannot walk, the hop comes first.
     assert.deepEqual(artChain([cover], true), [artProxy(cover), cover], "the room asks for the near address first");
+    // The list is a priority order, and it stays one: each picture keeps its place with its own hop
+    // beside it. Hoisting every hop above every original pushed the DJ's picture — already ours, and
+    // with no hop of its own — behind the album art it was meant to stand in front of, which is why
+    // the record's label stopped showing the DJ.
+    const second = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/b2-def.jpg";
+    assert.deepEqual(artChain([cover, second]), [cover, artProxy(cover), second, artProxy(second)], "two pictures keep their order, each with its hop behind it");
+    const dj = "/api/music/dj-image/auto-dj.jpg";
+    assert.deepEqual(artChain([dj, cover], true), [dj, artProxy(cover), cover], "and the DJ's picture stays first, hop or no hop");
     assert.deepEqual(artChain(["/local.webp"]), ["/local.webp"], "a local picture is left alone");
     assert.ok(ART_HOSTS.includes("cdn.myanimelist.net") && ART_HOSTS.includes("image.tmdb.org"), "both of the other hosts are there too");
     // The route itself refuses anything else, and never streams something that is not a picture.
