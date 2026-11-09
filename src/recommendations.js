@@ -5,6 +5,12 @@
 
 const FALLBACK_IMAGE = "/aero-world.jpg";
 
+/** MAL's own upload, one step sharper than the "large" file Jikan hands out. Empty if unavailable. */
+const sharpCover = (url) => {
+  const match = String(url || "").match(/^(https?:\/\/cdn\.myanimelist\.net\/.+)l\.(jpe?g|png|webp)$/i);
+  return match ? `${match[1]}.${match[2]}` : "";
+};
+
 /**
  * @param {any} payload  Parsed response body: { data: [{ entry: {...}, votes }] }
  * @param {number} [limit=12]
@@ -29,7 +35,7 @@ export function mapTenraiRecommendations(payload, limit = 12) {
       id: entry.mal_id,
       idMal: entry.mal_id,
       title: { english: title, romaji: title, native: title },
-      coverImage: { large: cover, medium: jpg.image_url || cover },
+      coverImage: { sharp: sharpCover(cover), large: cover, medium: jpg.image_url || cover },
       bannerImage: null,
       description: "",
       episodes: 0,

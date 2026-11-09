@@ -51,6 +51,7 @@ const forYouTasteCache = (() => {
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
+import { artProxy } from './art.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -80,9 +81,19 @@ function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(k
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 
 function Thumb({ anime, className = "", banner = false }) {
-  // Banner first (when asked for), then the cover, then the placeholder. A banner that cannot load
-  // (for example a missing YouTube trailer still) falls back to the cover, not straight to the placeholder.
-  const sources = [banner ? anime?.bannerImage : null, coverOf(anime), WORLD].filter((u, i, all) => u && all.indexOf(u) === i);
+  // Banner first (when asked for), then the sharpest cover, then the usual one, then the placeholder.
+  // A banner that cannot load (for example a missing YouTube trailer still) falls back to the cover,
+  // not straight to the placeholder — and every third-party address is followed by the same picture
+  // served from this site, because a phone on Android 6 loads the page and then cannot reach the CDN
+  // that holds it. A browser that can reach the CDN never asks for the hop.
+  const sources = [];
+  for (const url of [banner ? anime?.bannerImage : null, anime?.coverImage?.sharp, coverOf(anime)]) {
+    if (!url || sources.includes(url)) continue;
+    sources.push(url);
+    const hop = artProxy(url);
+    if (hop) sources.push(hop);
+  }
+  sources.push(WORLD);
   return <img className={className} src={sources[0]} data-fallbacks={JSON.stringify(sources.slice(1))} alt={titleOf(anime)} loading="lazy" decoding="async" onError={(e) => {
     const rest = JSON.parse(e.currentTarget.dataset.fallbacks || "[]");
     if (rest.length) {

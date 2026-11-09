@@ -110,6 +110,19 @@ export function jikanMatch(hit) {
 
 export const TAPE_PLAYLIST = "PLMacr1qBzhgDH45nxFfFxh5tOpZCvlX3w";
 
+// The hosts /api/art may fetch from: artwork this site draws, and nothing else.
+export const ART_HOSTS = new Set([
+  "s4.anilist.co",
+  "img.anili.st",
+  "cdn.myanimelist.net",
+  "image.tmdb.org",
+  "i.ytimg.com",
+  "static.r-a.d.io",
+  "r-a.d.io",
+  "media.listen.moe",
+  "listen.moe",
+]);
+
 // The playlist is being rebuilt out of videos that actually allow embedding, so which one the tape
 // plays is a setting, not a constant: TAPE_PLAYLIST_ID swaps it without a rebuild.
 export function tapePlaylistId(env = process.env) {
@@ -650,6 +663,44 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
         }
         log(`music tape lookup failed: ${error.message}`);
         res.json({ playlist: listId, items: [], hosts: tapeHosts(), count: 0, error: "No YouTube front-end answered. The playlist is still on YouTube." });
+      }
+    }),
+  );
+
+  // Artwork on this site's own origin.
+  //
+  // Old Android WebViews load the site and then fail on direct HTTPS calls to the third-party hosts
+  // that hold the pictures — the failure the catalogue already routes around for TMDB. This is the
+  // same door for everything else: an allowlisted host, fetched here, handed over same-origin, and
+  // cached by the browser for a month so the hop is paid once per picture.
+  app.get(
+    "/api/art",
+    asyncRoute(async (req, res) => {
+      const raw = String(req.query.u || "");
+      let url;
+      try {
+        url = new URL(raw);
+      } catch {
+        return res.status(400).json({ error: "Send ?u= a full image address." });
+      }
+      // Never a general-purpose proxy: only the hosts this site draws from, and only pictures.
+      if (!/^https?:$/.test(url.protocol) || !ART_HOSTS.has(url.hostname.toLowerCase())) {
+        return res.status(403).json({ error: "That host is not artwork this site uses." });
+      }
+      try {
+        const answer = await fetch(url, {
+          headers: { Accept: "image/*", "User-Agent": USER_AGENT, Referer: `${url.protocol}//${url.hostname}/` },
+          signal: AbortSignal.timeout(12000),
+        });
+        const type = String(answer.headers.get("content-type") || "");
+        if (!answer.ok || !/^image\//i.test(type)) return res.status(502).end();
+        const body = Buffer.from(await answer.arrayBuffer());
+        if (body.length > 8 * 1024 * 1024) return res.status(413).end();
+        res.set("Content-Type", type);
+        res.set("Cache-Control", "public, max-age=2592000, immutable");
+        res.end(body);
+      } catch {
+        res.status(504).end();
       }
     }),
   );

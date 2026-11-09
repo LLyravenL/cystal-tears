@@ -1,5 +1,6 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled,
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
@@ -30,6 +31,18 @@ const rec = (idMal, extra = {}) => ({
 const payload = (...nodes) => ({ data: { Media: { recommendations: { nodes } } } });
 
 const cases = [
+  ["every card on the shelf is drawn from the big file, not a thumbnail stretched to fit", async () => {
+    const forYou = readFileSync(new URL("../src/forYou.js", import.meta.url), "utf8");
+    // AniList's `large` is 460px wide; across a desktop card that is an upscale, which is the blur.
+    assert.ok(!/coverImage \{ large( medium)? \}/.test(forYou), "no For You query asks for the thumbnail");
+    assert.equal((forYou.match(/coverImage \{ extraLarge( large)? \}/g) || []).length, 2, "the shelf and the discovery pass both ask for the big one");
+    const { mapAniListAnime } = await import("../src/catalogue.js");
+    const card = mapAniListAnime({ id: 1, coverImage: { extraLarge: "https://s4.anilist.co/xl.jpg", large: "https://s4.anilist.co/l.jpg" } });
+    assert.equal(card.coverImage.sharp, "https://s4.anilist.co/xl.jpg", "and the card carries it as its first choice");
+    assert.equal(card.coverImage.large, "https://s4.anilist.co/xl.jpg", "never falling back to the small one when both are there");
+    const thin = mapAniListAnime({ id: 2, coverImage: { large: "https://s4.anilist.co/l.jpg" } });
+    assert.equal(thin.coverImage.sharp, "", "a query that only had the small file does not pretend otherwise");
+  }],
   ["seeds: hearted titles first, then imported by score, capped", () => {
     const list = {
       101: { title: "Hearted A" },
