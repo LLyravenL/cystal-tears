@@ -75,4 +75,25 @@ assert.ok(/\.tv \.poster-link:focus \.poster-play/.test(css), "and hover-only af
 assert.ok(/backdrop-filter: none !important/.test(css), "the frosted glass is turned off: it is what a set cannot afford");
 assert.ok(/\.tv \.nav-item \{ font-size: 15px; \}/.test(css), "text sized for a distance");
 
-console.log("tv (36 cases)");
+// Silk keeps the D-pad for itself, so these are the parts that must work with no key events at all.
+const focusin = /document\.addEventListener\("focusin", onFocus, true\)/.test(tv);
+const revealsOnFocus = /const onFocus = \(event\) => \{[\s\S]{0,260}reveal\(target\)/.test(tv);
+assert.ok(focusin && revealsOnFocus, "whatever the browser's own cursor lands on is brought into view");
+assert.ok(/const SECTION_SELECTOR = "main > section, \.shelf, \.anime-grid, \.discover-section, \.spotlight"/.test(tv), "every section is a place the cursor can stop");
+assert.ok(/if \(!el\.hasAttribute\("tabindex"\)\) el\.tabIndex = 0;/.test(tv), "and can hold focus");
+assert.ok(/function nudge\(fraction\)/.test(tv), "the on-screen buttons move the page a fraction of a screen");
+assert.ok(/pad\.append\(button\("up", "▲", "Scroll up"\), button\("down", "▼", "Scroll down"\)\)/.test(tv), "two large buttons, one for each way");
+assert.ok(/el\.addEventListener\("pointerdown", \(\) => \{ stop\(\); hold = setInterval/.test(tv), "and a held press keeps going");
+assert.ok(/pad\.dataset\.atTop/.test(tv) && /\.tv-pad\[data-at-top="1"\]/.test(css), "a button with nothing left to do is taken away");
+assert.ok(/getElementById\("site-navigation"\)\?\.removeAttribute\("inert"\)/.test(tv), "the navigation bar is focusable on a set even in a narrow window");
+assert.ok(/\.tv \.sidebar,\n\.tv \.sidebar\.open \{\n  display: flex !important;/.test(css), "and always on screen");
+assert.ok(/\.tv \.app-frame \{\n  grid-template-columns: minmax\(0, 1fr\);/.test(css), "one column, so one scroll reaches everything");
+assert.ok(/position: static;/.test(css) && /\.tv \.sidebar[\s\S]{0,900}overflow: visible/.test(css), "the sidebar stops being a clipped sticky column");
+assert.ok(/content-visibility: auto;/.test(css), "shelves below the fold are not laid out until they arrive");
+assert.ok(/box-shadow: none !important;/.test(css), "blurred shadows are flat on a set");
+
+assert.ok(/function columnScroller\(\)/.test(tv), "a scroll gesture moves the column the focused control lives in");
+assert.ok(/const inRoom = room \? scrollerOf\(room, "y"\) : null;/.test(tv), "the room on screen before the page behind it");
+assert.ok(/\/\* The flat-fill rule above[\s\S]{0,200}box-shadow: 0 0 0 8px/.test(css), "and the focus ring keeps its glow after the shadows are flattened");
+
+console.log("tv (49 cases)");
