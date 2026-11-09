@@ -249,12 +249,11 @@ const cases = [
     assert.ok(/fallback = null/.test(page) && /if \(!id \|\| dead\) return fallback/.test(page), "a frame that never arrives becomes the room's own placeholder, not a broken image");
     assert.ok(/<Thumb\s+id=\{track\?\.id\}/.test(page), "the sleeve shows the track's thumbnail");
     assert.ok(/thumbSrc\(track\.id\)/.test(page), "and the backdrop borrows it too");
-    // The room is shared, so its record cannot show whoever happens to be looking at it.
-    assert.ok(/const CLUB_LABEL = "\/club-avatar\.jpg"/.test(page), "one picture on the collection's label");
-    assert.ok(/const discArt = isLive[\s\S]{0,220}: \(CLUB_LABEL \|\| thumbSrc\(track\?\.id\)/.test(page), "the same one for a visitor and a signed-out stranger alike");
-    assert.ok(/img\.dataset\.fallback !== "1"/.test(page), "and the record's own art stands in until that file is there");
-    assert.ok(!/avatar=\{account\.auth\.user/.test(app), "nobody's own profile is pasted onto it");
-    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,200}: \(CLUB_LABEL/.test(page), "and the radio keeps the station's own art");
+    // Yours when the site knows you; the record's own art when it does not.
+    assert.ok(/const discArt = isLive[\s\S]{0,220}: \(avatar \|\| thumbSrc\(track\?\.id\) \|\| ""\)/.test(page), "the signed-in visitor's own picture on the label");
+    assert.ok(/avatar=\{account\.auth\.user\?\.avatar\?\.medium \|\| ""\}/.test(app), "which comes from their profile");
+    assert.ok(/const discArt = isLive\s*\?\s*\(station\?\.dj\?\.image[\s\S]{0,160}: \(avatar \|\| thumbSrc\(track\?\.id\)/.test(page), "and a signed-out visitor gets the record's own art");
+    assert.ok(!/CLUB_LABEL/.test(page), "no shared stand-in picture any more");
   }],
   ["the controls are round, and the play button is warm and quiet", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
@@ -423,6 +422,11 @@ const cases = [
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
     assert.ok(/\.mr-page \{[^}]*--mr-drop: clamp\(/.test(css), "the case is dropped from the tabs on purpose");
     assert.ok(/\.mr-top \{[^}]*margin-bottom: var\(--mr-drop/.test(css), "and that is the gap it uses");
+    // An auto margin on the band put it wherever the queue left room: listen.moe low, the others
+    // high. The slack belongs below the player, not above it.
+    assert.ok(/\.mr-band \{[^}]*margin-top: 0;/.test(css), "the case starts at the same height on all three sections");
+    assert.ok(/\.mr-queue \{[^}]*margin-top: auto;/.test(css), "and the slack sits under it, before the queue");
+    assert.ok(/\.mr-band \{[\s\S]{0,700}padding: 26px 30px;/.test(css), "the case keeps its own padding");
     const phone = css.slice(css.indexOf("@media (max-width: 620px)"));
     assert.ok(/--mr-drop: clamp\(46px, 11vh/.test(phone), "deeper on a phone, where the case crowded the top edge");
   }],
