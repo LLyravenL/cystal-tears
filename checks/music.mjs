@@ -536,7 +536,8 @@ const cases = [
     // Slideshows only rotate through pictures that actually load.
     assert.ok(/function loadable\(urls\)/.test(page), "a picture is checked before it joins the slideshow");
     assert.ok(/\.then\(\(list\) => loadable\(artChain\(list, true\)\)\)/.test(page), "the wide-art lookup is filtered through it, and served from this site first");
-    assert.ok(/img\.onload = \(\) => resolve\(url\)/.test(page) && /img\.onerror = \(\) => resolve\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
+    assert.ok(/img\.onload = \(\) => settle\(url\)/.test(page) && /img\.onerror = \(\) => settle\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
+    assert.ok(/const deadline = setTimeout\(\(\) => resolve\(""\), 9000\)/.test(page), "and not waiting forever on a picture that never answers at all");
     assert.ok(/if \(art\.length < 2 \|\| tvMode\(\)\) \{ setSlide\(0\); return undefined; \}/.test(page), "and a single picture is simply left alone");
     // A television paints one slide, not six, and skips the wide-art downloads it will not show.
     assert.ok(/const slides = tv \? art\.slice\(active, active \+ 1\) : art;/.test(page), "a set is given a single slide");
@@ -855,6 +856,22 @@ const cases = [
       const rule = css.match(new RegExp(`\\.mr-queue-name ${tag} \\{[^}]*\\}`))[0];
       assert.ok(/display: block;/.test(rule) && /text-overflow: ellipsis;/.test(rule), `a queue row's ${tag} is cut, not spilled`);
     }
+  }],
+  ["a lookup that failed is asked again, and a title already found is instant", () => {
+    const page = readFileSync(new URL("../src/MusicPage.jsx", import.meta.url), "utf8");
+    // The first lookup after a page loads can meet a busy AniList. That is not a show without art.
+    assert.ok(/for \(let attempt = 0; attempt < 4; attempt \+= 1\)/.test(page), "four tries before the room gives up on a song");
+    assert.ok(/setTimeout\(done, 1500 \* 2 \*\* attempt\)/.test(page), "with a longer wait between each");
+    assert.ok(/if \(!data\?\.error\) \{ setArt\(\[\]\); return; \}/.test(page), "while a real \"no such show\" is taken as an answer");
+    // And a title already looked up does not get looked up again on the next visit to the room.
+    assert.ok(/const remembered = coverFor\(title\);/.test(page), "a remembered title is drawn at once");
+    assert.ok(/rememberCover\(title, match\); draw\(match\);/.test(page), "and every answer is remembered");
+    assert.ok(/const coverMemory = new Map\(\);/.test(page), "in a small map, for the life of the page");
+    // The server's half: a failure must never be cached as "this show has no picture".
+    assert.ok(server.includes('res.json({ match: null, error: error.message || "lookup failed" })'), "a failed lookup says so");
+    assert.ok(server.includes('if (!Array.isArray(list)) throw new Error("AniList did not answer.");'), "a busy AniList is a failure, not a missing show");
+    assert.ok(server.includes("if (!r.ok) throw new Error(`MyAnimeList answered ${r.status}.`);"), "and so is a refused MyAnimeList");
+    assert.ok(/\.catch\(\(\) => null\);\n          const match = jikanMatch/.test(server), "the ladder still moves on to the next shorter query");
   }],
   ["the case behind the disc is a shade faded — and the disc is not", () => {
     const css = readFileSync(new URL("../src/music.css", import.meta.url), "utf8");
