@@ -863,6 +863,21 @@ const cases = [
       assert.ok(/display: block;/.test(rule) && /text-overflow: ellipsis;/.test(rule), `a queue row's ${tag} is cut, not spilled`);
     }
   }],
+  ["a picture that is refused is asked for again, and kept once it arrives", () => {
+    // A page of cards is exactly the burst that earns a 429 from a CDN. A 429 is a moment, not a
+    // missing file — so it is retried here and passed on as a 429 if it holds, never as a hole.
+    assert.ok(/for \(let attempt = 0; attempt < 3; attempt \+= 1\)/.test(server), "the hop asks upstream up to three times");
+    assert.ok(/if \(answer\.status !== 429 && answer\.status < 500\) return \{ status: 502 \};/.test(server), "a missing picture is not retried");
+    assert.ok(/const after = Number\(answer\.headers\.get\("retry-after"\)\);/.test(server), "a Retry-After is honoured");
+    assert.ok(/return \{ status: last === 429 \? 429 : 504 \};/.test(server), "and a refusal that holds is passed on as one");
+    // One upstream request per picture per server, then kept: the second visitor pays nothing.
+    assert.ok(/const artMemory = new Map\(\);/.test(server), "pictures are kept in memory");
+    assert.ok(/res\.set\("X-Art-Cache", "hit"\)/.test(server) && /res\.set\("X-Art-Cache", "miss"\)/.test(server), "and the answer says which it was");
+    assert.ok(/if \(artInFlight >= 6\) await new Promise/.test(server), "a burst of cards is a queue of six, not a burst at the CDN");
+    // The card itself asks twice before walking on to another address.
+    assert.ok(/if \(retry < 1\) \{/.test(app) && /setRetry\(\(count\) => count \+ 1\)/.test(app), "the card retries the same picture once");
+    assert.ok(/useEffect\(\(\) => \{ setStep\(0\); setRetry\(0\); \}, \[signature\]\);/.test(app), "and starts over when the picture it wants changes");
+  }],
   ["a card with a dead picture still has somewhere to go", () => {
     const mal = "https://cdn.myanimelist.net/images/anime/1517/142072l.jpg";
     // A guess about a size is only safe if the size we had is still behind it.
