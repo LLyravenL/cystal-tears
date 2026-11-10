@@ -6,7 +6,7 @@ import {
 import { apiJson } from "./network.js";
 import { clockText, remainingText, livePosition, djColor, cut, thumbSrc, THUMB_FILES } from "./music.js";
 import { radio, defaultStation, oldAndroid } from "./radio.js";
-import { listenMoe, onListenMoe, LISTEN_MOE_STREAMS } from "./listenmoe.js";
+import { LISTEN_MOE_STREAMS } from "./listenmoe.js";
 import { RADIO_STREAM } from "./music.js";
 import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
 import { tvMode } from "./tv.js";
@@ -98,14 +98,14 @@ function Thumb({ id, size = "max", className = "", fallback = null }) {
 // Only pictures that really arrive join the rotation. A slide whose image is missing leaves the room
 // blank behind the case until the next one comes round — which is what "the art disappeared" looked
 // like eleven seconds after the song changed.
-function loadable(urls) {
+function loadable(urls, onReady) {
   return Promise.all(urls.map((url) => new Promise((resolve) => {
     const img = new Image();
     // A picture that neither arrives nor fails — a stalled proxy, a CDN that has gone quiet — would
     // hold the whole slideshow behind it. Give it a deadline and let the next address have its turn.
     const deadline = setTimeout(() => resolve(""), 9000);
     const settle = (value) => { clearTimeout(deadline); resolve(value); };
-    img.onload = () => settle(url);
+    img.onload = () => { onReady?.(url); settle(url); };
     img.onerror = () => settle("");
     img.src = url;
   }))).then((list) => list.filter(Boolean));
@@ -152,17 +152,28 @@ function onePerPicture(urls) {
 
 // One picture, with the next one already named. Their artwork is not always where they say it is,
 // so a broken image is never shown: it walks the list, then gives up into the caller's placeholder.
-function Art({ sources, fallback, className = "" }) {
+function Art(props) {
+  return <ArtImage key={props.sources.filter(Boolean).join("|")} {...props} />;
+}
+
+function ArtImage({ sources, fallback, className = "" }) {
   const list = sources.filter(Boolean);
-  const key = list.join("|");
   const [step, setStep] = useState(0);
-  useEffect(() => { setStep(0); }, [key]);
+  const [readyFor, setReadyFor] = useState("");
+  const src = list[step] || "";
+  useEffect(() => {
+    if (!src || readyFor === src) return undefined;
+    const timer = setTimeout(() => setStep((at) => at + 1), 5000);
+    return () => clearTimeout(timer);
+  }, [src, readyFor]);
   if (!list.length || step >= list.length) return fallback;
   return (
     <img
       key={list[step]}
       className={className}
-      src={list[step]}
+      src={src}
+      style={{ opacity: readyFor === src ? 1 : 0 }}
+      onLoad={() => setReadyFor(src)}
       alt=""
       decoding="async"
       onError={() => setStep((at) => at + 1)}
@@ -254,7 +265,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
   const loadStation = useCallback(async () => {
     try {
-      const data = await apiJson(radioUrl, { timeout: 12000 });
+      const data = await apiJson(`${radioUrl}${isMoe ? "&" : "?"}_=${Date.now()}`, { timeout: 12000 });
       setStation((current) => {
         // A refresh must never empty the room: where the station's new answer has a field, it wins;
         // where it is blank (a hiccup, or listen.moe, whose song comes over its socket), the last
@@ -268,8 +279,8 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         for (const key of ["title", "artist", "anime", "animeName", "cover"]) {
           if (!merged[key] && current?.[key] && sameTrack) merged[key] = current[key];
         }
-        if (!merged.queue?.length && current?.queue?.length) merged.queue = current.queue;
-        if (!(Number(merged.listeners) > 0) && Number(current?.listeners) > 0) merged.listeners = current.listeners;
+        if (!Array.isArray(data.queue) && current?.queue) merged.queue = current.queue;
+
         return { ...merged, receivedAt: Date.now() };
       });
       setStationError("");
@@ -298,40 +309,28 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       await loadStation();
       if (cancel) return;
       const due = endsAt ? Math.max(3000, Math.min(10000, endsAt - Date.now() + 1500)) : 10000;
-      // listen.moe's song is read by the server now (their gateway lives there, not in the page),
-      // so it refreshes on a clock like the first station — a little slower, because their songs
-      // change slowly and their artwork is cached for a day.
-      timer = setTimeout(tick, isMoe ? 15000 : waiting ? 5000 : due);
+      // Poll the shared gateway promptly; no direct socket/TLS work on old phones.
+      timer = setTimeout(refresh, waiting || isMoe ? 3000 : due);
     };
-    tick();
-    return () => { cancel = true; clearTimeout(timer); };
+    let active = false;
+    const refresh = async () => {
+      if (active || cancel) return;
+      active = true;
+      clearTimeout(timer);
+      try { await tick(); } finally { active = false; }
+    };
+    const wake = () => { if (!document.hidden) refresh(); };
+    refresh();
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
+    window.addEventListener("focus", wake);
+    return () => {
+      cancel = true; clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("focus", wake);
+    };
   }, [loadStation, isMoe, waiting, endsAt, isLive]);
-
-  // The second station's songs, queue and listener count arrive over its WebSocket.
-  useEffect(() => {
-    if (!isMoe) { listenMoe.disconnect(); return undefined; }
-    listenMoe.connect();
-    const off = onListenMoe((pushed) => {
-      setStation((current) => {
-        const base = current || { station: "listen.moe", streams: LISTEN_MOE_STREAMS };
-        const merged = { ...base, station: "listen.moe", receivedAt: Date.now() };
-        // A song names itself completely, so a push with a title replaces all of it — including an
-        // anime that is absent because the song never was a theme. A push with no title (the
-        // socket opening, a queue update) leaves the card exactly as it was.
-        if (pushed.title) {
-          merged.title = pushed.title;
-          merged.artist = pushed.artist;
-          merged.anime = pushed.anime;
-          merged.animeName = pushed.anime;
-          merged.cover = pushed.cover;
-        }
-        if (pushed.listeners) merged.listeners = pushed.listeners;
-        if (pushed.queue?.length) merged.queue = pushed.queue;
-        return merged;
-      });
-    });
-    return () => { off(); listenMoe.disconnect(); };
-  }, [isMoe]);
 
   // The jewel case should hold the anime, not a placeholder. The server cleans the station's tag
   // ("valvrave the liberator ed 3" → "valvrave the liberator") and walks a ladder of shorter
@@ -342,6 +341,10 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     // banner behind the room is left alone: it is a background, and a background that blinks out on
     // every song change reads as a fault, not as a change.
     setCover(null);
+    if (station?.cover) {
+      setArt([station.cover]);
+      return undefined;
+    }
     if (!title) { setArt([]); return undefined; }
     let cancel = false;
 
@@ -351,7 +354,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       // Tried before it is shown: the slideshow is a CSS background, and a background that 404s is
       // simply a blank room. Whatever arrives — from the CDN or from this site — is what is used.
       const seed = artChain([match?.bannerImage, match?.cover], true).filter(Boolean);
-      loadable(seed).then((ok) => { if (!cancel && ok.length) setArt(onePerPicture(ok)); });
+      loadable(seed, (url) => { if (!cancel) setArt((current) => onePerPicture([...current, url])); }).then((ok) => { if (!cancel && ok.length) setArt(onePerPicture(ok)); });
       // The same slow slideshow the title page shows, but several frames of it: TMDB holds more than
       // one wide image of a show, and one frozen picture behind a player looks like a poster.
       const name = match?.title?.english || match?.title?.romaji || title;
@@ -392,7 +395,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     ask();
 
     return () => { cancel = true; };
-  }, [station?.animeName, station?.anime]);
+  }, [station?.animeName, station?.anime, station?.cover]);
 
   // One fader for both sources: the radio is a real element, the tape takes the player's own command.
   useEffect(() => { radio.volume(volume); tape.volume(volume); }, [volume]);

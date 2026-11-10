@@ -17,7 +17,7 @@
     "test:visited": "node checks/visited-episodes.mjs",
     "test:specials": "node checks/youtube-specials.mjs",
     "update:tokyoinsider": "node scripts/update-tokyoinsider-catalog.mjs",
-    "test:fixtures": "node checks/v5-auth.mjs && node checks/v5-sync.mjs && node checks/xhr-wrapper.mjs && node checks/tenrai-recommendations.mjs && node checks/for-you.mjs && node checks/gifs.mjs && node checks/pwa-assets.mjs && node checks/anilist-gate.mjs && node checks/account-provider.mjs && node checks/mal-account.mjs && node checks/upstream-cache.mjs && node checks/profile-stats.mjs && node checks/youtube-specials.mjs && node checks/editors-choice.mjs && node checks/anilist-traffic.mjs && node checks/title-art.mjs && node checks/session-store.mjs && node checks/music.mjs && node checks/tv.mjs"
+    "test:fixtures": "node checks/v5-auth.mjs && node checks/v5-sync.mjs && node checks/xhr-wrapper.mjs && node checks/tenrai-recommendations.mjs && node checks/for-you.mjs && node checks/gifs.mjs && node checks/pwa-assets.mjs && node checks/anilist-gate.mjs && node checks/account-provider.mjs && node checks/mal-account.mjs && node checks/upstream-cache.mjs && node checks/profile-stats.mjs && node checks/youtube-specials.mjs && node checks/editors-choice.mjs && node checks/anilist-traffic.mjs && node checks/title-art.mjs && node checks/session-store.mjs && node checks/music.mjs && node checks/music-live.mjs && node checks/tv.mjs"
   },
   "dependencies": {
     "@kawaiioverflow/arm": "^0.248.0",
@@ -32,7 +32,8 @@
     "rss-parser": "^3.13.0",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
-    "vite": "^6.1.0"
+    "vite": "^6.1.0",
+    "ws": "^8.22.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
