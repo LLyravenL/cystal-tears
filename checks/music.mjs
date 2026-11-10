@@ -878,6 +878,21 @@ const cases = [
     assert.deepEqual(artLadder("/aero-world.jpg"), ["/aero-world.jpg"], "our own pictures are left alone");
     assert.deepEqual(artLadder(""), [], "and an empty slot is empty");
   }],
+  ["a card from AniList opens the show MyAnimeList actually knows", () => {
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    // The title page reads MyAnimeList by `id`. A card from For You or the editor's shelf carries an
+    // AniList id in `id`, and sending that number to MyAnimeList opens a different show — which is
+    // what "it loads to this title page" was.
+    assert.ok(/const malId = Number\(anime\.idMal\) \|\| getMalId\(anime\.idAniList\) \|\| \(anime\.idAniList \? 0 : Number\(anime\.id\) \|\| 0\) \|\| 0;/.test(app), "opening a title resolves the MyAnimeList id first");
+    assert.ok(/id: malId \|\| anime\.id,/.test(app), "and the page is handed that one");
+    assert.ok(/const idMal = Number\(item\?\.idMal\) \|\| \(item\?\.isImported \? Number\(id\) : getMalId\(item\?\.idAniList\) \|\| 0\) \|\| 0;/.test(app), "the list reads each saved entry by the id it recorded");
+    assert.ok(/id: idMal \|\| Number\(id\),/.test(app), "including the entries saved before any id was recorded");
+    assert.ok(/idMal, idAniList: Number\(anime\.idAniList\) \|\| null, isImported: false/.test(app), "a new save records both numbers");
+    assert.ok(/idAniList: Number\(media\.id\) \|\| null,/.test(app), "and an import records the AniList one too");
+    // The repair looks an entry up under either catalogue, and never confuses the two.
+    assert.ok(/media\(id_in: \$ids, type: ANIME\)/.test(app), "the repair asks under the AniList namespace as well");
+    assert.ok(/if \(source === "id" && Number\(entry\.idMal\)\) continue;/.test(app), "but a MyAnimeList-keyed entry is never read through it");
+  }],
   ["a lookup that failed is asked again, and a title already found is instant", () => {
     const page = readFileSync(new URL("../src/MusicPage.jsx", import.meta.url), "utf8");
     // The first lookup after a page loads can meet a busy AniList. That is not a show without art.
