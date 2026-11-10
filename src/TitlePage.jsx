@@ -3,6 +3,7 @@ import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-r
 import "./revision.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
+import { artChain, artLadder } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
 import './title-controls.css';
@@ -24,18 +25,90 @@ const nice = (s) =>
         .replace(/^./, (c) => c.toUpperCase())
     : "—";
 
+const PLACEHOLDER = "/site-icon.jpg";
+
+/**
+ * Every address one picture can be reached at, in the order worth trying: the sharper size, the
+ * one the catalogue gave, the size below it, and — right behind each of those — the same file
+ * fetched by this site. A CDN that answers a phone with a 429, or one an old WebView cannot reach
+ * at all, is then a hop rather than a missing poster. The placeholder is the last address, never
+ * the first: a picture that failed is not a picture that does not exist.
+ */
+function pictureChain(...values) {
+  const ladder = [];
+  for (const value of values) {
+    for (const url of artLadder(value)) if (!ladder.includes(url)) ladder.push(url);
+  }
+  return [...artChain(ladder), PLACEHOLDER];
+}
+
 function Poster({ anime }) {
+  const sources = pictureChain(anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover);
+  const signature = sources.join("|");
+  const [step, setStep] = useState(0);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    setStep(0);
+    setRetry(0);
+  }, [signature]);
+  const src = sources[Math.min(step, sources.length - 1)];
   return (
     <img
-      src={anime.coverImage?.large || anime.cover || "/site-icon.jpg"}
+      key={`${src}:${retry}`}
+      src={src}
       alt={title(anime)}
       loading="lazy"
-      onError={(e) => {
-        e.currentTarget.onerror = null;
-        e.currentTarget.src = "/site-icon.jpg";
+      onError={() => {
+        // A refusal is a moment, not a missing file: ask once more, then walk to the next address.
+        if (retry < 1) {
+          setRetry(retry + 1);
+          return;
+        }
+        if (step + 1 < sources.length) {
+          setStep(step + 1);
+          setRetry(0);
+        }
       }}
     />
   );
+}
+
+/**
+ * The first address in `urls` that actually arrives.
+ *
+ * A CSS background cannot say "that failed, try the next one", so the page asks quietly with a
+ * detached picture and only puts the winner in the stylesheet. Until one arrives the soft gradient
+ * is shown on its own, which is what a title without a banner has always looked like.
+ */
+function useFirstPicture(urls) {
+  const signature = urls.join("|");
+  const [found, setFound] = useState("");
+  useEffect(() => {
+    setFound("");
+    let cancel = false;
+    let index = 0;
+    const tryNext = () => {
+      if (cancel || index >= urls.length) return;
+      const candidate = urls[index++];
+      if (!candidate) {
+        tryNext();
+        return;
+      }
+      const picture = new Image();
+      picture.onload = () => {
+        if (!cancel) setFound(candidate);
+      };
+      picture.onerror = () => {
+        if (!cancel) tryNext();
+      };
+      picture.src = candidate;
+    };
+    tryNext();
+    return () => {
+      cancel = true;
+    };
+  }, [signature]);
+  return found;
 }
 
 export default function TitlePage({
@@ -205,13 +278,19 @@ export default function TitlePage({
   const d = detail;
   const description = clean(d.description);
 
-  const bannerUrl = 
-    tmdbBanner || 
-    d.bannerImage || 
-    d.coverImage?.large || 
-    anime.coverImage?.large || 
-    anime.cover || 
-    "/aero-world.jpg";
+  // Same order as before, but every address is followed by the one this site serves, and each is
+  // only used once it has actually loaded. The wide artwork this site ships is the last fallback.
+  const bannerSources = [
+    ...artChain([
+      ...artLadder(tmdbBanner),
+      ...artLadder(d.bannerImage),
+      ...artLadder(d.coverImage?.large),
+      ...artLadder(anime.coverImage?.large),
+      ...artLadder(anime.cover),
+    ]),
+    "/aero-world.jpg",
+  ];
+  const bannerUrl = useFirstPicture(bannerSources);
 
   const alId = getAniListId(d.id) || d.idAniList;
   // Imported AniList-only titles use their AniList id as `id`; resolve the MAL
@@ -248,7 +327,7 @@ export default function TitlePage({
     <article
       className="simple-title"
       style={{
-        "--title-banner": `url("${bannerUrl}")`,
+        "--title-banner": bannerUrl ? `url("${bannerUrl}")` : "none",
       }}
     >
       {/* 🟢 CSS OVERRIDE: Increased banner opacity to 0.7 */}

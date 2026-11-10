@@ -1,8 +1,14 @@
 // Checks the shared AniList budget and cache (server/anilist-gate.mjs). Uses short real timers.
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createAnilistGate, createCache, ANILIST_BUSY } from "../server/anilist-gate.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// A throwaway directory for the on-disk cache cases.
+const tempDir = () => mkdtempSync(join(tmpdir(), "ct-anilist-"));
 
 const cases = [
   ["requests beyond the window budget wait for a slot", async () => {
@@ -59,6 +65,54 @@ const cases = [
   ["with nothing cached, upstream failure is still an error", async () => {
     const cached = createCache({ max: 10 });
     await assert.rejects(cached("new", 1000, async () => { throw new Error("down"); }), /down/);
+  }],
+  ["a cache kept on disk answers the next process without asking again", async () => {
+    const dir = tempDir();
+    try {
+      const file = join(dir, "cache.json");
+      const first = createCache({ max: 10, file, writeDelayMs: 1 });
+      assert.equal(await first("k", 60000, async () => "remembered"), "remembered");
+      await sleep(20); // the write is debounced
+      assert.ok(JSON.parse(readFileSync(file, "utf8")).length === 1, "the answer was written out");
+
+      const second = createCache({ max: 10, file });
+      let asked = 0;
+      assert.equal(await second("k", 60000, async () => { asked++; return "asked"; }), "remembered");
+      assert.equal(asked, 0, "a restart costs no upstream request");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }],
+  ["a restarted cache still serves an expired answer while AniList is failing", async () => {
+    const dir = tempDir();
+    try {
+      const file = join(dir, "cache.json");
+      writeFileSync(file, JSON.stringify([
+        { key: "old", value: { cover: "a.jpg" }, expires: Date.now() - 1000, stored: Date.now() - 2000 },
+      ]));
+      const cache = createCache({ max: 10, file });
+      const answer = await cache("old", 60000, async () => { throw new Error("429"); });
+      assert.deepEqual(answer, { cover: "a.jpg" }, "the last known answer outranks an error");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }],
+  ["an unreadable or missing cache file starts empty instead of crashing", async () => {
+    const dir = tempDir();
+    try {
+      const file = join(dir, "cache.json");
+      writeFileSync(file, "{ not json");
+      const cache = createCache({ max: 10, file });
+      assert.equal(await cache("k", 60000, async () => "v"), "v");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }],
+  ["a cache that cannot write still answers", async () => {
+    const cache = createCache({ max: 10, file: join(tmpdir(), "ct-no-such-dir-" + process.pid, "c.json"), writeDelayMs: 1 });
+    assert.equal(await cache("k", 60000, async () => "v"), "v");
+    await sleep(20); // the failed write is reported, never thrown
+    assert.equal(await cache("k", 60000, async () => "again"), "v");
   }],
   ["a full cache evicts the oldest entry only, not everything", async () => {
     const cached = createCache({ max: 2 });
