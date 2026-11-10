@@ -789,7 +789,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     <header className="topbar glass">
       <button className="icon-button mobile-menu" ref={menuButton} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="site-navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
       {view === "watch" ? (
-        <button className="back-link watch-back-link" onClick={() => nav("title")}><ChevronLeft size={17} />Back to anime details</button>
+        <>
+          <button className="back-link watch-back-link" onClick={() => nav("title")}><ChevronLeft size={17} />Back to anime details</button>
+          <button className="watch-brand watch-portrait-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
+        </>
       ) : !(view === "home") ? (
         <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
       ) : (
@@ -1690,6 +1693,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
   return (
     <div className="watch-page">
+      <button className="back-link watch-portrait-back" onClick={onBack}><ChevronLeft size={17} />Back to anime details</button>
       <div className="watch-layout">
         <section className="watch-main glass" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
