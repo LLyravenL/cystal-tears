@@ -2,6 +2,7 @@
 // IP, so the rate limit is shared by everyone. This module keeps the server under that limit
 // (queueing briefly instead of failing), honours Retry-After after a 429, and keeps the cache
 // from being wiped all at once.
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 export const ANILIST_BUSY = "AniList is busy right now. Please try again in a moment.";
 
@@ -78,9 +79,75 @@ export function createAnilistGate({
 // Cache for public AniList results. Expired entries are kept so they can be served when AniList
 // is busy (stale data beats an error). When the cache is full, the oldest entry is evicted
 // one at a time instead of clearing everything.
-export function createCache({ max = 500, now = () => Date.now() } = {}) {
+//
+// With `file`, the cache is also written to disk and read back on start. That is what keeps a
+// shared AniList budget alive across deploys, restarts and a host that sleeps when idle: a new
+// process answers from yesterday's copy instead of spending its first requests on titles it
+// already knew. The file is written atomically, debounced, and never allowed to fail a request.
+export function createCache({
+  max = 500,
+  now = () => Date.now(),
+  file = "",
+  writeDelayMs = 500,
+  // A ceiling on the file as well as on the number of entries: one profile list is a hundred
+  // kilobytes, and an unbounded file is a slow start on a small host.
+  maxBytes = 8 * 1024 * 1024,
+  maxAgeMs = 30 * 86400000,
+  log = () => {},
+} = {}) {
   const stored = new Map();
   const pending = new Map();
+
+  if (file) {
+    try {
+      const parsed = JSON.parse(readFileSync(file, "utf8"));
+      const entries = Array.isArray(parsed) ? parsed : [];
+      for (const entry of entries) {
+        if (!entry || typeof entry.key !== "string" || !("value" in entry)) continue;
+        const storedAt = Number(entry.stored);
+        if (!Number.isFinite(storedAt) || storedAt <= 0) continue;
+        if (storedAt < now() - maxAgeMs) continue; // old enough to be noise, not a fallback
+        stored.set(entry.key, {
+          value: entry.value,
+          expires: Number(entry.expires) || 0,
+          stored: storedAt,
+        });
+      }
+      // Oldest first, so a cache that outgrew its limit while the file was away is trimmed the
+      // same way a live one would be.
+      while (stored.size > max) stored.delete(stored.keys().next().value);
+    } catch {
+      // No file yet, or it is unreadable: start empty rather than crash.
+    }
+  }
+
+  let writeTimer = null;
+  const flush = () => {
+    writeTimer = null;
+    if (!file) return;
+    try {
+      const out = [];
+      for (const [key, entry] of stored) {
+        out.push({ key, value: entry.value, expires: entry.expires, stored: entry.stored });
+      }
+      let body = JSON.stringify(out);
+      // Newest first would be the wrong cut: the oldest entries are the ones worth losing.
+      while (body.length > maxBytes && out.length > 1) {
+        out.splice(0, Math.max(1, Math.floor(out.length / 4)));
+        body = JSON.stringify(out);
+      }
+      const temp = `${file}.tmp`;
+      writeFileSync(temp, body);
+      renameSync(temp, file); // atomic: a crash mid-write cannot corrupt the cache
+    } catch (error) {
+      log(`AniList cache could not write ${file}: ${error.message}`);
+    }
+  };
+  const schedule = () => {
+    if (!file || writeTimer) return;
+    writeTimer = setTimeout(flush, writeDelayMs);
+    if (typeof writeTimer.unref === "function") writeTimer.unref();
+  };
 
   // force: skip a fresh entry if it is older than minAge (a user pressed Refresh). Stops spam
   // without ignoring the request. Failures still fall back to the last known answer.
@@ -98,6 +165,7 @@ export function createCache({ max = 500, now = () => Date.now() } = {}) {
           stored.delete(key);
           stored.set(key, { value, expires: now() + ttl, stored: now() });
           while (stored.size > max) stored.delete(stored.keys().next().value);
+          schedule();
           return value;
         },
         (error) => {

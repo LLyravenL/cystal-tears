@@ -172,8 +172,9 @@ async function anilist(query, variables = {}, token, lane = "interactive") {
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error("AniList declined this session. Sign in again and reload the entry before saving."), {status:401});
   if (r.status === 429) {
-    anilistGate.backOff(r.headers.get("retry-after"));
-    throw Object.assign(new Error("AniList rate limit reached. Please try again in a minute."), { status: 429, publicMessage: "AniList rate limit reached. Please try again in a minute." });
+    const retryAfter = Math.min(Math.max(Number(r.headers.get("retry-after")) || 60, 1), 65);
+    anilistGate.backOff(retryAfter);
+    throw Object.assign(new Error("AniList rate limit reached. Please try again in a minute."), { status: 429, retryAfter, publicMessage: "AniList rate limit reached. Please try again in a minute." });
   }
   // Partial answers (one missing title in a batch, a private list) come back as data plus errors.
   // Return the data when every error is of that kind; callers check for what they need.
@@ -187,13 +188,29 @@ async function anilist(query, variables = {}, token, lane = "interactive") {
   return d.data;
 }
 // One AniList budget for all visitors (they share this server's IP), and a cache that serves
-// the last known answer when AniList is busy. Limit overridable with ANILIST_MAX_PER_MINUTE.
+// the last known answer when AniList is busy. AniList allows 90 requests a minute, and 30 while
+// it is degraded, so the ceiling here is the degraded one: the site never spends a request
+// AniList would refuse, and never makes a person queue behind a budget smaller than the one the
+// site is actually given. The disk cache below means most answers never reach this at all.
 const anilistGate = createAnilistGate({
-  maxPerWindow: Number(process.env.ANILIST_MAX_PER_MINUTE) || 20,
-  backgroundMaxPerWindow: Number(process.env.ANILIST_BACKGROUND_PER_MINUTE) || 12,
+  maxPerWindow: Number(process.env.ANILIST_MAX_PER_MINUTE) || 30,
+  backgroundMaxPerWindow: Number(process.env.ANILIST_BACKGROUND_PER_MINUTE) || 10,
   interactiveReserve: Number(process.env.ANILIST_INTERACTIVE_RESERVE) || 8,
 });
-const cached = createCache({ max: 500 });
+// Catalogue answers are cached for six hours instead of fifteen minutes: a cover, a title, a
+// description or a relation does not change between two visits to the same page, and every
+// request the cache answers is one AniList request nobody has to spend. Profile lists keep their
+// short window because those really do change while someone is using AniList.
+const PUBLIC_TTL_MS = Number(process.env.ANILIST_CACHE_TTL_MS) || 6 * 3600000;
+const PROFILE_TTL_MS = Number(process.env.ANILIST_PROFILE_TTL_MS) || 180000;
+// The cache also lives on disk, so a restart (a deploy, or a host that sleeps when idle) starts
+// warm instead of spending the shared budget again on titles it already had. Expired entries stay
+// readable, which is how a rate-limited AniList still shows pictures instead of an error.
+const cached = createCache({
+  max: Number(process.env.ANILIST_CACHE_MAX) || 800,
+  file: process.env.ANILIST_CACHE_FILE || ".anilist-cache.json",
+  log: (message) => console.warn(message),
+});
 // Public catalogue queries never use an OAuth token. Same route in dev and production.
 app.post(
   "/api/anilist",
@@ -218,7 +235,7 @@ app.post(
     const lane = req.get("X-Anilist-Lane") === "background" ? "background" : "interactive";
     const data = await cached(
       "public-" + JSON.stringify({ query, variables }),
-      isProfileList ? 180000 : 900000,
+      isProfileList ? PROFILE_TTL_MS : PUBLIC_TTL_MS,
       () => anilist(query, variables, undefined, lane),
       { force: isProfileList && req.get("X-Fresh") === "1" },
     );
@@ -903,6 +920,9 @@ if (production && process.env.SERVE_FRONTEND !== "false") {
 }
 app.use((error, req, res, _next) => {
   console.error("Request failed:", error.message);
+  // A busy AniList tells the browser when to come back, so a phone does not retry into the same
+  // wall. The cache serves a stale copy whenever it has one, so this only reaches a first visit.
+  if (error.status === 429) res.setHeader("Retry-After", String(error.retryAfter || 30));
   
   const origin = req.headers.origin;
   if (origin) {
