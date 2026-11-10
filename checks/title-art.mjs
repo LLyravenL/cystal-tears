@@ -106,16 +106,20 @@ const cases = [
   ["the title page walks one address at a time", () => {
     const hook = page.slice(page.indexOf("function usePictureWalk("), page.indexOf("function useBackdrop("));
     assert.ok(/setStep\(\(current\) => Math\.min\(current \+ 1, last\)\)/.test(hook), "a refusal moves to the next address");
-    assert.ok(/setTimeout\(\(\) => \{[\s\S]*noteRefused\(src\)/.test(hook), "so does a stalled one, after its chance");
-    assert.ok(!/new Image\(\)/.test(hook), "nothing is fetched twice in parallel to be raced against itself");
-    assert.ok(/const src = sources\[Math\.min\(step, sources\.length - 1\)\]/.test(hook), "the current address is what is asked for");
+    assert.ok(/setTimeout\(\(\) => noteRefused\(src\), timeoutMs\)/.test(hook), "so does a stalled one, after its chance");
+    assert.equal((hook.match(/new Image\(\)/g) || []).length, 1, "exactly one picture is asked for at a time");
+    assert.ok(!/setTimeout\(launch/.test(hook), "nothing is raced against a second copy");
   }],
-  ["nothing on the page rebuilds the picture element", () => {
+  ["the poster is only handed an address that has already loaded", () => {
+    // An <img> paints the browser's broken-picture glyph for every address that fails. Two of
+    // those, one after the other, is the blink this replaced.
+    const hook = page.slice(page.indexOf("function usePictureWalk("), page.indexOf("function useBackdrop("));
+    assert.ok(/const picture = new Image\(\);/.test(hook), "the page asks first, with something that paints nothing");
+    assert.ok(/setShown\(url\)/.test(hook), "and remembers what arrived");
     const poster = page.slice(page.indexOf("function Poster("), page.indexOf("export default function TitlePage("));
-    assert.ok(!/key=\{/.test(poster), "no key, so the picture on screen is kept while the next one loads");
-    assert.ok(/onError=\{\(\) => noteRefused\(src\)\}/.test(poster), "a refusal is recorded where it happens");
-    assert.ok(/onLoad=\{\(\) => \{[\s\S]*markLoaded\(\)/.test(poster), "and so is a success");
-    assert.ok(/const sources = useMemo\(/.test(poster), "the list is stable between renders");
+    assert.ok(/if \(!shown\) return null;/.test(poster), "until then there is no element to show a broken frame");
+    assert.ok(/src=\{shown\}/.test(poster), "the element only ever holds an address that arrived");
+    assert.ok(!/key=\{/.test(poster), "and it is never rebuilt, so the picture does not blank between addresses");
   }],
   ["the backdrop is one address at a time too", () => {
     assert.ok(/function useBackdrop\(/.test(page), "the style rule gets a walker of its own");
@@ -126,8 +130,14 @@ const cases = [
   ["the page and the cards share one memory of what works", () => {
     assert.ok(/import \{ artMemory, artOrder \} from "\.\/art\.js"/.test(page), "the title page uses it");
     assert.ok(/artMemory\.refused\(url\)/.test(app), "the cards skip what it remembers as dead");
-    assert.ok(/onLoad=\{\(\) => artMemory\.note\(src, true\)\}/.test(app), "and record what does arrive");
+    assert.ok(/artMemory\.note\(src, true\)/.test(app), "and record what does arrive");
     assert.ok(/artMemory\.note\(src, false\)/.test(app), "and what does not");
+  }],
+  ["a card does not flash a broken picture either", () => {
+    const thumb = app.slice(app.indexOf("function Thumb("), app.indexOf("class Boundary"));
+    assert.ok(/const \[readyFor, setReadyFor\] = useState\(""\)/.test(thumb), "it remembers the address that arrived");
+    assert.ok(/opacity: readyFor === src \? 1 : 0/.test(thumb), "and stays transparent until one has");
+    assert.ok(/setReadyFor\(src\)/.test(thumb), "a load reveals it");
   }],
   ["the music room still gets its copy first", () => {
     // A CSS background cannot walk, so the room keeps the interleaved order it depends on.

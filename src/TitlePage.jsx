@@ -33,28 +33,37 @@ function pictureChain(...values) {
 }
 
 /**
- * Walks the addresses for one picture, one at a time, in the order given.
+ * Walks the addresses for one picture, one at a time, and reports the first that actually arrives.
  *
- * One address is in flight at a time, so a picture that works is never raced by a second copy that
- * would only take its place late, and a picture that refuses is left immediately. An address that
- * neither loads nor fails — a connection that stalls rather than closes — is given `timeoutMs`
- * before the next one is asked for, because a stalled request must not hold the page hostage.
+ * Nothing is handed to an element until it has loaded. An `<img>` paints the browser's "missing
+ * picture" glyph the instant an address fails — that glyph, twice in a row, is the blink this
+ * exists to remove. So the page asks with a detached picture (which paints nothing) and the poster
+ * only ever receives an address that is already in the browser's cache: it appears whole, on the
+ * first try that works, with no broken frame in between.
  *
- * A picture already on screen stays on screen while the next one loads: the element is never
- * rebuilt, so there is no blank frame between addresses.
+ * One address is in flight at a time — a picture that works is never raced by a second copy that
+ * would only replace it late — and an address that neither loads nor fails (a connection that
+ * stalls instead of closing) is given `timeoutMs` before the next one is asked for.
  */
 function usePictureWalk(sources, timeoutMs = 8000) {
   const signature = sources.join("|");
   const [step, setStep] = useState(0);
+  const [shown, setShown] = useState("");
   const [loaded, setLoaded] = useState(false);
   const last = Math.max(0, sources.length - 1);
 
+  // A new list (the detail arrived with a better cover, or another anime) starts at the top of its
+  // own ladder. `shown` is kept: the picture on screen stays until a better one has arrived.
   useEffect(() => {
     setStep(0);
     setLoaded(false);
   }, [signature]);
 
-  const markLoaded = useCallback(() => setLoaded(true), []);
+  const noteLoaded = useCallback((url) => {
+    artMemory.note(url, true);
+    setShown(url);
+    setLoaded(true);
+  }, []);
   const noteRefused = useCallback(
     (url, status = 0) => {
       artMemory.note(url, false, status);
@@ -64,36 +73,15 @@ function usePictureWalk(sources, timeoutMs = 8000) {
     [last],
   );
 
-  const src = sources[Math.min(step, sources.length - 1)] || PLACEHOLDER;
+  const current = sources[Math.min(step, sources.length - 1)] || "";
+  const src = current || PLACEHOLDER;
 
-  // A stalled address is a failure with a delay: move on once it has had its chance.
-  useEffect(() => {
-    if (loaded || step >= last) return undefined;
-    const timer = setTimeout(() => {
-      noteRefused(src);
-    }, timeoutMs);
-    return () => clearTimeout(timer);
-  }, [src, loaded, step, last, timeoutMs, noteRefused]);
-
-  return { src, loaded, markLoaded, noteRefused };
-}
-
-/**
- * The backdrop is a style rule, and a style rule cannot walk its own addresses. This asks for each
- * one with a detached picture and hands the stylesheet the address it is currently on, so a
- * backdrop that works paints progressively exactly as it always did and one that refuses moves on
- * without the page ever waiting on a blank.
- */
-function useBackdrop(sources) {
-  const { src, markLoaded, noteRefused } = usePictureWalk(sources);
   useEffect(() => {
     if (!src) return undefined;
     let cancel = false;
     const picture = new Image();
     picture.onload = () => {
-      if (cancel) return;
-      artMemory.note(src, true);
-      markLoaded();
+      if (!cancel) noteLoaded(src);
     };
     picture.onerror = () => {
       if (!cancel) noteRefused(src);
@@ -102,8 +90,25 @@ function useBackdrop(sources) {
     return () => {
       cancel = true;
     };
-  }, [src, markLoaded, noteRefused]);
-  return src;
+  }, [src, noteLoaded, noteRefused]);
+
+  // A stalled address is a failure with a delay: move on once it has had its chance.
+  useEffect(() => {
+    if (loaded || step >= last) return undefined;
+    const timer = setTimeout(() => noteRefused(src), timeoutMs);
+    return () => clearTimeout(timer);
+  }, [src, loaded, step, last, timeoutMs, noteRefused]);
+
+  return { current, shown, loaded, noteRefused };
+}
+
+/**
+ * The backdrop is a style rule. It paints whatever it is given as it arrives and shows the soft
+ * gradient — never a broken frame — when an address fails, so it can take the address being asked
+ * for rather than waiting for it.
+ */
+function useBackdrop(sources) {
+  return usePictureWalk(sources).current;
 }
 
 function Poster({ anime }) {
@@ -111,18 +116,17 @@ function Poster({ anime }) {
     () => pictureChain(anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover),
     [anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover],
   );
-  const { src, markLoaded, noteRefused } = usePictureWalk(sources);
+  const { shown, noteRefused } = usePictureWalk(sources);
+  // Until an address has arrived there is nothing to draw: the box keeps its own tint, which is
+  // quieter than a broken-picture glyph and does not blink when the next address is tried.
+  if (!shown) return null;
   return (
     <img
-      src={src}
+      src={shown}
       alt={title(anime)}
       loading="lazy"
       decoding="async"
-      onLoad={() => {
-        artMemory.note(src, true);
-        markLoaded();
-      }}
-      onError={() => noteRefused(src)}
+      onError={() => noteRefused(shown)}
     />
   );
 }
