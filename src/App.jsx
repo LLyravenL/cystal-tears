@@ -101,13 +101,32 @@ function Thumb({ anime, className = "", banner = false }) {
     for (const url of artLadder(known)) take(url);
   }
   take(WORLD);
-  return <img className={className} src={sources[0]} data-fallbacks={JSON.stringify(sources.slice(1))} alt={titleOf(anime)} loading="lazy" decoding="async" onError={(e) => {
-    const rest = JSON.parse(e.currentTarget.dataset.fallbacks || "[]");
-    if (rest.length) {
-      e.currentTarget.dataset.fallbacks = JSON.stringify(rest.slice(1));
-      e.currentTarget.src = rest[0];
-    }
-  }} />;
+
+  // The same picture is asked for twice before it is given up on. A hundred cards opening at once
+  // is exactly the load that earns a 429 from a CDN, and a 429 is a moment, not a missing file.
+  const signature = sources.join("|");
+  const [step, setStep] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { setStep(0); setRetry(0); }, [signature]);
+
+  const src = sources[Math.min(step, sources.length - 1)];
+  return <img
+    key={`${src}:${retry}`}
+    className={className}
+    src={src}
+    alt={titleOf(anime)}
+    loading="lazy"
+    decoding="async"
+    onError={() => {
+      if (retry < 1) {
+        setTimeout(() => { if (alive.current) setRetry((count) => count + 1); }, 700);
+        return;
+      }
+      if (step + 1 < sources.length) { setStep(step + 1); setRetry(0); }
+    }}
+  />;
 }
 
 class Boundary extends Component {
