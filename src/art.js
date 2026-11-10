@@ -130,3 +130,120 @@ export function artChain(urls = [], proxyFirst = false) {
   }
   return out;
 }
+
+/**
+ * The addresses for ONE picture, cheapest first: every direct size it can name, then this site's
+ * copies of those sizes.
+ *
+ * This is the order that matters. `artChain` puts the hop straight behind each address, which is
+ * right for a room that draws a picture as a CSS background and cannot walk at all — but wrong for
+ * an `<img>`, where it means a picture whose sharpest size does not exist spends a full round trip
+ * to our own server failing at a URL before the browser is allowed to try the size it has in its
+ * cache. Direct addresses are nearly free to reject (cached 404, refused connection); a copy costs
+ * a server round trip. So all of the former, then all of the latter.
+ */
+export function artPicture(...values) {
+  const direct = [];
+  for (const value of values) {
+    for (const url of artLadder(value)) if (url && !direct.includes(url)) direct.push(url);
+  }
+  const hops = [];
+  for (const url of direct) {
+    const hop = artProxy(url);
+    if (hop && !hops.includes(hop)) hops.push(hop);
+  }
+  return direct.concat(hops);
+}
+
+// An address that refused once is not worth asking again. The picture that refused is remembered in
+// this browser, so the next render — on this page or the next one — starts at an address that
+// works instead of re-living the failure. How long that lasts depends on what went wrong: a missing
+// file stays missing for a week, a rate limit is forgiven in two minutes, and an unexplained
+// failure — a phone that lost its signal for a second — in an hour.
+const ART_REFUSED_STORE = "ct-art-refused";
+const ART_GONE_MS = 7 * 86400000;
+const ART_BUSY_MS = 120000;
+const ART_UNCLEAR_MS = 3600000;
+
+const artForgiveness = (kind) =>
+  kind === "busy" ? ART_BUSY_MS : kind === "unclear" ? ART_UNCLEAR_MS : ART_GONE_MS;
+
+export function createArtMemory({ storage = null, now = () => Date.now(), limit = 240 } = {}) {
+  let state = null;
+  const read = () => {
+    if (state) return state;
+    state = {};
+    try {
+      const saved = JSON.parse(storage?.getItem(ART_REFUSED_STORE) || "{}") || {};
+      for (const url in saved) {
+        if (saved[url] && Number(saved[url].at) > 0) state[url] = saved[url];
+      }
+    } catch {
+      state = {};
+    }
+    return state;
+  };
+  const write = () => {
+    if (!storage) return;
+    try {
+      const ranked = Object.keys(read())
+        .map((url) => [url, read()[url]])
+        .sort((a, b) => b[1].at - a[1].at)
+        .slice(0, limit);
+      const out = {};
+      for (const [url, entry] of ranked) out[url] = entry;
+      storage.setItem(ART_REFUSED_STORE, JSON.stringify(out));
+    } catch {
+      // Storage full or blocked: the memory is a shortcut, never a requirement.
+    }
+  };
+  return {
+    /** Has this address refused recently? */
+    refused(url) {
+      const entry = read()[String(url || "")];
+      if (!entry) return false;
+      return now() - entry.at < artForgiveness(entry.kind);
+    },
+    /** Record how an address answered. `ok` forgets any earlier refusal. */
+    note(url, ok, status = 0) {
+      const key = String(url || "");
+      if (!key) return;
+      const table = read();
+      if (ok) {
+        if (!table[key]) return;
+        delete table[key];
+      } else {
+        const code = Number(status);
+        table[key] = { at: now(), kind: code === 429 ? "busy" : code >= 400 ? "gone" : "unclear" };
+      }
+      write();
+    },
+  };
+}
+
+const browserStorage = (() => {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+})();
+
+/** What this browser has learned about which picture addresses work. */
+export const artMemory = createArtMemory({ storage: browserStorage });
+
+/**
+ * `artPicture` without the addresses this browser already knows refuse to answer, so a stale
+ * "sharper" guess cannot cost the same round trip on every visit. If every address is remembered
+ * as refused the whole list is returned anyway: a remembered failure is a hint, not a verdict.
+ */
+export function createArtOrder(memory = artMemory) {
+  return (...values) => {
+    const all = artPicture(...values);
+    const fresh = all.filter((url) => !memory.refused(url));
+    return fresh.length ? fresh : all;
+  };
+}
+
+/** The order the site draws pictures in, using what this browser has learned. */
+export const artOrder = createArtOrder(artMemory);
