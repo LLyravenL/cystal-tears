@@ -675,7 +675,9 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
   // instead means one request per picture per server, retried when it is refused, kept in memory
   // for the next visitor, and handed over with a month-long cache so a browser asks once.
   const artMemory = new Map();
-  const ART_MEMORY_LIMIT = 160;
+  // Enough for a few screens of posters: a picture served from here is instant the second time,
+  // and this is the path a phone takes when the CDN will not answer it.
+  const ART_MEMORY_LIMIT = 400;
   let artInFlight = 0;
   const artWaiting = [];
 
