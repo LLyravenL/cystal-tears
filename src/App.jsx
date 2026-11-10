@@ -51,7 +51,7 @@ const forYouTasteCache = (() => {
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
-import { artLadder, artProxy, sharpenArt } from './art.js';
+import { artLadder, artMemory, artProxy, sharpenArt } from './art.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -87,11 +87,13 @@ function Thumb({ anime, className = "", banner = false }) {
   // served from this site, because a phone on Android 6 loads the page and then cannot reach the CDN
   // that holds it. A browser that can reach the CDN never asks for the hop.
   const sources = [];
+  // An address this browser already watched refuse is not asked again: it would cost the same
+  // round trip on every visit for a picture that is never coming.
   const take = (url) => {
-    if (!url || sources.includes(url)) return;
+    if (!url || sources.includes(url) || artMemory.refused(url)) return;
     sources.push(url);
     const hop = artProxy(url);
-    if (hop && !sources.includes(hop)) sources.push(hop);
+    if (hop && !sources.includes(hop) && !artMemory.refused(hop)) sources.push(hop);
   };
   if (banner) take(anime?.bannerImage);
   // Each address the card knows about, as a ladder: the sharper size, the one it was given, and the
@@ -119,11 +121,14 @@ function Thumb({ anime, className = "", banner = false }) {
     alt={titleOf(anime)}
     loading="lazy"
     decoding="async"
+    onLoad={() => artMemory.note(src, true)}
     onError={() => {
       if (retry < 1) {
         setTimeout(() => { if (alive.current) setRetry((count) => count + 1); }, 700);
         return;
       }
+      // Remember the refusal so the next card, and the next visit, start past it.
+      artMemory.note(src, false);
       if (step + 1 < sources.length) { setStep(step + 1); setRetry(0); }
     }}
   />;
