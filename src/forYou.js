@@ -258,12 +258,18 @@ export function spreadByCluster(cards, profile, limit = 24, random = Math.random
 
 /**
  * The line under the "For You" heading: what the shelf was actually built from.
+ * `profileCount` is how many rated titles the connected profile contributed as seeds — the shelf
+ * is built from those too, even when nothing was imported.
  */
-export function forYouSubtitle(manualList) {
+export function forYouSubtitle(manualList, profileCount = 0) {
   const items = Object.values(manualList || {});
   const imported = items.filter((item) => item && item.isImported === true);
   const saved = items.length - imported.length;
-  if (!items.length) return "";
+  const rated = Math.max(0, Number(profileCount) || 0);
+  if (!items.length) {
+    if (!rated) return "";
+    return `Based on ${rated} ${rated === 1 ? "title" : "titles"} from your connected profile`;
+  }
   if (imported.length) {
     const providers = new Set(imported.map((item) => item.importProvider || "anilist"));
     const provider = providers.size === 1
@@ -275,7 +281,12 @@ export function forYouSubtitle(manualList) {
       ? `Based on ${origin} · ${count} · ${saved} saved here`
       : `Based on ${origin} · ${count}`;
   }
-  if (saved > 0) return `Based on the ${saved} ${saved === 1 ? "title" : "titles"} you saved`;
+  if (saved > 0) {
+    const savedLine = `the ${saved} ${saved === 1 ? "title" : "titles"} you saved`;
+    return rated
+      ? `Based on ${savedLine} · plus ${rated} from your profile`
+      : `Based on ${savedLine}`;
+  }
   return "";
 }
 
@@ -431,6 +442,123 @@ export function profileMediaIds(entries) {
   return ids;
 }
 
+/** A title, reduced to the letters and digits that identify it. */
+export function titleKey(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/**
+ * Everything the connected profile already holds, in every status: watching, completed, planning,
+ * paused, dropped and rewatching all count the same — the shelf may not suggest a title the
+ * profile has already decided about.
+ *
+ * Two id spaces, because AniList and MyAnimeList number the same show differently: a title saved
+ * through one catalogue must not slip back in through the other. Normalised titles catch what the
+ * numbers cannot — an entry AniList has no MAL mapping for, or a season that was renumbered.
+ *
+ * @param {Array<object>} entries  account.entries from either provider
+ * @returns {{ ids: Set<string>, titles: Set<string> }}
+ */
+export function profileExclusion(entries) {
+  const ids = new Set();
+  const titles = new Set();
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const media = entry?.media;
+    if (!media) continue;
+    for (const raw of [media.idMal, media.id]) {
+      const id = Number(raw);
+      if (Number.isInteger(id) && id > 0) ids.add(String(id));
+    }
+    const title = media.title || {};
+    for (const value of [title.english, title.romaji, title.native, typeof media.title === "string" ? media.title : ""]) {
+      const key = titleKey(value);
+      if (key) titles.add(key);
+    }
+  }
+  return { ids, titles };
+}
+
+/** How many profile titles may seed the crawl. The rest still steer it through their genres. */
+export const PROFILE_SEED_LIMIT = 40;
+
+/**
+ * The profile's own opinion, as seeds for the crawl.
+ *
+ * Rated 7-10 titles come first, strongest first: those are the ones a person would point at and
+ * say "more like this". Unrated titles follow (a huge planning list still says something about
+ * taste). Titles rated below 5, and anything dropped, never seed — asking for more of what was
+ * abandoned is how a shelf turns into the same three shows forever.
+ *
+ * This is what makes For You reflect a connected profile even when imports are switched off: the
+ * profile is already being read for what to exclude, so it can also be read for what to look for.
+ *
+ * @param {Array<object>} entries
+ * @param {{limit?: number}} [options]
+ * @returns {Array<{id: number, score: number, weight: number}>}
+ */
+export function profileSeeds(entries, { limit = PROFILE_SEED_LIMIT } = {}) {
+  const rated = [];
+  const unrated = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const media = entry?.media;
+    const idMal = Number(media?.idMal);
+    if (!Number.isInteger(idMal) || idMal < 1) continue;
+    if (media.isAdult) continue;
+    if (String(entry?.status || "").toUpperCase() === "DROPPED") continue;
+    const score = Number(entry?.score);
+    if (Number.isFinite(score) && score > 0) {
+      if (score < 5) continue; // disliked: a reason to avoid, never a reason to look for more
+      if (score >= 7) rated.push({ id: idMal, score: Math.min(10, score) });
+      continue; // 5-6 is neutral: it neither seeds nor is avoided
+    }
+    unrated.push({ id: idMal, score: 0 });
+  }
+  rated.sort((a, b) => b.score - a.score);
+  return rated.concat(unrated).slice(0, Math.max(0, limit)).map((row) => ({
+    ...row,
+    // The same scale the shelf uses for an imported rating: a 7/10 votes at 0.4, a 10/10 at 0.95.
+    // An unrated title still describes taste, but it never outranks one that was actually rated.
+    weight: row.score >= 7 ? 0.4 + (0.55 * (row.score - 7)) / 3 : 0.35,
+  }));
+}
+
+/**
+ * Genres the profile has turned away from: dropped, paused, or rated below 5.
+ *
+ * A shelf built only from what someone loves keeps suggesting the thing they keep abandoning. This
+ * is the other half of the taste profile — a map of how much to *subtract* from a candidate that
+ * leans on those genres. Nothing is ever hidden for being in one of them; it just stops being
+ * promoted for it.
+ *
+ * @param {Array<object>} entries
+ * @returns {Map<string, number>} genre -> 0..1
+ */
+export function buildAvoidProfile(entries) {
+  const totals = new Map();
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const media = entry?.media;
+    if (!media) continue;
+    const status = String(entry?.status || "").toUpperCase();
+    const score = Number(entry?.score);
+    let weight = 0;
+    if (status === "DROPPED") weight = 1;
+    // A pause is a weaker word than a drop: plenty of good shows are paused mid-run.
+    else if (status === "PAUSED") weight = 0.4;
+    else if (Number.isFinite(score) && score > 0 && score < 5) weight = 0.75;
+    if (!weight) continue;
+    for (const genre of Array.isArray(media.genres) ? media.genres : []) {
+      if (typeof genre !== "string" || !genre) continue;
+      totals.set(genre, (totals.get(genre) || 0) + weight);
+    }
+  }
+  const peak = Math.max(0, ...totals.values());
+  if (!peak) return new Map();
+  return new Map([...totals].map(([genre, weight]) => [genre, weight / peak]));
+}
+
 /**
  * Picks up to `max` MAL ids to ask about.
  * Without options: manual titles first (MAL-id order), then imported titles by AniList score.
@@ -497,16 +625,24 @@ export function tenrainCards(payload) {
  * mix the profile already loves, with AniList's own score as a small quality nudge. That stops
  * the ranking from collapsing onto whichever blockbuster every seed happens to recommend.
  *
- * Anything already on the list (excluded) is skipped.
+ * A candidate that leans on genres the profile has turned away from (`avoid`) is pushed back, so
+ * "more of what you love" does not quietly become "more of what you keep dropping".
+ *
+ * Anything already on the list or on the profile is skipped — by MAL id, by AniList id and by
+ * title, because the two catalogues do not always agree on the numbers.
+ *
  * @param {Array<Array<object>>} perSeed  One card list per seed.
- * @param {Set<string>|Object} excluded  MAL ids already on the list.
+ * @param {Set<string>|Object} excluded  Ids already on the list or the profile.
  * @param {number} limit
- * @param {{weights?: number[]|Map<number, number>|null, profile?: Map<string, number>|null}} options
- *   `weights` is aligned with `perSeed` (or keyed by seed id); `profile` comes from buildTasteProfile.
+ * @param {{weights?: number[]|Map<number, number>|null, profile?: Map<string, number>|null,
+ *          avoid?: Map<string, number>|null, titles?: Set<string>|null}} options
+ *   `weights` is aligned with `perSeed` (or keyed by seed id); `profile` comes from
+ *   buildTasteProfile, `avoid` from buildAvoidProfile, `titles` from profileExclusion.
  */
 export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const skip = excluded instanceof Set ? excluded : new Set(Object.keys(excluded || {}));
-  const { weights = null, profile = null } = options;
+  const { weights = null, profile = null, avoid = null, titles = null } = options;
+  const skipTitles = titles instanceof Set && titles.size ? titles : null;
   const tally = new Map();
   let seedIndex = 0;
 
@@ -518,6 +654,12 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       if (!card || card.id == null) continue;
       const key = String(card.id);
       if (skip.has(key) || seenForSeed.has(key)) continue;
+      // The same show carrying the other catalogue's number still counts as "already there".
+      if (card.idAniList && skip.has(String(card.idAniList))) continue;
+      if (skipTitles) {
+        const headings = [card.title?.english, card.title?.romaji].map(titleKey).filter(Boolean);
+        if (headings.some((heading) => skipTitles.has(heading))) continue;
+      }
       seenForSeed.add(key);
       const hit = tally.get(key);
       if (hit) hit.votes += weight;
@@ -529,12 +671,19 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const peakVotes = entries.reduce((max, x) => Math.max(max, x.votes), 0) || 1;
 
   const ranked = entries
-    .map((entry) => ({
-      ...entry,
-      score: 0.4 * (entry.votes / peakVotes)
-        + 0.45 * genreAffinity(entry.card, profile)
-        + 0.15 * Math.min(1, (entry.card.averageScore || 0) / 100),
-    }))
+    .map((entry) => {
+      const avoided = avoid && avoid.size ? genreAffinity(entry.card, avoid) : 0;
+      return {
+        ...entry,
+        score: Math.max(0,
+          0.4 * (entry.votes / peakVotes)
+          + 0.45 * genreAffinity(entry.card, profile)
+          + 0.15 * Math.min(1, (entry.card.averageScore || 0) / 100)
+          // Half the weight of a liked genre, in the other direction: enough to demote a
+          // candidate that is all of what was dropped, never enough to hide it outright.
+          - 0.22 * avoided),
+      };
+    })
     .sort((a, b) => b.score - a.score || b.votes - a.votes || (b.card.averageScore || 0) - (a.card.averageScore || 0));
 
   // The pool is kept genre-diverse on the way out: without this, a list that leans on one genre
@@ -667,11 +816,15 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const finish = (cards) => (random ? spreadByCluster(cards, profile, limit, random) : cards.slice(0, limit));
 
   const profile = await loadTasteProfile(ordered, loaders, options);
+  // The other half of the taste profile: what the profile dropped, paused or rated badly.
+  const avoid = options.avoid instanceof Map && options.avoid.size ? options.avoid : null;
+  const titles = options.titles instanceof Set && options.titles.size ? options.titles : null;
 
   // Titles that match the whole-list taste but sit outside the recommendation graph of any
-  // single favourite. One request per load, skipped when the profile is empty.
+  // single favourite. One request per load, skipped when the profile is empty. A genre the
+  // profile keeps abandoning is not a genre worth searching in.
   let discovery = [];
-  const discoveryGenres = topGenres(profile);
+  const discoveryGenres = topGenres(profile).filter((genre) => !avoid || (avoid.get(genre) || 0) < 0.5);
   if (typeof loaders.byGenre === "function" && discoveryGenres.length) {
     try { discovery = discoveryCards(await loaders.byGenre(discoveryGenres)); } catch { discovery = []; }
   }
@@ -717,7 +870,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     lists.push(discovery);
     seedWeights.push(0.6);
   }
-  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile });
+  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles });
   if (fromAniList.length) return { cards: finish(fromAniList), source: "anilist", error: "" };
 
   // Heaviest seeds first: those are the titles the owner actually rated highest. The fallback
@@ -730,7 +883,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const tenraiLists = tenraiResults
     .filter((r) => r.status === "fulfilled")
     .map((r) => tenrainCards(r.value));
-  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile });
+  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile, avoid, titles });
   if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
 
   // Report an error only when every source failed.
