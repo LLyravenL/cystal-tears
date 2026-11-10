@@ -109,6 +109,10 @@ function Thumb({ anime, className = "", banner = false }) {
   const signature = sources.join("|");
   const [step, setStep] = useState(0);
   const [retry, setRetry] = useState(0);
+  // The address that actually arrived. Until one has, the picture stays transparent: the browser
+  // draws its "missing picture" glyph for every attempt that fails, and two of those in a row is
+  // the blink a card used to do before it settled on a picture that works.
+  const [readyFor, setReadyFor] = useState("");
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { setStep(0); setRetry(0); }, [signature]);
@@ -121,7 +125,8 @@ function Thumb({ anime, className = "", banner = false }) {
     alt={titleOf(anime)}
     loading="lazy"
     decoding="async"
-    onLoad={() => artMemory.note(src, true)}
+    style={{ transition: "opacity .2s ease", opacity: readyFor === src ? 1 : 0 }}
+    onLoad={() => { setReadyFor(src); artMemory.note(src, true); }}
     onError={() => {
       if (retry < 1) {
         setTimeout(() => { if (alive.current) setRetry((count) => count + 1); }, 700);
