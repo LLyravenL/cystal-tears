@@ -8,7 +8,7 @@ import { shuffled, audioSrc, embedSrc, videoEmbedSrc } from "../src/youtube.js";
 import { listenMoeEntry, listenMoeMessage } from "../src/listenmoe.js";
 import { moeEntry, moeMessage, moeState } from "../server/moe-gateway.mjs";
 import { getAniListId, getMalId } from "../src/id-mapper.js";
-import { artChain, artProxy, artHostAllowed, sharpenArt, ART_HOSTS } from "../src/art.js";
+import { artChain, artProxy, artHostAllowed, sharpenArt, artLadder, smallerArt, ART_HOSTS } from "../src/art.js";
 import { sharpMalCover, mapJikanAnime } from "../src/catalogue.js";
 
 const server = readFileSync(new URL("../server/music.mjs", import.meta.url), "utf8");
@@ -777,7 +777,7 @@ const cases = [
     assert.equal(mal.coverImage.sharp, "https://cdn.myanimelist.net/images/anime/1/1.jpg", "a Jikan card carries both");
     assert.equal(mal.coverImage.large, "https://cdn.myanimelist.net/images/anime/1/1l.jpg", "with the old one kept as the fallback");
     // The card walks: sharp, its hop, the large one, then the placeholder.
-    assert.ok(/for \(const url of \[banner \? anime\?\.bannerImage : null, anime\?\.coverImage\?\.sharp, sharpenArt\(coverOf\(anime\)\)\]\)/.test(app), "the card tries the sharp picture first");
+    assert.ok(/for \(const known of \[anime\?\.coverImage\?\.sharp, coverOf\(anime\)\]\) \{\n    for \(const url of artLadder\(known\)\) take\(url\);/.test(app), "the card walks a ladder from every address it knows, sharp first");
     assert.ok(/const hop = artProxy\(url\);/.test(app), "and follows every third-party address with the same picture from this site");
     // For You asks AniList for the big file; it used to ask for the 460px one and upscale it.
     const forYou = readFileSync(new URL("../src/forYou.js", import.meta.url), "utf8");
@@ -793,10 +793,16 @@ const cases = [
     assert.equal(sharpenArt("/aero-world.jpg"), "/aero-world.jpg", "and so is a picture of our own");
     // The list is where the blur was seen: saves keep MAL thumbnails from before any of this.
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-    assert.ok(/const cover = sharpenArt\(item\?\.cover \|\| item\?\.coverImage\?\.large \|\| WORLD\)/.test(app), "a saved card is unfolded when it is read");
-    assert.ok(/cover: sharpenArt\(coverOf\(anime\)\)/.test(app), "and a new save keeps the upload");
-    assert.ok(/cover: sharpenArt\(media\.coverImage\?\.extraLarge \|\| media\.coverImage\?\.large/.test(app), "an import keeps it too");
-    assert.ok(/anime\?\.coverImage\?\.sharp, sharpenArt\(coverOf\(anime\)\)\]/.test(app), "and the card itself asks for the sharpest address it can name");
+    // Nothing is destroyed on the way in any more: the size is derived where the picture is drawn,
+    // so a sharper address that turns out not to exist can fall back to the one we had.
+    assert.ok(/const cover = item\?\.cover \|\| item\?\.coverImage\?\.large \|\| "";/.test(app), "a saved card keeps the address it was stored with");
+    assert.ok(/coverImage: \{ sharp: sharpenArt\(cover\), large: cover \}/.test(app), "and the sharp size is derived from it when it is read");
+    assert.ok(/cover: coverOf\(anime\)/.test(app), "a new save keeps what the card had");
+    assert.ok(/cover: media\.coverImage\?\.extraLarge \|\| media\.coverImage\?\.large \|\| media\.coverImage\?\.medium \|\| ""/.test(app), "and so does an import");
+    // A card with no picture at all is filled in once, by MAL id, and written back.
+    assert.ok(/media\(idMal_in: \$ids, type: ANIME\)/.test(app), "the repair asks AniList for the titles it is missing");
+    assert.ok(/const artRepaired = useRef\(new Set\(\)\);/.test(app), "once each, so a broken card cannot turn into a loop");
+    assert.ok(/artLadder\(known\)/.test(app), "and the card itself tries every size it can name");
     // AniList's own library listing is asked for the big file, so an import has one to keep.
     const index = readFileSync(new URL("../server/index.mjs", import.meta.url), "utf8");
     assert.ok(/coverImage\{extraLarge large medium\}/.test(index), "the library query asks for extraLarge");
@@ -856,6 +862,21 @@ const cases = [
       const rule = css.match(new RegExp(`\\.mr-queue-name ${tag} \\{[^}]*\\}`))[0];
       assert.ok(/display: block;/.test(rule) && /text-overflow: ellipsis;/.test(rule), `a queue row's ${tag} is cut, not spilled`);
     }
+  }],
+  ["a card with a dead picture still has somewhere to go", () => {
+    const mal = "https://cdn.myanimelist.net/images/anime/1517/142072l.jpg";
+    // A guess about a size is only safe if the size we had is still behind it.
+    assert.deepEqual(artLadder(mal), ["https://cdn.myanimelist.net/images/anime/1517/142072.jpg", mal], "the upload first, then the large that was stored");
+    assert.equal(smallerArt("https://cdn.myanimelist.net/images/anime/1517/142072.jpg"), mal, "and the ladder can walk back down");
+    const anilist = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/b1-abc.jpg";
+    assert.deepEqual(artLadder(anilist), [anilist, "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b1-abc.jpg"], "AniList keeps a medium under every large");
+    assert.deepEqual(artLadder("https://cdn.myanimelist.net/r/100x140/images/anime/1/2.jpg"), [
+      "https://cdn.myanimelist.net/images/anime/1/2.jpg",
+      "https://cdn.myanimelist.net/r/100x140/images/anime/1/2.jpg",
+      "https://cdn.myanimelist.net/images/anime/1/2l.jpg",
+    ], "a resized address yields three real ones");
+    assert.deepEqual(artLadder("/aero-world.jpg"), ["/aero-world.jpg"], "our own pictures are left alone");
+    assert.deepEqual(artLadder(""), [], "and an empty slot is empty");
   }],
   ["a lookup that failed is asked again, and a title already found is instant", () => {
     const page = readFileSync(new URL("../src/MusicPage.jsx", import.meta.url), "utf8");
