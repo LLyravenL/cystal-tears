@@ -9,11 +9,16 @@ const url = provider.match(/url: (\(id, ep, v\) => `[^`]+`)/)[1];
 const embed = vm.runInNewContext(url);
 assert.equal(embed(622, 1, 'dub'), 'https://megavid.buzz/ani/622/1/dub');
 assert.equal(embed(622, 1, 'sub'), 'https://megavid.buzz/ani/622/1/sub');
-assert.equal((app.match(/Back to anime details/g) || []).length, 1);
+assert.equal((app.match(/Back to anime details/g) || []).length, 2);
 assert.ok(app.includes('className="back-link watch-back-link"'));
 const css = read('../src/watch-performance.css');
 assert.match(css, /@media \(orientation: portrait\)\s*\{\s*\.workspace \.simple-title \.title-toolbar \.title-back-button \{ display: none; \}/);
-assert.match(css, /\.view-watch > \.topbar/);
+assert.match(css, /@media \(orientation: landscape\)/);
+const landscape = css.slice(css.indexOf('@media (orientation: landscape)'), css.indexOf('/* Portrait only:'));
+assert.ok(landscape.includes('.watch-portrait-back { display: none; }'));
+assert.ok(landscape.includes('min-height: 50px;'), 'spacing override belongs only to landscape');
+assert.ok(css.slice(0, css.indexOf('@media (orientation: landscape)')).includes('.watch-back-link { display: none; }'));
+assert.ok(app.includes('className="back-link watch-portrait-back" onClick={onBack}'), 'portrait keeps original return row');
 
 // Run the actual catalogue implementation with storage retained across fresh page contexts.
 const source = read('../src/catalogue.js').replace(/^import .*;$/gm, '')
