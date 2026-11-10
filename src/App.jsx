@@ -38,7 +38,8 @@ import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import {
   createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
-  forYouSubtitle, listFingerprint, loadForYou, profileMediaIds, shelfSeed, tasteBatchQuery,
+  forYouSubtitle, listFingerprint, loadForYou, profileExclusion, profileSeeds, buildAvoidProfile,
+  shelfSeed, tasteBatchQuery,
 } from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
@@ -413,8 +414,16 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(""), 3200); return () => clearTimeout(t); }, [notice]);
 
   // Every title the connected profile already lists, whatever its status — watching, completed,
-  // planning, paused, dropped. For You is only for titles that are nowhere on that list.
-  const profileIds = useMemo(() => profileMediaIds(account.entries), [account.entries]);
+  // planning, paused, dropped, rewatching. For You is only for titles that are nowhere on that
+  // list. Both catalogues' numbers are collected, because AniList and MyAnimeList number the same
+  // show differently and a suggestion must not come back through the other catalogue's door; the
+  // normalised titles catch the rest.
+  const profile = useMemo(() => profileExclusion(account.entries), [account.entries]);
+  const profileIds = profile.ids;
+  // What the profile turned away from (dropped, paused, rated badly) — the shelf subtracts it.
+  const avoidProfile = useMemo(() => buildAvoidProfile(account.entries), [account.entries]);
+  // What the profile liked, as seeds: a connected account steers For You even when imports are off.
+  const profileSeedRows = useMemo(() => profileSeeds(account.entries), [account.entries]);
 
   const handleSyncToggle = () => {
     if (!syncEnabled) {
@@ -555,6 +564,14 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     forYouSeen.current = new Set(ids);
     // Seeds keep recently saved titles at the front; every title is still analysed below.
     const seeds = forYouSeeds(manualList, Infinity, { recent });
+    // A connected profile is a much better description of taste than the handful of hearts on
+    // this site, so its strongest-rated titles join the seeds — whether or not imports are on.
+    const seedSet = new Set(seeds.map(String));
+    for (const row of profileSeedRows) {
+      if (seedSet.has(String(row.id))) continue;
+      seedSet.add(String(row.id));
+      seeds.push(row.id);
+    }
     if (!seeds.length) { setRecommendations([]); setRecLoading(false); return; }
     setRecLoading(true);
     // Nothing already on the profile (any status) or in My List may come back as a suggestion.
@@ -562,12 +579,16 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
     // A title you hearted yourself always weighs a full vote; an imported rating scales from
     // 0.4 (a 7/10) to 0.95 (a 10/10), so the whole list is read but your strongest picks lead.
+    // A profile title votes by the score it actually carries there.
     const weights = new Map(ids.map((id) => {
       const item = manualList[id];
       if (!item?.isImported) return [Number(id), 1];
       const score = Math.min(10, Math.max(7, Number(item.importedScore) || 7));
       return [Number(id), 0.4 + 0.55 * ((score - 7) / 3)];
     }));
+    for (const row of profileSeedRows) {
+      if (!weights.has(row.id)) weights.set(row.id, row.weight);
+    }
 
     loadForYou(seeds, excluded, {
       // Up to FOR_YOU_CHUNK seeds per AniList request (aliased Media lookups).
@@ -595,7 +616,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
       // Titles fetched in the last week are reused, so only new or expired titles cost AniList requests.
       cache: forYouCache,
-    }, 24, dailyRandom(shelfSeed(dayNumber(), listFingerprint(manualList))), { weights, tasteCache: forYouTasteCache }).then((result) => {
+    }, 24, dailyRandom(shelfSeed(dayNumber(), listFingerprint(manualList))), {
+      weights,
+      tasteCache: forYouTasteCache,
+      avoid: avoidProfile,
+      titles: profile.titles,
+    }).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
       setRecError(result.error);
@@ -603,7 +629,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
-  }, [manualList, profileIds, listStillLoading]);
+  }, [manualList, profileIds, listStillLoading, profile.titles, avoidProfile, profileSeedRows]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
@@ -930,7 +956,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={forYouSubtitle(manualList)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle={forYouSubtitle(manualList, profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>

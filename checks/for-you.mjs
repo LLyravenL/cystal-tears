@@ -6,7 +6,8 @@ import {
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
   topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
-  spreadByCluster, genreClusters, forYouSubtitle,
+  spreadByCluster, genreClusters, forYouSubtitle, profileExclusion, profileSeeds,
+  buildAvoidProfile, titleKey, PROFILE_SEED_LIMIT,
 } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
@@ -549,6 +550,10 @@ const forYouCases = [
       forYouSubtitle({ 1: { isImported: true, importProvider: "anilist" }, 2: { isImported: true, importProvider: "mal" } }),
       "Based on your imported list · 2 titles",
     );
+    // A connected profile is a source in its own right — the shelf now works without any saves.
+    assert.equal(forYouSubtitle({}, 5), "Based on 5 titles from your connected profile");
+    assert.equal(forYouSubtitle(null, 1), "Based on 1 title from your connected profile");
+    assert.equal(forYouSubtitle({ 1: {} }, 3), "Based on the 1 title you saved · plus 3 from your profile");
   }],
   ["topGenres picks the strongest genres and ignores one-title noise", () => {
     const profile = buildTasteProfile(
@@ -659,6 +664,92 @@ const forYouCases = [
     assert.equal(ids.includes(11), false);
     assert.equal(ids.includes(12), false);
     assert.ok(ids.includes(13) && ids.includes(15) && ids.includes(16), ids.join(","));
+  }],
+  ["the profile is excluded by both catalogues' numbers and by title, in every status", () => {
+    const { ids, titles } = profileExclusion([
+      { status: "CURRENT", media: { id: 1, idMal: 21, title: { english: "Frieren", romaji: "Sousou no Frieren" } } },
+      { status: "COMPLETED", media: { id: 2, idMal: 22, title: { english: "Clannad" } } },
+      { status: "PLANNING", media: { id: 3, idMal: 23, title: { romaji: "Kanon (2006)" } } },
+      { status: "PAUSED", media: { id: 4, idMal: 24, title: { english: "Air" } } },
+      { status: "DROPPED", media: { id: 5, idMal: 25, title: { english: "Little Busters!" } } },
+      { status: "REPEATING", media: { id: 6, idMal: 26, title: { english: "Angel Beats!" } } },
+      { status: "COMPLETED", media: { id: 7, idMal: null, title: { english: "One Piece" } } },
+      { media: null },
+      null,
+    ]);
+    for (const id of ["21", "22", "23", "24", "25", "26"]) assert.ok(ids.has(id), `MAL id ${id}`);
+    for (const id of ["1", "2", "3", "4", "5", "6", "7"]) assert.ok(ids.has(id), `AniList id ${id}`);
+    assert.ok(titles.has("little busters"), "a dropped title is remembered by name too");
+    assert.equal(titleKey("Kanon (2006)"), "kanon 2006", "punctuation and case do not matter");
+    assert.equal(profileExclusion(undefined).ids.size, 0);
+  }],
+  ["a recommendation is dropped when the other catalogue knows it, or when the name matches", () => {
+    const perSeed = [[
+      rec(40),                                            // free
+      rec(41, { id: 9001 }),                              // the AniList id is on the profile
+      rec(42, { title: { english: "Little  Busters!", romaji: "Little Busters!" } }),
+    ].map((node) => node.mediaRecommendation)];
+    const { ids, titles } = profileExclusion([
+      { status: "COMPLETED", media: { id: 9001, idMal: 999 } },
+      { status: "DROPPED", media: { id: 5, idMal: 5, title: { english: "Little Busters!" } } },
+    ]);
+    const cards = rankCards(perSeed, ids, 10, { titles });
+    assert.deepEqual(cards.map((c) => c.idMal), [40], "only the title nobody has seen yet survives");
+  }],
+  ["what the profile dropped pulls a candidate back down", () => {
+    const profile = buildTasteProfile([1, 2], null, new Map([[1, ["Comedy"]], [2, ["Comedy"]]]));
+    const avoid = buildAvoidProfile([
+      { status: "DROPPED", media: { genres: ["Ecchi", "Comedy"] } },
+      { status: "DROPPED", media: { genres: ["Ecchi"] } },
+    ]);
+    assert.equal(avoid.get("Ecchi"), 1, "the strongest dislike is 1");
+    const liked = rec(50, { genres: ["Comedy"], averageScore: 70 }).mediaRecommendation;
+    const droppedGenre = rec(51, { genres: ["Ecchi"], averageScore: 70 }).mediaRecommendation;
+    const perSeed = [[liked, droppedGenre], [liked, droppedGenre]];
+    const plain = rankCards(perSeed, new Set(), 2, { profile });
+    assert.ok(plain.length === 2, "both are candidates");
+    const withAvoid = rankCards(perSeed, new Set(), 2, { profile, avoid });
+    assert.equal(withAvoid[0].idMal, 50, "the genre the profile loves leads");
+    assert.equal(withAvoid[1].idMal, 51, "and the one it keeps dropping is second");
+    assert.ok(
+      withAvoid[0].idMal === plain[0].idMal || plain[0].idMal === 50,
+      "avoidance never promotes anything on its own",
+    );
+  }],
+  ["the profile's own ratings seed the crawl, its dropped titles never do", () => {
+    const rows = profileSeeds([
+      { status: "COMPLETED", score: 9, media: { idMal: 101 } },
+      { status: "COMPLETED", score: 7, media: { idMal: 102 } },
+      { status: "COMPLETED", score: 10, media: { idMal: 103 } },
+      { status: "DROPPED", score: 9, media: { idMal: 104 } },     // dropped, even if rated
+      { status: "COMPLETED", score: 3, media: { idMal: 105 } },   // disliked
+      { status: "CURRENT", media: { idMal: 106 } },               // unrated
+      { status: "COMPLETED", score: 8, media: { idMal: null } },  // no MAL id: cannot be asked about
+      { status: "COMPLETED", score: 8, media: { idMal: 107, isAdult: true } },
+      null,
+    ]);
+    assert.deepEqual(rows.map((r) => r.id), [103, 101, 102, 106]);
+    assert.ok(rows[0].weight > rows[1].weight && rows[1].weight > rows[2].weight, "10/10 votes loudest");
+    assert.equal(profileSeeds([{ status: "PLANNING", media: { idMal: 1 } }], { limit: 0 }).length, 0);
+    assert.ok(PROFILE_SEED_LIMIT >= 20, "a big profile still contributes a real sample");
+  }],
+  ["a whole profile only filters: nothing on it is ever suggested, by id or by name", async () => {
+    const entries = [
+      { status: "COMPLETED", score: 9, media: { id: 1, idMal: 11, title: { english: "Seen" }, isAdult: false } },
+      { status: "PLANNING", media: { id: 2, idMal: 12, title: { english: "Planned" }, isAdult: false } },
+      { status: "DROPPED", score: 8, media: { id: 3, idMal: 13, title: { english: "Dropped" }, isAdult: false } },
+      { status: "PAUSED", media: { id: 4, idMal: 14, title: { english: "Paused" }, isAdult: false } },
+      { status: "CURRENT", media: { id: 5, idMal: 15, title: { english: "Watching" }, isAdult: false } },
+    ];
+    const { ids, titles } = profileExclusion(entries);
+    const seeds = profileSeeds(entries).map((row) => row.id);
+    const res = await loadForYou(seeds, ids, {
+      anilistBatch: (batch) => ok(batchOf(batch, batch.map(() => media(rec(11), rec(12), rec(13), rec(14), rec(15), rec(16))))),
+      tenrai: () => ok({ data: [jikanRec(11), jikanRec(16)] }),
+      byGenre: () => ok({ data: { Page: { media: [] } } }),
+      taste: (batch) => ok({ data: Object.fromEntries(batch.map((id) => [`s${id}`, { idMal: id, genres: ["Drama"] }])) }),
+    }, 24, null, { titles });
+    assert.deepEqual(res.cards.map((c) => c.id), [16], "only the unseen title comes back");
   }],
   ["Tenrai cards carry their recommendation count (votes), 0 when missing", () => {
     const cards = tenrainCards({ data: [
