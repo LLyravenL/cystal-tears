@@ -254,9 +254,14 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     // The address as it was stored: the sharper size is derived where it is drawn, so a size that
     // turns out not to exist can fall back to the one we actually had.
     const cover = item?.cover || item?.coverImage?.large || "";
+    // The title page reads MyAnimeList by `id`, so an entry remembered by AniList id is handed over
+    // under its MAL id instead — the AniList id stays beside it for everything keyed the other way.
+    const idMal = Number(item?.idMal) || (item?.isImported ? Number(id) : getMalId(item?.idAniList) || 0) || 0;
     return {
       ...(typeof item === "string" ? { title: parsedTitle } : item),
-      id: Number(id),
+      id: idMal || Number(id),
+      idMal: idMal || Number(item?.idMal) || 0,
+      idAniList: Number(item?.idAniList) || 0,
       title: parsedTitle,
       coverImage: { sharp: sharpenArt(cover), large: cover },
       bannerImage: item?.bannerImage || cover,
@@ -264,6 +269,19 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     };
   }), [manualList]);
   
+  // The heart on a card asks "is this saved?", and a card can be numbered either way too. One index
+  // keyed by every number an entry is known by means a title imported from MyAnimeList shows as saved
+  // on an AniList shelf, and one saved from AniList shows as saved everywhere as well.
+  const savedIndex = useMemo(() => {
+    const index = {};
+    for (const [key, item] of Object.entries(manualList)) {
+      index[key] = item;
+      if (item?.idMal) index[item.idMal] = item;
+      if (item?.idAniList) index[item.idAniList] = item;
+    }
+    return index;
+  }, [manualList]);
+
   useEffect(() => write("watchlist", manualList), [manualList]);
   useEffect(() => write("ct-aero-history", history), [history]);
   useEffect(() => write("ct-anilist-sync-enabled", syncEnabled), [syncEnabled]);
@@ -271,14 +289,15 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // that had none — is filled in once and written back to the entry so it never has to be asked for
   // again. Anything already holding an address is left alone.
   //
-  // Two lookups in one request, because a saved entry can be keyed either way: `byMal` finds the
-  // titles keyed by MyAnimeList id (everything imported), `byId` the ones keyed by AniList id (a
-  // title saved from Discover or For You that has no MAL entry). Each answer only fills the entry
-  // whose key it actually matched, so the two namespaces can never be confused.
+  // The same pass records which catalogue the entry's number belongs to, because a title saved from
+  // an AniList shelf is keyed by its AniList id, and the title page reads MyAnimeList: without this
+  // the list opened a different show. Two lookups in one request — `byMal` for the entries keyed by
+  // MyAnimeList id (everything imported) and `byId` for the ones keyed by AniList id (a title saved
+  // from Discover, For You or the editor's shelf).
   const artRepaired = useRef(new Set());
   useEffect(() => {
     const missing = Object.entries(manualList)
-      .filter(([id, item]) => item && !/^https?:/i.test(String(item.cover || "")) && !artRepaired.current.has(String(id)))
+      .filter(([id, item]) => item && (!/^https?:/i.test(String(item.cover || "")) || !Number(item.idMal)) && !artRepaired.current.has(String(id)))
       .slice(0, 24);
     if (!missing.length) return undefined;
     const ids = missing.map(([id]) => Number(id)).filter((n) => Number.isSafeInteger(n) && n > 0);
@@ -301,8 +320,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       .then((answer) => {
         if (cancel) return;
         const pairs = [
-          ...(answer?.data?.byMal?.media || []).map((media) => [String(media?.idMal || ""), media]),
-          ...(answer?.data?.byId?.media || []).map((media) => [String(media?.id || ""), media]),
+          ...(answer?.data?.byMal?.media || []).map((media) => [String(media?.idMal || ""), media, "mal"]),
+          ...(answer?.data?.byId?.media || []).map((media) => [String(media?.id || ""), media, "id"]),
         ];
         if (!pairs.length) {
           for (const [id] of missing) artRepaired.current.delete(String(id));
@@ -311,10 +330,22 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         setWatchlist((prev) => {
           const next = { ...prev };
           let changed = false;
-          for (const [key, media] of pairs) {
+          for (const [key, media, source] of pairs) {
+            const entry = next[key];
+            if (!key || !entry) continue;
+            // An entry already known to be MyAnimeList-keyed must not be read through the AniList
+            // lookup: the two catalogues share numbers, and they do not share titles.
+            if (source === "id" && Number(entry.idMal)) continue;
             const cover = media?.coverImage?.extraLarge || media?.coverImage?.large || media?.coverImage?.medium || "";
-            if (!key || !cover || !next[key] || /^https?:/i.test(String(next[key].cover || ""))) continue;
-            next[key] = { ...next[key], cover, bannerImage: next[key].bannerImage || media.bannerImage || cover };
+            const patch = {};
+            if (cover && !/^https?:/i.test(String(entry.cover || ""))) {
+              patch.cover = cover;
+              patch.bannerImage = entry.bannerImage || media.bannerImage || cover;
+            }
+            if (!Number(entry.idMal) && Number(media?.idMal)) patch.idMal = Number(media.idMal);
+            if (!Number(entry.idAniList) && Number(media?.id)) patch.idAniList = Number(media.id);
+            if (!Object.keys(patch).length) continue;
+            next[key] = { ...entry, ...patch };
             changed = true;
           }
           return changed ? next : prev;
@@ -385,6 +416,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           newItems[id] = {
             title: media.title.english || media.title.romaji,
             cover: media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium || "",
+            idMal: Number(media.idMal) || null,
+            idAniList: Number(media.id) || null,
             format: media.format,
             seasonYear: media.seasonYear,
             importedScore: entry.score,
@@ -636,7 +669,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     } else {
       // Saved at the upload's own size, so the list is sharp from the first day and not only after
       // someone re-opens every card.
-      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: coverOf(anime), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", isImported: false } }));
+      // Which catalogue this number belongs to, kept with the entry: a card that came from AniList
+      // carries an AniList id in `id`, and the title page reads MyAnimeList. Without this the number
+      // was sent to the wrong catalogue and opened a different show.
+      const idMal = Number(anime.idMal) || getMalId(anime.idAniList) || (anime.idAniList ? null : Number(anime.id) || null);
+      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: coverOf(anime), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", idMal, idAniList: Number(anime.idAniList) || null, isImported: false } }));
     }
   }
   
@@ -647,7 +684,15 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function openTitle(anime, ep = 1, v = "sub") {
     if (view !== "title") setReturnView(view);
     const aniListId = anime.idAniList || getAniListId(anime.idMal || anime.id);
-    const enrichedAnime = { ...anime, idAniList: aniListId || anime.id };
+    // The same rule here as in the list: a card from AniList carries an AniList number in `id`, and
+    // the page below asks MyAnimeList for that number — which is a different show, every time.
+    const malId = Number(anime.idMal) || getMalId(anime.idAniList) || (anime.idAniList ? 0 : Number(anime.id) || 0) || 0;
+    const enrichedAnime = {
+      ...anime,
+      id: malId || anime.id,
+      idMal: malId || anime.idMal,
+      idAniList: aniListId || anime.id,
+    };
     setSelected(enrichedAnime); 
     setEpisode(ep); 
     setVariant(v); 
@@ -677,7 +722,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   const busy = catalogLoading && !catalog.popular.length;
   const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["together", "Watch2Gether", Users]];
-  const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={manualList} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
+  const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
     <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? `Open ${accountProvider} profile` : "Sign in with AniList or MyAnimeList"}>
@@ -843,7 +888,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "home" && (
             <>
-              <Spotlight heroes={heroes} saved={manualList} onWatch={openTitle} onSave={toggleSave} />
+              <Spotlight heroes={heroes} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} />
               <div className="home-tools">{pageHeader}</div>
               <div className="discovery-strip">
                 <span><Compass size={17} />Where will you wander?</span>
@@ -856,7 +901,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={forYouSubtitle(manualList)} items={recommendations} loading={recLoading} saved={manualList} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle={forYouSubtitle(manualList)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
@@ -868,7 +913,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                     </>
                   )}
                 </section>
-                {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={manualList} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
+                {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
@@ -877,13 +922,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           )}
 
           <div style={{ display: view === "discover" ? "block" : "none" }}>
-            <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={manualList} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
+            <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
           </div>
 
           {view === "search" && (
             <>
               <PageTitle eyebrow="A STORY IS WAITING" title={`Results for “${query}”`} subtitle="A little curiosity goes a long way." />
-              {searchError ? <ErrorNotice text={searchError} /> : <AnimeGrid items={searchResults} loading={searchLoading} saved={manualList} onWatch={openTitle} onSave={toggleSave} empty="No anime found. Try another title or its Japanese name." />}
+              {searchError ? <ErrorNotice text={searchError} /> : <AnimeGrid items={searchResults} loading={searchLoading} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} empty="No anime found. Try another title or its Japanese name." />}
             </>
           )}
           
@@ -914,7 +959,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 </div>
               </div>
 
-              <AnimeGrid items={saved} saved={manualList} onWatch={openTitle} onSave={toggleSave} empty="Your list is a blank page. Tap the heart on an anime to save it here." />
+              <AnimeGrid items={saved} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} empty="Your list is a blank page. Tap the heart on an anime to save it here." />
             </>
           )}
           
