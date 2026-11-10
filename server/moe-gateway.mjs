@@ -1,3 +1,5 @@
+import WebSocket from "ws";
+
 // listen.moe's song data, read by the server instead of the browser.
 //
 // Their playback state lives on a WebSocket and nowhere else. The page used to open that socket
@@ -5,7 +7,7 @@
 // the stream played, the card stayed at "tuning in". So the server keeps one socket warm and hands
 // the answer out over plain HTTP, which the page already knows how to fetch.
 //
-// Node 22 has a WebSocket in its standard library, so this needs no dependency.
+// Use ws explicitly: deployments on Node 20 do not have a global WebSocket.
 
 const GATEWAY = "wss://listen.moe/gateway_v2";
 // No message for this long and the socket is considered dead even if it never said so.
@@ -25,6 +27,7 @@ const state = {
 let socket = null;
 let retry = null;
 let silence = null;
+let heartbeat = null;
 let started = false;
 
 const artwork = (kind, file) => (file ? `/api/music/moe-cover/${kind}/${encodeURIComponent(file)}` : "");
@@ -88,7 +91,7 @@ function apply(next) {
 
 function scheduleRetry() {
   clearTimeout(retry);
-  retry = setTimeout(connect, 10000);
+  retry = setTimeout(open, 10000);
   // A quiet room should never keep a process alive on its own.
   retry.unref?.();
 }
@@ -102,7 +105,6 @@ export function connect() {
 
 function open() {
   clearTimeout(retry);
-  if (typeof WebSocket === "undefined") return; // no socket in this runtime: the route stays empty
   try {
     socket = new WebSocket(GATEWAY);
   } catch {
@@ -127,9 +129,18 @@ function open() {
     touch();
     let message;
     try { message = JSON.parse(event.data); } catch { return; }
-    // Their heartbeat: an op 0 carries a number we have to give straight back, or they hang up.
+    // HELLO supplies the heartbeat interval; send op 9 now and periodically thereafter.
     if (message?.op === 0) {
-      try { socket?.send(JSON.stringify({ op: 9, d: message.d?.heartbeat })); } catch { /* it will close */ }
+      clearInterval(heartbeat);
+      const beat = () => {
+        try { socket?.send(JSON.stringify({ op: 9 })); } catch { socket?.close(); }
+      };
+      beat();
+      const interval = Number(message.d?.heartbeat);
+      if (interval > 0) {
+        heartbeat = setInterval(beat, interval);
+        heartbeat.unref?.();
+      }
       return;
     }
     apply(moeMessage(message));
@@ -139,6 +150,7 @@ function open() {
     socket = null;
     state.ready = false;
     clearTimeout(silence);
+    clearInterval(heartbeat);
     scheduleRetry();
   };
   socket.addEventListener("close", drop);
