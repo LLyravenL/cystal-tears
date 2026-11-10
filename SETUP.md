@@ -56,6 +56,16 @@ AniList grants broad tokens rather than narrowly scoped read-only permission; th
 
 Use exactly one browser origin during login. Localhost and 127.0.0.1 do not share the same cookies. For a public deployment, both `PUBLIC_ORIGIN` and the registered callback must match the actual frontend HTTPS domain. On Netlify this is the Netlify/custom domain, not Render.
 
+## The shared AniList budget
+
+Every visitor's AniList request leaves from this server's single IP, so the limit is shared. Three things keep it cheap, and none of them need configuration:
+
+- **One cache for everyone, also on disk.** Public catalogue answers are kept for six hours and written to `.anilist-cache.json`, so a restart, a deploy or a host that sleeps when idle starts warm instead of asking again. Expired copies stay readable: when AniList is busy the site shows the last known picture and title rather than an error.
+- **One budget, two lanes.** Background prefetching (the For You crawl) may only use part of the minute's allowance, so signing in or opening a profile never queues behind it. The ceiling is AniList's own degraded limit (30 a minute), not a smaller guess.
+- **Retry-After is honoured end to end.** A 429 from AniList pauses every outgoing request until the window passes, and the browser is told when to come back.
+
+Optional overrides, only if you know your traffic: `ANILIST_MAX_PER_MINUTE` (default 30), `ANILIST_BACKGROUND_PER_MINUTE` (10), `ANILIST_INTERACTIVE_RESERVE` (8), `ANILIST_CACHE_TTL_MS` (6 hours), `ANILIST_PROFILE_TTL_MS` (3 minutes), `ANILIST_CACHE_MAX` (800 entries), `ANILIST_CACHE_FILE` (`.anilist-cache.json`). The cache file is a cache, never a source of truth, and is git-ignored.
+
 ## Common local issues
 
 - **Missing script: dev:** wrong directory. Use START-WINDOWS.bat or open the terminal in the folder containing this project's package.json.

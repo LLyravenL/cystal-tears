@@ -45,6 +45,16 @@ const cases = [
   ["returning to the tab does not re-read the profile constantly", () => {
     assert.ok(/Date\.now\(\) - loadedAt\.current > 300000/.test(community), "five minutes, not two");
   }],
+  ["the catalogue cache outlives the process", () => {
+    assert.ok(/ANILIST_CACHE_FILE \|\| "\.anilist-cache\.json"/.test(server), "the cache is written next to the app");
+    assert.ok(/ANILIST_CACHE_TTL_MS\) \|\| 6 \* 3600000/.test(server), "catalogue answers are kept for hours, not minutes");
+    assert.ok(/isProfileList \? PROFILE_TTL_MS : PUBLIC_TTL_MS/.test(server), "a profile list keeps its short window");
+    assert.ok(/ANILIST_MAX_PER_MINUTE\) \|\| 30,/.test(server), "the shared budget matches AniList's degraded ceiling, not a smaller one");
+  }],
+  ["a busy answer tells the browser when to come back", () => {
+    assert.ok(/res\.setHeader\("Retry-After"/.test(server), "a 429 carries Retry-After");
+    assert.ok(/anilistGate\.backOff\(retryAfter\)/.test(server), "and AniList\'s own Retry-After sets the pause");
+  }],
   ["the server routes a background request to the background lane", () => {
     assert.ok(/X-Anilist-Lane/.test(server), "the server reads the lane header");
     assert.ok(/backgroundMaxPerWindow/.test(server), "the background slice is configurable");

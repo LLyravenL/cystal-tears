@@ -10,3 +10,7 @@ dist/
 
 # Design mockups and other local references
 images/
+
+# AniList answers kept between restarts (a cache, never a source of truth)
+.anilist-cache.json
+.anilist-cache.json.tmp
