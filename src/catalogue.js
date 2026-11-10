@@ -82,7 +82,24 @@ export async function fetchJikan(endpoint, options = {}) {
   try { return await work; } finally { pending.delete(key); }
 }
 
-// TMDB search results for a title (tv and movie), cached per title for the session.
+// Persist successful TMDB searches across visits; banners and posters share the result.
+const TMDB_STORE = "ct-tmdb-search-v1";
+const TMDB_TTL = 86400000;
+function readTMDbSearch(key) {
+  try {
+    const entry = JSON.parse(localStorage.getItem(TMDB_STORE) || "{}")[key];
+    return entry && Date.now() - entry.at < TMDB_TTL ? entry.data : null;
+  } catch { return null; }
+}
+function saveTMDbSearch(key, data) {
+  try {
+    const entries = JSON.parse(localStorage.getItem(TMDB_STORE) || "{}");
+    entries[key] = { at: Date.now(), data };
+    localStorage.setItem(TMDB_STORE, JSON.stringify(Object.fromEntries(
+      Object.entries(entries).sort((a, b) => b[1].at - a[1].at).slice(0, 40)
+    )));
+  } catch { /* storage may be disabled or full */ }
+}
 const tmdbSearchMemory = new Map();
 const tmdbSearchPending = new Map();
 
@@ -91,6 +108,8 @@ function searchTMDb(title) {
   if (!apiKey || !title) return Promise.resolve({ tv: [], movie: [] });
   const key = String(title).trim().toLowerCase();
   if (tmdbSearchMemory.has(key)) return Promise.resolve(tmdbSearchMemory.get(key));
+  const saved = readTMDbSearch(key);
+  if (saved) return Promise.resolve(saved);
   if (tmdbSearchPending.has(key)) return tmdbSearchPending.get(key);
   const query = encodeURIComponent(title);
   // Both searches run in parallel; a failed search simply contributes no results.
@@ -102,7 +121,10 @@ function searchTMDb(title) {
       tv: (tvData && tvData.results) || [],
       movie: (movieData && movieData.results) || [],
     };
-    tmdbSearchMemory.set(key, found);
+    if (tvData && movieData) {
+      tmdbSearchMemory.set(key, found);
+      saveTMDbSearch(key, found);
+    }
     return found;
   }).catch(() => ({ tv: [], movie: [] }))
     .finally(() => tmdbSearchPending.delete(key));
