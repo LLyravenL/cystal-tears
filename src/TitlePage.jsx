@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
-import { artChain, artLadder } from "./art.js";
+import { artMemory, artOrder } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
 import './title-controls.css';
@@ -27,103 +27,102 @@ const nice = (s) =>
 
 const PLACEHOLDER = "/site-icon.jpg";
 
-/**
- * Every address one picture can be reached at, in the order worth trying: the sharper size, the
- * one the catalogue gave, the size below it, and — right behind each of those — the same file
- * fetched by this site. A CDN that answers a phone with a 429, or one an old WebView cannot reach
- * at all, is then a hop rather than a missing poster. The placeholder is the last address, never
- * the first: a picture that failed is not a picture that does not exist.
- */
+/** The poster's addresses: every size of one picture, direct ones first, then this site's copies. */
 function pictureChain(...values) {
-  const ladder = [];
-  for (const value of values) {
-    for (const url of artLadder(value)) if (!ladder.includes(url)) ladder.push(url);
-  }
-  return [...artChain(ladder), PLACEHOLDER];
+  return [...artOrder(...values), PLACEHOLDER];
 }
 
 /**
- * The first address in `urls` that actually arrives.
+ * Walks the addresses for one picture, one at a time, in the order given.
  *
- * The next address is given a head start rather than waiting for the previous one to fail. On a
- * connection where the CDN answers at once, the first address wins and this is exactly as quick as
- * asking for one picture. Where a CDN refuses a phone with a 429, or an old WebView cannot reach it
- * at all, the site's own copy is already on its way instead of starting only after the wait.
+ * One address is in flight at a time, so a picture that works is never raced by a second copy that
+ * would only take its place late, and a picture that refuses is left immediately. An address that
+ * neither loads nor fails — a connection that stalls rather than closes — is given `timeoutMs`
+ * before the next one is asked for, because a stalled request must not hold the page hostage.
  *
- * A picture that is already on screen is never taken away while a better one is being found.
+ * A picture already on screen stays on screen while the next one loads: the element is never
+ * rebuilt, so there is no blank frame between addresses.
  */
-function usePictureWinner(urls, staggerMs = 600) {
-  const signature = urls.join("|");
-  const [winner, setWinner] = useState("");
+function usePictureWalk(sources, timeoutMs = 8000) {
+  const signature = sources.join("|");
+  const [step, setStep] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const last = Math.max(0, sources.length - 1);
+
   useEffect(() => {
+    setStep(0);
+    setLoaded(false);
+  }, [signature]);
+
+  const markLoaded = useCallback(() => setLoaded(true), []);
+  const noteRefused = useCallback(
+    (url, status = 0) => {
+      artMemory.note(url, false, status);
+      setLoaded(false);
+      setStep((current) => Math.min(current + 1, last));
+    },
+    [last],
+  );
+
+  const src = sources[Math.min(step, sources.length - 1)] || PLACEHOLDER;
+
+  // A stalled address is a failure with a delay: move on once it has had its chance.
+  useEffect(() => {
+    if (loaded || step >= last) return undefined;
+    const timer = setTimeout(() => {
+      noteRefused(src);
+    }, timeoutMs);
+    return () => clearTimeout(timer);
+  }, [src, loaded, step, last, timeoutMs, noteRefused]);
+
+  return { src, loaded, markLoaded, noteRefused };
+}
+
+/**
+ * The backdrop is a style rule, and a style rule cannot walk its own addresses. This asks for each
+ * one with a detached picture and hands the stylesheet the address it is currently on, so a
+ * backdrop that works paints progressively exactly as it always did and one that refuses moves on
+ * without the page ever waiting on a blank.
+ */
+function useBackdrop(sources) {
+  const { src, markLoaded, noteRefused } = usePictureWalk(sources);
+  useEffect(() => {
+    if (!src) return undefined;
     let cancel = false;
-    let settled = false;
-    let next = 0;
-    let timer = null;
-    const stopTimer = () => {
-      if (timer) clearTimeout(timer);
-      timer = null;
+    const picture = new Image();
+    picture.onload = () => {
+      if (cancel) return;
+      artMemory.note(src, true);
+      markLoaded();
     };
-    const finish = (url) => {
-      if (cancel || settled) return;
-      settled = true;
-      stopTimer();
-      setWinner(url);
+    picture.onerror = () => {
+      if (!cancel) noteRefused(src);
     };
-    const launch = () => {
-      stopTimer();
-      if (cancel || settled || next >= urls.length) return;
-      const candidate = urls[next++];
-      if (!candidate) {
-        launch();
-        return;
-      }
-      const picture = new Image();
-      picture.onload = () => finish(candidate);
-      // A refusal is prompt; waiting for it would only delay the address behind it.
-      picture.onerror = () => launch();
-      picture.src = candidate;
-      if (next < urls.length) timer = setTimeout(launch, staggerMs);
-    };
-    launch();
+    picture.src = src;
     return () => {
       cancel = true;
-      stopTimer();
     };
-  }, [signature, staggerMs]);
-  return winner;
+  }, [src, markLoaded, noteRefused]);
+  return src;
 }
 
 function Poster({ anime }) {
-  const sources = pictureChain(anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover);
-  const signature = sources.join("|");
-  const winner = usePictureWinner(sources);
-  const [step, setStep] = useState(0);
-  // A winner that stops working later (a signed address that expired) must not pin a broken
-  // picture to the page: the first refusal sends the element back to walking its ladder.
-  const [winnerFailed, setWinnerFailed] = useState(false);
-  // A new anime — or the detail that arrives with a better cover — starts at the top of its own
-  // ladder. The element is never rebuilt, so the picture already on screen stays until the next
-  // one has actually loaded instead of blinking to a placeholder.
-  useEffect(() => {
-    setStep(0);
-    setWinnerFailed(false);
-  }, [signature]);
-  const src = (!winnerFailed && winner) || sources[Math.min(step, sources.length - 1)];
+  const sources = useMemo(
+    () => pictureChain(anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover),
+    [anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover],
+  );
+  const { src, markLoaded, noteRefused } = usePictureWalk(sources);
   return (
     <img
       src={src}
       alt={title(anime)}
       loading="lazy"
       decoding="async"
-      onError={() => {
-        if (winner && !winnerFailed) {
-          setWinnerFailed(true);
-          setStep(0);
-          return;
-        }
-        if (step + 1 < sources.length) setStep(step + 1);
+      onLoad={() => {
+        artMemory.note(src, true);
+        markLoaded();
       }}
+      onError={() => noteRefused(src)}
     />
   );
 }
@@ -295,23 +294,23 @@ export default function TitlePage({
   const d = detail;
   const description = clean(d.description);
 
-  // Same order as before, but every address is followed by the one this site serves. The wide
-  // artwork this site ships is the last fallback, so a title without a banner still has a backdrop.
-  const bannerSources = [
-    ...artChain([
-      ...artLadder(tmdbBanner),
-      ...artLadder(d.bannerImage),
-      ...artLadder(d.coverImage?.large),
-      ...artLadder(anime.coverImage?.large),
-      ...artLadder(anime.cover),
-    ]),
-    "/aero-world.jpg",
-  ];
-  // The first address is put in the stylesheet at once, so a backdrop that works paints exactly as
-  // it always did (progressively, as it downloads). The probe only takes over when that address
-  // turns out to be the one that does not arrive.
-  const bannerWinner = usePictureWinner(bannerSources);
-  const bannerUrl = bannerWinner || bannerSources[0] || "";
+  // The wide picture first, then the cover it would fall back to — the order the page has always
+  // used. Within each of those, the cheap direct addresses come before this site's copies, and the
+  // wide artwork this site ships is the very last resort, so a title with no banner still has one.
+  const bannerSources = useMemo(() => {
+    const list = [];
+    const groups = [
+      artOrder(tmdbBanner),
+      artOrder(d.bannerImage),
+      artOrder(d.coverImage?.large, anime.coverImage?.large, anime.cover),
+      ["/aero-world.jpg"],
+    ];
+    for (const group of groups) {
+      for (const url of group) if (url && !list.includes(url)) list.push(url);
+    }
+    return list;
+  }, [tmdbBanner, d.bannerImage, d.coverImage?.large, anime.coverImage?.large, anime.cover]);
+  const bannerUrl = useBackdrop(bannerSources);
 
   const alId = getAniListId(d.id) || d.idAniList;
   // Imported AniList-only titles use their AniList id as `id`; resolve the MAL

@@ -1,58 +1,137 @@
-// Checks that a title page can draw its pictures when a CDN refuses one.
+// Checks for the picture pipeline the title page (and every card) draws through.
 //
-// The card grid has always walked a ladder of addresses and fallen back to this site's own copy;
-// the title page used to ask once and give up with a placeholder, which is exactly what "the anime
-// picture is missing" looks like. These cases pin the same behaviour onto the page.
+// The bug this exists for: the ladder put this site's copy of a picture immediately behind each
+// address, so a "sharper" size that does not exist spent a full round trip to our own server —
+// failing at a URL the browser already knew was dead — before the browser was allowed to try the
+// size it had in its cache. That is what "the picture appears after a while" was.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { artChain, artLadder, artProxy } from "../src/art.js";
+import {
+  artChain,
+  artLadder,
+  artOrder,
+  artPicture,
+  artProxy,
+  createArtMemory,
+  createArtOrder,
+} from "../src/art.js";
 
 const page = readFileSync(new URL("../src/TitlePage.jsx", import.meta.url), "utf8");
+const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+
+const MAL_LARGE = "https://cdn.myanimelist.net/images/anime/1517/142072l.jpg";
+const MAL_UPLOAD = "https://cdn.myanimelist.net/images/anime/1517/142072.jpg";
+const ANILIST = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-abc.jpg";
+
+// A storage stand-in that behaves like localStorage.
+function memoryStorage() {
+  const data = {};
+  return {
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => {
+      data[key] = String(value);
+    },
+  };
+}
 
 const cases = [
-  ["the title page walks addresses instead of asking once", () => {
-    assert.ok(/import \{ artChain, artLadder \} from "\.\/art\.js"/.test(page), "it uses the shared ladder");
-    assert.ok(/function pictureChain\(/.test(page), "one place builds the list");
-    assert.ok(/\[\.\.\.artChain\(ladder\), PLACEHOLDER\]/.test(page), "the placeholder is the last address");
-    assert.ok(
-      /if \(step \+ 1 < sources\.length\) setStep\(step \+ 1\)/.test(page),
-      "a failed picture moves to the next address",
-    );
+  ["every direct size comes before any copy this site serves", () => {
+    const list = artPicture(MAL_LARGE);
+    const firstHop = list.findIndex((url) => url.startsWith("/api/art"));
+    assert.ok(firstHop > 0, "the copies are there");
+    assert.ok(list.slice(firstHop).every((url) => url.startsWith("/api/art")), "and they all come last");
+    assert.deepEqual(list.slice(0, firstHop), artLadder(MAL_LARGE), "the direct ladder is untouched and in order");
   }],
-  ["the next address gets a head start, so a refusal costs a moment and not the load", () => {
-    const hook = page.slice(page.indexOf("function usePictureWinner("), page.indexOf("function Poster("));
-    assert.ok(/setTimeout\(launch, staggerMs\)/.test(hook), "the next address is already on its way");
-    assert.ok(/picture\.onerror = \(\) => launch\(\)/.test(hook), "and a prompt refusal skips the stagger");
-    assert.ok(/const winner = usePictureWinner\(sources\)/.test(page), "the poster adopts the address that arrives");
-    assert.ok(
-      /const src = \(!winnerFailed && winner\) \|\| sources\[/.test(page),
-      "while the head of the ladder shows at once",
-    );
-    assert.ok(/setWinnerFailed\(true\)/.test(page), "a winner that later breaks goes back to the ladder");
-    assert.ok(!/key=\{`\$\{src\}/.test(page), "the element is not rebuilt, so the picture never blinks to a placeholder");
+  ["two sizes of one picture never put a server round trip between them", () => {
+    const list = artPicture(MAL_LARGE, MAL_UPLOAD);
+    const firstHop = list.findIndex((url) => url.startsWith("/api/art"));
+    assert.ok(firstHop > 0, "there is a copy");
+    for (const url of list.slice(0, firstHop)) {
+      assert.ok(!url.startsWith("/api/art"), "nothing before the copies costs a server round trip");
+    }
+    assert.ok(list.slice(0, firstHop).includes(MAL_UPLOAD), "the size the browser may already have is in front");
   }],
-  ["the poster keeps every size it knows", () => {
-    const poster = page.slice(page.indexOf("function Poster("), page.indexOf("function useFirstPicture("));
-    assert.ok(/anime\?\.coverImage\?\.sharp/.test(poster), "the sharpened cover");
-    assert.ok(/anime\?\.coverImage\?\.large/.test(poster), "the cover the catalogue gave");
-    assert.ok(/anime\?\.cover\b/.test(poster), "and the plain address saved with the entry");
+  ["a picture of our own has no copy to fall back to", () => {
+    assert.deepEqual(artPicture("/aero-world.jpg"), ["/aero-world.jpg"]);
+    assert.deepEqual(artPicture(""), []);
   }],
-  ["the backdrop paints at once and repairs itself if it refuses", () => {
-    assert.ok(/new Image\(\)/.test(page), "a detached picture asks as well");
-    assert.ok(
-      /const bannerUrl = bannerWinner \|\| bannerSources\[0\]/.test(page),
-      "the first address goes into the stylesheet immediately",
-    );
-    assert.ok(/"--title-banner": bannerUrl \? /.test(page), "and the gradient shows when there is none at all");
-    assert.ok(/\"\/aero-world\.jpg\",\s*\n\s*\];/.test(page), "the wide artwork this site ships is the last fallback");
+  ["an address that refused is not asked again", () => {
+    const storage = memoryStorage();
+    const memory = createArtMemory({ storage, now: () => 1_000_000 });
+    assert.equal(memory.refused(MAL_LARGE), false, "nothing is known yet");
+    memory.note(MAL_LARGE, false, 404);
+    assert.equal(memory.refused(MAL_LARGE), true, "a 404 is remembered");
+    memory.note(MAL_LARGE, true);
+    assert.equal(memory.refused(MAL_LARGE), false, "and a picture that arrives is forgotten as a failure");
+    const restored = createArtMemory({ storage, now: () => 1_000_000 });
+    assert.equal(restored.refused(MAL_UPLOAD), false, "another address is unaffected");
   }],
-  ["the ladder itself gives a refused picture a second address", () => {
-    const cover = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-abc.jpg";
-    const ladder = artLadder(cover);
-    assert.equal(ladder[0], cover);
-    const chain = artChain(ladder);
-    assert.equal(chain[0], cover, "the browser tries the CDN first");
-    assert.equal(chain[1], artProxy(cover), "and this site's copy is right behind it");
+  ["a rate limit is forgiven, a missing file is not", () => {
+    const storage = memoryStorage();
+    let t = 1_000_000;
+    const memory = createArtMemory({ storage, now: () => t });
+    memory.note(ANILIST, false, 429);
+    assert.equal(memory.refused(ANILIST), true, "busy means: not right now");
+    t += 121_000;
+    assert.equal(memory.refused(ANILIST), false, "two minutes later it is worth asking again");
+    memory.note(MAL_LARGE, false, 404);
+    t += 6 * 86400000;
+    assert.equal(memory.refused(MAL_LARGE), true, "a week later the file is still missing");
+    t += 2 * 86400000;
+    assert.equal(memory.refused(MAL_LARGE), false, "and eventually it is tried again");
+  }],
+  ["an unexplained failure is forgiven sooner than a missing file", () => {
+    const storage = memoryStorage();
+    let t = 1_000_000;
+    const memory = createArtMemory({ storage, now: () => t });
+    memory.note(ANILIST, false, 0); // a phone that lost its signal, a request it never answered
+    assert.equal(memory.refused(ANILIST), true);
+    t += 61 * 60 * 1000;
+    assert.equal(memory.refused(ANILIST), false, "an hour is enough to stop trusting a blip");
+  }],
+  ["the order skips what this browser knows is dead, and never empties the list", () => {
+    const storage = memoryStorage();
+    const memory = createArtMemory({ storage, now: () => 1_000_000 });
+    const order = createArtOrder(memory);
+    memory.note(MAL_UPLOAD, false, 404); // the "sharper" size does not exist
+    assert.ok(order(MAL_LARGE).length > 0);
+    assert.ok(!order(MAL_LARGE).includes(MAL_UPLOAD), "the dead size is skipped");
+    assert.ok(order(MAL_LARGE).includes(MAL_LARGE), "the one that works is still there");
+    const bad = "https://s4.anilist.co/nope.jpg";
+    // Everything refused: the list is returned anyway rather than leaving a card with nothing.
+    const all = artPicture(bad);
+    for (const url of all) memory.note(url, false, 404);
+    assert.deepEqual(order(bad), all, "a remembered failure is a hint, not a verdict");
+  }],
+  ["the title page walks one address at a time", () => {
+    const hook = page.slice(page.indexOf("function usePictureWalk("), page.indexOf("function useBackdrop("));
+    assert.ok(/setStep\(\(current\) => Math\.min\(current \+ 1, last\)\)/.test(hook), "a refusal moves to the next address");
+    assert.ok(/setTimeout\(\(\) => \{[\s\S]*noteRefused\(src\)/.test(hook), "so does a stalled one, after its chance");
+    assert.ok(!/new Image\(\)/.test(hook), "nothing is fetched twice in parallel to be raced against itself");
+    assert.ok(/const src = sources\[Math\.min\(step, sources\.length - 1\)\]/.test(hook), "the current address is what is asked for");
+  }],
+  ["nothing on the page rebuilds the picture element", () => {
+    const poster = page.slice(page.indexOf("function Poster("), page.indexOf("export default function TitlePage("));
+    assert.ok(!/key=\{/.test(poster), "no key, so the picture on screen is kept while the next one loads");
+    assert.ok(/onError=\{\(\) => noteRefused\(src\)\}/.test(poster), "a refusal is recorded where it happens");
+    assert.ok(/onLoad=\{\(\) => \{[\s\S]*markLoaded\(\)/.test(poster), "and so is a success");
+    assert.ok(/const sources = useMemo\(/.test(poster), "the list is stable between renders");
+  }],
+  ["the backdrop is one address at a time too", () => {
+    assert.ok(/function useBackdrop\(/.test(page), "the style rule gets a walker of its own");
+    assert.ok(/picture\.onerror = \(\) => \{[\s\S]*noteRefused\(src\)/.test(page), "a refused backdrop moves on");
+    assert.ok(/const bannerUrl = useBackdrop\(bannerSources\)/.test(page), "and the stylesheet follows it");
+    assert.ok(/"--title-banner": bannerUrl \? /.test(page), "with the gradient alone when there is nothing at all");
+  }],
+  ["the page and the cards share one memory of what works", () => {
+    assert.ok(/import \{ artMemory, artOrder \} from "\.\/art\.js"/.test(page), "the title page uses it");
+    assert.ok(/artMemory\.refused\(url\)/.test(app), "the cards skip what it remembers as dead");
+    assert.ok(/onLoad=\{\(\) => artMemory\.note\(src, true\)\}/.test(app), "and record what does arrive");
+    assert.ok(/artMemory\.note\(src, false\)/.test(app), "and what does not");
+  }],
+  ["the music room still gets its copy first", () => {
+    // A CSS background cannot walk, so the room keeps the interleaved order it depends on.
+    assert.deepEqual(artChain([ANILIST], true), [artProxy(ANILIST), ANILIST]);
   }],
 ];
 
