@@ -9,7 +9,14 @@
   -webkit-backdrop-filter: none !important;
 }
 
-/* The return link and account share one row rather than reserving two headers. */
+/* Preserve the original header and separate return row in portrait. */
+.view-watch > .topbar .watch-back-link { display: none; }
+
+/* Only landscape shares the return link and account row to lift the player. */
+@media (orientation: landscape) {
+  .view-watch > .topbar .watch-back-link { display: flex; }
+  .view-watch > .topbar .watch-portrait-brand,
+  .view-watch .watch-portrait-back { display: none; }
 .view-watch > .topbar {
   height: auto;
   min-height: 50px;
@@ -28,6 +35,8 @@
   text-align: left;
 }
 .view-watch > .topbar .header-tools { margin-left: auto; }
+
+}
 
 /* Portrait only: retain both the title back control and desktop layout in landscape. */
 @media (orientation: portrait) {
