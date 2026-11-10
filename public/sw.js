@@ -21,7 +21,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== "ct-tmdb-images-v1").map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -32,6 +32,21 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // TMDB image paths are content-addressed. Keep a bounded, separate image cache
+  // across visits on every deployment (including direct CDN rewrites).
+  if (url.pathname.startsWith("/tmdb-img/")) {
+    event.respondWith(caches.open("ct-tmdb-images-v1").then((cache) =>
+      cache.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (!res.ok || !(res.headers.get("content-type") || "").startsWith("image/")) return res;
+        return cache.put(req, res.clone())
+          .then(() => cache.keys())
+          .then((keys) => Promise.all(keys.slice(0, Math.max(0, keys.length - 60)).map((key) => cache.delete(key))))
+          .catch(() => undefined) // quota/storage failures must not hide a downloaded image
+          .then(() => res);
+      }))
+    ));
+    return;
+  }
   if (url.pathname.startsWith("/api") || url.pathname.startsWith("/socket.io")) return;
   if (url.pathname.startsWith("/tenrai-api") || url.pathname.startsWith("/tmdb-")) return;
 

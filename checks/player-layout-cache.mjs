@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const app = read('../src/App.jsx');
+const provider = app.match(/astonmartin: \{[^\n]+/)[0];
+assert.ok(provider.includes('variant: true'));
+const url = provider.match(/url: (\(id, ep, v\) => `[^`]+`)/)[1];
+const embed = vm.runInNewContext(url);
+assert.equal(embed(622, 1, 'dub'), 'https://megavid.buzz/ani/622/1/dub');
+assert.equal(embed(622, 1, 'sub'), 'https://megavid.buzz/ani/622/1/sub');
+assert.equal((app.match(/Back to anime details/g) || []).length, 2);
+assert.ok(app.includes('className="back-link watch-back-link"'));
+const css = read('../src/watch-performance.css');
+assert.match(css, /@media \(orientation: portrait\)\s*\{\s*\.workspace \.simple-title \.title-toolbar \.title-back-button \{ display: none; \}/);
+assert.match(css, /@media \(orientation: landscape\)/);
+const landscape = css.slice(css.indexOf('@media (orientation: landscape)'), css.indexOf('/* Portrait only:'));
+assert.ok(landscape.includes('.watch-portrait-back { display: none; }'));
+assert.ok(landscape.includes('min-height: 50px;'), 'spacing override belongs only to landscape');
+assert.ok(css.slice(0, css.indexOf('@media (orientation: landscape)')).includes('.watch-back-link { display: none; }'));
+assert.ok(app.includes('className="back-link watch-portrait-back" onClick={onBack}'), 'portrait keeps original return row');
+
+// Run the actual catalogue implementation with storage retained across fresh page contexts.
+const source = read('../src/catalogue.js').replace(/^import .*;$/gm, '')
+  .replaceAll('import.meta.env.VITE_TMDB_API_KEY', '"test-key"')
+  .replace(/export /g, '');
+const storage = new Map();
+const localStorage = { getItem: (key) => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) };
+let requests = 0;
+const load = (fail = false) => {
+  const context = vm.createContext({ localStorage, console, Date,
+    xhrJson: async () => { requests++; if (fail) throw new Error('offline'); return { results: [{ id: 1, name: 'Another' }], data: { mal_id: 622 } }; },
+  });
+  vm.runInContext(source, context);
+  return (code) => vm.runInContext(code, context);
+};
+let run = load();
+await run('searchTMDb("Another")');
+assert.equal(requests, 2);
+run = load();
+await run('searchTMDb("Another")');
+assert.equal(requests, 2, 'TMDB results survive page reloads');
+await run('fetchJikan("anime/622/full")');
+assert.equal(requests, 3);
+run = load();
+await run('fetchJikan("anime/622/full")');
+assert.equal(requests, 3, 'Tenrai persistent caching remains active');
+run = load(true);
+await run('searchTMDb("Missing")');
+run = load();
+await run('searchTMDb("Missing")');
+assert.equal(requests, 7, 'failed TMDB searches do not become persistent empty answers');
+const sw = read('../public/sw.js');
+assert.ok(sw.includes('keys.length - 60'), 'image cache is bounded');
+assert.ok(sw.includes('!res.ok ||'), 'failed image responses are not cached');
+console.log('PASS: Sub/Dub embed URLs, portrait-only title control, compact watch header, persistent TMDB/Tenrai and bounded artwork cache');
