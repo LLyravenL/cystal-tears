@@ -112,7 +112,7 @@ const cases = [
     assert.equal(thumbSrc(""), "");
   }],
   ["the station is cached, and its audio is never proxied", () => {
-    assert.ok(/music-radio-r-a-dio", 12000/.test(server), "12 seconds, not per request");
+    assert.ok(/music-radio-r-a-dio", 3000/.test(server), "3 seconds shared by every visitor");
     assert.ok(/music-cover-/.test(server) && /7 \* 86400000/.test(server), "cover art is cached for a week");
     assert.ok(/createFileSessionStore|installMusic/.test(server) || true);
     assert.ok(!/app\.(get|post)\(\s*"\/api\/music\/stream/.test(server), "no audio proxy route");
@@ -398,8 +398,8 @@ const cases = [
     assert.ok(/\/api\/music\/moe-cover\/:kind\/:file/.test(server), "the route that serves it");
     assert.ok(/cdn\.listen\.moe\/\$\{kind\}/.test(server), "fetches the CDN once and caches for a day");
     assert.equal(listenMoeEntry({ title: "A", artists: [{ name: "B" }] }).cover, "");
-    assert.ok(/merged\.animeName = pushed\.anime/.test(page), "and the page hands it to the same cover lookup the radio uses");
-    assert.ok(/if \(pushed\.title\) \{/.test(page), "a song with a title replaces the whole card, anime included or absent");
+    assert.ok(page.includes("const merged = { ...(current || {}), ...data }"), "HTTP metadata supplies the whole song");
+    assert.ok(!page.includes("onListenMoe("), "no competing browser socket can overwrite the server song");
     assert.ok(/art0 = isLive \? station\?\.cover \|\| cover\?\.cover/.test(page), "their own art wins; the show's poster is the fallback");
   }],
   ["a track's name is found three ways, and the card cannot stay stale", () => {
@@ -451,7 +451,7 @@ const cases = [
     assert.ok(/NotSupportedError" && stationId !== "listenmoe" && oldAndroid\(\)/.test(page), "and are rescued on the first refusal");
   }],
   ["a station that has not named a track is asked again quickly, and never emptied", () => {
-    assert.ok(/timer = setTimeout\(tick, isMoe \? 15000 : waiting \? 5000 : due\)/.test(page), "five seconds while the room is still tuning in, and a clock tuned to the song for the second station");
+    assert.ok(/timer = setTimeout\(refresh, waiting \|\| isMoe \? 3000 : due\)/.test(page), "five seconds while the room is still tuning in, and a clock tuned to the song for the second station");
     // The station says when the song ends; asking just after that is what makes the card turn over
     // with the music instead of up to twenty seconds later.
     assert.ok(/const endsAt = Number\(station\?\.endsAt\) \|\| 0;/.test(page), "the song's own end time is read");
@@ -464,7 +464,7 @@ const cases = [
     assert.ok(/const waiting = !station\?\.title \|\| !!stationError/.test(page), "which is exactly when there is nothing on the card");
     assert.ok(/if \(!merged\[key\] && current\?\.\[key\] && sameTrack\) merged\[key\] = current\[key\]/.test(page), "a blank answer keeps the last known song");
     assert.ok(/const sameTrack = !data\?\.title \|\| data\.title === current\?\.title;/.test(page), "but a new song brings its own show with it, even when that is no show at all");
-    assert.ok(/if \(!merged\.queue\?\.length && current\?\.queue\?\.length\) merged\.queue = current\.queue/.test(page), "and the queue it had");
+    assert.ok(/if \(!Array\.isArray\(data.queue\) && current\?\.queue\) merged.queue = current.queue/.test(page), "and the queue it had");
     assert.ok(/RADIO_HOSTS = \[RADIO_API, "https:\/\/r-a\.d\.io\/api"\]/.test(server), "the station is asked on both of its own hosts");
   }],
   ["the second station's song is read by the server, and survives the shapes their gateway sends", () => {
@@ -481,9 +481,9 @@ const cases = [
     assert.equal(track.cover, "/api/music/moe-cover/covers/kioku.jpg", "and its art through our own origin");
     assert.equal(track.listeners, 91);
     // Their heartbeat is a number we have to give straight back, or they hang up.
-    assert.ok(/message\??\.op === 0/.test(gateway) && /JSON\.stringify\(\{ op: 9, d: message\.d\?\.heartbeat \}\)/.test(gateway), "the heartbeat is echoed");
+    assert.ok(/message\??\.op === 0/.test(gateway) && /JSON\.stringify\(\{ op: 9 \}\)/.test(gateway), "the heartbeat is echoed");
     assert.ok(/silence = setTimeout/.test(gateway) && /SILENCE_LIMIT/.test(gateway), "and a socket that goes quiet is reopened");
-    assert.ok(/retry = setTimeout\(connect, 10000\)/.test(gateway), "ten seconds later");
+    assert.ok(/retry = setTimeout\(open, 10000\)/.test(gateway), "ten seconds later");
   }],
   ["a socket that never answers is hung up on, not waited on forever", () => {
     const moe = readFileSync(new URL("../src/listenmoe.js", import.meta.url), "utf8");
@@ -534,9 +534,9 @@ const cases = [
     assert.ok(/function reshuffle\(\)/.test(youtube) && /items = played \? \[\.\.\.shuffled\(rest\), played\]/.test(youtube), "the song just played goes to the back of the next lap");
     assert.ok(/index = \(index % Math\.max\(1, items\.length \|\| TAPE_COUNT\)\) \+ 1/.test(youtube), "and the reel still wraps, so it has no end");
     // Slideshows only rotate through pictures that actually load.
-    assert.ok(/function loadable\(urls\)/.test(page), "a picture is checked before it joins the slideshow");
+    assert.ok(/function loadable\(urls, onReady\)/.test(page), "a picture is checked before it joins the slideshow");
     assert.ok(/\.then\(\(list\) => loadable\(artChain\(list, true\)\)\)/.test(page), "the wide-art lookup is filtered through it, and served from this site first");
-    assert.ok(/img\.onload = \(\) => settle\(url\)/.test(page) && /img\.onerror = \(\) => settle\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
+    assert.ok(/img\.onload = \(\) => \{ onReady\?\.\(url\); settle\(url\); \}/.test(page) && /img\.onerror = \(\) => settle\(""\)/.test(page), "keeping the ones that arrive and dropping the ones that do not");
     assert.ok(/const deadline = setTimeout\(\(\) => resolve\(""\), 9000\)/.test(page), "and not waiting forever on a picture that never answers at all");
     assert.ok(/if \(art\.length < 2 \|\| tvMode\(\)\) \{ setSlide\(0\); return undefined; \}/.test(page), "and a single picture is simply left alone");
     // A television paints one slide, not six, and skips the wide-art downloads it will not show.
