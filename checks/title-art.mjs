@@ -15,10 +15,21 @@ const cases = [
     assert.ok(/function pictureChain\(/.test(page), "one place builds the list");
     assert.ok(/\[\.\.\.artChain\(ladder\), PLACEHOLDER\]/.test(page), "the placeholder is the last address");
     assert.ok(
-      /if \(step \+ 1 < sources\.length\) \{[\s\S]*setStep\(step \+ 1\)/.test(page),
+      /if \(step \+ 1 < sources\.length\) setStep\(step \+ 1\)/.test(page),
       "a failed picture moves to the next address",
     );
-    assert.ok(/if \(retry < 1\)/.test(page), "and asks once more first: a 429 is a moment, not a missing file");
+  }],
+  ["the next address gets a head start, so a refusal costs a moment and not the load", () => {
+    const hook = page.slice(page.indexOf("function usePictureWinner("), page.indexOf("function Poster("));
+    assert.ok(/setTimeout\(launch, staggerMs\)/.test(hook), "the next address is already on its way");
+    assert.ok(/picture\.onerror = \(\) => launch\(\)/.test(hook), "and a prompt refusal skips the stagger");
+    assert.ok(/const winner = usePictureWinner\(sources\)/.test(page), "the poster adopts the address that arrives");
+    assert.ok(
+      /const src = \(!winnerFailed && winner\) \|\| sources\[/.test(page),
+      "while the head of the ladder shows at once",
+    );
+    assert.ok(/setWinnerFailed\(true\)/.test(page), "a winner that later breaks goes back to the ladder");
+    assert.ok(!/key=\{`\$\{src\}/.test(page), "the element is not rebuilt, so the picture never blinks to a placeholder");
   }],
   ["the poster keeps every size it knows", () => {
     const poster = page.slice(page.indexOf("function Poster("), page.indexOf("function useFirstPicture("));
@@ -26,10 +37,13 @@ const cases = [
     assert.ok(/anime\?\.coverImage\?\.large/.test(poster), "the cover the catalogue gave");
     assert.ok(/anime\?\.cover\b/.test(poster), "and the plain address saved with the entry");
   }],
-  ["the backdrop is only drawn once it has actually loaded", () => {
-    assert.ok(/new Image\(\)/.test(page), "a detached picture asks first");
-    assert.ok(/const bannerUrl = useFirstPicture\(bannerSources\)/.test(page), "the winner goes into the stylesheet");
-    assert.ok(/"--title-banner": bannerUrl \? /.test(page), "and the gradient shows alone until then");
+  ["the backdrop paints at once and repairs itself if it refuses", () => {
+    assert.ok(/new Image\(\)/.test(page), "a detached picture asks as well");
+    assert.ok(
+      /const bannerUrl = bannerWinner \|\| bannerSources\[0\]/.test(page),
+      "the first address goes into the stylesheet immediately",
+    );
+    assert.ok(/"--title-banner": bannerUrl \? /.test(page), "and the gradient shows when there is none at all");
     assert.ok(/\"\/aero-world\.jpg\",\s*\n\s*\];/.test(page), "the wide artwork this site ships is the last fallback");
   }],
   ["the ladder itself gives a refused picture a second address", () => {
