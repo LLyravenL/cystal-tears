@@ -42,73 +42,90 @@ function pictureChain(...values) {
   return [...artChain(ladder), PLACEHOLDER];
 }
 
-function Poster({ anime }) {
-  const sources = pictureChain(anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover);
-  const signature = sources.join("|");
-  const [step, setStep] = useState(0);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    setStep(0);
-    setRetry(0);
-  }, [signature]);
-  const src = sources[Math.min(step, sources.length - 1)];
-  return (
-    <img
-      key={`${src}:${retry}`}
-      src={src}
-      alt={title(anime)}
-      loading="lazy"
-      onError={() => {
-        // A refusal is a moment, not a missing file: ask once more, then walk to the next address.
-        if (retry < 1) {
-          setRetry(retry + 1);
-          return;
-        }
-        if (step + 1 < sources.length) {
-          setStep(step + 1);
-          setRetry(0);
-        }
-      }}
-    />
-  );
-}
-
 /**
  * The first address in `urls` that actually arrives.
  *
- * A CSS background cannot say "that failed, try the next one", so the page asks quietly with a
- * detached picture and only puts the winner in the stylesheet. Until one arrives the soft gradient
- * is shown on its own, which is what a title without a banner has always looked like.
+ * The next address is given a head start rather than waiting for the previous one to fail. On a
+ * connection where the CDN answers at once, the first address wins and this is exactly as quick as
+ * asking for one picture. Where a CDN refuses a phone with a 429, or an old WebView cannot reach it
+ * at all, the site's own copy is already on its way instead of starting only after the wait.
+ *
+ * A picture that is already on screen is never taken away while a better one is being found.
  */
-function useFirstPicture(urls) {
+function usePictureWinner(urls, staggerMs = 600) {
   const signature = urls.join("|");
-  const [found, setFound] = useState("");
+  const [winner, setWinner] = useState("");
   useEffect(() => {
-    setFound("");
     let cancel = false;
-    let index = 0;
-    const tryNext = () => {
-      if (cancel || index >= urls.length) return;
-      const candidate = urls[index++];
+    let settled = false;
+    let next = 0;
+    let timer = null;
+    const stopTimer = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+    const finish = (url) => {
+      if (cancel || settled) return;
+      settled = true;
+      stopTimer();
+      setWinner(url);
+    };
+    const launch = () => {
+      stopTimer();
+      if (cancel || settled || next >= urls.length) return;
+      const candidate = urls[next++];
       if (!candidate) {
-        tryNext();
+        launch();
         return;
       }
       const picture = new Image();
-      picture.onload = () => {
-        if (!cancel) setFound(candidate);
-      };
-      picture.onerror = () => {
-        if (!cancel) tryNext();
-      };
+      picture.onload = () => finish(candidate);
+      // A refusal is prompt; waiting for it would only delay the address behind it.
+      picture.onerror = () => launch();
       picture.src = candidate;
+      if (next < urls.length) timer = setTimeout(launch, staggerMs);
     };
-    tryNext();
+    launch();
     return () => {
       cancel = true;
+      stopTimer();
     };
+  }, [signature, staggerMs]);
+  return winner;
+}
+
+function Poster({ anime }) {
+  const sources = pictureChain(anime?.coverImage?.sharp, anime?.coverImage?.large, anime?.cover);
+  const signature = sources.join("|");
+  const winner = usePictureWinner(sources);
+  const [step, setStep] = useState(0);
+  // A winner that stops working later (a signed address that expired) must not pin a broken
+  // picture to the page: the first refusal sends the element back to walking its ladder.
+  const [winnerFailed, setWinnerFailed] = useState(false);
+  // A new anime — or the detail that arrives with a better cover — starts at the top of its own
+  // ladder. The element is never rebuilt, so the picture already on screen stays until the next
+  // one has actually loaded instead of blinking to a placeholder.
+  useEffect(() => {
+    setStep(0);
+    setWinnerFailed(false);
   }, [signature]);
-  return found;
+  const src = (!winnerFailed && winner) || sources[Math.min(step, sources.length - 1)];
+  return (
+    <img
+      src={src}
+      alt={title(anime)}
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        if (winner && !winnerFailed) {
+          setWinnerFailed(true);
+          setStep(0);
+          return;
+        }
+        if (step + 1 < sources.length) setStep(step + 1);
+      }}
+    />
+  );
 }
 
 export default function TitlePage({
@@ -278,8 +295,8 @@ export default function TitlePage({
   const d = detail;
   const description = clean(d.description);
 
-  // Same order as before, but every address is followed by the one this site serves, and each is
-  // only used once it has actually loaded. The wide artwork this site ships is the last fallback.
+  // Same order as before, but every address is followed by the one this site serves. The wide
+  // artwork this site ships is the last fallback, so a title without a banner still has a backdrop.
   const bannerSources = [
     ...artChain([
       ...artLadder(tmdbBanner),
@@ -290,7 +307,11 @@ export default function TitlePage({
     ]),
     "/aero-world.jpg",
   ];
-  const bannerUrl = useFirstPicture(bannerSources);
+  // The first address is put in the stylesheet at once, so a backdrop that works paints exactly as
+  // it always did (progressively, as it downloads). The probe only takes over when that address
+  // turns out to be the one that does not arrive.
+  const bannerWinner = usePictureWinner(bannerSources);
+  const bannerUrl = bannerWinner || bannerSources[0] || "";
 
   const alId = getAniListId(d.id) || d.idAniList;
   // Imported AniList-only titles use their AniList id as `id`; resolve the MAL
