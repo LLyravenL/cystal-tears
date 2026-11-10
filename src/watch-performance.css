@@ -8,3 +8,28 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* The return link and account share one row rather than reserving two headers. */
+.view-watch > .topbar {
+  height: auto;
+  min-height: 50px;
+  padding: 4px 0;
+  margin-bottom: 12px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.view-watch .watch-back-link {
+  padding: 10px 0;
+  margin: 0;
+  margin-right: auto;
+  text-align: left;
+}
+.view-watch > .topbar .header-tools { margin-left: auto; }
+
+/* Portrait only: retain both the title back control and desktop layout in landscape. */
+@media (orientation: portrait) {
+  .workspace .simple-title .title-toolbar .title-back-button { display: none; }
+}
