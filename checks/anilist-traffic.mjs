@@ -15,7 +15,13 @@ const cases = [
     const forYou = app.slice(app.indexOf("loadForYou(seeds, excluded"), app.indexOf("}, [manualList, profileIds"));
     const lanes = (forYou.match(/X-Anilist-Lane": "background"/g) || []).length;
     assert.ok(lanes >= 3, `every For You loader must say it is background (found ${lanes})`);
-    assert.ok(!/X-Anilist-Lane/.test(app.slice(0, app.indexOf("loadForYou(seeds, excluded"))), "nothing else is downgraded");
+    // The one other background read is the artwork repair, which is a prefetch as well; every other
+    // request up to that point must stay on the interactive lane.
+    const beforeForYou = app.slice(0, app.indexOf("loadForYou(seeds, excluded"));
+    const at = beforeForYou.indexOf("const artRepaired");
+    const repair = beforeForYou.slice(at, beforeForYou.indexOf("}, [manualList]);", at));
+    assert.ok(/X-Anilist-Lane": "background"/.test(repair), "the artwork repair is a prefetch and says so");
+    assert.ok(!/X-Anilist-Lane/.test(beforeForYou.replace(repair, "")), "nothing else is downgraded");
   }],
   ["sign-in does not force a new upstream read on every page load", () => {
     assert.ok(/fresh = false/.test(community), "the loader takes a fresh flag that defaults to false");
