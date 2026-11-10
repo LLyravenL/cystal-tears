@@ -66,7 +66,7 @@ const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v}`, variant: true },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
-  astonmartin: { label: "Aston Martin", url: (id, ep) => `https://megavid.buzz/ani/${id}/${ep}/dub`, note: "Dub only", variant: false },
+  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://aniflow-api-production-c0b0.up.railway.app/embed/ani/${id}/${ep}/${v}?server=flow`, variant: true },
   porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
@@ -788,7 +788,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const pageHeader = (
     <header className="topbar glass">
       <button className="icon-button mobile-menu" ref={menuButton} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="site-navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
-      {!(view === "home") ? (
+      {view === "watch" ? (
+        <>
+          <button className="back-link watch-back-link" onClick={() => nav("title")}><ChevronLeft size={17} />Back to anime details</button>
+          <button className="watch-brand watch-portrait-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
+        </>
+      ) : !(view === "home") ? (
         <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
       ) : (
         <form className="search" onSubmit={searchSubmit}>
@@ -1688,7 +1693,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
   return (
     <div className="watch-page">
-      <button className="back-link" onClick={onBack}><ChevronLeft size={17} />Back to anime details</button>
+      <button className="back-link watch-portrait-back" onClick={onBack}><ChevronLeft size={17} />Back to anime details</button>
       <div className="watch-layout">
         <section className="watch-main glass" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
