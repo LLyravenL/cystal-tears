@@ -51,7 +51,7 @@ const forYouTasteCache = (() => {
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
-import { artProxy, sharpenArt } from './art.js';
+import { artLadder, artProxy, sharpenArt } from './art.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
 } from "./specials.js";
@@ -87,15 +87,20 @@ function Thumb({ anime, className = "", banner = false }) {
   // served from this site, because a phone on Android 6 loads the page and then cannot reach the CDN
   // that holds it. A browser that can reach the CDN never asks for the hop.
   const sources = [];
-  // `sharpenArt` is what fixes a card that was saved before any of this existed: MAL's list
-  // thumbnails are 100px wide, and it is their address, not the card, that says so.
-  for (const url of [banner ? anime?.bannerImage : null, anime?.coverImage?.sharp, sharpenArt(coverOf(anime))]) {
-    if (!url || sources.includes(url)) continue;
+  const take = (url) => {
+    if (!url || sources.includes(url)) return;
     sources.push(url);
     const hop = artProxy(url);
-    if (hop) sources.push(hop);
+    if (hop && !sources.includes(hop)) sources.push(hop);
+  };
+  if (banner) take(anime?.bannerImage);
+  // Each address the card knows about, as a ladder: the sharper size, the one it was given, and the
+  // size below that. A guess about a size that turns out not to exist is then followed by the one
+  // that does, instead of by the placeholder.
+  for (const known of [anime?.coverImage?.sharp, coverOf(anime)]) {
+    for (const url of artLadder(known)) take(url);
   }
-  sources.push(WORLD);
+  take(WORLD);
   return <img className={className} src={sources[0]} data-fallbacks={JSON.stringify(sources.slice(1))} alt={titleOf(anime)} loading="lazy" decoding="async" onError={(e) => {
     const rest = JSON.parse(e.currentTarget.dataset.fallbacks || "[]");
     if (rest.length) {
@@ -246,13 +251,14 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   const saved = useMemo(() => Object.entries(manualList).map(([id, item]) => {
     const parsedTitle = typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" };
-    // Older saves kept MAL's 100×140 list thumbnail; its own address can be unfolded to the upload.
-    const cover = sharpenArt(item?.cover || item?.coverImage?.large || WORLD);
+    // The address as it was stored: the sharper size is derived where it is drawn, so a size that
+    // turns out not to exist can fall back to the one we actually had.
+    const cover = item?.cover || item?.coverImage?.large || "";
     return {
       ...(typeof item === "string" ? { title: parsedTitle } : item),
       id: Number(id),
       title: parsedTitle,
-      coverImage: { sharp: cover, large: cover },
+      coverImage: { sharp: sharpenArt(cover), large: cover },
       bannerImage: item?.bannerImage || cover,
       importManaged: item?.isImported === true
     };
@@ -261,6 +267,63 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => write("watchlist", manualList), [manualList]);
   useEffect(() => write("ct-aero-history", history), [history]);
   useEffect(() => write("ct-anilist-sync-enabled", syncEnabled), [syncEnabled]);
+  // A card with no picture at all — an import that came back without one, or a save made from a card
+  // that had none — is filled in once and written back to the entry so it never has to be asked for
+  // again. Anything already holding an address is left alone.
+  //
+  // Two lookups in one request, because a saved entry can be keyed either way: `byMal` finds the
+  // titles keyed by MyAnimeList id (everything imported), `byId` the ones keyed by AniList id (a
+  // title saved from Discover or For You that has no MAL entry). Each answer only fills the entry
+  // whose key it actually matched, so the two namespaces can never be confused.
+  const artRepaired = useRef(new Set());
+  useEffect(() => {
+    const missing = Object.entries(manualList)
+      .filter(([id, item]) => item && !/^https?:/i.test(String(item.cover || "")) && !artRepaired.current.has(String(id)))
+      .slice(0, 24);
+    if (!missing.length) return undefined;
+    const ids = missing.map(([id]) => Number(id)).filter((n) => Number.isSafeInteger(n) && n > 0);
+    if (!ids.length) return undefined;
+    for (const [id] of missing) artRepaired.current.add(String(id));
+    let cancel = false;
+    apiJson("/api/anilist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
+      body: JSON.stringify({
+        query:
+          "query ($ids: [Int]) {" +
+          " byMal: Page(page: 1, perPage: 50) { media(idMal_in: $ids, type: ANIME) { id idMal coverImage { extraLarge large medium } bannerImage } }" +
+          " byId: Page(page: 1, perPage: 50) { media(id_in: $ids, type: ANIME) { id idMal coverImage { extraLarge large medium } bannerImage } }" +
+          " }",
+        variables: { ids },
+      }),
+      timeout: 30000,
+    })
+      .then((answer) => {
+        if (cancel) return;
+        const pairs = [
+          ...(answer?.data?.byMal?.media || []).map((media) => [String(media?.idMal || ""), media]),
+          ...(answer?.data?.byId?.media || []).map((media) => [String(media?.id || ""), media]),
+        ];
+        if (!pairs.length) {
+          for (const [id] of missing) artRepaired.current.delete(String(id));
+          return;
+        }
+        setWatchlist((prev) => {
+          const next = { ...prev };
+          let changed = false;
+          for (const [key, media] of pairs) {
+            const cover = media?.coverImage?.extraLarge || media?.coverImage?.large || media?.coverImage?.medium || "";
+            if (!key || !cover || !next[key] || /^https?:/i.test(String(next[key].cover || ""))) continue;
+            next[key] = { ...next[key], cover, bannerImage: next[key].bannerImage || media.bannerImage || cover };
+            changed = true;
+          }
+          return changed ? next : prev;
+        });
+      })
+      .catch(() => { for (const [id] of missing) artRepaired.current.delete(String(id)); });
+    return () => { cancel = true; };
+  }, [manualList]);
+
   // Keep imported titles in step with the connected provider: progress and score follow
   // that account, and titles no longer rated 7-10 (or removed) leave the list. Manual
   // titles and imports belonging to the other provider are never touched.
@@ -321,7 +384,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         if (!newItems[id] || newItems[id].isImported) {
           newItems[id] = {
             title: media.title.english || media.title.romaji,
-            cover: sharpenArt(media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium),
+            cover: media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium || "",
             format: media.format,
             seasonYear: media.seasonYear,
             importedScore: entry.score,
@@ -573,12 +636,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     } else {
       // Saved at the upload's own size, so the list is sharp from the first day and not only after
       // someone re-opens every card.
-      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: sharpenArt(coverOf(anime)), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", isImported: false } }));
+      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: coverOf(anime), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", isImported: false } }));
     }
   }
   
   function record(anime, ep, v = variant) {
-    setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: sharpenArt(coverOf(anime)) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
+    setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
   }
   
   function openTitle(anime, ep = 1, v = "sub") {

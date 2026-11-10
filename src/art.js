@@ -65,6 +65,42 @@ export function sharpenArt(url) {
   return resized ? `${base}${suffix}` : text;
 }
 
+/** The size below the one an address names, when it names one. Empty when it does not. */
+export function smallerArt(url) {
+  const text = String(url || "").trim();
+  if (!text) return "";
+  const [path, query = ""] = text.split(/\?([\s\S]*)$/);
+  const suffix = query ? `?${query}` : "";
+  // MyAnimeList keeps the "large" beside the upload, under the same name with an `l`.
+  if (/^https?:\/\/cdn\.myanimelist\.net\/images\//i.test(path)) {
+    if (/l\.(jpe?g|png|webp)$/i.test(path)) return "";
+    return `${path.replace(/\.(jpe?g|png|webp)$/i, "l.$1")}${suffix}`;
+  }
+  // AniList keeps the same file at three sizes; `medium` is the one below `large`.
+  const anilist = path.match(/^(https?:\/\/s4\.anilist\.co\/.+\/cover)\/large\/(.+)$/i);
+  if (anilist) return `${anilist[1]}/medium/${anilist[2]}${suffix}`;
+  return "";
+}
+
+/**
+ * The addresses for one picture, best first: the sharper size, the one we were given, and the size
+ * below it.
+ *
+ * An address that names a bigger file than exists is a dead end on its own — the card can only walk
+ * away from it if it knows where to walk to. Keeping all three costs nothing until a picture fails,
+ * and it means a wrong guess about the size is never the reason a poster is missing.
+ */
+export function artLadder(url) {
+  const text = String(url || "").trim();
+  if (!text) return [];
+  const out = [];
+  const sharp = sharpenArt(text);
+  for (const candidate of [sharp, text, smallerArt(sharp), smallerArt(text)]) {
+    if (candidate && !out.includes(candidate)) out.push(candidate);
+  }
+  return out;
+}
+
 /** The same picture, served by our own origin. Empty when the URL is not one we may fetch. */
 export function artProxy(url) {
   const text = String(url || "").trim();
