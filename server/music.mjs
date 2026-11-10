@@ -669,10 +669,65 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
 
   // Artwork on this site's own origin.
   //
-  // Old Android WebViews load the site and then fail on direct HTTPS calls to the third-party hosts
-  // that hold the pictures — the failure the catalogue already routes around for TMDB. This is the
-  // same door for everything else: an allowlisted host, fetched here, handed over same-origin, and
-  // cached by the browser for a month so the hop is paid once per picture.
+  // Two problems, one door. Old Android WebViews load the site and then fail on direct HTTPS calls
+  // to the hosts that hold the pictures; and a page of a hundred cards asks those same hosts for a
+  // hundred pictures at once, which is what earns a 429 and leaves holes in the grid. Fetching here
+  // instead means one request per picture per server, retried when it is refused, kept in memory
+  // for the next visitor, and handed over with a month-long cache so a browser asks once.
+  const artMemory = new Map();
+  const ART_MEMORY_LIMIT = 160;
+  let artInFlight = 0;
+  const artWaiting = [];
+
+  const rememberArt = (key, entry) => {
+    artMemory.delete(key);
+    artMemory.set(key, entry);
+    while (artMemory.size > ART_MEMORY_LIMIT) artMemory.delete(artMemory.keys().next().value);
+  };
+
+  // Six upstream pictures at a time. A burst of cards is a queue here, not a burst at AniList.
+  const withArtSlot = async (work) => {
+    if (artInFlight >= 6) await new Promise((resolve) => artWaiting.push(resolve));
+    artInFlight += 1;
+    try {
+      return await work();
+    } finally {
+      artInFlight -= 1;
+      const next = artWaiting.shift();
+      if (next) next();
+    }
+  };
+
+  const fetchArt = async (url) => {
+    let last = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const answer = await fetch(url, {
+          headers: { Accept: "image/*", "User-Agent": USER_AGENT, Referer: `${url.protocol}//${url.hostname}/` },
+          signal: AbortSignal.timeout(12000),
+        });
+        // A refused or throttled picture is worth asking for again; a missing one is not.
+        if (answer.ok) {
+          const type = String(answer.headers.get("content-type") || "");
+          if (!/^image\//i.test(type)) return { status: 502 };
+          const body = Buffer.from(await answer.arrayBuffer());
+          if (body.length > 8 * 1024 * 1024) return { status: 413 };
+          return { status: 200, type, body };
+        }
+        last = answer.status;
+        if (answer.status !== 429 && answer.status < 500) return { status: 502 };
+        const after = Number(answer.headers.get("retry-after"));
+        const wait = Number.isFinite(after) && after > 0 ? Math.min(after * 1000, 2000) : 300 * 2 ** attempt;
+        await new Promise((done) => setTimeout(done, wait));
+      } catch {
+        last = 0;
+        await new Promise((done) => setTimeout(done, 300 * 2 ** attempt));
+      }
+    }
+    // 429 is passed on as 429: the page's own retry is what should happen next, not a silent hole.
+    return { status: last === 429 ? 429 : 504 };
+  };
+
   app.get(
     "/api/art",
     asyncRoute(async (req, res) => {
@@ -687,21 +742,22 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
       if (!/^https?:$/.test(url.protocol) || !ART_HOSTS.has(url.hostname.toLowerCase())) {
         return res.status(403).json({ error: "That host is not artwork this site uses." });
       }
-      try {
-        const answer = await fetch(url, {
-          headers: { Accept: "image/*", "User-Agent": USER_AGENT, Referer: `${url.protocol}//${url.hostname}/` },
-          signal: AbortSignal.timeout(12000),
-        });
-        const type = String(answer.headers.get("content-type") || "");
-        if (!answer.ok || !/^image\//i.test(type)) return res.status(502).end();
-        const body = Buffer.from(await answer.arrayBuffer());
-        if (body.length > 8 * 1024 * 1024) return res.status(413).end();
-        res.set("Content-Type", type);
+      const key = url.toString();
+      const hit = artMemory.get(key);
+      if (hit) {
+        rememberArt(key, hit);
+        res.set("Content-Type", hit.type);
         res.set("Cache-Control", "public, max-age=2592000, immutable");
-        res.end(body);
-      } catch {
-        res.status(504).end();
+        res.set("X-Art-Cache", "hit");
+        return res.end(hit.body);
       }
+      const answer = await withArtSlot(() => fetchArt(url));
+      if (answer.status !== 200) return res.status(answer.status).end();
+      rememberArt(key, { type: answer.type, body: answer.body });
+      res.set("Content-Type", answer.type);
+      res.set("Cache-Control", "public, max-age=2592000, immutable");
+      res.set("X-Art-Cache", "miss");
+      res.end(answer.body);
     }),
   );
 
