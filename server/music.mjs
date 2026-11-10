@@ -552,13 +552,14 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
   app.get(
     "/api/music/radio",
     asyncRoute(async (req, res) => {
+      res.set("Cache-Control", "no-store, max-age=0");
       const wanted = String(req.query.station || "").toLowerCase().replace(/[^a-z.]/g, "");
       if (wanted === "listenmoe" || wanted === "listen.moe") return res.json(listenMoeStation());
       if (process.env.MUSIC_DEMO === "1") {
         const demo = normalizeRadio({ main: { ...DEMO.main, current: Date.now() / 1000 } });
         return res.json({ ...demo, demo: true });
       }
-      const data = await cached("music-radio-r-a-dio", 12000, async () => {
+      const data = await cached("music-radio-r-a-dio", 3000, async () => {
         let refused = null;
         for (const host of RADIO_HOSTS) {
           try {
