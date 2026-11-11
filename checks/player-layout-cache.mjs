@@ -12,7 +12,8 @@ assert.equal(embed(622, 1, 'sub'), 'https://megavid.buzz/ani/622/1/sub');
 const hennessey = vm.runInNewContext(`(${app.match(/hennessey: (\{[^\n]+)/)[1].replace(/,$/, '')})`);
 assert.equal(hennessey.variant, true, 'Hennessey offers the standard Sub/Dub selector');
 assert.equal(hennessey.note, undefined, 'provider names are not exposed in the UI');
-assert.equal(hennessey.flixcloud, true, 'Hennessey resolves episode embeds');
+assert.equal(hennessey.url(101, 1, 'sub'), 'https://novuscloud.buzz/embed/hd-1/ani/101/1/sub?k=1');
+assert.equal(hennessey.url(101, 1, 'dub'), 'https://novuscloud.buzz/embed/hd-1/ani/101/1/dub?k=1');
 assert.ok(!app.includes('aniflow-api-production-c0b0.up.railway.app'), 'expired Railway endpoint is removed');
 
 assert.equal((app.match(/Back to anime details/g) || []).length, 2);
