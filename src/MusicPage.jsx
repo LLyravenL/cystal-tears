@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Play, Pause, SkipBack, SkipForward, Shuffle, Volume2, VolumeX,
   Radio as RadioIcon, Music as MusicIcon, Disc3, AlertCircle, ArrowUpRight,
@@ -230,6 +230,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     if (typeof localStorage === "undefined") return "rad";
     return localStorage.getItem(STATION_KEY) || defaultStation();
   });
+  const stationEpoch = useRef(0);
   const [now, setNow] = useState(() => Date.now());
   const [station, setStation] = useState(null);
   const [stationError, setStationError] = useState("");
@@ -264,9 +265,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const streams = isMoe ? LISTEN_MOE_STREAMS : [RADIO_STREAM];
 
   const loadStation = useCallback(async () => {
+    const epoch = stationEpoch.current;
     try {
       const data = await apiJson(`${radioUrl}${isMoe ? "&" : "?"}_=${Date.now()}`, { timeout: 12000 });
+      if (epoch !== stationEpoch.current) return;
       setStation((current) => {
+        if (epoch !== stationEpoch.current) return current;
         // A refresh must never empty the room: where the station's new answer has a field, it wins;
         // where it is blank (a hiccup, or listen.moe, whose song comes over its socket), the last
         // known value stays on the card.
@@ -276,6 +280,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
         // says is nothing. Keeping the old anime on that answer is how the jewel case used to sit
         // there showing the previous show's art for the whole of the next track.
         const sameTrack = !data?.title || data.title === current?.title;
+        if (!sameTrack) merged.cover = data.cover || "";
         for (const key of ["title", "artist", "anime", "animeName", "cover"]) {
           if (!merged[key] && current?.[key] && sameTrack) merged[key] = current[key];
         }
@@ -285,6 +290,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       });
       setStationError("");
     } catch (error) {
+      if (epoch !== stationEpoch.current) return;
       setStationError(error?.message || "The station is quiet right now.");
     }
   }, [radioUrl, isMoe]);
@@ -337,9 +343,11 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // queries through AniList, then MyAnimeList, so a song with a name but no art still finds its show.
   useEffect(() => {
     const title = station?.animeName || station?.anime;
-    // A new song never wears the previous show's poster while its own is being looked up. The wide
-    // banner behind the room is left alone: it is a background, and a background that blinks out on
-    // every song change reads as a fault, not as a change.
+    // Artwork belongs to this station/show only. Never seed the new rotation with
+    // the previous station's slides while a catalogue lookup is pending.
+    const epoch = stationEpoch.current;
+    setArt([]);
+    setSlide(0);
     setCover(null);
     if (station?.cover) {
       setArt([station.cover]);
@@ -349,12 +357,12 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     let cancel = false;
 
     const draw = (match) => {
-      if (cancel) return;
+      if (cancel || epoch !== stationEpoch.current) return;
       setCover(match);
       // Tried before it is shown: the slideshow is a CSS background, and a background that 404s is
       // simply a blank room. Whatever arrives — from the CDN or from this site — is what is used.
       const seed = artChain([match?.bannerImage, match?.cover], true).filter(Boolean);
-      loadable(seed, (url) => { if (!cancel) setArt((current) => onePerPicture([...current, url])); }).then((ok) => { if (!cancel && ok.length) setArt(onePerPicture(ok)); });
+      loadable(seed, (url) => { if (!cancel && epoch === stationEpoch.current) setArt((current) => onePerPicture([...current, url])); }).then((ok) => { if (!cancel && epoch === stationEpoch.current && ok.length) setArt(onePerPicture(ok)); });
       // The same slow slideshow the title page shows, but several frames of it: TMDB holds more than
       // one wide image of a show, and one frozen picture behind a player looks like a poster.
       const name = match?.title?.english || match?.title?.romaji || title;
@@ -363,7 +371,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       if (tvMode()) return;
       fetchTMDbArtwork(name, 5)
         .then((list) => loadable(artChain(list, true)))
-        .then((list) => { if (!cancel && list.length) setArt((current) => onePerPicture([...list, ...current]).slice(0, 6)); })
+        .then((list) => { if (!cancel && epoch === stationEpoch.current && list.length) setArt((current) => onePerPicture([...list, ...current]).slice(0, 6)); })
         .catch(() => {});
     };
 
@@ -378,24 +386,24 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       // loads can be a busy AniList rather than a missing show, and losing the artwork for a whole
       // song over that is not something a listener can fix by waiting — so it asks again, twice.
       for (let attempt = 0; attempt < 4; attempt += 1) {
-        if (cancel) return;
+        if (cancel || epoch !== stationEpoch.current) return;
         try {
           const data = await apiJson(`/api/music/cover?q=${encodeURIComponent(title)}`, { timeout: 15000 });
-          if (cancel) return;
+          if (cancel || epoch !== stationEpoch.current) return;
           const match = data?.match || null;
           if (match) { rememberCover(title, match); draw(match); return; }
           // "Looked, and there is no such show" is an answer: nothing to retry.
           if (!data?.error) { setArt([]); return; }
         } catch { /* a failed request is the one case worth asking again */ }
-        if (cancel) return;
+        if (cancel || epoch !== stationEpoch.current) return;
         if (attempt < 3) await new Promise((done) => setTimeout(done, 1500 * 2 ** attempt));
       }
-      if (!cancel) setArt([]);
+      if (!cancel && epoch === stationEpoch.current) setArt([]);
     };
     ask();
 
     return () => { cancel = true; };
-  }, [station?.animeName, station?.anime, station?.cover]);
+  }, [stationId, station?.animeName, station?.anime, station?.cover]);
 
   // One fader for both sources: the radio is a real element, the tape takes the player's own command.
   useEffect(() => { radio.volume(volume); tape.volume(volume); }, [volume]);
@@ -440,15 +448,24 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const switchStation = useCallback(async (next) => {
     if (next === stationId) return;
     const wasPlaying = radio.playing();
+    const epoch = ++stationEpoch.current;
     setStationId(next);
+    setStation(null);
+    setStationError("");
+    setCover(null);
+    setArt([]);
+    setSlide(0);
     try { localStorage.setItem(STATION_KEY, next); } catch { /* private mode */ }
     radio.pause();
     try {
-      const data = await apiJson(next === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio", { timeout: 12000 });
+      const url = next === "listenmoe" ? "/api/music/radio?station=listenmoe" : "/api/music/radio";
+      const data = await apiJson(`${url}${next === "listenmoe" ? "&" : "?"}_=${Date.now()}`, { timeout: 12000 });
+      if (epoch !== stationEpoch.current) return;
       setStation({ ...data, receivedAt: Date.now() });
       setStationError("");
       if (wasPlaying) await radio.play(next === "listenmoe" ? LISTEN_MOE_STREAMS : [RADIO_STREAM]);
     } catch (issue) {
+      if (epoch !== stationEpoch.current) return;
       setStationError(issue?.message || "That station did not answer.");
     }
   }, [stationId]);
