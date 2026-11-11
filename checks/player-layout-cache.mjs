@@ -9,6 +9,12 @@ const url = provider.match(/url: (\(id, ep, v\) => `[^`]+`)/)[1];
 const embed = vm.runInNewContext(url);
 assert.equal(embed(622, 1, 'dub'), 'https://megavid.buzz/ani/622/1/dub');
 assert.equal(embed(622, 1, 'sub'), 'https://megavid.buzz/ani/622/1/sub');
+const hennessey = vm.runInNewContext(`(${app.match(/hennessey: (\{[^\n]+)/)[1].replace(/,$/, '')})`);
+assert.equal(hennessey.variant, false, 'hard-sub server does not offer a misleading Sub/Dub selector');
+assert.match(hennessey.note, /Hard-sub only/);
+assert.equal(hennessey.flixcloud, true, 'Hennessey resolves FlixCloud hard subs');
+assert.ok(!app.includes('aniflow-api-production-c0b0.up.railway.app'), 'expired Railway endpoint is removed');
+
 assert.equal((app.match(/Back to anime details/g) || []).length, 2);
 assert.ok(app.includes('className="back-link watch-back-link"'));
 const css = read('../src/watch-performance.css');
