@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { flixcloudSources, resolveFlixcloud, installFlixcloud } from '../server/flixcloud.mjs';
+import { flixcloudSources, resolveFlixcloud, installFlixcloud, hennesseyFailureCode } from '../server/flixcloud.mjs';
 const source = { dataType: 'sub', hardsub: true, softsub: false, dataLink: 'https://flixcloud.cc/e/test-id?v=3' };
 const body = { success: true, servers: [
   { ...source, hardsub: false, dataLink: 'https://flixcloud.cc/e/test-id?v=1' },
@@ -106,3 +106,26 @@ assert.ok(res.data.error.includes('Hennessey'));
 assert.ok(!res.data.error.includes('FlixCloud'));
 assert.equal(logs.length, 1, 'upstream errors are diagnosable in server logs');
 console.log('PASS: Hennessey Sub/Dub selection, screenshot title regression, URL validation, errors, cache isolation, cancellation and UI labels');
+
+for (const [error, expected] of [
+  [{ status: 404 }, 'NO_SOURCE'],
+  [{ name: 'TimeoutError' }, 'LOOKUP_TIMEOUT'],
+  [{ upstreamStatus: 403 }, 'LOOKUP_HTTP_403'],
+  [{ upstreamStatus: 429 }, 'LOOKUP_HTTP_429'],
+  [{ upstreamStatus: 503 }, 'LOOKUP_HTTP_503'],
+  [{ name: 'SyntaxError' }, 'LOOKUP_RESPONSE'],
+  [{ invalidResponse: true }, 'LOOKUP_RESPONSE'],
+  [{ cause: { code: 'ENOTFOUND' } }, 'LOOKUP_DNS'],
+  [{ cause: { code: 'CERT_HAS_EXPIRED' } }, 'LOOKUP_TLS'],
+  [{ cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }, 'LOOKUP_TIMEOUT'],
+  [{ message: 'private upstream URL or secret' }, 'LOOKUP_CONNECTION'],
+]) assert.equal(hennesseyFailureCode(error), expected);
+assert.equal(res.data.code, 'LOOKUP_CONNECTION');
+// Execute the real effect again and verify the API diagnostic survives to component state.
+context.key = 'diagnostic-test';
+vm.runInContext(`(() => {${effect}})()`, context);
+pending[2].reject(Object.assign(new Error('Hennessey unavailable'), { code: 'LOOKUP_HTTP_403' }));
+await Promise.resolve(); await Promise.resolve();
+assert.equal(result.code, 'LOOKUP_HTTP_403');
+assert.ok(frame.includes('Diagnostic: {result.code}'));
+console.log('PASS: phone-readable diagnostics classify HTTP, timeout, DNS, TLS and response failures without exposing raw error details');
