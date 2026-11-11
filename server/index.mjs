@@ -15,7 +15,6 @@ import { installListEditor } from "./list-editor.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { createFileSessionStore } from "./session-store.mjs";
-import { installFlixcloud } from "./flixcloud.mjs";
 import { installMusic } from "./music.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
@@ -246,7 +245,6 @@ app.post(
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
 // The music room: one live anime radio, its DJ artwork and the cover art for whatever is playing.
 installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(message) });
-installFlixcloud(app, { cached, asyncRoute });
 app.get("/api/discover/studio/:id", rateLimit({windowMs:60000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many studio requests. Please wait a minute before retrying."}}), asyncRoute(async(req,res)=>{
   const id=Number(req.params.id);
   if(!Number.isInteger(id)||id<1||id>1000000)return res.status(400).json({error:"Invalid studio ID."});
