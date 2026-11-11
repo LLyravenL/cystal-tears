@@ -19,6 +19,21 @@ export function flixcloudSources(body, variant = "sub") {
   return found;
 }
 
+// Return only bounded, non-sensitive categories to the phone, never raw errors/URLs.
+export function hennesseyFailureCode(error) {
+  if (error?.status === 404) return "NO_SOURCE";
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") return "LOOKUP_TIMEOUT";
+  if (Number.isInteger(error?.upstreamStatus) && error.upstreamStatus >= 100 && error.upstreamStatus <= 599) {
+    return `LOOKUP_HTTP_${error.upstreamStatus}`;
+  }
+  if (error?.name === "SyntaxError" || error?.invalidResponse) return "LOOKUP_RESPONSE";
+  const cause = error?.cause?.code;
+  if (["ENOTFOUND", "EAI_AGAIN"].includes(cause)) return "LOOKUP_DNS";
+  if (["CERT_HAS_EXPIRED", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "DEPTH_ZERO_SELF_SIGNED_CERT", "ERR_TLS_CERT_ALTNAME_INVALID"].includes(cause)) return "LOOKUP_TLS";
+  if (cause === "UND_ERR_CONNECT_TIMEOUT" || cause === "ETIMEDOUT") return "LOOKUP_TIMEOUT";
+  return "LOOKUP_CONNECTION";
+}
+
 export async function resolveFlixcloud(id, episode, variant = "sub", fetchImpl = fetch) {
   if (!/^[1-9]\d{0,8}$/.test(String(id)) || !/^[1-9]\d{0,5}$/.test(String(episode)) || !/^(sub|dub)$/.test(variant)) {
     throw Object.assign(new Error("Invalid anime id, episode or audio."), { status: 400 });
@@ -28,10 +43,10 @@ export async function resolveFlixcloud(id, episode, variant = "sub", fetchImpl =
     signal: AbortSignal.timeout(12000),
     redirect: "follow",
   });
-  if (!response.ok) throw Object.assign(new Error(`Episode lookup returned HTTP ${response.status}.`), { status: 502 });
+  if (!response.ok) throw Object.assign(new Error(`Episode lookup returned HTTP ${response.status}.`), { status: 502, upstreamStatus: response.status });
   const body = await response.json();
   if (body?.success !== true || !Array.isArray(body.servers)) {
-    throw Object.assign(new Error("Episode lookup returned an invalid source list."), { status: 502 });
+    throw Object.assign(new Error("Episode lookup returned an invalid source list."), { status: 502, invalidResponse: true });
   }
   const sources = flixcloudSources(body, variant);
   if (!sources.length) throw Object.assign(new Error(`No ${variant === "dub" ? "dubbed" : "subtitled"} source for this episode. Try another audio option or server.`), { status: 404 });
@@ -49,8 +64,10 @@ export function installFlixcloud(app, { cached, asyncRoute, log = (message) => c
       const result = await cached(`hennessey-v2-${id}-${episode}-${variant}`, 300000, () => resolveFlixcloud(id, episode, variant));
       res.set("Cache-Control", "private, max-age=60").json(result);
     } catch (error) {
-      log(`Hennessey ${id}/${episode}/${variant}: ${error.message}`);
+      const diagnostic = hennesseyFailureCode(error);
+      log(`Hennessey ${id}/${episode}/${variant} [${diagnostic}]: ${error.message}`);
       res.set("Cache-Control", "no-store").status(error.status || 502).json({
+        code: diagnostic,
         error: error.status === 404 ? error.message : "Hennessey is unavailable right now. Try again or choose another server.",
       });
     }
