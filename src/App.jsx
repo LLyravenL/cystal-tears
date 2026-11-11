@@ -13,6 +13,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
+import FlixCloudFrame from "./FlixCloudFrame.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
@@ -68,7 +69,8 @@ const PROVIDERS = {
   bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
-  hennessey: { label: "Hennessey", url: (id, ep, v) => `https://aniflow-api-production-c0b0.up.railway.app/embed/ani/${id}/${ep}/${v}?server=flow`, variant: true },
+  // Retain the provider key for saved preferences and existing watch-party rooms.
+  hennessey: { label: "Hennessey", flixcloud: true, note: "Hard-sub only · FlixCloud", variant: false },
   porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
@@ -1221,6 +1223,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
+  else if (p.flixcloud) return <FlixCloudFrame id={id} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
@@ -1654,7 +1657,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
-  else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
+  else if (!p.sdk && !p.ferrari && !p.flixcloud) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
 
@@ -1702,6 +1705,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
             ) : !special && p.sdk ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
+            ) : !special && p.flixcloud ? (
+              <FlixCloudFrame id={playerId} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : !special && p.ferrari ? (
               <FerrariFrame key={`ferrari-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
