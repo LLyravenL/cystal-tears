@@ -70,7 +70,7 @@ const PROVIDERS = {
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
-  hennessey: { label: "Hennessey", flixcloud: true, note: "Hard-sub only · FlixCloud", variant: false },
+  hennessey: { label: "Hennessey", flixcloud: true, variant: true },
   porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
@@ -1223,7 +1223,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
-  else if (p.flixcloud) return <FlixCloudFrame id={id} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
+  else if (p.flixcloud) return <FlixCloudFrame id={id} episode={episode} variant={variant} iframeTitle={`${selection.title} — independent room player`} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
@@ -1706,7 +1706,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             ) : !special && p.sdk ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
             ) : !special && p.flixcloud ? (
-              <FlixCloudFrame id={playerId} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+              <FlixCloudFrame id={playerId} episode={episode} variant={variant} iframeTitle={`${titleOf(anime)} player`} />
             ) : !special && p.ferrari ? (
               <FerrariFrame key={`ferrari-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (

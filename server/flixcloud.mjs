@@ -1,47 +1,57 @@
-// Resolve only the public embed URL; video delivery stays with FlixCloud.
-export function flixcloudHardSub(body) {
-  if (body?.success !== true || !Array.isArray(body.servers)) return null;
-  for (const server of body.servers) {
-    if (server?.dataType !== "sub" || server.hardsub !== true || server.softsub === true) continue;
+// Resolve the public embed URL only; the upstream player handles video delivery.
+export function flixcloudSources(body, variant = "sub") {
+  if (body?.success !== true || !Array.isArray(body.servers) || !/^(sub|dub)$/.test(variant)) return [];
+  const found = [];
+  const seen = new Set();
+  const servers = [...body.servers].sort((a, b) =>
+    (a?.serverName === "HD-2" ? 0 : 1) - (b?.serverName === "HD-2" ? 0 : 1));
+  for (const server of servers) {
+    // sub is not the same thing as hardsub. Older shows may have no hardsub flag.
+    if (server?.dataType !== variant) continue;
     try {
       const url = new URL(server.dataLink);
       if (url.protocol !== "https:" || url.hostname !== "flixcloud.cc" || url.port ||
           url.username || url.password || !/^\/e\/[a-zA-Z0-9_-]+$/.test(url.pathname)) continue;
       url.hash = "";
-      return url.href;
+      if (!seen.has(url.href)) { seen.add(url.href); found.push(url.href); }
     } catch { /* malformed upstream entry */ }
   }
-  return null;
+  return found;
 }
 
-export async function resolveFlixcloud(id, episode, fetchImpl = fetch) {
-  if (!/^[1-9]\d{0,8}$/.test(String(id)) || !/^[1-9]\d{0,5}$/.test(String(episode))) {
-    throw Object.assign(new Error("Invalid anime id or episode."), { status: 400 });
+export async function resolveFlixcloud(id, episode, variant = "sub", fetchImpl = fetch) {
+  if (!/^[1-9]\d{0,8}$/.test(String(id)) || !/^[1-9]\d{0,5}$/.test(String(episode)) || !/^(sub|dub)$/.test(variant)) {
+    throw Object.assign(new Error("Invalid anime id, episode or audio."), { status: 400 });
   }
   const response = await fetchImpl(`https://reanime.to/api/flix/${id}/${episode}`, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(12000),
-    redirect: "error",
+    redirect: "follow",
   });
-  if (!response.ok) throw Object.assign(new Error("FlixCloud's episode source is unavailable. Try another server."), { status: 502 });
-  const url = flixcloudHardSub(await response.json());
-  if (!url) throw Object.assign(new Error("No hard-subbed FlixCloud source for this episode. Try another server."), { status: 404 });
-  return { url };
+  if (!response.ok) throw Object.assign(new Error(`Episode lookup returned HTTP ${response.status}.`), { status: 502 });
+  const body = await response.json();
+  if (body?.success !== true || !Array.isArray(body.servers)) {
+    throw Object.assign(new Error("Episode lookup returned an invalid source list."), { status: 502 });
+  }
+  const sources = flixcloudSources(body, variant);
+  if (!sources.length) throw Object.assign(new Error(`No ${variant === "dub" ? "dubbed" : "subtitled"} source for this episode. Try another audio option or server.`), { status: 404 });
+  return { url: sources[0], sources };
 }
 
-export function installFlixcloud(app, { cached, asyncRoute }) {
-  app.get("/api/players/flixcloud/:id/:episode", asyncRoute(async (req, res) => {
-    // Validate before cache access as well as inside the resolver.
-    const { id, episode } = req.params;
-    if (!/^[1-9]\d{0,8}$/.test(id) || !/^[1-9]\d{0,5}$/.test(episode)) {
-      return res.status(400).json({ error: "Invalid anime id or episode." });
+export function installFlixcloud(app, { cached, asyncRoute, log = (message) => console.warn(message) }) {
+  app.get("/api/players/hennessey/:id/:episode/:variant", asyncRoute(async (req, res) => {
+    const { id, episode, variant } = req.params;
+    if (!/^[1-9]\d{0,8}$/.test(id) || !/^[1-9]\d{0,5}$/.test(episode) || !/^(sub|dub)$/.test(variant)) {
+      return res.status(400).json({ error: "Invalid anime id, episode or audio." });
     }
     try {
-      const result = await cached(`flixcloud-hsub-${id}-${episode}`, 300000, () => resolveFlixcloud(id, episode));
+      // Separate sub/dub keys and a new namespace: never reuse old hard-sub-only results.
+      const result = await cached(`hennessey-v2-${id}-${episode}-${variant}`, 300000, () => resolveFlixcloud(id, episode, variant));
       res.set("Cache-Control", "private, max-age=60").json(result);
     } catch (error) {
+      log(`Hennessey ${id}/${episode}/${variant}: ${error.message}`);
       res.set("Cache-Control", "no-store").status(error.status || 502).json({
-        error: error.status === 404 ? error.message : "FlixCloud's episode source is unavailable. Try another server.",
+        error: error.status === 404 ? error.message : "Hennessey is unavailable right now. Try again or choose another server.",
       });
     }
   }));
