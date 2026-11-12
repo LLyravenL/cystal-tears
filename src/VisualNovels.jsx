@@ -1,21 +1,23 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  X, ChevronLeft, ChevronRight, Users, ArrowUpRight, Smartphone, Play, Sparkles,
+  X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2,
 } from "lucide-react";
-import { VISUAL_NOVELS, walkthroughEmbed } from "./visual-novels.js";
+import { VISUAL_NOVELS } from "./visual-novels.js";
+import { searchNovels } from "./vndb.js";
+import NovelTitle from "./NovelTitle.jsx";
 import "./visual-novels.css";
 
 // Visual Novels — a contact sheet on a light table.
 //
-// Six prints are laid out on a glowing table, each at its own angle, each with a white
-// print border and a red grease-pencil number. Pointing at a print straightens it and
-// rings it in red pencil; picking one pulls the frame up like a still chosen for the
-// screening, and the walkthrough plays on the page behind it.
+// Six prints laid on a glowing surface, each at its own angle, each with a white print
+// border and a red grease-pencil number. Pointing at a print straightens it and rings it in
+// pencil; pulling one opens it, and a pulled print turns into a title page (titlevnpage).
 //
-// A contact sheet, not a grid: the angles, the overlapping edges and the pencil marks are
-// what make it feel like something a person laid out.
+// The table itself is ours — six novels with 2K covers and a walkthrough each. The search
+// field in the corner opens the VNDB archive instead, and whatever you pull from there gets
+// the same table and the same title page.
 
-// x / y are percentages of the stage, h is the print height in vh, r its resting angle.
+// x / y are percentages of the stage, h is print height in vh, r the resting angle.
 const PRINTS = [
   { x: 46, y: 30, h: 34, r: -4 },
   { x: 72, y: 27.5, h: 27, r: 5 },
@@ -25,57 +27,144 @@ const PRINTS = [
   { x: 82, y: 69, h: 24, r: 4 },
 ];
 
-const PULL_MS = 720;
+const SLOTS = PRINTS.length;
+const PULL_MS = 700;
 
 export default function VisualNovels({ onClose, onWatchTogether }) {
-  const [screen, setScreen] = useState("sheet"); // sheet | pulling | reading
+  const [screen, setScreen] = useState("sheet"); // sheet | pulling | title
+  const [items, setItems] = useState(VISUAL_NOVELS);
+  const [fromArchive, setFromArchive] = useState(false);
   const [hot, setHot] = useState(0);
-  const [held, setHeld] = useState(0);
+  const [heldNovel, setHeldNovel] = useState(null);
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchState, setSearchState] = useState("idle"); // idle | reading | found | failed
+  const [found, setFound] = useState(0);
   const timer = useRef(null);
+  const inputRef = useRef(null);
 
-  const showing = VISUAL_NOVELS[hot];
-  const current = VISUAL_NOVELS[held];
+  const showing = items[hot] || items[0];
+  const prints = useMemo(() => items.slice(0, SLOTS), [items]);
 
-  const pull = useCallback((index) => {
-    setHeld(index);
-    setHot(index);
+  const pull = useCallback((novel) => {
+    if (!novel) return;
+    setHeldNovel(novel);
     setScreen("pulling");
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setScreen("reading"), PULL_MS);
+    timer.current = window.setTimeout(() => setScreen("title"), PULL_MS);
   }, []);
 
-  const putBack = useCallback(() => {
-    setScreen("sheet");
+  const toSheet = useCallback(() => {
     window.clearTimeout(timer.current);
+    setScreen("sheet");
   }, []);
 
   const back = useCallback(() => {
     if (screen === "sheet") onClose();
-    else putBack();
-  }, [screen, onClose, putBack]);
+    else toSheet();
+  }, [screen, onClose, toSheet]);
 
   const step = useCallback((d) => {
-    setHot((i) => (i + d + VISUAL_NOVELS.length) % VISUAL_NOVELS.length);
-  }, []);
+    setHot((i) => (i + d + prints.length) % prints.length);
+  }, [prints.length]);
+
+  const randomNovel = useCallback(() => {
+    if (prints.length < 2) return;
+    pull(prints[(hot + 1 + Math.floor(Math.random() * (prints.length - 1))) % prints.length]);
+  }, [prints, hot, pull]);
+
+  /* ---------------------------------------------------------------- the archive */
+
+  useEffect(() => {
+    if (!searchOpen) return undefined;
+    const text = query.trim();
+
+    if (text.length < 2) {
+      setItems(VISUAL_NOVELS);
+      setFromArchive(false);
+      setSearchState("idle");
+      setHot(0);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setSearchState("reading");
+    const id = window.setTimeout(() => {
+      searchNovels(text, { signal: controller.signal, limit: 24 })
+        .then((results) => {
+          setFound(results.length);
+          if (results.length) {
+            setItems(results);
+            setFromArchive(true);
+            setSearchState("found");
+          } else {
+            setItems(VISUAL_NOVELS);
+            setFromArchive(false);
+            setSearchState("empty");
+          }
+          setHot(0);
+        })
+        .catch((err) => {
+          if (err?.name === "AbortError") return;
+          setItems(VISUAL_NOVELS);
+          setFromArchive(false);
+          setSearchState("failed");
+          setHot(0);
+        });
+    }, 340);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(id);
+    };
+  }, [query, searchOpen]);
+
+  useEffect(() => {
+    if (searchOpen) inputRef.current?.focus();
+  }, [searchOpen]);
+
+  /* ---------------------------------------------------------------- keys */
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") back();
-      else if (screen === "sheet" && e.key === "ArrowRight") step(1);
+      const typing = e.target instanceof HTMLInputElement;
+
+      if (e.key === "Escape") {
+        if (screen !== "sheet") back();
+        else if (searchOpen) {
+          setSearchOpen(false);
+          setQuery("");
+        } else onClose();
+        return;
+      }
+      if (typing) return;
+
+      if (screen === "sheet" && e.key === "ArrowRight") step(1);
       else if (screen === "sheet" && e.key === "ArrowLeft") step(-1);
       else if (screen === "sheet" && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        pull(hot);
+        pull(showing);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [back, screen, step, pull, hot]);
+  }, [back, screen, step, pull, showing, searchOpen, onClose]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  const eyebrow =
+    searchState === "reading"
+      ? "Searching the archive…"
+      : searchState === "failed"
+        ? "Archive unreachable · showing the six"
+        : searchState === "empty"
+          ? "Nothing matched · showing the six"
+          : fromArchive
+          ? `Archive · ${Math.min(found, SLOTS)} of ${found}`
+          : "Contact sheet · 06 prints";
+
   return (
-    <div className={`vn-room${screen === "sheet" ? "" : " is-dark"}`} role="region" aria-label="Visual Novels">
+    <div className="vn-room" role="region" aria-label="Visual Novels">
       <div className="vn-table" aria-hidden="true" />
       <div className="vn-glow" aria-hidden="true" />
 
@@ -85,18 +174,50 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         <p>The Visual Novels table is laid out for landscape.</p>
       </div>
 
-      <header className="vn-bar">
-        <button type="button" className="vn-round" onClick={back} aria-label={screen === "sheet" ? "Back to Crystal Tears" : "Back to the table"}>
-          {screen === "sheet" ? <X size={18} /> : <ChevronLeft size={18} />}
-        </button>
-        <div className="vn-brand">
-          <img src="/site-icon.jpg" alt="" />
-          <span>Crystal<span>Tears</span></span>
-          <i aria-hidden="true" />
-          <em>Visual Novels</em>
-        </div>
-        {screen === "sheet" && (
+      {screen === "sheet" && (
+        <header className="vn-bar">
+          <button type="button" className="vn-round" onClick={onClose} aria-label="Back to Crystal Tears">
+            <X size={18} />
+          </button>
+          <div className="vn-brand">
+            <img src="/site-icon.jpg" alt="" />
+            <span>Crystal<span>Tears</span></span>
+            <i aria-hidden="true" />
+            <em>Visual Novels</em>
+          </div>
+
           <div className="vn-bar-right">
+            <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
+              <input
+                ref={inputRef}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search the archive…"
+                aria-label="Search visual novels on VNDB"
+                className="vn-search-input"
+              />
+              {searchOpen && query && (
+                <button type="button" className="vn-search-clear" onClick={() => setQuery("")} aria-label="Clear search">
+                  <X size={12} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="vn-search-btn"
+                onClick={() => {
+                  if (searchOpen) {
+                    setSearchOpen(false);
+                    setQuery("");
+                  } else setSearchOpen(true);
+                }}
+                aria-label={searchOpen ? "Close search" : "Search visual novels"}
+                aria-expanded={searchOpen}
+              >
+                <Search size={16} />
+              </button>
+            </div>
+
             <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous print">
               <ChevronLeft size={18} />
             </button>
@@ -104,34 +225,46 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               <ChevronRight size={18} />
             </button>
           </div>
-        )}
-      </header>
+        </header>
+      )}
 
       {/* ------------------------------------------------------------ the table */}
       {screen === "sheet" && (
         <div className="vn-sheet">
           <div className="vn-lede">
-            <span className="vn-tag"><Sparkles size={11} /> Contact sheet · 06 prints</span>
+            <span className="vn-tag">
+              {searchState === "reading"
+                ? <Loader2 className="tv-spin" size={11} />
+                : searchOpen ? <Search size={11} /> : <Sparkles size={11} />}
+              {eyebrow}
+            </span>
             <h1>Visual<br />Novels</h1>
             <p className="vn-lede-note">
-              Six stories, printed to the table. Point at a frame to read it; pull one to screen it.
+              {fromArchive
+                ? "Pulled from the archive. Every cover here is all-ages or suggestive — nothing explicit reaches the table."
+                : "Six stories, printed to the table. Point at a frame to read it; pull one to open it."}
             </p>
-            <div className="vn-lede-pick" key={showing.id}>
+            <div className="vn-lede-pick" key={showing?.id}>
               <span className="vn-lede-num">{String(hot + 1).padStart(2, "0")}</span>
               <div className="vn-lede-titles">
-                <strong>{showing.title}</strong>
-                <small>{showing.developer} · {showing.year}</small>
+                <strong>{showing?.title || "—"}</strong>
+                <small>{showing?.developer || "Archive"} · {showing?.year || "—"}</small>
               </div>
-              <button type="button" className="vn-play" onClick={() => pull(hot)} aria-label={`Screen ${showing.title}`}>
+              <button
+                type="button"
+                className="vn-play"
+                onClick={() => pull(showing)}
+                aria-label={`Open ${showing?.title || "this novel"}`}
+              >
                 <Play size={13} fill="currentColor" />
               </button>
             </div>
           </div>
 
           <div className="vn-prints">
-            {VISUAL_NOVELS.map((n, i) => (
+            {prints.map((n, i) => (
               <button
-                key={n.id}
+                key={`${n.id}-${i}`}
                 type="button"
                 className={`vn-print${i === hot ? " is-hot" : ""}`}
                 style={{
@@ -143,8 +276,8 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 }}
                 onMouseEnter={() => setHot(i)}
                 onFocus={() => setHot(i)}
-                onClick={() => pull(i)}
-                aria-label={`Screen ${n.title}`}
+                onClick={() => pull(n)}
+                aria-label={`Open ${n.title}`}
               >
                 <span className="vn-print-img" aria-hidden="true" />
                 <span className="vn-print-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
@@ -155,48 +288,29 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               </button>
             ))}
           </div>
+
+          {searchState === "empty" && (
+            <p className="vn-empty">Nothing on the archive matched that — try a title, a developer, or part of a name.</p>
+          )}
         </div>
       )}
 
-      {/* ------------------------------------------------------------ pulled frame */}
-      {(screen === "pulling" || screen === "reading") && (
-        <div className={`vn-pull${screen === "reading" ? " is-done" : ""}`} aria-hidden="true">
-          <div className="vn-pull-art" style={{ "--cover": `url("${current.cover}")` }} />
+      {/* ------------------------------------------------------------ pulling a print */}
+      {screen === "pulling" && heldNovel && (
+        <div className="vn-pull" aria-hidden="true">
+          <div className="vn-pull-art" style={{ "--cover": `url("${heldNovel.cover}")` }} />
           <div className="vn-pull-flash" />
         </div>
       )}
 
-      {screen === "reading" && (
-        <div className="vn-view">
-          <div className="vn-view-head">
-            <span className="vn-tag"><Play size={10} fill="currentColor" /> Now screening</span>
-            <h2>{current.title}</h2>
-            <p>{current.developer} · {current.year} · full walkthrough</p>
-          </div>
-          <div className="vn-view-panel">
-            <div className="vn-player">
-              <iframe
-                key={current.id}
-                src={walkthroughEmbed(current)}
-                title={`${current.title} — full walkthrough`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-              />
-            </div>
-            <div className="vn-view-actions">
-              <button type="button" className="vn-primary" onClick={() => onWatchTogether?.(current.firstVideoId)}>
-                <Users size={16} /> Watch2Gether
-              </button>
-              <a className="vn-link" href={`https://www.youtube.com/watch?v=${current.firstVideoId}&list=${current.playlistId}`} target="_blank" rel="noreferrer">
-                Playlist <ArrowUpRight size={14} />
-              </a>
-              <button type="button" className="vn-link vn-link-btn" onClick={putBack}>
-                Back to the sheet
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* ------------------------------------------------------------ titlevnpage */}
+      {screen === "title" && heldNovel && (
+        <NovelTitle
+          novel={heldNovel}
+          onBack={toSheet}
+          onRandom={randomNovel}
+          onWatchTogether={onWatchTogether}
+        />
       )}
     </div>
   );
