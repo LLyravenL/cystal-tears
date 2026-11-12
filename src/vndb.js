@@ -15,13 +15,16 @@
 //      returns the first that the API accepts, so a schema change degrades the detail
 //      instead of emptying the page.
 
-const ENDPOINT = "https://api.vndb.org/kana/vn";
+// The same-origin gateway first (server/vndb-gateway.mjs), then VNDB directly. Old phones
+// were losing the direct request, which is why a title page could open with no synopsis.
+const ENDPOINTS = ["/api/vndb/vn", "https://api.vndb.org/kana/vn"];
+let preferred = 0;
 
 const FIELDS = {
   full: [
     "id", "title", "alttitle", "released", "rating", "votecount",
     "length", "length_minutes", "content_rating", "description",
-    "developers.id", "developers.name", "tags.name", "tags.rating", "tags.category",
+    "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating", "tags.category",
     "image.url", "image.sexual", "image.violence",
     "screenshots.url", "screenshots.sexual", "screenshots.violence",
   ].join(","),
@@ -46,17 +49,38 @@ const LENGTH_BUCKET = {
 /* ------------------------------------------------------------------ transport */
 
 async function post(body, signal) {
-  const res = await fetch(ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`vndb ${res.status} ${text.slice(0, 120)}`);
+  const order = [ENDPOINTS[preferred], ...ENDPOINTS.filter((_, i) => i !== preferred)];
+  let last = null;
+
+  for (const url of order) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal,
+      });
+
+      if (!res.ok) {
+        // A bad field is a bad field everywhere; don't spend a second request proving it.
+        const definitive = res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 429;
+        const text = await res.text().catch(() => "");
+        const error = new Error(`vndb ${res.status} ${text.slice(0, 120)}`);
+        if (definitive) throw error;
+        last = error;
+        continue;
+      }
+
+      const data = await res.json();
+      preferred = ENDPOINTS.indexOf(url);
+      return data;
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+      if (/^vndb 4\d\d/.test(err?.message || "")) throw err;
+      last = err;
+    }
   }
-  return res.json();
+  throw last || new Error("vndb: no response");
 }
 
 /** Walk a ladder of requests; the first one the API accepts wins. */
@@ -130,6 +154,10 @@ export function normalise(vn) {
     .slice(0, 8)
     .map((t) => t.name);
 
+  const heavy = (vn.tags || [])
+    .filter((t) => t?.id && (t.rating ?? 0) >= 1.6 && (t.category ?? "cont") !== "ero")
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+
   return {
     id: vn.id,
     source: "vndb",
@@ -146,7 +174,8 @@ export function normalise(vn) {
     developer: vn.developers?.[0]?.name || "",
     developerId: vn.developers?.[0]?.id || null,
     description: plainText(vn.description),
-    tags,
+    tags: heavy.slice(0, 8).map((t) => t.name),
+    tagIds: heavy.slice(0, 3).map((t) => t.id),
     playlistId: null,
     firstVideoId: null,
   };
@@ -224,4 +253,46 @@ export async function searchByDeveloper(developerId, { limit = 24, signal } = {}
 
   const results = await query(attempts, signal);
   return results.filter(isPresentable).map(normalise).filter(Boolean);
+}
+
+/**
+ * Neighbours: the same archive tags first, then the same developer. Whatever comes back is
+ * filtered like everything else, so an explicit cover can't slip in through a tag.
+ */
+export async function similarNovels(novel, { limit = 6, signal } = {}) {
+  if (!novel) return [];
+  const notSelf = (n) => n && n.id !== novel.id;
+  const tag = novel.tagIds?.[0];
+
+  if (tag) {
+    const attempts = [
+      {
+        filters: ["and", ["tag", "=", tag], ["content_rating", "<=", 1]],
+        fields: FIELDS.full,
+        sort: "rating",
+        reverse: true,
+        results: limit + 2,
+      },
+      { filters: ["tag", "=", tag], fields: FIELDS.full, sort: "rating", reverse: true, results: limit + 2 },
+      { filters: ["tag", "=", tag], fields: FIELDS.mid, sort: "rating", reverse: true, results: limit + 2 },
+    ];
+    try {
+      const results = await query(attempts, signal);
+      const out = results.filter(isPresentable).map(normalise).filter(notSelf);
+      if (out.length) return out.slice(0, limit);
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+    }
+  }
+
+  if (novel.developerId) {
+    try {
+      const out = (await searchByDeveloper(novel.developerId, { limit: limit + 2, signal })).filter(notSelf);
+      if (out.length) return out.slice(0, limit);
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+    }
+  }
+
+  return [];
 }
