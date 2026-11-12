@@ -12,9 +12,11 @@
 
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 
 import {
@@ -26,6 +28,12 @@ import {
   signS3Request,
   vaultPrefix,
 } from "../server/vn-cloud.mjs";
+
+// The runtime page's own byte-reading code, imported rather than reproduced.
+import {
+  createCloudSource,
+  stageFromManifest,
+} from "../public/vn/rlvm/cloud-fs.js";
 
 const cases = [];
 const test = (name, fn) => cases.push([name, fn]);
@@ -596,120 +604,307 @@ test("a padded read of a whole file is the file, plus one byte", async () => {
   }
 });
 
-// The decode the runtime page performs, reproduced exactly. A synchronous XHR cannot ask for
-// binary, so bytes arrive as "x-user-defined" text: 0x00-0x7F map to U+0000-U+007F and
-// 0x80-0xFF map to U+F780-U+F7FF. `charCodeAt(i) & 0xff` recovers the byte in both halves, which
-// is why the mask works — and why it is worth pinning, since getting it wrong corrupts every
-// archive silently rather than failing.
-const decodeUserDefined = (text) => {
-  const out = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
-  return out;
-};
-const encodeUserDefined = (bytes) =>
-  [...bytes].map((b) => String.fromCharCode(b < 0x80 ? b : 0xf700 + b)).join("");
+// --- the runtime's own byte path, run for real ------------------------------
+//
+// public/vn/rlvm/cloud-fs.js is the code the browser actually runs to turn an HTTP range response
+// into the bytes the engine reads. These checks import that module and drive it over real HTTP
+// against the real routes, instead of re-implementing its logic here — a copy of the logic passing
+// tells you nothing about the shipped file.
+//
+// Node has no synchronous XMLHttpRequest, which is the one thing the browser path depends on. Two
+// substitutes were tried and both fail for the same underlying reason:
+//
+//   - curl cannot reach a socket on 127.0.0.1 in this sandbox at all — it hangs until killed.
+//   - A Node child doing the fetch deadlocks, because execFileSync blocks THIS process's event
+//     loop, so a server running in this process can never answer it.
+//
+// So the server runs in its own process, and the request is made by a short-lived Node child that
+// the parent blocks on. From the caller's side that is a synchronous HTTP GET over a real socket,
+// which is exactly what the browser's XHR hands cloud-fs.js.
+//
+// Everything above the transport — the URL, the Range header, the status and length checks, the
+// x-user-defined decode and the `& 0xff` mask, the windowing, the eviction — is the shipped code.
+//
+// The single browser behaviour emulated is turning response bytes into an "x-user-defined" string,
+// where 0x00-0x7F map to U+0000-U+007F and 0x80-0xFF map to U+F780-U+F7FF. `charCodeAt(i) & 0xff`
+// recovers the byte in both halves, which is why the mask in cloud-fs.js works.
+const VN_CLOUD_PATH = fileURLToPath(new URL("../server/vn-cloud.mjs", import.meta.url));
 
-test("every byte value survives the engine's synchronous text read", async () => {
-  const api = await routes();
+const SERVER_RUNNER = `
+import express from "express";
+import { createServer } from "node:http";
+import { createDiskStore, installVisualNovels } from ${JSON.stringify(VN_CLOUD_PATH)};
+const [dir] = process.argv.slice(2);
+const app = express();
+app.use(express.json({ limit: "24kb" }));
+installVisualNovels(app, {
+  store: createDiskStore(dir, { quota: 512 * 1024 * 1024 }),
+  csrf: (_req, _res, next) => next(),
+});
+const http = createServer(app);
+http.listen(0, "127.0.0.1", () => process.stdout.write(String(http.address().port) + "\\n"));
+`;
+
+const SYNC_GET = `
+const { writeFileSync } = require("node:fs");
+const [url, range, out] = process.argv.slice(2);
+fetch(url, { headers: range ? { range } : {} })
+  .then(async (response) => {
+    writeFileSync(out, Buffer.from(await response.arrayBuffer()));
+    process.stdout.write(String(response.status));
+  })
+  .catch((error) => {
+    process.stderr.write(String((error && error.message) || error));
+    process.exit(2);
+  });
+`;
+
+// Boots the real routes in a child process and returns a handle. The store is opened here too, so a
+// test can seed files while the server serves them off the same directory.
+async function remoteRoutes(scratch) {
+  const runner = join(scratch, "server.mjs");
+  writeFileSync(runner, SERVER_RUNNER);
+  // Bare specifiers resolve by walking up from the importing file, and the runner lives in /tmp,
+  // which has no node_modules. Link the repo's in rather than moving the runner into the tree.
+  symlinkSync(join(process.cwd(), "node_modules"), join(scratch, "node_modules"), "dir");
+  const dataDir = join(scratch, "store");
+  const child = spawn(process.execPath, [runner, dataDir], { stdio: ["ignore", "pipe", "inherit"] });
   try {
-    // All 256 values, including the three BOM shapes and both halves of the x-user-defined split.
-    const original = Uint8Array.from({ length: 256 }, (_unused, i) => i);
+    const port = await new Promise((resolve, reject) => {
+      let buffer = "";
+      const timer = setTimeout(() => reject(new Error("the server never reported a port")), 20000);
+      child.stdout.on("data", (chunk) => {
+        buffer += chunk;
+        const at = buffer.indexOf("\n");
+        if (at >= 0) { clearTimeout(timer); resolve(Number(buffer.slice(0, at))); }
+      });
+      child.on("exit", (code) => { clearTimeout(timer); reject(new Error(`server exited early: ${code}`)); });
+    });
+    return {
+      base: `http://127.0.0.1:${port}`,
+      store: createDiskStore(dataDir, { quota: 512 * 1024 * 1024 }),
+      close: () => { child.kill("SIGKILL"); },
+    };
+  } catch (error) {
+    child.kill("SIGKILL");
+    throw error;
+  }
+}
+
+function syncXhr(baseUrl, scratch) {
+  const script = join(scratch, "sync-get.cjs");
+  writeFileSync(script, SYNC_GET);
+  let seq = 0;
+  return class SyncXhr {
+    constructor() {
+      this.status = 0;
+      this.responseText = "";
+      this._headers = {};
+    }
+    open(method, url) {
+      this._method = method;
+      this._url = new URL(url, baseUrl).href;
+    }
+    setRequestHeader(name, value) { this._headers[name] = value; }
+    // The real one would make the browser decode as x-user-defined; done in send() instead.
+    overrideMimeType() {}
+    send() {
+      const out = join(scratch, `body-${++seq}.bin`);
+      const range = this._headers.Range || this._headers.range || "";
+      // A hard timeout, so a broken read fails loudly instead of hanging the suite.
+      const status = execFileSync(process.execPath, [script, this._url, range, out], {
+        encoding: "utf8",
+        timeout: 30000,
+      });
+      this.status = Number(status.trim());
+      const raw = readFileSync(out);
+      this.responseText = [...raw].map((b) => String.fromCharCode(b < 0x80 ? b : 0xf700 + b)).join("");
+    }
+  };
+}
+
+// A stand-in for Emscripten's MEMFS, complete enough for the lazy filesystem: nodes carry contents
+// and a size, and lookupPath resolves a path to one. That is the whole contract rlvm relies on.
+function fakeMod() {
+  const nodes = new Map([["/", { mode: 0o040777, contents: null }]]);
+  const FS = {
+    streams: [],
+    nodes,
+    mkdirTree(path) {
+      let current = "";
+      for (const part of path.split("/").filter(Boolean)) {
+        current += `/${part}`;
+        if (!nodes.has(current)) nodes.set(current, { mode: 0o040777, contents: null });
+      }
+    },
+    writeFile(path, data) {
+      nodes.set(path, { mode: 0o100666, contents: data, usedBytes: data.length });
+    },
+    lookupPath(path) {
+      const node = nodes.get(path);
+      if (!node) { const error = new Error(`ENOENT ${path}`); error.errno = 44; throw error; }
+      return { node };
+    },
+  };
+  return { FS };
+}
+
+// Shaped like a RealLive release: nested folders, an awkward name, and a file that starts with a
+// BOM — the case the server's pad byte exists for.
+const GAME_FIXTURE = {
+  "Gameexe.ini": Buffer.from('VER=1.0\n#DLL.000="RealLive"\n'),
+  "Seen.txt": Buffer.from(Uint8Array.from({ length: 900 }, (_u, i) => (i * 31 + 7) & 0xff)),
+  "SEEEN/scene0001.ss": Buffer.from(Uint8Array.from({ length: 4096 }, (_u, i) => (i * 17) & 0xff)),
+  "SEEEN/bom test (final).txt": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("BOM at start")]),
+  "VOICE/v0001.nwa": Buffer.from(Uint8Array.from({ length: 1024 }, (_u, i) => 0xff - (i & 0xff))),
+};
+const FIXTURE_BYTES = Object.values(GAME_FIXTURE).reduce((sum, b) => sum + b.length, 0);
+
+async function stageFixture(api) {
+  const files = Object.entries(GAME_FIXTURE).map(([path, body]) => ({ path, size: body.length }));
+  await api.store.driver.put("games/demo/manifest.json", JSON.stringify({ id: "demo", files }));
+  for (const [path, body] of Object.entries(GAME_FIXTURE)) {
+    await api.store.driver.put(`games/demo/${path}`, body);
+  }
+  return files;
+}
+
+test("the runtime's own readWhole recovers every byte value over real HTTP", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ct-vn-xhr-"));
+  const api = await remoteRoutes(scratch);
+  try {
+    // All 256 values: the three BOM shapes, and both halves of the x-user-defined split.
+    const original = Uint8Array.from({ length: 256 }, (_u, i) => i);
     await api.store.driver.put("games/demo/manifest.json", "{}");
     await api.store.driver.put("games/demo/all-bytes.bin", Buffer.from(original));
 
-    const response = await fetch(api.url("/api/vn/file/demo/all-bytes.bin?pad=1"), {
-      headers: { range: "bytes=0-255" },
-    });
-    assert.equal(response.status, 200);
-
-    // Simulate what the browser hands back: the pad byte plus the body, as x-user-defined text.
-    const raw = new Uint8Array(await response.arrayBuffer());
-    const asText = encodeUserDefined(raw);
-    assert.equal(asText.charCodeAt(0), 0, "the pad byte arrives as NUL");
-
-    const decoded = decodeUserDefined(asText).subarray(1);
-    assert.deepEqual([...decoded], [...original], "all 256 byte values round-trip");
+    const source = createCloudSource({ gameId: "demo", xhr: syncXhr(api.base, scratch) });
+    const bytes = source.readWhole("all-bytes.bin", original.length);
+    assert.deepEqual([...bytes], [...original], "all 256 byte values survive the real decode");
   } finally {
-    await api.close();
+    api.close();
+    rmSync(scratch, { recursive: true, force: true });
   }
 });
 
-test("a file read in 8 MB-style windows reassembles byte for byte", async () => {
-  const api = await routes();
+test("the runtime's own readWhole reassembles a game across window seams", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ct-vn-xhr-"));
+  const api = await remoteRoutes(scratch);
   try {
-    // Not 8 MB — the point is the windowing, and the seams are where a bug would hide. A pattern
-    // that changes every byte makes a dropped or duplicated byte obvious.
-    const size = 1000;
-    const original = Uint8Array.from({ length: size }, (_unused, i) => (i * 7 + 13) & 0xff);
-    await api.store.driver.put("games/demo/manifest.json", "{}");
-    await api.store.driver.put("games/demo/windowed.bin", Buffer.from(original));
-
-    const PIECE = 128;
-    const assembled = new Uint8Array(size);
-    for (let offset = 0; offset < size; offset += PIECE) {
-      const end = Math.min(offset + PIECE, size) - 1;
-      const response = await fetch(api.url("/api/vn/file/demo/windowed.bin?pad=1"), {
-        headers: { range: `bytes=${offset}-${end}` },
-      });
-      assert.equal(response.status, 200);
-      const raw = new Uint8Array(await response.arrayBuffer());
-      assert.equal(raw.length, end - offset + 2, `window at ${offset} is the pad plus the range`);
-      assembled.set(decodeUserDefined(encodeUserDefined(raw)).subarray(1), offset);
+    await stageFixture(api);
+    // Small pieces stand in for the runtime's 8 MB: the seams are where a bug would hide.
+    const source = createCloudSource({ gameId: "demo", xhr: syncXhr(api.base, scratch), piece: 512 });
+    for (const [path, body] of Object.entries(GAME_FIXTURE)) {
+      const bytes = source.readWhole(path, body.length);
+      assert.deepEqual([...bytes], [...body], `${path} did not come back intact`);
     }
-    assert.deepEqual([...assembled], [...original], "every window landed at the right offset");
   } finally {
-    await api.close();
+    api.close();
+    rmSync(scratch, { recursive: true, force: true });
   }
 });
 
-// Replays, request for request, what public/vn/rlvm/index.html does when a game boots: read the
-// manifest, then for each file read it in windows with ?pad=1 and reassemble. This is the whole
-// cloud-streaming path end to end, minus the wasm — and the wasm is the part noberu has already
-// shipped. If this passes, the engine is being fed correct bytes.
-test("a staged game boots: manifest, then every file reassembles from windows", async () => {
-  const api = await routes();
+test("the runtime's own lazyFS stages a game, downloads nothing, then feeds correct bytes", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ct-vn-xhr-"));
+  const api = await remoteRoutes(scratch);
   try {
-    // A fixture shaped like a RealLive release: nested folders, an awkward name, and a file that
-    // starts with a BOM (the case the pad byte exists for).
-    const original = {
-      "Gameexe.ini": Buffer.from('VER=1.0\n#DLL.000="RealLive"\n'),
-      "Seen.txt": Buffer.from(Uint8Array.from({ length: 900 }, (_u, i) => (i * 31 + 7) & 0xff)),
-      "SEEEN/scene0001.ss": Buffer.from(Uint8Array.from({ length: 4096 }, (_u, i) => (i * 17) & 0xff)),
-      "SEEEN/bom test (final).txt": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("BOM at start")]),
-      "VOICE/v0001.nwa": Buffer.from(Uint8Array.from({ length: 1024 }, (_u, i) => 0xff - (i & 0xff))),
-    };
-    const files = Object.entries(original).map(([path, body]) => ({ path, size: body.length }));
-    await api.store.driver.put("games/demo/manifest.json", JSON.stringify({ id: "demo", files }));
-    for (const [path, body] of Object.entries(original)) {
-      await api.store.driver.put(`games/demo/${path}`, body);
-    }
+    await stageFixture(api);
+    const manifest = await (await fetch(`${api.base}/api/vn/manifest/demo`)).json();
 
-    // Step 1: the runtime reads the manifest.
-    const manifest = await (await fetch(api.url("/api/vn/manifest/demo"))).json();
-    assert.equal(manifest.files.length, 5);
+    const source = createCloudSource({ gameId: "demo", xhr: syncXhr(api.base, scratch), piece: 512 });
+    const Mod = fakeMod();
+    const staged = stageFromManifest(Mod, manifest, source, 1024 * 1024 * 1024);
+    assert.equal(staged, manifest.files.length);
 
-    // Step 2: for each listed file, read it in windows and reassemble.
-    const PIECE = 512; // stands in for the runtime's 8 MB; the seams are what matter
+    // Staging downloads nothing, which is the whole reason a 5 GB game can start on a phone.
+    assert.equal(Mod.lazyFS.stats().fetched, 0, "nothing is fetched by staging alone");
+    assert.equal(Mod.lazyFS.stats().bytes, 0, "nothing is resident after staging");
+
+    // A placeholder still reports the file's real size, because rlvm stat()s before it opens.
     for (const entry of manifest.files) {
-      const assembled = new Uint8Array(entry.size);
-      for (let offset = 0; offset < entry.size; offset += PIECE) {
-        const end = Math.min(offset + PIECE, entry.size) - 1;
-        const url = api.url(`/api/vn/file/demo/${entry.path.split("/").map(encodeURIComponent).join("/")}?pad=1`);
-        const response = await fetch(url, { headers: { range: `bytes=${offset}-${end}` } });
-        assert.equal(response.status, 200, `${entry.path} at ${offset}: HTTP ${response.status}`);
-        const raw = new Uint8Array(await response.arrayBuffer());
-        assert.equal(raw[0], 0, `${entry.path}: pad byte`);
-        const bytes = decodeUserDefined(encodeUserDefined(raw)).subarray(1);
-        assert.equal(bytes.length, end - offset + 1, `${entry.path}: window length`);
-        assembled.set(bytes, offset);
-      }
-      assert.deepEqual(
-        [...assembled], [...original[entry.path]],
-        `${entry.path} did not come back intact`,
-      );
+      const node = Mod.FS.lookupPath(`/game/${entry.path}`).node;
+      assert.equal(node.usedBytes, entry.size, `${entry.path} reports its true size before download`);
+      assert.equal(Mod.lazyFS.needs(`/game/${entry.path}`), true, `${entry.path} is not loaded yet`);
     }
+
+    // Opening one pulls exactly that file in, byte for byte.
+    for (const entry of manifest.files) {
+      const path = `/game/${entry.path}`;
+      Mod.lazyFS.loadSync(path);
+      const node = Mod.FS.lookupPath(path).node;
+      assert.deepEqual([...node.contents], [...GAME_FIXTURE[entry.path]], `${entry.path} came back intact`);
+      assert.equal(Mod.lazyFS.needs(path), false, `${entry.path} is resident now`);
+    }
+    assert.equal(Mod.lazyFS.stats().fetched, FIXTURE_BYTES, "every downloaded byte is counted");
   } finally {
-    await api.close();
+    api.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("the runtime's own lazyFS drops what is not open, and rereads it correctly", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ct-vn-xhr-"));
+  const api = await remoteRoutes(scratch);
+  try {
+    await stageFixture(api);
+    const manifest = await (await fetch(`${api.base}/api/vn/manifest/demo`)).json();
+    const source = createCloudSource({ gameId: "demo", xhr: syncXhr(api.base, scratch), piece: 512 });
+
+    const Mod = fakeMod();
+    stageFromManifest(Mod, manifest, source, 1024);  // a 1 KB budget, to force the eviction path
+    const first = "/game/SEEEN/scene0001.ss";  // 4096 bytes
+    const second = "/game/VOICE/v0001.nwa";    // 1024 bytes
+
+    Mod.lazyFS.loadSync(first);
+    assert.equal(Mod.lazyFS.needs(first), false, "the file just opened is resident");
+
+    Mod.lazyFS.loadSync(second);
+    assert.equal(Mod.lazyFS.needs(first), true, "the unopened file was released past the budget");
+    assert.ok(Mod.lazyFS.stats().evictions >= 1, "the eviction is counted");
+    // Downloaded and resident are different numbers, and the section shows both: eviction frees
+    // memory, but the bytes still came down the wire.
+    assert.equal(Mod.lazyFS.stats().fetched, 4096 + 1024, "evicted bytes still count as downloaded");
+    assert.ok(Mod.lazyFS.stats().bytes <= 4096, "resident bytes fall back toward the budget");
+
+    // The promise eviction makes is that the file comes back correctly on the next open.
+    Mod.lazyFS.loadSync(first);
+    assert.deepEqual(
+      [...Mod.FS.lookupPath(first).node.contents], [...GAME_FIXTURE["SEEEN/scene0001.ss"]],
+      "a reread file is identical to the first read",
+    );
+  } finally {
+    api.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("a file the engine writes to is detached from the cloud copy", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "ct-vn-xhr-"));
+  const api = await remoteRoutes(scratch);
+  try {
+    await stageFixture(api);
+    const manifest = await (await fetch(`${api.base}/api/vn/manifest/demo`)).json();
+    const source = createCloudSource({ gameId: "demo", xhr: syncXhr(api.base, scratch), piece: 512 });
+
+    const Mod = fakeMod();
+    stageFromManifest(Mod, manifest, source, 1024 * 1024 * 1024);
+    const path = "/game/Seen.txt";
+    Mod.lazyFS.loadSync(path);
+    const node = Mod.FS.lookupPath(path).node;
+
+    // O_RDWR is 2: flags & 3 is the write-access test the engine's open flags get.
+    Mod.lazyFS.opened({ node }, 2);
+    assert.equal(node.lazyPath, null, "a written file is no longer the cloud file");
+    assert.equal(Mod.lazyFS.needs(path), false, "and will never be re-downloaded over the top");
+
+    // Read-only opens are tracked as most-recently-used instead, not detached.
+    const other = "/game/VOICE/v0001.nwa";
+    Mod.lazyFS.loadSync(other);
+    Mod.lazyFS.opened({ node: Mod.FS.lookupPath(other).node }, 0);
+    assert.ok(Mod.FS.lookupPath(other).node.lazyPath, "a read-only file stays a cloud file");
+  } finally {
+    api.close();
+    rmSync(scratch, { recursive: true, force: true });
   }
 });
 
@@ -720,18 +915,24 @@ test("the runtime provides every lazyFS method the compiled engine calls", async
   const { readFile: read } = await import("node:fs/promises");
   const engine = (await read(join(process.cwd(), "public/vn/rlvm/rlvm.js"), "utf8"));
   const page = (await read(join(process.cwd(), "public/vn/rlvm/index.html"), "utf8"));
+  const source = (await read(join(process.cwd(), "public/vn/rlvm/cloud-fs.js"), "utf8"));
+
+  // The extraction into a module is only safe if the page still actually loads it. Without this,
+  // a broken import path would leave a page that syntax-checks and then boots into nothing.
+  assert.match(page, /import \{[^}]*stageFromManifest[^}]*\} from "\.\/cloud-fs\.js"/,
+    "the runtime page must import the byte path from cloud-fs.js");
 
   // What the wasm glue actually calls: `lazy.needs(`, `lazy.loadSync(`, `lazy.opened(`.
   const called = new Set([...engine.matchAll(/\blazy\.([a-zA-Z_]+)\(/g)].map((m) => m[1]));
   assert.ok(called.size >= 3, `expected the engine to call into lazyFS, found ${[...called]}`);
 
-  // What the host page's makeLazyFS returns.
-  const returned = page.match(/return \{([\s\S]*?)\n {6}\};/);
-  assert.ok(returned, "could not find the lazyFS object in the runtime page");
-  const provides = new Set([...returned[1].matchAll(/^ {8}(\w+)\(/gm)].map((m) => m[1]));
+  // What makeLazyFS returns. This is the object the engine receives as Module.lazyFS.
+  const returned = source.match(/export function makeLazyFS[\s\S]*?return \{([\s\S]*?)\n {2}\};/);
+  assert.ok(returned, "could not find the lazyFS object in cloud-fs.js");
+  const provides = new Set([...returned[1].matchAll(/^ {4}(\w+)\(/gm)].map((m) => m[1]));
 
   const missing = [...called].filter((name) => !provides.has(name));
-  assert.deepEqual(missing, [], `the engine calls lazyFS methods the page does not provide: ${missing}`);
+  assert.deepEqual(missing, [], `the engine calls lazyFS methods we do not provide: ${missing}`);
 });
 
 // --- the engine-save wire format -------------------------------------------

@@ -243,6 +243,33 @@ Both halves are pinned in `checks/vn-cloud.mjs`: all 256 byte values round-trip,
 with each of the three BOM shapes come back intact, and a staged game replays its full boot
 sequence — manifest, then every file reassembled from windows — byte for byte.
 
+### Why the byte path is its own file
+
+`cloud-fs.js` in that folder holds the reads, the lazy filesystem and the staging, and `index.html`
+imports it. That split exists so the checks can run *the shipped code* rather than a copy of it:
+`checks/vn-cloud.mjs` imports the module and drives it over real HTTP against the real routes. A
+re-implementation of the decode passing tells you nothing about the file the browser loads, and
+this is the code where a bug corrupts a game silently instead of failing.
+
+Getting a synchronous HTTP read in Node took three attempts, and the failures are worth recording:
+
+- `curl` cannot reach a socket on `127.0.0.1` in this sandbox at all — it hangs until killed.
+- A Node child doing the fetch deadlocks, because `execFileSync` blocks the parent's event loop, so
+  a server running in the *same* process can never answer it.
+- So the server runs in its own process, and a short-lived Node child makes the request while the
+  parent blocks. From the caller's side that is a synchronous GET over a real socket, which is what
+  the browser's XHR gives the runtime.
+
+The one browser behaviour emulated is turning response bytes into an `x-user-defined` string
+(`0x00-0x7F` → `U+0000-U+007F`, `0x80-0xFF` → `U+F780-U+F7FF`), which is exactly what the `& 0xff`
+mask in `cloud-fs.js` undoes. The checks then cover staging downloading nothing, placeholders
+reporting true sizes, eviction past the budget, a reread matching the first read, and a file the
+engine writes to being detached so a cloud copy never lands on top of a save.
+
+A separate check reads the method names the compiled `rlvm.js` actually calls on `Module.lazyFS`
+and asserts the module provides all of them, because a rename there fails boot with `errno -29` and
+nothing else.
+
 rlvm has no threads (zero pthread/SharedArrayBuffer references in the build), so it needs no
 COOP/COEP headers and embeds in any page. The runtime posts
 `{ source: "ct-rlvm-runtime", type }` to its parent, and reports `fetched` (downloaded this
