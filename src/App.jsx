@@ -17,6 +17,7 @@ import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import MusicPage from "./MusicPage.jsx";
+import VisualNovels from "./VisualNovels.jsx";
 import { RADIO_ELEMENT_ID } from "./radio.js";
 import { TAPE_HOST_ID, TAPE_ELEMENT_ID } from "./youtube.js";
 import { fadeOutRoom, cancelRoomFade, holdSiteMusic } from "./room-audio.js";
@@ -174,7 +175,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => { announceScene(view); }, [view]);
   // The sound room is a full-screen page: the site behind it must not scroll under it.
   useEffect(() => {
-    if (view !== "music") return undefined;
+    if (view !== "music" && view !== "visual-novels") return undefined;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
@@ -777,7 +778,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["together", "Watch2Gether", Users]];
+  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["visual-novels", "Visual Novels", BookOpen], ["together", "Watch2Gether", Users]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
@@ -1083,6 +1084,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             openTitle({ id: malId, idAniList: aniListId, idMal: malId, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1);
           }}
         />,
+        document.body,
+      )}
+      {/* Visual Novels: a diamond stage with the cover art as its backdrop. */}
+      {view === "visual-novels" && createPortal(
+        <VisualNovels onClose={() => nav("home")} />,
         document.body,
       )}
     </div>
