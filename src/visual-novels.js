@@ -1,4 +1,4 @@
-// Visual Novels — the shelf behind the diamond stage.
+// Visual Novels — the six prints on the table.
 // Cover art lives in public/ (served from the site root). The walkthroughs are
 // full YouTube series: a visual novel cannot run in a browser, so the long way
 // through each story is watched, not played. Every playlist was checked against
