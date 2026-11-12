@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  X, ChevronLeft, ChevronRight, Play, Users, BookOpen, ArrowUpRight,
+  X, ChevronLeft, ChevronRight, Play, Users, BookOpen, ArrowUpRight, Smartphone,
 } from "lucide-react";
 import { VISUAL_NOVELS, walkthroughEmbed } from "./visual-novels.js";
 import "./visual-novels.css";
@@ -16,12 +16,12 @@ const AUTOCYCLE_MS = 7000;
 // Slot 0 is the big lit diamond; the rest fan out to the right of it. Percentages are of
 // the cluster box, sizes are px at scale 1.
 const SLOTS = [
-  { x: "30%", y: "52%", d: 34 },
-  { x: "61%", y: "20%", d: 13.5 },
-  { x: "79%", y: "36%", d: 12 },
-  { x: "58%", y: "47%", d: 11 },
-  { x: "81%", y: "59%", d: 12.5 },
-  { x: "60%", y: "74%", d: 11.5 },
+  { x: "33%", y: "50%", d: 44 },
+  { x: "68%", y: "18%", d: 16 },
+  { x: "86%", y: "34%", d: 15 },
+  { x: "66%", y: "45%", d: 13 },
+  { x: "87%", y: "57%", d: 16 },
+  { x: "69%", y: "73%", d: 15 },
 ];
 
 export default function VisualNovels({ onClose, onWatchTogether }) {
@@ -100,6 +100,13 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         />
       ))}
       <div className="vn-scrim" aria-hidden="true" />
+      {/* The stage is built for a landscape frame — phones get asked to turn. */}
+      <div className="vn-rotate" role="status">
+        <span className="vn-rotate-icon"><Smartphone size={30} /></span>
+        <strong>Turn your phone sideways</strong>
+        <p>Visual Novels opens in landscape.</p>
+      </div>
+
       <div className="vn-motes" aria-hidden="true">
         {motes.map((m, i) => (
           <span key={i} className="vn-mote" style={{
