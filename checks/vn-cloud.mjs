@@ -1098,6 +1098,81 @@ test("a query value signs the same whether it is raw or already encoded", () => 
   );
 });
 
+// Every route, against a bucket. The two bugs found in the s3 driver were both places where it
+// disagreed with the disk driver's shape, and neither was visible on disk. Rather than audit the
+// drivers by eye again, this walks the public surface a reader actually touches and asserts it
+// behaves the same over S3 as it does over disk.
+test("the whole route surface works against an S3 bucket", async () => {
+  const { server } = fakeS3();
+  const port = await listen(server);
+  let api = null;
+  try {
+    const { createStoreFromEnv } = await import("../server/vn-cloud.mjs");
+    const { driver } = createStoreFromEnv({
+      VN_DRIVER: "s3",
+      VN_S3_ENDPOINT: `http://127.0.0.1:${port}`,
+      VN_S3_BUCKET: "bucket",
+      VN_S3_REGION: "us-east-1",
+      VN_S3_KEY_ID: "AKIDEXAMPLE",
+      VN_S3_SECRET: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+    });
+    api = await routes({ store: { driver, quota: 512 * 1024 } });
+    const vault = { "x-vn-vault": VAULT };
+
+    // What the section shows to explain where saves live.
+    const storage = await (await fetch(api.url("/api/vn/storage"))).json();
+    assert.equal(storage.driver, "s3");
+    assert.equal(storage.durable, true, "a bucket survives a restart, and the section says so");
+
+    // The shelf.
+    const shelf = { games: [{ id: "kanon", title: "Kanon", engine: "rlvm", language: "Japanese" }] };
+    const putCatalog = await fetch(api.url("/api/vn/catalog"), {
+      method: "PUT", headers: { ...vault, "content-type": "application/json" }, body: JSON.stringify(shelf),
+    });
+    assert.equal(putCatalog.status, 200, `PUT catalog: ${putCatalog.status}`);
+    assert.deepEqual((await (await fetch(api.url("/api/vn/catalog"), { headers: vault })).json()).games, shelf.games);
+
+    // A game's file list, and one of its files.
+    await driver.put("games/kanon/manifest.json", JSON.stringify({ id: "kanon", files: [{ path: "Seen.txt", size: 5 }] }));
+    await driver.put("games/kanon/Seen.txt", Buffer.from("hello"));
+    const manifest = await (await fetch(api.url("/api/vn/manifest/kanon"), { headers: vault })).json();
+    assert.equal(manifest.files.length, 1);
+    const file = await fetch(api.url("/api/vn/file/kanon/Seen.txt"));
+    assert.equal(file.status, 200);
+    assert.equal(await file.text(), "hello");
+
+    // Reading position.
+    const putState = await fetch(api.url("/api/vn/state/progress"), {
+      method: "PUT", headers: { ...vault, "content-type": "application/json" },
+      body: JSON.stringify({ game: "kanon", scene: 12 }),
+    });
+    assert.equal(putState.status, 200, `PUT state: ${putState.status}`);
+    assert.equal((await (await fetch(api.url("/api/vn/state/progress"), { headers: vault })).json()).scene, 12);
+
+    // Saves: write, list, read, forget.
+    const wrote = await fetch(api.url("/api/vn/saves/kanon/slot1"), {
+      method: "PUT", headers: { ...vault, "content-type": "application/octet-stream" }, body: Buffer.from("bytes"),
+    });
+    assert.equal(wrote.status, 200, `PUT save: ${wrote.status}`);
+    const listed = await (await fetch(api.url("/api/vn/saves/kanon"), { headers: vault })).json();
+    assert.deepEqual(listed.slots.map((s) => s.slot), ["slot1"]);
+    const read = await fetch(api.url("/api/vn/saves/kanon/slot1"), { headers: vault });
+    assert.equal(await read.text(), "bytes");
+    const forgotten = await fetch(api.url("/api/vn/saves/kanon/slot1"), { method: "DELETE", headers: vault });
+    assert.equal(forgotten.status, 200, `DELETE save: ${forgotten.status}`);
+    assert.equal((await fetch(api.url("/api/vn/saves/kanon/slot1"), { headers: vault })).status, 404);
+
+    // A save from another vault must not be readable with this one.
+    const other = await fetch(api.url("/api/vn/state/progress"), {
+      headers: { "x-vn-vault": "a-different-phrase" },
+    });
+    assert.equal(other.status, 404, "a vault only sees its own state");
+  } finally {
+    if (api) await api.close();
+    await close(server);
+  }
+});
+
 // The engine calls into Module.lazyFS by name from inside its own compiled syscall. If those names
 // ever drift — a newer noberu build, a rename here — boot fails with errno -29 and nothing says
 // why. Pin the contract against the actual shipped binary.
