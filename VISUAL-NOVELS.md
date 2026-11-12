@@ -249,6 +249,24 @@ COOP/COEP headers and embeds in any page. The runtime posts
 session) and `bytes` (resident now), which the section shows — eviction counts are normal and mean
 the budget is working.
 
+### Touch controls
+
+noberu keeps its on-screen pad in the *parent* page (`assets/touch.js`) and sends keys into the
+runtime from there. This runtime is self-contained, so the pad lives in the page itself and
+dispatches into its own document. The events are identical either way: real DOM `KeyboardEvent`s
+on the canvas with `key`, `code`, `keyCode` and `which` all set, because rlvm is Emscripten and its
+handler reads all four (`keyCode` and `which` are defined on afterwards — the constructor will not
+take them in every browser). A key from the pad and a key from a keyboard look the same to the
+engine.
+
+The pad is built only where `matchMedia("(hover: none) and (pointer: coarse)")` matches, so a
+desktop never sees it. It has a d-pad, enter, esc, a latching ctrl (skip) and a right click — the
+right click matters most, since on a touch screen there is no other way to reach an engine's menu.
+
+Tapping the canvas to advance text is deliberately **not** synthesised: rlvm is SDL2, and SDL2
+already translates touch into mouse events, so a second synthesised click would advance two lines
+per tap.
+
 ---
 
 ## Storage on no budget

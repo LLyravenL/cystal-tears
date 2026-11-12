@@ -75,6 +75,82 @@
       font-size: 11px;
       opacity: 0.6;
     }
+
+    /* --- on-screen controls -------------------------------------------------
+       noberu keeps its touch pad in the parent page (assets/touch.js) and sends
+       keys into the runtime from there. This page is self-contained, so the pad
+       lives here and dispatches into its own document — the events are
+       identical either way.
+
+       Tapping the canvas to advance text is deliberately NOT synthesised here:
+       rlvm is SDL2, and SDL2 already translates touch into mouse events. Adding
+       a second click would advance two lines per tap. */
+
+    #pad {
+      position: fixed;
+      inset: 0;
+      display: none;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #pad.on {
+      display: block;
+    }
+
+    #pad .group {
+      position: absolute;
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    #pad .dpad {
+      left: 12px;
+      bottom: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 46px);
+      gap: 4px;
+    }
+
+    #pad .actions {
+      right: 12px;
+      bottom: 12px;
+      align-items: flex-end;
+    }
+
+    #pad .top {
+      right: 12px;
+      top: 12px;
+    }
+
+    #pad button {
+      min-width: 46px;
+      height: 46px;
+      padding: 0 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      background: rgba(12, 14, 18, 0.62);
+      color: #e6edf3;
+      font: 13px/1 ui-monospace, "IBM Plex Mono", monospace;
+      /* No tap highlight, no text selection, no double-tap zoom on the pad. */
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    #pad button:active,
+    #pad button.held {
+      background: rgba(39, 189, 221, 0.5);
+    }
+
+    /* The dpad reads as a cross: up centred on top, left/right/down beneath. */
+    #pad .dpad .up { grid-column: 2; grid-row: 1; }
+    #pad .dpad .left { grid-column: 1; grid-row: 2; }
+    #pad .dpad .down { grid-column: 2; grid-row: 2; }
+    #pad .dpad .right { grid-column: 3; grid-row: 2; }
   </style>
 </head>
 
@@ -84,6 +160,26 @@
     <div class="title" id="overlay-title">Starting…</div>
     <div id="overlay-detail"></div>
     <div class="stats" id="overlay-stats"></div>
+  </div>
+
+  <!-- The on-screen pad. Built by the script only where there is no hover, so a
+       desktop never sees it. -->
+  <div id="pad" aria-hidden="true">
+    <div class="group top">
+      <button type="button" data-act="hide" aria-label="hide the controls">hide</button>
+    </div>
+    <div class="group dpad">
+      <button type="button" class="up" data-key="ArrowUp" aria-label="up">▲</button>
+      <button type="button" class="left" data-key="ArrowLeft" aria-label="left">◀</button>
+      <button type="button" class="down" data-key="ArrowDown" aria-label="down">▼</button>
+      <button type="button" class="right" data-key="ArrowRight" aria-label="right">▶</button>
+    </div>
+    <div class="group actions">
+      <button type="button" data-act="rclick" aria-label="menu (right click)">menu</button>
+      <button type="button" data-key="Control" data-latch aria-label="skip, tap to hold">ctrl</button>
+      <button type="button" data-key="Enter" aria-label="choose">enter</button>
+      <button type="button" data-key="Escape" aria-label="back">esc</button>
+    </div>
   </div>
 
   <script>
@@ -390,6 +486,120 @@
         post("error", { message: String((error && error.message) || error) });
       }
     }
+
+    // --- on-screen controls -------------------------------------------------
+    //
+    // The keys are real DOM keyboard events dispatched on the canvas, which is
+    // noberu's approach (assets/input.js) reproduced here. rlvm is Emscripten,
+    // whose handler reads key, code, keyCode and which, so all four are set —
+    // keyCode and which cannot be given to the constructor in every browser and
+    // are defined on afterwards. A key from the pad and a key from a keyboard
+    // look identical to the engine.
+
+    const KEYS = {
+      ArrowUp: ["ArrowUp", "ArrowUp", 38],
+      ArrowDown: ["ArrowDown", "ArrowDown", 40],
+      ArrowLeft: ["ArrowLeft", "ArrowLeft", 37],
+      ArrowRight: ["ArrowRight", "ArrowRight", 39],
+      Enter: ["Enter", "Enter", 13],
+      Escape: ["Escape", "Escape", 27],
+      Control: ["Control", "ControlLeft", 17],
+    };
+
+    let ctrlHeld = false;
+
+    function sendKey(name, down) {
+      const spec = KEYS[name];
+      if (!spec) return;
+      const [key, code, keyCode] = spec;
+      const event = new KeyboardEvent(down ? "keydown" : "keyup", {
+        key,
+        code,
+        location: name === "Control" ? 1 : 0,
+        ctrlKey: name === "Control" ? down : ctrlHeld,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      Object.defineProperty(event, "keyCode", { get: () => keyCode });
+      Object.defineProperty(event, "which", { get: () => keyCode });
+      canvasEl.dispatchEvent(event);
+    }
+
+    // A right click in the middle of the game: the menu in most engines, and on
+    // a touch screen there is no other way to reach it.
+    function rightClick() {
+      const rect = canvasEl.getBoundingClientRect();
+      const at = {
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+        screenX: rect.left + rect.width / 2,
+        screenY: rect.top + rect.height / 2,
+        button: 2,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+      };
+      const pointer = Object.assign({}, at, { pointerId: 99, pointerType: "mouse", isPrimary: true });
+      if (window.PointerEvent) canvasEl.dispatchEvent(new PointerEvent("pointerdown", Object.assign({}, pointer, { buttons: 2 })));
+      canvasEl.dispatchEvent(new MouseEvent("mousedown", Object.assign({}, at, { buttons: 2 })));
+      if (window.PointerEvent) canvasEl.dispatchEvent(new PointerEvent("pointerup", Object.assign({}, pointer, { buttons: 0 })));
+      canvasEl.dispatchEvent(new MouseEvent("mouseup", Object.assign({}, at, { buttons: 0 })));
+      canvasEl.dispatchEvent(new MouseEvent("contextmenu", Object.assign({}, at, { buttons: 0 })));
+    }
+
+    function setUpPad() {
+      const pad = document.getElementById("pad");
+      if (!TOUCH) return;
+      pad.classList.add("on");
+
+      for (const button of pad.querySelectorAll("button")) {
+        // The pad must not scroll or zoom the page underneath the game.
+        button.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+
+        if (button.dataset.act === "hide") {
+          button.addEventListener("click", () => {
+            pad.classList.remove("on");
+            // Tapping the canvas brings it back, so hiding is never a dead end.
+            const restore = () => {
+              pad.classList.add("on");
+              canvasEl.removeEventListener("pointerdown", restore);
+            };
+            canvasEl.addEventListener("pointerdown", restore);
+          });
+          continue;
+        }
+        if (button.dataset.act === "rclick") {
+          button.addEventListener("click", rightClick);
+          continue;
+        }
+
+        const name = button.dataset.key;
+        const latch = button.hasAttribute("data-latch");
+
+        button.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          if (latch) {
+            // A skip key is held, not tapped: latch it on and leave it down.
+            ctrlHeld = !ctrlHeld;
+            button.classList.toggle("held", ctrlHeld);
+            sendKey(name, ctrlHeld);
+            return;
+          }
+          sendKey(name, true);
+          const up = () => {
+            sendKey(name, false);
+            window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", up);
+          };
+          window.addEventListener("pointerup", up);
+          window.addEventListener("pointercancel", up);
+        });
+      }
+    }
+
+    setUpPad();
 
     // The host page tells us when to start, so it can show its own loading state first.
     window.addEventListener("message", (event) => {
