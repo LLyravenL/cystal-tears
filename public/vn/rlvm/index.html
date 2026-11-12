@@ -437,11 +437,114 @@
       fallbackFontLoaded = true;
     }
 
+    // --- in-game saves, to and from the cloud -------------------------------
+    //
+    // The engine keeps its saves in its own filesystem (/home, mounted over IDBFS). They are
+    // opaque to us — a RealLive save is whatever RealLive writes — so nothing here interprets
+    // them. The job is only to carry the same files to another device.
+    //
+    // Restoring has to happen before rlvm_start(): an engine reads its save list when it boots, so
+    // files written afterwards are invisible until the next launch.
+
+    const SAVE_ROOT = "/home";
+    let lastSaveSignature = "";
+
+    function walkSaveTree(dir, out) {
+      let entries;
+      try {
+        entries = Mod_FS().readdir(dir);
+      } catch (error) {
+        return out;
+      }
+      for (const name of entries) {
+        if (name === "." || name === "..") continue;
+        const full = `${dir}/${name}`;
+        let info;
+        try {
+          info = Mod_FS().stat(full);
+        } catch (error) {
+          continue;
+        }
+        // 0o040000 is S_IFDIR. Emscripten exposes FS.isDir but not every build agrees on it.
+        if ((info.mode & 0o170000) === 0o040000) walkSaveTree(full, out);
+        else out.push(full);
+      }
+      return out;
+    }
+
+    let modRef = null;
+    const Mod_FS = () => modRef.FS;
+
+    // Binary to base64 in chunks: String.fromCharCode(...bytes) throws on a save file of any
+    // real size, because it is too many arguments.
+    function toBase64(bytes) {
+      let text = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(text);
+    }
+
+    function collectSaves() {
+      const paths = walkSaveTree(SAVE_ROOT, []);
+      const files = [];
+      for (const full of paths) {
+        try {
+          const body = Mod_FS().readFile(full);
+          files.push({ path: full.slice(SAVE_ROOT.length + 1), data: toBase64(body) });
+        } catch (error) {
+          console.warn("could not read save", full, error);
+        }
+      }
+      files.sort((a, b) => a.path.localeCompare(b.path));
+      return files;
+    }
+
+    // Only send saves when they actually changed. Polling every few seconds and uploading an
+    // identical tree would waste the reader's bandwidth for nothing.
+    function signatureOf(files) {
+      return files.map((f) => `${f.path}:${f.data.length}`).join("|");
+    }
+
+    function pushSaves(force) {
+      if (!modRef) return;
+      const files = collectSaves();
+      const signature = signatureOf(files);
+      if (!force && signature === lastSaveSignature) return;
+      lastSaveSignature = signature;
+      post("saves", { files });
+    }
+
+    function restoreSaves(files) {
+      if (!Array.isArray(files) || !files.length) return 0;
+      const FS = Mod_FS();
+      let written = 0;
+      for (const entry of files) {
+        const path = String(entry.path || "");
+        // The host validates paths before sending, and they are validated again here: this is
+        // about to be written into a real filesystem, so `../` is refused rather than resolved.
+        if (!path || path.startsWith("/") || path.split("/").some((p) => !p || p === "." || p === "..")) continue;
+        const full = `${SAVE_ROOT}/${path}`;
+        try {
+          const directory = full.slice(0, full.lastIndexOf("/"));
+          if (directory && directory !== SAVE_ROOT) FS.mkdirTree(directory);
+          const decoded = atob(entry.data || "");
+          const bytes = new Uint8Array(decoded.length);
+          for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+          FS.writeFile(full, bytes);
+          written++;
+        } catch (error) {
+          console.warn("could not restore save", path, error);
+        }
+      }
+      return written;
+    }
+
     // --- boot --------------------------------------------------------------
 
     let booted = false;
 
-    async function boot() {
+    async function boot(saveFiles) {
       if (booted) return;
       booted = true;
       try {
@@ -456,6 +559,7 @@
         say("Loading the engine…");
         post("status", { text: "loading the rlvm engine" });
         const Mod = await loadModule();
+        modRef = Mod;
 
         const count = stageFromManifest(Mod, manifest);
         say("Preparing the game…", `${count} files listed, none downloaded yet`);
@@ -463,9 +567,20 @@
 
         await ensureFallbackFont(Mod);
 
+        // Cloud saves have to be on disk before the engine starts: rlvm reads its save list at
+        // startup, so anything written afterwards is invisible until the next launch. The host
+        // sends them with the boot message rather than the runtime fetching them, so the vault
+        // passphrase never leaves the host page.
+        const restored = restoreSaves(saveFiles);
+        if (restored) post("status", { text: `restored ${restored} save file(s) from the cloud` });
+        lastSaveSignature = signatureOf(collectSaves());
+
         post("booting", {});
         Mod.onGameExit = () => {
-          Mod.FS.syncfs(false, () => post("exited", {}));
+          Mod.FS.syncfs(false, () => {
+            pushSaves(true);
+            post("exited", {});
+          });
         };
         Mod.ccall("rlvm_start", null, ["string"], ["/game"]);
 
@@ -473,10 +588,12 @@
         // much of the game is actually resident — the number that answers "how much of my phone is
         // this using".
         setInterval(() => {
-          Mod.FS.syncfs(false, () => { });
+          Mod.FS.syncfs(false, () => pushSaves(false));
           post("stats", Mod.lazyFS.stats());
         }, 5000);
-        window.addEventListener("beforeunload", () => Mod.FS.syncfs(false, () => { }));
+        window.addEventListener("beforeunload", () => {
+          Mod.FS.syncfs(false, () => pushSaves(true));
+        });
 
         overlay.classList.add("hidden");
         post("running", { game: GAME });
@@ -605,8 +722,13 @@
     window.addEventListener("message", (event) => {
       const data = event.data || {};
       if (data.source !== "ct-vn-host") return;
-      if (data.type === "boot") boot();
+      // The boot message carries the cloud saves, so the host stays the only page that ever holds
+      // the vault passphrase.
+      if (data.type === "boot") boot(Array.isArray(data.saves) ? data.saves : []);
       if (data.type === "stats") post("stats", window.Module && window.Module.lazyFS ? window.Module.lazyFS.stats() : null);
+      // The host asking for saves right now — it does this before unloading the frame, when the
+      // next 5-second tick would never come.
+      if (data.type === "sync") pushSaves(true);
     });
 
     // Useful on its own: ?autoload=1 boots immediately, which is how this page is tested.

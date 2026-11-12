@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cloud, CloudOff, HardDrive, KeyRound, Play, RefreshCw, Trash2 } from "lucide-react";
 import VnCloud from "./visual-novels/cloud-store.js";
+import { serializeTree } from "./visual-novels/save-sync.js";
 import "./visual-novels/vn.css";
 
 const megabytes = (bytes) => {
@@ -156,14 +157,22 @@ const ENGINE_NAMES = {
   rlvm: "RealLive (Key's Kanon, Air, Clannad, Little Busters, Planetarian)",
 };
 
-function Player({ game, onExit }) {
+function Player({ game, unlocked, onExit }) {
   const frame = useRef(null);
   const [status, setStatus] = useState("starting");
   const [detail, setDetail] = useState("");
   const [stats, setStats] = useState(null);
   const [failed, setFailed] = useState("");
+  const [saveNote, setSaveNote] = useState("");
+
+  // The engine keeps its own saves in its own filesystem and cannot encrypt or upload them — the
+  // vault passphrase lives here and never crosses into the iframe. So the engine reports its save
+  // files upward and this page does the sealing. "engine" is an ordinary save slot: the same
+  // encrypted blob the manual slots use, just written by the game rather than by a button.
+  const ENGINE_SLOT = "engine";
 
   useEffect(() => {
+    let stopped = false;
     const onMessage = (event) => {
       const data = event.data || {};
       if (data.source !== "ct-rlvm-runtime") return;
@@ -173,14 +182,59 @@ function Player({ game, onExit }) {
       if (data.type === "stats") setStats(data);
       if (data.type === "exited") { setStatus("exited"); setDetail("The game quit."); }
       if (data.type === "error") { setStatus("error"); setFailed(data.message || "Unknown error."); }
+      if (data.type === "saves" && !stopped) uploadSaves(data.files || []);
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
+    return () => { stopped = true; window.removeEventListener("message", onMessage); };
+  }, [game.id, unlocked]);
 
-  // The runtime waits for an explicit boot so it can be shown in a known state first.
-  const start = () => {
-    frame.current?.contentWindow?.postMessage({ source: "ct-vn-host", type: "boot" }, "*");
+  async function uploadSaves(files) {
+    if (!unlocked) {
+      setSaveNote("Your vault is locked, so these saves stayed on this device.");
+      return;
+    }
+    if (!files.length) return;
+    // The payload comes from an iframe, and it is about to be written into a real filesystem on
+    // another device. Re-validating it here means a broken or hostile runtime cannot smuggle a
+    // `../../` path into someone else's save directory, whatever the engine reported.
+    const tree = serializeTree(files);
+    if (tree.rejected.length) {
+      setSaveNote(`Skipped ${tree.rejected.length} save file(s) with an unsafe path.`);
+    }
+    if (!tree.files.length) return;
+    try {
+      await VnCloud.putSave(game.id, ENGINE_SLOT, tree);
+      setSaveNote(`Progress backed up — ${tree.files.length} file(s).`);
+    } catch (error) {
+      // The one worth naming out loud: a save set past the server's 512 KB blob limit will keep
+      // failing every tick, and "backup failed" with no reason is not an answer.
+      setSaveNote(error.status === 413
+        ? "Progress is too large to back up (over 512 KB). It is safe on this device."
+        : `Could not back up progress: ${error.message || "unknown error"}`);
+    }
+  }
+
+  // The runtime waits for an explicit boot so it can be shown in a known state first, and so the
+  // cloud saves can ride along. They have to arrive before the engine starts — rlvm reads its save
+  // list at startup and will not see a save written later.
+  const start = async () => {
+    let saves = [];
+    if (unlocked) {
+      try {
+        const stored = await VnCloud.getSave(game.id, ENGINE_SLOT);
+        saves = stored && Array.isArray(stored.files) ? stored.files : [];
+      } catch {
+        saves = [];  // a save from another vault key, or a damaged one: play without it
+      }
+    }
+    frame.current?.contentWindow?.postMessage({ source: "ct-vn-host", type: "boot", saves }, "*");
+  };
+
+  // Ask the engine for a final backup before tearing the frame down — the next 5-second tick
+  // would never come, and a `beforeunload` inside the iframe is not something to rely on.
+  const stop = () => {
+    frame.current?.contentWindow?.postMessage({ source: "ct-vn-host", type: "sync" }, "*");
+    setTimeout(onExit, 250);
   };
 
   useEffect(() => {
@@ -205,7 +259,7 @@ function Player({ game, onExit }) {
         </div>
       )}
       <div className="vn-player-bar">
-        <button type="button" className="soft-button" onClick={onExit}>Stop</button>
+        <button type="button" className="soft-button" onClick={stop}>Stop</button>
         {stats && (
           <span className="muted">
             {/* The two numbers that matter on a small device: what was downloaded this session, and
@@ -215,6 +269,7 @@ function Player({ game, onExit }) {
             {stats.evictions > 0 && ` · ${stats.evictions} released and reread`}
           </span>
         )}
+        {saveNote && <span className="muted vn-save-note">{saveNote}</span>}
       </div>
     </div>
   );
@@ -290,7 +345,7 @@ export default function VisualNovels() {
           <p className="muted">{ENGINE_NAMES[picked.engine] || picked.engine} · {(picked.files || []).length} files{totalBytes ? ` · ${megabytes(totalBytes)} on the server` : ""}</p>
 
           {playing ? (
-            <Player game={picked} onExit={() => setPlaying(false)} />
+            <Player game={picked} unlocked={unlocked} onExit={() => setPlaying(false)} />
           ) : (
             <>
               <p className="vn-note">

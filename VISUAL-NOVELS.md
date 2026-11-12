@@ -269,6 +269,38 @@ per tap.
 
 ---
 
+### In-game saves, on every device
+
+The engine keeps its own saves in its own filesystem — for rlvm that is `/home`, mounted over
+IDBFS, which persists in *this browser's* IndexedDB. That alone would leave a reader's progress
+stranded on one device, which is the exact thing this section exists to avoid.
+
+So the save files are carried to the cloud vault as well. Three constraints shaped it:
+
+- **The engine's saves are opaque.** A RealLive save is whatever RealLive writes. Nothing here
+  interprets them; the wire format is just a list of paths and base64 bodies.
+- **Restore has to happen before `rlvm_start()`.** The engine reads its save list at startup, so a
+  file written afterwards is invisible until the next launch. The host therefore sends the cloud
+  saves *with* the boot message rather than the runtime fetching them — which also keeps the vault
+  passphrase entirely in the host page, never crossing into the iframe.
+- **There is no save event to hook.** Rather than patch every C++ save site, the host asks for a
+  backup every five seconds and on the way out, and the runtime uploads only when the file list
+  actually changed. Re-uploading an identical tree would burn the reader's bandwidth for nothing.
+
+Saves go into an ordinary encrypted slot named `engine`, so they get the same AES-GCM sealing,
+per-vault isolation and quota as a manual slot — no new server surface.
+
+The paths are the security story, because they are written into a real filesystem on another
+device. `isSafePath` refuses traversal, absolute paths, Windows drive prefixes, `.` segments,
+doubled separators and absurd depth — and it refuses rather than normalises, because
+`serializeTree` writes a path exactly as spelled, so treating `a/b` and `a//b` as the same file
+would quietly turn one save into two. The host re-validates the iframe's payload before sealing
+it, so a broken or hostile runtime cannot smuggle a `../../` into someone's save directory. A
+save set past the server's 512 KB blob limit is reported by name instead of failing silently every
+tick.
+
+With the vault locked the game still plays; its saves just stay on the device, and the bar says so.
+
 ## Storage on no budget
 
 The ask was "no low storage, and zero dollars". Those pull against each other, so here is the
@@ -297,10 +329,6 @@ experimenting. Saves are tens of KB and fit anywhere.
   run (Little Busters!, Rewrite+, Summer Pockets, planetarian HD, the Steam Clannad/Kanon
   re-releases) and is an easier fit: it reads each file with `.slice()` only when the engine opens
   it, needs no threads, and so needs no COOP/COEP headers.
-- **Cloud save sync for in-game saves.** Saves currently go to the browser's IndexedDB via IDBFS,
-  exactly as noberu does. The cloud save API is built and checked, but nothing exports the
-  engine's own save files into it yet — so an in-game save does not yet follow you to another
-  device. The vault-level `state` slot does.
 - **Not verified against a real game.** The byte-feeding path is checked end to end, and the wasm
   is noberu's shipped build, but no actual Key title has been booted here: this sandbox has no
   browser (Playwright's download host is unreachable) and no game files. Expect the first real

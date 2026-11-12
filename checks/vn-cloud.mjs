@@ -734,6 +734,87 @@ test("the runtime provides every lazyFS method the compiled engine calls", async
   assert.deepEqual(missing, [], `the engine calls lazyFS methods the page does not provide: ${missing}`);
 });
 
+// --- the engine-save wire format -------------------------------------------
+// These files are written into a real filesystem on another device, so the path rules are the
+// whole security story: a save that lands outside the save directory is not a save.
+
+const saveSync = await import("../src/visual-novels/save-sync.js");
+
+test("save bytes survive a round trip through base64, including every byte value", async () => {
+  const all = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) all[i] = i;
+  const back = saveSync.fromBase64(saveSync.toBase64(all));
+  assert.deepEqual([...back], [...all], "a byte value did not survive base64");
+});
+
+test("a large save does not blow the call stack", async () => {
+  // String.fromCharCode(...bytes) throws "Maximum call stack size exceeded" past a few tens of
+  // thousands of arguments. This is the bug the chunking exists to prevent.
+  const big = new Uint8Array(4 * 1024 * 1024);
+  for (let i = 0; i < big.length; i++) big[i] = i & 0xff;
+  const back = saveSync.fromBase64(saveSync.toBase64(big));
+  assert.equal(back.length, big.length);
+  assert.equal(back[big.length - 1], big[big.length - 1]);
+});
+
+test("paths that could escape the save directory are refused", async () => {
+  const bad = [
+    "../etc/passwd", "../../escape", "/etc/passwd", "C:\\Windows\\x", "./here",
+    "a/../b", "..", "", "a//b", `x/${"y".repeat(300)}`, "trailing/",
+    [...Array.from({ length: 13 }, (_, i) => `d${i}`), "file"].join("/"),  // 14 segments deep
+  ];
+  for (const path of bad) {
+    assert.equal(saveSync.isSafePath(path), false, `"${path}" should have been refused`);
+  }
+  for (const path of ["saves/0001.sav", "seen.txt", "save/game.dat", "a"]) {
+    assert.equal(saveSync.isSafePath(path), true, `"${path}" should have been allowed`);
+  }
+});
+
+test("serializeTree drops unsafe paths, reports them, and sorts the rest", async () => {
+  const tree = saveSync.serializeTree([
+    { path: "saves/b.sav", data: saveSync.toBase64(new Uint8Array([2, 2])) },
+    { path: "../../evil", data: "AA==" },
+    { path: "/saves/a.sav", data: saveSync.toBase64(new Uint8Array([1])) },
+    { path: "saves/c.sav", data: new Uint8Array([3]) },
+  ]);
+  assert.deepEqual(tree.rejected, ["../../evil"], "the traversal path should be reported, not dropped silently");
+  assert.deepEqual(tree.files.map((f) => f.path), ["saves/a.sav", "saves/b.sav", "saves/c.sav"],
+    "paths should be sorted so the same saves always produce the same blob");
+  assert.equal(tree.version, 1);
+  // A Uint8Array body is accepted as well as an already-encoded string.
+  assert.deepEqual([...saveSync.fromBase64(tree.files[2].data)], [3]);
+});
+
+test("parseTree rejects what serializeTree would refuse", async () => {
+  const parsed = saveSync.parseTree({
+    files: [
+      { path: "ok.sav", data: saveSync.toBase64(new Uint8Array([9, 9])) },
+      { path: "../evil", data: "AA==" },
+      { path: "corrupt.sav", data: "!!!not base64!!!" },
+      null,
+    ],
+  });
+  assert.deepEqual(parsed.files.map((f) => f.path), ["ok.sav"]);
+  assert.deepEqual([...parsed.files[0].bytes], [9, 9]);
+  assert.equal(parsed.rejected.length, 3, "traversal, bad base64 and the null entry should all be rejected");
+});
+
+test("a tampered blob round trips to nothing rather than to a traversal", async () => {
+  const hostile = { version: 1, files: [{ path: "../../../../home/user/.ssh/authorized_keys", data: "AA==" }] };
+  const parsed = saveSync.parseTree(hostile);
+  assert.deepEqual(parsed.files, [], "nothing should survive");
+  assert.equal(parsed.rejected.length, 1);
+});
+
+test("the wire format is byte-identical for the same saves in a different order", async () => {
+  const a = [{ path: "z.sav", data: "AQ==" }, { path: "a.sav", data: "Ag==" }];
+  const b = [{ path: "a.sav", data: "Ag==" }, { path: "z.sav", data: "AQ==" }];
+  const one = JSON.stringify(saveSync.serializeTree(a));
+  const two = JSON.stringify(saveSync.serializeTree(b));
+  assert.equal(one, two, "upload order should not change the stored blob");
+});
+
 let failures = 0;
 for (const [name, fn] of cases) {
   try {
