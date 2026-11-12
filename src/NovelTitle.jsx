@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft, Shuffle, Users, ExternalLink, Play, X, Loader2, ChevronRight,
+  ChevronLeft, Shuffle, Users, ExternalLink, Play, X, Loader2, Layers,
 } from "lucide-react";
 import { findNovelByTitle } from "./vndb.js";
 
@@ -12,26 +12,31 @@ import { findNovelByTitle } from "./vndb.js";
 // corner logic, but the surfaces are ours: frosted glass plates with contact-sheet crop marks
 // instead of the reference's dark bevels, print-margin paper for the writing, and the red
 // pencil doing the shouting.
+//
+// The art is the widest thing the archive has: a screenshot (1280×720) rather than a cover.
+// A 600px cover blown up to fill a desktop is what made this page look soft.
+//
+// Every control here does something: GO plays, the second button hands it to Watch2Gether,
+// the shuffle opens another novel, and the developer plate lists the rest of their work.
 
 const CORNERS = ["tl", "tr", "bl", "br"];
 
-function Plate({ children, className = "", tone = "glass" }) {
+function Plate({ children, className = "" }) {
   return (
-    <div className={`tv-plate tv-tone-${tone} ${className}`}>
+    <div className={`tv-plate ${className}`}>
       {CORNERS.map((c) => <i key={c} className={`tv-crop tv-crop-${c}`} aria-hidden="true" />)}
       {children}
     </div>
   );
 }
 
-export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether }) {
+export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether, onDeveloper }) {
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
-  const [view, setView] = useState("cover"); // cover | screens
   const [shot, setShot] = useState(0);
   const [playing, setPlaying] = useState(false);
 
-  /* Our six prints carry the cover and the walkthrough; the archive fills in the writing. */
+  /* Our six prints carry the cover and the walkthrough; the archive fills in the rest. */
   useEffect(() => {
     if (novel.source === "vndb") {
       setDetail(novel);
@@ -58,32 +63,36 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether })
   }, [novel]);
 
   const data = useMemo(() => {
-    const fromArchive = detail && detail.id !== novel.id ? detail : novel.source === "vndb" ? novel : detail;
+    const found = novel.source === "vndb" ? novel : detail;
     return {
       title: novel.title,
-      alttitle: novel.alttitle || fromArchive?.alttitle || "",
-      cover: novel.cover || fromArchive?.cover || "",
-      screens: novel.screens?.length ? novel.screens : fromArchive?.screens || [],
-      description: fromArchive?.description || novel.description || "",
-      tags: fromArchive?.tags?.length ? fromArchive.tags : novel.tags || [],
-      rating: novel.rating ?? fromArchive?.rating ?? null,
-      votecount: novel.votecount ?? fromArchive?.votecount ?? 0,
-      length: novel.length || fromArchive?.length || "",
-      released: novel.released || fromArchive?.released || novel.year || "",
-      developer: novel.developer || fromArchive?.developer || "",
-      content: fromArchive?.content || "",
-      vndbId: fromArchive?.id || (novel.source === "vndb" ? novel.id : ""),
+      alttitle: novel.alttitle || found?.alttitle || "",
+      cover: novel.cover || found?.cover || "",
+      screens: (novel.screens?.length ? novel.screens : found?.screens) || [],
+      description: found?.description || novel.description || "",
+      tags: found?.tags?.length ? found.tags : novel.tags || [],
+      rating: novel.rating ?? found?.rating ?? null,
+      votecount: novel.votecount ?? found?.votecount ?? 0,
+      length: novel.length || found?.length || "",
+      /* our prints know their own release year; the archive's is a fallback */
+      released: novel.released || novel.year || found?.released || "",
+      developer: novel.developer || found?.developer || "",
+      developerId: novel.developerId || found?.developerId || null,
+      content: found?.content || "",
+      vndbId: found?.id || (novel.source === "vndb" ? novel.id : ""),
       firstVideoId: novel.firstVideoId || null,
       playlistId: novel.playlistId || null,
     };
   }, [novel, detail]);
 
-  /* screenshots drift on their own while you look at them */
+  /* The backdrop drifts through the archive's screenshots. Nothing to operate — it's atmosphere. */
+  const backdrops = data.screens.length ? data.screens.slice(0, 5) : [data.cover];
+
   useEffect(() => {
-    if (view !== "screens" || data.screens.length < 2) return undefined;
-    const id = window.setInterval(() => setShot((i) => (i + 1) % data.screens.length), 5200);
+    if (backdrops.length < 2) return undefined;
+    const id = window.setInterval(() => setShot((i) => (i + 1) % backdrops.length), 8000);
     return () => window.clearInterval(id);
-  }, [view, data.screens.length]);
+  }, [backdrops.length]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -95,11 +104,9 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether })
     return () => window.removeEventListener("keydown", onKey);
   }, [playing, onBack]);
 
-  const images = view === "screens" && data.screens.length ? data.screens : [data.cover];
-  const activeShot = view === "screens" ? shot % Math.max(1, data.screens.length) : 0;
-
   const year = String(data.released || "").slice(0, 4);
-  const rating = data.rating != null ? data.rating.toFixed(1) : "—";
+  const [whole, ...decimals] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
+  const activeShot = backdrops.length ? shot % backdrops.length : 0;
 
   const startWatching = () => {
     if (data.firstVideoId) {
@@ -114,7 +121,7 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether })
     <div className="tv" role="region" aria-label={`${data.title} — title page`}>
       {/* the novel itself, filling the table */}
       <div className="tv-art" aria-hidden="true">
-        {images.map((src, i) => (
+        {backdrops.map((src, i) => (
           <span
             key={`${src}-${i}`}
             className={`tv-shot${i === activeShot ? " is-on" : ""}`}
@@ -146,10 +153,12 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether })
         )}
       </div>
 
-      {/* the number, top-right, the way the reference puts calibration there */}
+      {/* the number, top-right, where the reference puts calibration */}
       <Plate className="tv-meter">
         <span className="tv-meter-label">VNDB rating</span>
-        <span className="tv-meter-num">{rating}</span>
+        <span className="tv-meter-num">
+          {whole}{decimals.length > 0 && <em>.{decimals.join("")}</em>}
+        </span>
         <span className="tv-meter-foot">
           {data.votecount ? `${data.votecount.toLocaleString()} votes` : "no votes yet"}
         </span>
@@ -160,7 +169,7 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether })
         <span className="tv-card-eyebrow">{data.content || "Visual novel"}{data.length ? ` · ${data.length}` : ""}</span>
         <p className="tv-card-text">
           {data.description
-            ? data.description.length > 300 ? `${data.description.slice(0, 300).trimEnd()}…` : data.description
+            ? data.description.length > 280 ? `${data.description.slice(0, 280).trimEnd()}…` : data.description
             : state === "loading"
               ? "Reading the archive…"
               : "No description in the archive for this one."}
@@ -190,30 +199,20 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether })
 
       {/* bottom-right: the cluster, GO included */}
       <div className="tv-pad">
-        <div className="tv-switch" role="group" aria-label="Artwork">
-          <button type="button" className={view === "cover" ? "is-on" : ""} onClick={() => setView("cover")}>
-            Cover
-          </button>
+        {data.developerId && data.developer && (
           <button
             type="button"
-            className={view === "screens" ? "is-on" : ""}
-            onClick={() => setView("screens")}
-            disabled={!data.screens.length}
+            className="tv-dev"
+            onClick={() => onDeveloper?.(data.developerId, data.developer)}
           >
-            Screens
+            <Layers size={12} />
+            More by {data.developer}
           </button>
-        </div>
+        )}
 
         <span className="tv-pad-note">
-          {view === "screens" && data.screens.length > 1 ? (
-            <>
-              <button type="button" onClick={() => setShot((i) => (i - 1 + data.screens.length) % data.screens.length)} aria-label="Previous screenshot"><ChevronLeft size={12} /></button>
-              {activeShot + 1}/{data.screens.length}
-              <button type="button" onClick={() => setShot((i) => (i + 1) % data.screens.length)} aria-label="Next screenshot"><ChevronRight size={12} /></button>
-            </>
-          ) : (
-            <><Play size={9} fill="currentColor" /> {data.firstVideoId ? "full walkthrough" : "find a walkthrough"}</>
-          )}
+          <Play size={9} fill="currentColor" />
+          {data.firstVideoId ? "full walkthrough" : "find a walkthrough"}
         </span>
 
         <div className="tv-pad-row">
