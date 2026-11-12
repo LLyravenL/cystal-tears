@@ -205,7 +205,35 @@ function fakeS3() {
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
-      const key = decodeURIComponent(req.url.replace(/^\/bucket\//, ""));
+      const [rawPath, rawQuery = ""] = req.url.split("?");
+      const params = new URLSearchParams(rawQuery);
+      const key = decodeURIComponent(rawPath.replace(/^\/bucket\/?/, ""));
+
+      // ListObjectsV2, which the s3 driver needs for quota. Honours prefix, max-keys and
+      // continuation-token so paging is exercised rather than assumed.
+      if (params.get("list-type") === "2") {
+        const prefix = params.get("prefix") || "";
+        const maxKeys = Number(params.get("max-keys") || 1000);
+        const after = params.get("continuation-token") || "";
+        const matching = [...objects.entries()]
+          .filter(([name]) => name.startsWith(prefix))
+          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        const from = after ? matching.findIndex(([name]) => name > after) : 0;
+        const page = matching.slice(Math.max(0, from), Math.max(0, from) + maxKeys);
+        const truncated = Math.max(0, from) + maxKeys < matching.length;
+        const nextToken = truncated ? page[page.length - 1][0] : "";
+        const xml = `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult>`
+          + `<Name>bucket</Name><Prefix>${prefix}</Prefix><KeyCount>${page.length}</KeyCount>`
+          + `<MaxKeys>${maxKeys}</MaxKeys><IsTruncated>${truncated}</IsTruncated>`
+          + (truncated ? `<NextContinuationToken>${nextToken}</NextContinuationToken>` : "")
+          + page.map(([name, value]) =>
+            `<Contents><Key>${name}</Key><Size>${value.length}</Size></Contents>`).join("")
+          + `</ListBucketResult>`;
+        seen.push({ method: "LIST", key: prefix, named: [], range: undefined, query: rawQuery });
+        res.writeHead(200, { "content-type": "application/xml" });
+        return res.end(xml);
+      }
+
       const auth = req.headers.authorization || "";
       const named = (auth.split("SignedHeaders=")[1] || "").split(",")[0].split(";");
       seen.push({ method: req.method, key, named, range: req.headers.range });
@@ -973,6 +1001,101 @@ test("game files stream byte for byte out of an S3 bucket, padded and ranged", a
     if (api) await api.close();
     await close(server);
   }
+});
+
+// Saving against a bucket used to fail outright: the save route asks the driver how full the vault
+// is before every write, and the s3 driver did not implement that at all, so it threw and every
+// save answered 500. Both halves belong in one check — the round trip and the cap — because the cap
+// is what forced the listing into existence.
+test("saves round-trip out of an S3 bucket, and the vault cap is enforced there too", async () => {
+  const { server } = fakeS3();
+  const port = await listen(server);
+  let api = null;
+  try {
+    const { createStoreFromEnv } = await import("../server/vn-cloud.mjs");
+    const { driver } = createStoreFromEnv({
+      VN_DRIVER: "s3",
+      VN_S3_ENDPOINT: `http://127.0.0.1:${port}`,
+      VN_S3_BUCKET: "bucket",
+      VN_S3_REGION: "us-east-1",
+      VN_S3_KEY_ID: "AKIDEXAMPLE",
+      VN_S3_SECRET: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+    });
+    api = await routes({ store: { driver, quota: 1024 } });
+
+    const put = (slot, text) => fetch(api.url(`/api/vn/saves/kanon/${slot}`), {
+      method: "PUT",
+      headers: { "x-vn-vault": VAULT, "content-type": "application/octet-stream" },
+      body: Buffer.from(text),
+    });
+
+    // A write at all is the regression: this is the call that used to throw.
+    const first = await put("slot1", "a".repeat(20));
+    assert.equal(first.status, 200, `the first save should have stored, got ${first.status}`);
+
+    const back = await fetch(api.url("/api/vn/saves/kanon/slot1"), { headers: { "x-vn-vault": VAULT } });
+    assert.equal(back.status, 200);
+    assert.equal((await back.text()), "a".repeat(20), "the save came back byte for byte");
+
+    // The route also writes an index beside each save, so the exact headroom is not worth guessing
+    // at: this save is simply far larger than what is left of a 1024-byte vault, and is well under
+    // the 512 KB per-save limit so the cap is what refuses it.
+    const overflow = await put("slot2", "b".repeat(2000));
+    assert.equal(overflow.status, 507, "the vault cap should have stopped this");
+    assert.equal((await overflow.json()).code, "VN_QUOTA");
+  } finally {
+    if (api) await api.close();
+    await close(server);
+  }
+});
+
+// A bucket answers at most 1000 keys per listing, so summing a prefix has to page. The keys go
+// straight into the fake bucket rather than through the driver, so 2500 of them cost nothing to set
+// up and the paging is what is actually being exercised.
+test("the s3 driver sums a prefix across list pages", async () => {
+  const { server, objects, seen } = fakeS3();
+  const port = await listen(server);
+  try {
+    const { createStoreFromEnv } = await import("../server/vn-cloud.mjs");
+    const { driver } = createStoreFromEnv({
+      VN_DRIVER: "s3",
+      VN_S3_ENDPOINT: `http://127.0.0.1:${port}`,
+      VN_S3_BUCKET: "bucket",
+      VN_S3_REGION: "us-east-1",
+      VN_S3_KEY_ID: "AKIDEXAMPLE",
+      VN_S3_SECRET: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+    });
+
+    const count = 2500;
+    for (let i = 0; i < count; i++) objects.set(`vault/x/${String(i).padStart(5, "0")}`, Buffer.alloc(3));
+    objects.set("other/y/0", Buffer.alloc(999));  // outside the prefix, must not be counted
+
+    assert.equal(await driver.listBytes("vault/x/"), count * 3);
+    const lists = seen.filter((request) => request.method === "LIST");
+    assert.equal(lists.length, 3, "2500 keys at 1000 a page is three requests");
+    for (const request of lists) {
+      assert.match(request.query, /(^|&)prefix=vault%2Fx%2F/, "the prefix is sent encoded");
+    }
+  } finally {
+    await close(server);
+  }
+});
+
+// The list request signs a query, and S3 recomputes it from what arrived on the wire. Passing the
+// value raw and passing it pre-encoded have to produce the same signature, or one of the two 403s
+// and it will not be obvious which.
+test("a query value signs the same whether it is raw or already encoded", () => {
+  const sign = (url) => signS3Request({
+    method: "GET", url, headers: {}, body: "",
+    ...CREDS, region: "us-east-1", now: SUITE_NOW, withPayloadHeader: false,
+  }).authorization;
+  const base = "https://account.r2.cloudflarestorage.com/bucket";
+  assert.equal(sign(`${base}?prefix=vault/`), sign(`${base}?prefix=vault%2F`));
+  assert.equal(
+    sign(`${base}?list-type=2&prefix=vault/&continuation-token=a+b/c=`),
+    sign(`${base}?continuation-token=a%2Bb%2Fc%3D&list-type=2&prefix=vault%2F`),
+    "order and encoding should not change the signature",
+  );
 });
 
 // The engine calls into Module.lazyFS by name from inside its own compiled syscall. If those names

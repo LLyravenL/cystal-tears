@@ -95,13 +95,30 @@ which is the entire cost question when the payload is gigabytes of game data. Se
 variables and nothing else changes; set only some of them and the store logs a warning and falls
 back to disk rather than taking the site down.
 
-The drivers differ in one place that mattered: `fetch` returns a *web* `ReadableStream`, while the
-disk and memory drivers return a Node stream, and the file route pipes its answer straight to the
-response. Until that was converted with `Readable.fromWeb`, every ranged read of a game file
-returned a 500 (`slice.stream.pipe is not a function`) against a real bucket — the streaming path
-only ever worked on disk. `checks/vn-cloud.mjs` now runs the whole streaming path against a bucket
-again, padded and windowed, and asserts that every ranged request had `range` in its signed header
-list, since a bucket refuses one that did not.
+Both drivers were written against the disk driver's shape, and two places where they disagreed only
+showed up against a real bucket. On the default disk driver nothing looked wrong in either case.
+
+**Ranged reads answered 500.** `fetch` returns a *web* `ReadableStream`, while the disk and memory
+drivers return a Node stream, and the file route pipes its answer straight to the response — so
+every ranged read of a game file failed with `slice.stream.pipe is not a function`. Converted in the
+driver with `Readable.fromWeb`, so all three hand back the same kind of object.
+
+**No save could be written at all.** The save route asks the driver how full the vault is before
+every write, to enforce the per-vault cap. `s3Driver` did not implement `listBytes`, and the call is
+unguarded, so it threw and every save answered 500. It now lists with `ListObjectsV2`, paged at 1000
+keys, unescaping the continuation token's XML entities before reusing it.
+
+`checks/vn-cloud.mjs` covers both: the whole streaming path runs again against a bucket, padded and
+windowed, asserting every ranged request had `range` in its signed header list (the fake bucket 403s
+one that did not); a save round-trips out of a bucket and the cap refuses one that overflows it; and
+summing a 2500-key prefix takes exactly three list pages.
+
+Signing a list request meant signing a query, which surfaced a subtlety: S3 recomputes the canonical
+query by decoding what arrived and re-encoding it, so a value handed over already encoded must not
+have its `%` encoded a second time. Query values now go through an encoder that leaves a real escape
+alone — the same rule `encodePath` already used for keys. Getting it wrong first broke AWS's own
+`post-vanilla-query-nonunreserved` vector, whose query contains a bare `%`, which is precisely why
+that vector is in the suite.
 
 Note for this repo's deploy: the frontend is on Vercel/Netlify and the API on **Render's free
 plan**, whose disk is scratch space that is wiped on restart. Disk mode is therefore a cache, not

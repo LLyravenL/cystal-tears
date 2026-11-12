@@ -91,6 +91,21 @@ const encodePath = (value) => String(value).replace(/%[0-9A-Fa-f]{2}|[^%]/gu, (p
   return rfc3986(piece);
 });
 
+// A query value is signed encoded, and like encodePath an escape already present is left alone. S3
+// decodes a received query value and re-encodes it before comparing signatures, so a value handed
+// over pre-encoded must not have its `%` encoded a second time — `prefix=ab%2F` would become
+// `prefix=ab%252F` and 403. Passing the same value raw also works, since a raw `/` encodes to the
+// same `%2F`; both spellings sign identically, which checks/vn-cloud.mjs pins.
+const encodeQueryValue = (value) => String(value).replace(/%[0-9A-Fa-f]{2}|[\s\S]/gu, (piece) => {
+  // Length 3 means the first alternative matched, i.e. a real escape. A `%` NOT followed by two
+  // hex digits falls through to the second alternative and gets encoded as %25 — matching it with
+  // `[^%]` instead would leave it alone entirely, which is the bug AWS's
+  // post-vanilla-query-nonunreserved vector (`?@#$%^&...`) catches.
+  if (piece.length === 3 && piece.startsWith("%")) return piece.toUpperCase();
+  if (/^[A-Za-z0-9\-._~]$/.test(piece)) return piece;
+  return rfc3986(piece);
+});
+
 // `withPayloadHeader` is what S3 wants: it requires x-amz-content-sha256 on the request, and a
 // header that is sent must be a header that is signed. It is switchable because AWS's own
 // signature test suite signs requests that do not carry it — and that suite is how this function
@@ -135,7 +150,9 @@ export function signS3Request({
   const query = rawQuery.split("&").filter(Boolean)
     .map((pair) => {
       const eq = pair.indexOf("=");
-      return eq < 0 ? [rfc3986(pair), ""] : [rfc3986(pair.slice(0, eq)), rfc3986(pair.slice(eq + 1))];
+      return eq < 0
+        ? [encodeQueryValue(pair), ""]
+        : [encodeQueryValue(pair.slice(0, eq)), encodeQueryValue(pair.slice(eq + 1))];
     })
     .sort(([ka, va], [kb, vb]) => (ka === kb ? (va < vb ? -1 : va > vb ? 1 : 0) : ka < kb ? -1 : 1))
     .map(([k, v]) => `${k}=${v}`)
@@ -353,6 +370,37 @@ function s3Driver({ endpoint, bucket, region, accessKeyId, secretAccessKey }) {
         stream: Readable.fromWeb(response.body),
         contentType: response.headers.get("content-type") || undefined,
       };
+    },
+    // What one prefix occupies. The save route calls this on every write to enforce the vault cap,
+    // so a driver without it does not merely skip quota checking — it throws, and no save can be
+    // written at all. ListObjectsV2, paged: a bucket answers at most 1000 keys at a time.
+    async listBytes(prefix) {
+      let total = 0;
+      let token = "";
+      const root = `${String(endpoint).replace(/\/$/, "")}/${bucket}`;
+      for (;;) {
+        // Values go on the wire pre-encoded, and signS3Request leaves an escape that is already
+        // there alone, so the signature matches what the bucket recomputes.
+        const query = ["list-type=2", `prefix=${encodeURIComponent(prefix)}`, "max-keys=1000"];
+        if (token) query.push(`continuation-token=${encodeURIComponent(token)}`);
+        const url = `${root}?${query.join("&")}`;
+        const signed = signS3Request({ method: "GET", url, region, accessKeyId, secretAccessKey });
+        const response = await fetch(url, { headers: signed, signal: AbortSignal.timeout(60000) });
+        if (!response.ok) {
+          const error = new Error(`s3 list answered ${response.status}`);
+          error.status = response.status >= 500 ? 502 : response.status;
+          throw error;
+        }
+        const xml = await response.text();
+        for (const size of xml.matchAll(/<Size>(\d+)<\/Size>/g)) total += Number(size[1]);
+        if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+        const next = /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml);
+        if (!next) break;
+        // The token is XML text, so entities have to come back before it is used again.
+        token = next[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+          .replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+      }
+      return total;
     },
   };
 }
