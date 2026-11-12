@@ -1,239 +1,199 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  X, ChevronLeft, ChevronRight, Users, BookOpen, ArrowUpRight, Smartphone, Star, Shuffle,
+  X, ChevronLeft, ChevronRight, Users, ArrowUpRight, Smartphone, Play, Sparkles,
 } from "lucide-react";
 import { VISUAL_NOVELS, walkthroughEmbed } from "./visual-novels.js";
 import "./visual-novels.css";
 
-// Two screens, both built on the reference's composition:
-//   browse — the cover art full-bleed behind, one huge lit diamond, the rest fanned to its
-//            right, a "Featured" diamond at the left, the red Select diamond at the corner,
-//            the title top-right and the story count bottom-left like a score.
-//   watch  — the walkthrough, and a way to share it in Watch2Gether. Nothing else.
+// Visual Novels — a contact sheet on a light table.
+//
+// Six prints are laid out on a glowing table, each at its own angle, each with a white
+// print border and a red grease-pencil number. Pointing at a print straightens it and
+// rings it in red pencil; picking one pulls the frame up like a still chosen for the
+// screening, and the walkthrough plays on the page behind it.
+//
+// A contact sheet, not a grid: the angles, the overlapping edges and the pencil marks are
+// what make it feel like something a person laid out.
 
-const AUTOCYCLE_MS = 7000;
-
-// Positions are percentages of the whole stage, so the composition keeps the same shape at
-// any window size. Slot 0 is the big lit diamond.
-const SLOTS = [
-  { x: "33%", y: "54%" },
-  { x: "45%", y: "29%" },
-  { x: "66%", y: "25%" },
-  { x: "75%", y: "44%" },
-  { x: "56%", y: "40%" },
-  { x: "66%", y: "56%" },
+// x / y are percentages of the stage, h is the print height in vh, r its resting angle.
+const PRINTS = [
+  { x: 46, y: 30, h: 34, r: -4 },
+  { x: 72, y: 27.5, h: 27, r: 5 },
+  { x: 88, y: 40, h: 23, r: -3 },
+  { x: 40, y: 71, h: 33, r: 3 },
+  { x: 61, y: 75, h: 27, r: -6 },
+  { x: 82, y: 69, h: 24, r: 4 },
 ];
 
+const PULL_MS = 720;
+
 export default function VisualNovels({ onClose, onWatchTogether }) {
-  const [screen, setScreen] = useState("browse"); // browse | watch
-  const [active, setActive] = useState(0);
-  const [picked, setPicked] = useState(false);
-  const [openIndex, setOpenIndex] = useState(0);
+  const [screen, setScreen] = useState("sheet"); // sheet | pulling | reading
+  const [hot, setHot] = useState(0);
+  const [held, setHeld] = useState(0);
+  const timer = useRef(null);
 
-  const novel = VISUAL_NOVELS[active];
-  const opened = VISUAL_NOVELS[openIndex];
+  const showing = VISUAL_NOVELS[hot];
+  const current = VISUAL_NOVELS[held];
 
-  // The lit diamond drifts through the six until someone takes over.
-  useEffect(() => {
-    if (picked || screen !== "browse") return undefined;
-    const timer = setInterval(() => setActive((i) => (i + 1) % VISUAL_NOVELS.length), AUTOCYCLE_MS);
-    return () => clearInterval(timer);
-  }, [picked, screen]);
-
-  const open = useCallback((index) => {
-    setPicked(true);
-    setActive(index);
-    setOpenIndex(index);
-    setScreen("watch");
+  const pull = useCallback((index) => {
+    setHeld(index);
+    setHot(index);
+    setScreen("pulling");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setScreen("reading"), PULL_MS);
   }, []);
 
-  const step = useCallback((delta) => {
-    setPicked(true);
-    setActive((i) => (i + delta + VISUAL_NOVELS.length) % VISUAL_NOVELS.length);
-  }, []);
-
-  const shuffle = useCallback(() => {
-    setPicked(true);
-    setActive((i) => {
-      let next = i;
-      while (next === i) next = Math.floor(Math.random() * VISUAL_NOVELS.length);
-      return next;
-    });
+  const putBack = useCallback(() => {
+    setScreen("sheet");
+    window.clearTimeout(timer.current);
   }, []);
 
   const back = useCallback(() => {
-    if (screen === "watch") setScreen("browse");
-    else onClose();
-  }, [screen, onClose]);
+    if (screen === "sheet") onClose();
+    else putBack();
+  }, [screen, onClose, putBack]);
+
+  const step = useCallback((d) => {
+    setHot((i) => (i + d + VISUAL_NOVELS.length) % VISUAL_NOVELS.length);
+  }, []);
 
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") back();
-      else if (screen === "browse" && e.key === "ArrowRight") step(1);
-      else if (screen === "browse" && e.key === "ArrowLeft") step(-1);
-      else if (screen === "browse" && (e.key === "Enter" || e.key === " ")) {
+      else if (screen === "sheet" && e.key === "ArrowRight") step(1);
+      else if (screen === "sheet" && e.key === "ArrowLeft") step(-1);
+      else if (screen === "sheet" && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        open(active);
+        pull(hot);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [back, screen, step, open, active]);
+  }, [back, screen, step, pull, hot]);
 
-  // Slow, sparse light — generated once so it never reshuffles on a render.
-  const motes = useMemo(() => Array.from({ length: 10 }, (_, i) => ({
-    left: `${(i * 41) % 100}%`,
-    top: `${(i * 57) % 100}%`,
-    size: 2 + ((i * 5) % 4),
-    delay: `${-((i * 1.9) % 16).toFixed(2)}s`,
-    duration: `${15 + ((i * 11) % 9)}s`,
-  })), []);
-
-  // Slot 0 belongs to whichever cover is lit; the rest keep their order.
-  const slotFor = (index) => {
-    const order = [active, ...VISUAL_NOVELS.map((_, i) => i).filter((i) => i !== active)];
-    return SLOTS[order.indexOf(index)];
-  };
-
-  const shown = screen === "watch" ? opened : novel;
-  const lit = screen === "watch" ? openIndex : active;
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   return (
-    <div className="vn-shell" role="region" aria-label="Visual Novels">
-      <div className="vn-world" aria-hidden="true" />
-      {VISUAL_NOVELS.map((n, i) => (
-        <div
-          key={n.id}
-          className={`vn-bg${i === lit ? " is-active" : ""}`}
-          style={{ backgroundImage: `url("${n.cover}")`, "--tint": n.tint }}
-          aria-hidden="true"
-        />
-      ))}
-      <div className="vn-scrim" aria-hidden="true" />
-      <div className="vn-motes" aria-hidden="true">
-        {motes.map((m, i) => (
-          <span key={i} className="vn-mote" style={{
-            left: m.left, top: m.top, width: m.size, height: m.size,
-            animationDelay: m.delay, animationDuration: m.duration,
-          }} />
-        ))}
-      </div>
+    <div className={`vn-room${screen === "sheet" ? "" : " is-dark"}`} role="region" aria-label="Visual Novels">
+      <div className="vn-table" aria-hidden="true" />
+      <div className="vn-glow" aria-hidden="true" />
 
-      {/* The stage is built for a landscape frame — phones get asked to turn. */}
       <div className="vn-rotate" role="status">
         <span className="vn-rotate-icon"><Smartphone size={30} /></span>
         <strong>Turn your phone sideways</strong>
-        <p>Visual Novels opens in landscape.</p>
+        <p>The Visual Novels table is laid out for landscape.</p>
       </div>
 
       <header className="vn-bar">
-        <button type="button" className="vn-round" onClick={back} aria-label={screen === "watch" ? "Back to the covers" : "Back to Crystal Tears"}>
-          {screen === "watch" ? <ChevronLeft size={18} /> : <X size={18} />}
+        <button type="button" className="vn-round" onClick={back} aria-label={screen === "sheet" ? "Back to Crystal Tears" : "Back to the table"}>
+          {screen === "sheet" ? <X size={18} /> : <ChevronLeft size={18} />}
         </button>
         <div className="vn-brand">
           <img src="/site-icon.jpg" alt="" />
           <span>Crystal<span>Tears</span></span>
           <i aria-hidden="true" />
-          <BookOpen size={13} />
           <em>Visual Novels</em>
         </div>
-        {screen === "browse" && (
+        {screen === "sheet" && (
           <div className="vn-bar-right">
-            <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous cover">
+            <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous print">
               <ChevronLeft size={18} />
             </button>
-            <button type="button" className="vn-round" onClick={() => step(1)} aria-label="Next cover">
+            <button type="button" className="vn-round" onClick={() => step(1)} aria-label="Next print">
               <ChevronRight size={18} />
             </button>
           </div>
         )}
       </header>
 
-      {/* ---------------------------------------------------------------- browse */}
-      {screen === "browse" && (
-        <div className="vn-stage">
-          <div className="vn-head">
-            <h1>{novel.title}</h1>
-            <p>{novel.developer}<span>·</span>{novel.year}</p>
+      {/* ------------------------------------------------------------ the table */}
+      {screen === "sheet" && (
+        <div className="vn-sheet">
+          <div className="vn-lede">
+            <span className="vn-tag"><Sparkles size={11} /> Contact sheet · 06 prints</span>
+            <h1>Visual<br />Novels</h1>
+            <p className="vn-lede-note">
+              Six stories, printed to the table. Point at a frame to read it; pull one to screen it.
+            </p>
+            <div className="vn-lede-pick" key={showing.id}>
+              <span className="vn-lede-num">{String(hot + 1).padStart(2, "0")}</span>
+              <div className="vn-lede-titles">
+                <strong>{showing.title}</strong>
+                <small>{showing.developer} · {showing.year}</small>
+              </div>
+              <button type="button" className="vn-play" onClick={() => pull(hot)} aria-label={`Screen ${showing.title}`}>
+                <Play size={13} fill="currentColor" />
+              </button>
+            </div>
           </div>
 
-          <div className="vn-score">
-            <span>Story</span>
-            <b>{String(active + 1).padStart(2, "0")}</b>
-            <small>/ {String(VISUAL_NOVELS.length).padStart(2, "0")}</small>
-          </div>
-
-          <button type="button" className="vn-diamond vn-featured" onClick={() => open(active)} aria-label={`Open ${novel.title}`}>
-            <span className="vn-featured-inner">
-              <Star size={20} fill="currentColor" />
-              <b>Featured</b>
-            </span>
-          </button>
-
-          <button type="button" className="vn-diamond vn-shuffle" onClick={shuffle} aria-label="Shuffle the lit cover">
-            <span className="vn-ghost-inner"><Shuffle size={18} /></span>
-          </button>
-
-          {VISUAL_NOVELS.map((n, i) => {
-            const slot = slotFor(i);
-            const hero = i === active;
-            return (
+          <div className="vn-prints">
+            {VISUAL_NOVELS.map((n, i) => (
               <button
                 key={n.id}
                 type="button"
-                className={`vn-diamond${hero ? " is-hero" : ""}`}
-                style={{ "--x": slot.x, "--y": slot.y, "--tint": n.tint }}
-                onMouseEnter={() => { setPicked(true); setActive(i); }}
-                onFocus={() => setActive(i)}
-                onClick={() => open(i)}
-                aria-label={`Open ${n.title}`}
+                className={`vn-print${i === hot ? " is-hot" : ""}`}
+                style={{
+                  "--x": `${PRINTS[i].x}%`,
+                  "--y": `${PRINTS[i].y}%`,
+                  "--h": `${PRINTS[i].h}vh`,
+                  "--r": `${PRINTS[i].r}deg`,
+                  "--cover": `url("${n.cover}")`,
+                }}
+                onMouseEnter={() => setHot(i)}
+                onFocus={() => setHot(i)}
+                onClick={() => pull(i)}
+                aria-label={`Screen ${n.title}`}
               >
-                <span className="vn-diamond-inner">
-                  <img src={n.cover} alt="" loading="lazy" decoding="async" />
-                  <span className="vn-diamond-gloss" />
-                  <span className="vn-num">{String(i + 1).padStart(2, "0")}</span>
-                </span>
+                <span className="vn-print-img" aria-hidden="true" />
+                <span className="vn-print-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                <span className="vn-print-name" aria-hidden="true">{n.title}</span>
+                <svg className="vn-pencil" viewBox="0 0 100 132" aria-hidden="true">
+                  <ellipse cx="50" cy="66" rx="48" ry="63" pathLength="1" />
+                </svg>
               </button>
-            );
-          })}
-
-          {/* The reference's red diamond, in the site's own red-rose. */}
-          <button
-            type="button"
-            className="vn-diamond vn-select"
-            onClick={() => open(active)}
-            aria-label={`Watch the ${novel.title} walkthrough`}
-          >
-            <span className="vn-select-inner">Select</span>
-          </button>
+            ))}
+          </div>
         </div>
       )}
 
-      {/* ---------------------------------------------------------------- watch */}
-      {screen === "watch" && (
-        <div className="vn-screen vn-watch">
-          <div className="vn-watch-head">
-            <h2>{shown.title}</h2>
-            <p>{shown.developer} · {shown.year}</p>
+      {/* ------------------------------------------------------------ pulled frame */}
+      {(screen === "pulling" || screen === "reading") && (
+        <div className={`vn-pull${screen === "reading" ? " is-done" : ""}`} aria-hidden="true">
+          <div className="vn-pull-art" style={{ "--cover": `url("${current.cover}")` }} />
+          <div className="vn-pull-flash" />
+        </div>
+      )}
+
+      {screen === "reading" && (
+        <div className="vn-view">
+          <div className="vn-view-head">
+            <span className="vn-tag"><Play size={10} fill="currentColor" /> Now screening</span>
+            <h2>{current.title}</h2>
+            <p>{current.developer} · {current.year} · full walkthrough</p>
           </div>
-          <div className="vn-watch-panel">
-            <div className="vn-player-frame">
+          <div className="vn-view-panel">
+            <div className="vn-player">
               <iframe
-                key={shown.id}
-                src={walkthroughEmbed(shown)}
-                title={`${shown.title} — full walkthrough`}
+                key={current.id}
+                src={walkthroughEmbed(current)}
+                title={`${current.title} — full walkthrough`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 loading="lazy"
               />
             </div>
-            <div className="vn-watch-actions">
-              <button type="button" className="vn-ct-primary" onClick={() => onWatchTogether?.(shown.firstVideoId)}>
+            <div className="vn-view-actions">
+              <button type="button" className="vn-primary" onClick={() => onWatchTogether?.(current.firstVideoId)}>
                 <Users size={16} /> Watch2Gether
               </button>
-              <a className="vn-watch-link" href={`https://www.youtube.com/watch?v=${shown.firstVideoId}&list=${shown.playlistId}`} target="_blank" rel="noreferrer">
+              <a className="vn-link" href={`https://www.youtube.com/watch?v=${current.firstVideoId}&list=${current.playlistId}`} target="_blank" rel="noreferrer">
                 Playlist <ArrowUpRight size={14} />
               </a>
+              <button type="button" className="vn-link vn-link-btn" onClick={putBack}>
+                Back to the sheet
+              </button>
             </div>
           </div>
         </div>
