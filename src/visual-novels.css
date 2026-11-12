@@ -55,7 +55,7 @@
   background-size: cover;
   background-position: center 26%;
   opacity: 0;
-  filter: saturate(1.22) contrast(1.04) brightness(0.86) blur(2px);
+  filter: saturate(1.18) contrast(1.03) brightness(0.9) blur(0.5px);
   transform: scale(1.06);
   transition: opacity 0.7s ease, transform 12s ease-out;
   pointer-events: none;
@@ -183,6 +183,7 @@
 /* ---------------------------------------------------------------- stage */
 
 .vn-stage {
+  --vn-feat: clamp(118px, 22vh, 230px);
   position: fixed;
   inset: 0;
   z-index: 10;
@@ -195,8 +196,8 @@
   position: absolute;
   left: var(--x);
   top: var(--y);
-  width: clamp(118px, 17vh, 190px);
-  height: clamp(118px, 17vh, 190px);
+  width: clamp(112px, 17.6vh, 200px);
+  height: clamp(112px, 17.6vh, 200px);
   padding: 0;
   border: 0;
   border-radius: 2px;
@@ -205,9 +206,9 @@
   transform: translate(-50%, -50%) rotate(45deg);
   transform-origin: center;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.5),
-    0 0 0 3px rgba(6, 22, 32, 0.55),
-    0 22px 44px rgba(0, 0, 0, 0.45);
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 0 0 2px rgba(6, 22, 32, 0.5),
+    0 20px 42px rgba(0, 0, 0, 0.45);
   transition:
     left 0.6s cubic-bezier(0.2, 0.8, 0.25, 1),
     top 0.6s cubic-bezier(0.2, 0.8, 0.25, 1),
@@ -252,12 +253,20 @@
 /* the lit cover: bigger, brighter, with a tinted halo */
 .vn-diamond.is-hero {
   z-index: 8;
-  width: clamp(250px, 46vh, 520px);
-  height: clamp(250px, 46vh, 520px);
+  width: clamp(210px, 52vh, 620px);
+  height: clamp(210px, 52vh, 620px);
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.92),
-    0 0 34px 6px var(--tint, rgba(255, 255, 255, 0.4)),
-    0 34px 70px rgba(0, 0, 0, 0.55);
+    0 0 0 2px rgba(255, 255, 255, 0.94),
+    0 0 40px 0 var(--tint, rgba(255, 255, 255, 0.35)),
+    0 30px 64px rgba(0, 0, 0, 0.5);
+}
+.vn-diamond.is-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--tint, #fff);
+  opacity: 0.8;
+  pointer-events: none;
 }
 .vn-diamond.is-hero .vn-diamond-gloss {
   background: linear-gradient(205deg, rgba(255, 255, 255, 0.1) 0%, rgba(4, 18, 26, 0.26) 100%);
@@ -282,10 +291,10 @@
 /* ---------------------------------------------------------------- featured + shuffle */
 
 .vn-featured {
-  left: 11%;
-  top: 34%;
-  width: clamp(96px, 16vh, 152px);
-  height: clamp(96px, 16vh, 152px);
+  left: calc(var(--vn-feat) * 0.707 + 14px);
+  top: 37%;
+  width: var(--vn-feat);
+  height: var(--vn-feat);
   background:
     radial-gradient(120% 120% at 22% 0%, rgba(255, 255, 255, 0.34), transparent 58%),
     linear-gradient(200deg, #ffa53d 0%, #f2760c 52%, #d25700 100%);
@@ -323,10 +332,10 @@
 }
 
 .vn-shuffle {
-  left: 9%;
-  top: 55%;
-  width: clamp(52px, 7.5vh, 70px);
-  height: clamp(52px, 7.5vh, 70px);
+  left: 11%;
+  top: 62%;
+  width: clamp(48px, 7vh, 66px);
+  height: clamp(48px, 7vh, 66px);
   background: rgba(9, 30, 42, 0.55);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.35),
@@ -346,10 +355,10 @@
 /* ---------------------------------------------------------------- the red diamond */
 
 .vn-select {
-  left: 84%;
-  top: 72%;
-  width: clamp(150px, 26vh, 252px);
-  height: clamp(150px, 26vh, 252px);
+  left: 85%;
+  top: 74%;
+  width: clamp(170px, 29vh, 300px);
+  height: clamp(170px, 29vh, 300px);
   z-index: 10;
   background:
     radial-gradient(120% 120% at 24% 0%, rgba(255, 255, 255, 0.34), transparent 58%),
@@ -388,16 +397,16 @@
   right: 3.2%;
   top: 6.5%;
   z-index: 12;
-  max-width: 34vw;
+  max-width: 38vw;
   text-align: right;
   animation: vn-rise 0.5s ease both;
 }
 .vn-head h1 {
   margin: 0;
-  font-size: clamp(20px, 3.4vh, 36px);
+  font-size: clamp(24px, 5.2vh, 50px);
   font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.9px;
+  line-height: 1.02;
+  letter-spacing: -1.2px;
   color: #fff;
   text-shadow: 0 2px 22px rgba(0, 0, 0, 0.6), 0 1px 2px rgba(0, 0, 0, 0.5);
 }
@@ -415,14 +424,16 @@
 .vn-score {
   position: absolute;
   left: 3.2%;
-  bottom: 6%;
+  bottom: 5%;
   z-index: 12;
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 9px;
   animation: vn-rise 0.5s ease both;
 }
 .vn-score > span {
+  align-self: flex-end;
+  margin-bottom: 12px;
   font-size: clamp(9px, 1.5vh, 12px);
   font-weight: 700;
   letter-spacing: 2.6px;
@@ -431,7 +442,7 @@
 }
 .vn-score b {
   font-family: "Manrope", sans-serif;
-  font-size: clamp(34px, 6.6vh, 66px);
+  font-size: clamp(40px, 8.4vh, 78px);
   font-weight: 800;
   line-height: 0.82;
   letter-spacing: -2px;
@@ -606,9 +617,12 @@
   .vn-score b { font-size: clamp(24px, 8.4vh, 40px); }
   .vn-score small { font-size: 9px; }
 
-  .vn-featured { left: 12%; top: 36%; }
-  .vn-shuffle { left: 8.5%; top: 60%; }
-  .vn-select { left: 82%; top: 70%; }
+  .vn-diamond { width: clamp(78px, 16vh, 132px); height: clamp(78px, 16vh, 132px); }
+  .vn-diamond.is-hero { width: clamp(190px, 50vh, 260px); height: clamp(190px, 50vh, 260px); }
+  .vn-stage { --vn-feat: clamp(86px, 22vh, 140px); }
+  .vn-featured { top: 36%; }
+  .vn-shuffle { left: 10%; top: 63%; }
+  .vn-select { left: 84%; top: 70%; width: clamp(150px, 28vh, 200px); height: clamp(150px, 28vh, 200px); }
   .vn-screen { padding: 64px 0 26px; }
 }
 
