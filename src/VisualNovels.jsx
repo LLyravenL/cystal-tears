@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2,
+  X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Bell, Check,
 } from "lucide-react";
 import { VISUAL_NOVELS } from "./visual-novels.js";
-import { searchNovels, searchByDeveloper } from "./vndb.js";
+import { searchNovels } from "./vndb.js";
+import { readRequests, clearRequest } from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
 import "./visual-novels.css";
 
@@ -37,29 +38,72 @@ const PULL_MS = 700;
 export default function VisualNovels({ onClose, onWatchTogether }) {
   const [screen, setScreen] = useState("sheet"); // sheet | pulling | title
   const [items, setItems] = useState(VISUAL_NOVELS);
-  const [origin, setOrigin] = useState("library"); // library | archive | developer
-  const [devName, setDevName] = useState("");
+  const [origin, setOrigin] = useState("library"); // library | archive
   const [hot, setHot] = useState(0);
   const [heldNovel, setHeldNovel] = useState(null);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchState, setSearchState] = useState("idle"); // idle | reading | found | empty | failed
   const [found, setFound] = useState(0);
+  const [bell, setBell] = useState({ owner: false, count: 0, requests: [] });
+  const [bellOpen, setBellOpen] = useState(false);
   const timer = useRef(null);
   const inputRef = useRef(null);
 
   const showing = items[hot] || items[0];
   const prints = useMemo(() => items.slice(0, SLOTS), [items]);
 
+  /* ---------------------------------------------------------------- requests
+
+     The queue for "request to add" is the owner's alone, so the server decides whether there
+     is a bell at all and this just renders what it says. */
+
+  const refreshRequests = useCallback(() => {
+    readRequests()
+      .then((data) => setBell({ owner: !!data.owner, count: data.count || 0, requests: data.requests || [] }))
+      .catch(() => setBell({ owner: false, count: 0, requests: [] }));
+  }, []);
+
+  useEffect(() => {
+    refreshRequests();
+  }, [refreshRequests]);
+
+  useEffect(() => {
+    if (screen === "sheet") refreshRequests();
+  }, [screen, refreshRequests]);
+
+  const clearOne = useCallback((id) => {
+    clearRequest(id)
+      .then(() => refreshRequests())
+      .catch(() => {});
+  }, [refreshRequests]);
+
   /* ---------------------------------------------------------------- history
 
      One entry for the sheet, one for the title page. Back steps through them; only the
      step off the sheet leaves the section. */
 
+  const pushState = (value) => {
+    try {
+      window.history.pushState(value, "");
+    } catch {
+      /* a WebView that refuses history still navigates — the state below carries it */
+    }
+  };
+
+  const popState = () => {
+    try {
+      if (window.history.state?.vn) window.history.back();
+    } catch {
+      /* nothing to pop */
+    }
+  };
+
   useEffect(() => {
-    if (!window.history.state?.vn) window.history.pushState({ vn: "sheet" }, "");
+    if (!window.history.state?.vn) pushState({ vn: "sheet" });
 
     const onPop = (e) => {
+      window.clearTimeout(timer.current);
       const next = e.state?.vn;
       if (next === "sheet") setScreen("sheet");
       else if (next === "title") setScreen("title");
@@ -69,17 +113,25 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     return () => window.removeEventListener("popstate", onPop);
   }, [onClose]);
 
+  /* Leaving the section: close it here *and* give the history entry back, so an old phone
+     that never registered the entry still ends up on the site rather than inside it. */
   const leave = useCallback(() => {
-    window.history.back();
+    onClose();
+    popState();
+  }, [onClose]);
+
+  /* Back from a title page: the screen changes immediately; history follows if it can. */
+  const toSheet = useCallback(() => {
+    window.clearTimeout(timer.current);
+    setScreen("sheet");
+    popState();
   }, []);
 
-  const pull = useCallback((novel, replace = false) => {
+  const pull = useCallback((novel) => {
     if (!novel || screen === "pulling") return;
     setHeldNovel(novel);
     setScreen("pulling");
-    /* shuffle swaps the print on this page rather than stacking a new one behind it */
-    if (replace) window.history.replaceState({ vn: "title" }, "");
-    else window.history.pushState({ vn: "title" }, "");
+    pushState({ vn: "title" });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setScreen("title"), PULL_MS);
   }, [screen]);
@@ -87,12 +139,6 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const step = useCallback((d) => {
     setHot((i) => (i + d + prints.length) % prints.length);
   }, [prints.length]);
-
-  const randomNovel = useCallback(() => {
-    if (prints.length < 2 || !heldNovel) return;
-    const i = prints.findIndex((n) => n.id === heldNovel.id);
-    pull(prints[(i + 1 + Math.floor(Math.random() * (prints.length - 1))) % prints.length], true);
-  }, [prints, heldNovel, pull]);
 
   /* ---------------------------------------------------------------- the archive */
 
@@ -147,26 +193,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     if (searchOpen) inputRef.current?.focus();
   }, [searchOpen]);
 
-  /* Someone asked for the rest of a developer's shelf: same table, new prints. */
-  const openDeveloper = useCallback((id, name) => {
-    if (!id) return;
-    setDevName(name);
-    setSearchState("reading");
-    searchByDeveloper(id, { limit: 24 })
-      .then((results) => {
-        if (!results.length) {
-          setSearchState("empty");
-          return;
-        }
-        setItems(results);
-        setOrigin("developer");
-        setFound(results.length);
-        setSearchState("found");
-        setHot(0);
-        setScreen("sheet");
-        window.history.pushState({ vn: "sheet" }, "");
-      })
-      .catch(() => setSearchState("failed"));
+  /* A novel picked out of the similar panel opens like any other print. */
+  const openNovel = useCallback((novel) => {
+    if (!novel) return;
+    setHeldNovel(novel);
+    setScreen("title");
+    pushState({ vn: "title" });
   }, []);
 
   /* ---------------------------------------------------------------- keys */
@@ -205,11 +237,9 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         ? "Archive unreachable · showing the six"
         : searchState === "empty"
           ? "Nothing matched · showing the six"
-          : origin === "developer"
-            ? `${devName} · ${found} ${found === 1 ? "novel" : "novels"}`
-            : origin === "archive"
-              ? `Archive · ${Math.min(found, SLOTS)} of ${found}`
-              : "Contact sheet · 06 prints";
+          : origin === "archive"
+            ? `Archive · ${Math.min(found, SLOTS)} of ${found}`
+            : "Contact sheet · 06 prints";
 
   return (
     <div className="vn-room" role="region" aria-label="Visual Novels">
@@ -235,6 +265,47 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           </div>
 
           <div className="vn-bar-right">
+            {bell.owner && (
+              <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
+                <button
+                  type="button"
+                  className="vn-round"
+                  onClick={() => setBellOpen((v) => !v)}
+                  aria-label={`Requests to add${bell.count ? ` (${bell.count})` : ""}`}
+                  aria-expanded={bellOpen}
+                >
+                  <Bell size={17} />
+                  {bell.count > 0 && <i className="vn-bell-dot">{bell.count}</i>}
+                </button>
+
+                {bellOpen && (
+                  <div className="vn-bell-panel">
+                    <div className="vn-bell-head">
+                      <span>Requests to add</span>
+                      <button type="button" onClick={() => setBellOpen(false)} aria-label="Close requests">
+                        <X size={12} />
+                      </button>
+                    </div>
+                    {bell.requests.length === 0 ? (
+                      <p className="vn-bell-empty">Nothing asked for yet.</p>
+                    ) : (
+                      <ul className="vn-bell-list">
+                        {bell.requests.map((r) => (
+                          <li key={r.id}>
+                            <span className="vn-bell-title">{r.title}</span>
+                            <span className="vn-bell-meta">{r.vndbId} · {new Date(r.at).toLocaleDateString()}</span>
+                            <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
+                              <Check size={12} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
               <input
                 ref={inputRef}
@@ -288,9 +359,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             </span>
             <h1>Visual<br />Novels</h1>
             <p className="vn-lede-note">
-              {origin === "developer"
-                ? `Everything else from ${devName}, straight off the archive.`
-                : origin === "archive"
+              {origin === "archive"
                   ? "Pulled from the archive. Every cover here is all-ages or suggestive — nothing explicit reaches the table."
                   : "Six stories, printed to the table. Point at a frame to read it; pull one to open it."}
             </p>
@@ -360,10 +429,10 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {screen === "title" && heldNovel && (
         <NovelTitle
           novel={heldNovel}
-          onBack={leave}
-          onRandom={randomNovel}
-          onDeveloper={openDeveloper}
+          onBack={toSheet}
+          onPick={openNovel}
           onWatchTogether={onWatchTogether}
+          onRequested={refreshRequests}
         />
       )}
     </div>

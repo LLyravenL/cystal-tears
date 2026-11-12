@@ -1,23 +1,26 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft, Shuffle, Users, ExternalLink, Play, X, Loader2, Layers,
+  ChevronLeft, Users, Play, X, Loader2, Sparkles, Layers, Check, Plus, ArrowUpRight,
 } from "lucide-react";
-import { findNovelByTitle } from "./vndb.js";
+import { findNovelByTitle, similarNovels } from "./vndb.js";
+import { askForNovel } from "./vn-requests.js";
 
-// titlevnpage — one novel, filling the table.
+// titlevnpage — one novel on the table.
 //
-// The reference for this page is a rhythm-game HUD: something huge in the middle, a small
-// identity cluster in the top-left corner, a big number bottom-left, and a cluster of square
-// controls bottom-right with one of them red and shouting GO. We keep that rhythm and that
-// corner logic, but the surfaces are ours: frosted glass plates with contact-sheet crop marks
-// instead of the reference's dark bevels, print-margin paper for the writing, and the red
-// pencil doing the shouting.
+// Nothing here is stretched. The cover sits at its own aspect on the right, full height, so
+// it is only ever scaled *down* — which is why this page is sharp on a phone and on a
+// desktop. The left half is the same paper the contact sheet is printed on, holding the
+// writing: title, original title, synopsis, tags, rating, release.
 //
-// The art is the widest thing the archive has: a screenshot (1280×720) rather than a cover.
-// A 600px cover blown up to fill a desktop is what made this page look soft.
+// The corner logic is borrowed from a rhythm-game HUD — identity top-left, number top-right,
+// a big number bottom-left, a cluster bottom-right with GO shouting — but the materials are
+// ours: glass plates with crop marks, print-margin paper, red pencil.
 //
-// Every control here does something: GO plays, the second button hands it to Watch2Gether,
-// the shuffle opens another novel, and the developer plate lists the rest of their work.
+// Controls only exist when they do something:
+//   GO            plays the walkthrough — only for novels that actually have one
+//   Watch2Gether  same condition
+//   Similar       the archive's neighbours for this novel, in a panel of small prints
+//   back          one step back through the section
 
 const CORNERS = ["tl", "tr", "bl", "br"];
 
@@ -30,13 +33,17 @@ function Plate({ children, className = "" }) {
   );
 }
 
-export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether, onDeveloper }) {
+export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onRequested }) {
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
-  const [shot, setShot] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [similarOpen, setSimilarOpen] = useState(false);
+  const [similar, setSimilar] = useState([]);
+  const [similarState, setSimilarState] = useState("idle"); // idle | reading | ready | empty | failed
+  const [ask, setAsk] = useState("idle"); // idle | sending | sent | already | failed
+  const [askNote, setAskNote] = useState("");
 
-  /* Our six prints carry the cover and the walkthrough; the archive fills in the rest. */
+  /* Our six prints carry the cover and the walkthrough; the archive fills in the writing. */
   useEffect(() => {
     if (novel.source === "vndb") {
       setDetail(novel);
@@ -68,68 +75,77 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether, o
       title: novel.title,
       alttitle: novel.alttitle || found?.alttitle || "",
       cover: novel.cover || found?.cover || "",
-      screens: (novel.screens?.length ? novel.screens : found?.screens) || [],
       description: found?.description || novel.description || "",
       tags: found?.tags?.length ? found.tags : novel.tags || [],
+      tagIds: found?.tagIds || novel.tagIds || [],
       rating: novel.rating ?? found?.rating ?? null,
       votecount: novel.votecount ?? found?.votecount ?? 0,
       length: novel.length || found?.length || "",
       /* our prints know their own release year; the archive's is a fallback */
       released: novel.released || novel.year || found?.released || "",
       developer: novel.developer || found?.developer || "",
-      developerId: novel.developerId || found?.developerId || null,
+      developerId: found?.developerId || novel.developerId || null,
       content: found?.content || "",
-      vndbId: found?.id || (novel.source === "vndb" ? novel.id : ""),
       firstVideoId: novel.firstVideoId || null,
       playlistId: novel.playlistId || null,
     };
   }, [novel, detail]);
 
-  /* The backdrop drifts through the archive's screenshots. Nothing to operate — it's atmosphere. */
-  const backdrops = data.screens.length ? data.screens.slice(0, 5) : [data.cover];
-
-  useEffect(() => {
-    if (backdrops.length < 2) return undefined;
-    const id = window.setInterval(() => setShot((i) => (i + 1) % backdrops.length), 8000);
-    return () => window.clearInterval(id);
-  }, [backdrops.length]);
-
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
       if (playing) setPlaying(false);
+      else if (similarOpen) setSimilarOpen(false);
       else onBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [playing, onBack]);
+  }, [playing, similarOpen, onBack]);
+
+  /* ---------------------------------------------------------------- similar */
+
+  const openSimilar = useCallback(() => {
+    setSimilarOpen(true);
+    if (similarState === "reading" || similarState === "ready") return;
+    setSimilarState("reading");
+    similarNovels({ ...novel, tagIds: data.tagIds, developerId: data.developerId }, { limit: 6 })
+      .then((list) => {
+        setSimilar(list);
+        setSimilarState(list.length ? "ready" : "empty");
+      })
+      .catch(() => setSimilarState("failed"));
+  }, [novel, data.tagIds, data.developerId, similarState]);
 
   const year = String(data.released || "").slice(0, 4);
   const [whole, ...decimals] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
-  const activeShot = backdrops.length ? shot % backdrops.length : 0;
 
   const startWatching = () => {
-    if (data.firstVideoId) {
-      setPlaying(true);
-      return;
-    }
-    const q = encodeURIComponent(`${data.title} full walkthrough no commentary`);
-    window.open(`https://www.youtube.com/results?search_query=${q}`, "_blank", "noopener");
+    if (data.firstVideoId) setPlaying(true);
+  };
+
+  /* "Request to add": a note to the owner, not a public post. */
+  const sendRequest = () => {
+    if (ask === "sending" || ask === "sent" || ask === "already") return;
+    setAsk("sending");
+    askForNovel({ id: data.vndbId, title: data.title })
+      .then((result) => {
+        setAsk(result.already ? "already" : "sent");
+        onRequested?.();
+      })
+      .catch((err) => {
+        setAsk("failed");
+        setAskNote(String(err?.message || "couldn’t send that").slice(0, 60));
+      });
   };
 
   return (
     <div className="tv" role="region" aria-label={`${data.title} — title page`}>
-      {/* the novel itself, filling the table */}
+      {/* the cover at its own aspect, sharp; the paper it's laid on */}
       <div className="tv-art" aria-hidden="true">
-        {backdrops.map((src, i) => (
-          <span
-            key={`${src}-${i}`}
-            className={`tv-shot${i === activeShot ? " is-on" : ""}`}
-            style={{ backgroundImage: `url("${src}")` }}
-          />
-        ))}
-        <span className="tv-veil" />
-        <span className="tv-grain" />
+        <span className="tv-wash" style={{ backgroundImage: `url("${data.cover}")` }} />
+        <span className="tv-panel" style={{ backgroundImage: `url("${data.cover}")` }} />
+        <span className="tv-blend" />
+        <span className="tv-grid" />
       </div>
 
       {/* identity, top-left */}
@@ -140,17 +156,6 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether, o
           <small>{data.alttitle || data.developer || "Visual novel"}</small>
         </span>
         {state === "loading" && <Loader2 className="tv-spin" size={13} aria-label="Reading the archive" />}
-        {data.vndbId && (
-          <a
-            className="tv-vndb"
-            href={`https://vndb.org/${data.vndbId}`}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Open on VNDB"
-          >
-            {data.vndbId} <ExternalLink size={10} />
-          </a>
-        )}
       </div>
 
       {/* the number, top-right, where the reference puts calibration */}
@@ -164,15 +169,17 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether, o
         </span>
       </Plate>
 
-      {/* the writing, in the print margin */}
+      {/* the synopsis, in the print margin */}
       <div className="tv-card">
         <span className="tv-card-eyebrow">{data.content || "Visual novel"}{data.length ? ` · ${data.length}` : ""}</span>
         <p className="tv-card-text">
           {data.description
-            ? data.description.length > 280 ? `${data.description.slice(0, 280).trimEnd()}…` : data.description
+            ? data.description.length > 300 ? `${data.description.slice(0, 300).trimEnd()}…` : data.description
             : state === "loading"
               ? "Reading the archive…"
-              : "No description in the archive for this one."}
+              : state === "offline"
+                ? "The archive couldn’t be reached, so there’s no synopsis for this one yet."
+                : "No synopsis in the archive for this one."}
         </p>
         {data.tags.length > 0 && (
           <div className="tv-tags">
@@ -197,22 +204,26 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether, o
         </div>
       </div>
 
-      {/* bottom-right: the cluster, GO included */}
+      {/* bottom-right: the cluster */}
       <div className="tv-pad">
-        {data.developerId && data.developer && (
-          <button
-            type="button"
-            className="tv-dev"
-            onClick={() => onDeveloper?.(data.developerId, data.developer)}
-          >
-            <Layers size={12} />
-            More by {data.developer}
-          </button>
-        )}
-
         <span className="tv-pad-note">
-          <Play size={9} fill="currentColor" />
-          {data.firstVideoId ? "full walkthrough" : "find a walkthrough"}
+          {data.firstVideoId ? (
+            <>
+              <Play size={9} fill="currentColor" /> full walkthrough
+              {data.playlistId && (
+                <a
+                  className="tv-playlist"
+                  href={`https://www.youtube.com/playlist?list=${data.playlistId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  playlist <ArrowUpRight size={10} />
+                </a>
+              )}
+            </>
+          ) : (
+            <><Sparkles size={9} /> not on the table yet</>
+          )}
         </span>
 
         <div className="tv-pad-row">
@@ -221,31 +232,102 @@ export default function NovelTitle({ novel, onBack, onRandom, onWatchTogether, o
             <strong>{data.length || "—"}</strong>
           </Plate>
 
-          <Plate className="tv-chip tv-chip-shuffle">
-            <button type="button" onClick={onRandom} aria-label="Open another novel">
-              <Shuffle size={15} />
+          <button type="button" className="tv-similar-btn" onClick={openSimilar}>
+            <Layers size={13} />
+            Similar
+          </button>
+
+          {/* only offered where a walkthrough actually exists */}
+          {data.firstVideoId && (
+            <button
+              type="button"
+              className="tv-w2g"
+              onClick={() => onWatchTogether?.(data.firstVideoId)}
+              aria-label="Watch together"
+            >
+              <Users size={16} />
             </button>
-          </Plate>
+          )}
 
-          <button
-            type="button"
-            className="tv-w2g"
-            onClick={() => data.firstVideoId && onWatchTogether?.(data.firstVideoId)}
-            disabled={!data.firstVideoId}
-            aria-label="Watch together"
-          >
-            <Users size={16} />
-          </button>
-
-          <button type="button" className="tv-go" onClick={startWatching}>
-            <span className="tv-go-word">GO</span>
-            <small>{data.firstVideoId ? "watch" : "find"}</small>
-          </button>
+          {data.firstVideoId ? (
+            <button type="button" className="tv-go" onClick={startWatching}>
+              <span className="tv-go-word">GO</span>
+              <small>watch</small>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`tv-request${ask === "sent" || ask === "already" ? " is-asked" : ""}`}
+              onClick={sendRequest}
+              disabled={ask === "sending" || ask === "sent" || ask === "already" || !data.vndbId}
+            >
+              {ask === "sent" || ask === "already" ? <Check size={15} /> : <Plus size={15} />}
+              <span>
+                {ask === "sent" || ask === "already"
+                  ? "Requested"
+                  : ask === "sending"
+                    ? "Sending…"
+                    : "Request to add"}
+              </span>
+              <small>
+                {ask === "already"
+                  ? "already on the list"
+                  : ask === "sent"
+                    ? "the owner will see it"
+                    : ask === "failed"
+                      ? askNote || "couldn’t send"
+                      : "ask for a walkthrough"}
+              </small>
+            </button>
+          )}
         </div>
       </div>
 
+      {/* ------------------------------------------------------------ similar panel */}
+      {similarOpen && (
+        <div className="tv-sheet" role="dialog" aria-label={`Similar to ${data.title}`}>
+          <div className="tv-sheet-inner">
+            <div className="tv-sheet-head">
+              <span>Similar to {data.title}</span>
+              <button type="button" onClick={() => setSimilarOpen(false)} aria-label="Close similar">
+                <X size={15} />
+              </button>
+            </div>
+
+            {similarState === "reading" && (
+              <p className="tv-sheet-note"><Loader2 className="tv-spin" size={13} /> Reading the archive…</p>
+            )}
+            {(similarState === "empty" || similarState === "failed") && (
+              <p className="tv-sheet-note">The archive had nothing close to this one.</p>
+            )}
+
+            {similarState === "ready" && (
+              <div className="tv-similar-grid">
+                {similar.map((n, i) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className="tv-mini"
+                    style={{ "--cover": `url("${n.cover}")` }}
+                    onClick={() => {
+                      setSimilarOpen(false);
+                      onPick?.(n);
+                    }}
+                  >
+                    <span className="tv-mini-img" aria-hidden="true" />
+                    <span className="tv-mini-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                    <strong>{n.title}</strong>
+                    <small>{n.developer || n.year || ""}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* the walkthrough, in place */}
-      {playing && (
+      {playing && data.firstVideoId && (
         <div className="tv-player-wrap" role="dialog" aria-label="Walkthrough player">
           <div className="tv-player">
             <div className="tv-player-frame">
