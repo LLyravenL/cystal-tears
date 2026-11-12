@@ -1,109 +1,72 @@
-/* Visual Novels — the diamond stage.
-   Composition follows the reference: full-bleed cover art behind, one huge lit diamond at
-   the left of centre, the other covers fanned to its right, the orange "Featured" diamond
-   down the left edge, the red "Select" diamond at the bottom right, the title top-right and
-   the story count bottom-left where the reference keeps its score.
+/* Visual Novels — a contact sheet on a light table.
 
-   Materials are Crystal Tears' own — the site icon and name, Manrope/DM Sans, the cyan
-   accent — but the type is big and the frame is dark, because that is what makes the
-   reference feel designed rather than like a list of thumbnails.
+   Six prints laid on a glowing surface, at their own angles, each with a white print
+   border and a red grease-pencil number. The one under the cursor straightens up and gets
+   ringed in pencil; the rest stay where they were put.
 
-   Every picture is the visual novel's own cover art, never the anime key visual.
+   Palette: the site's own light (aqua glass, cyan accent) pushed toward paper warmth, plus
+   the one editorial colour, red pencil. Names are prefixed "vn-". */
 
-   Names are prefixed "vn-". */
-
-.vn-shell {
-  --vn-ink: #061a24;
-  --vn-white: #f4feff;
-  --vn-cyan: #43e6ff;
-  --vn-red: #e8475a;
-  --vn-panel: rgba(9, 30, 42, 0.42);
-  --vn-line: rgba(255, 255, 255, 0.16);
+.vn-room {
+  --vn-paper: #fffdf7;
+  --vn-ink: #0e3543;
+  --vn-soft: #5c7f89;
+  --vn-line: rgba(255, 255, 255, 0.88);
+  --vn-accent: #00a8ce;
+  --vn-pencil: #e8475a;
   position: fixed;
   inset: 0;
   z-index: 950;
-  overflow-y: auto;
-  overflow-x: hidden;
-  color: var(--vn-white);
+  overflow: hidden;
+  color: var(--vn-ink);
   font-family: "DM Sans", sans-serif;
   isolation: isolate;
   -webkit-font-smoothing: antialiased;
 }
+.vn-room * { box-sizing: border-box; }
+.vn-room button { font: inherit; color: inherit; cursor: pointer; }
+.vn-room h1,
+.vn-room h2 { font-family: "Manrope", sans-serif; }
 
-.vn-shell * { box-sizing: border-box; }
-.vn-shell button { font: inherit; color: inherit; cursor: pointer; }
-.vn-shell h1,
-.vn-shell h2 { font-family: "Manrope", sans-serif; }
+/* ---------------------------------------------------------------- the table */
 
-/* ---------------------------------------------------------------- art + light */
-
-.vn-world {
+.vn-table {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: #0a2532 url("/aero-world.jpg") center / cover no-repeat;
-  filter: blur(20px) brightness(0.6) saturate(1.1);
-  pointer-events: none;
-}
-
-/* The cover itself, close to full bleed: sharp enough to be the artwork of the screen,
-   only softened enough to hide the seams of a scan. */
-.vn-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  background-size: cover;
-  background-position: center 26%;
-  opacity: 0;
-  filter: saturate(1.18) contrast(1.03) brightness(0.9) blur(0.5px);
-  transform: scale(1.06);
-  transition: opacity 0.7s ease, transform 12s ease-out;
-  pointer-events: none;
-}
-
-.vn-bg.is-active {
-  opacity: 1;
-  transform: scale(1.12);
-}
-
-/* Dark at the edges, clear through the middle: the type lives in the dark. */
-.vn-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
+  /* a lit surface: warm in the middle, cooling toward the edges */
   background:
-    linear-gradient(90deg, rgba(4, 18, 26, 0.78) 0%, rgba(4, 18, 26, 0.22) 42%, rgba(4, 18, 26, 0) 62%, rgba(4, 18, 26, 0.5) 100%),
-    linear-gradient(0deg, rgba(4, 18, 26, 0.82) 0%, rgba(4, 18, 26, 0.12) 34%, rgba(4, 18, 26, 0) 62%),
-    linear-gradient(180deg, rgba(4, 18, 26, 0.55) 0%, rgba(4, 18, 26, 0) 26%),
-    radial-gradient(120% 120% at 50% 50%, transparent 46%, rgba(3, 14, 20, 0.5) 100%);
+    radial-gradient(120% 100% at 46% 34%, #fffdf6 0%, #f4fdfd 42%, #dcf3f6 74%, #c9e9ef 100%),
+    #f2fbfc;
 }
 
-/* The faint diamond grid from the reference, kept only where it can be seen. */
-.vn-scrim::after {
+/* the glass grid of the light table, and the paper grain over it */
+.vn-table::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  background-image:
+    linear-gradient(90deg, rgba(20, 78, 96, 0.055) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(20, 78, 96, 0.055) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(120% 110% at 50% 44%, #000 20%, transparent 88%);
+  -webkit-mask-image: radial-gradient(120% 110% at 50% 44%, #000 20%, transparent 88%);
+}
+.vn-table::after {
   content: "";
   position: absolute;
   inset: 0;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 132px),
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 132px);
-  -webkit-mask-image: radial-gradient(120% 110% at 50% 45%, transparent 42%, #000 100%);
-  mask-image: radial-gradient(120% 110% at 50% 45%, transparent 42%, #000 100%);
+  background: radial-gradient(130% 110% at 50% 40%, transparent 52%, rgba(15, 62, 80, 0.16) 100%);
 }
 
-.vn-motes { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
-
-.vn-mote {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
-  animation: vn-drift 16s ease-in-out infinite alternate;
-}
-
-@keyframes vn-drift {
-  from { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0.2; }
-  to   { transform: translate3d(12px, -24px, 0) scale(1.1); opacity: 0.7; }
+.vn-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(46% 34% at 50% 12%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(60% 40% at 82% 88%, rgba(120, 232, 245, 0.28), transparent 72%);
 }
 
 /* ---------------------------------------------------------------- bar */
@@ -129,36 +92,38 @@
   display: grid;
   place-items: center;
   border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(9, 30, 42, 0.42);
-  color: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--vn-line);
+  background: rgba(255, 255, 255, 0.58);
+  color: #28687a;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+  box-shadow: inset 0 1px 0 #fff9, 0 6px 18px rgba(20, 72, 92, 0.12);
+  transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 .vn-round:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.45);
+  background: #fff;
   transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 22px rgba(20, 72, 92, 0.16);
 }
 
 .vn-brand {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 5px 14px 5px 5px;
+  padding: 5px 15px 5px 5px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(9, 30, 42, 0.42);
+  border: 1px solid var(--vn-line);
+  background: rgba(255, 255, 255, 0.55);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 #fff9, 0 6px 18px rgba(20, 72, 92, 0.1);
 }
 .vn-brand img {
   width: 28px;
   height: 28px;
   border-radius: 9px;
   object-fit: cover;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
 }
 .vn-brand > span {
   font-family: "Manrope", sans-serif;
@@ -166,347 +131,345 @@
   font-weight: 800;
   letter-spacing: -0.5px;
   white-space: nowrap;
-  color: #eefcff;
+  color: #10414f;
 }
 .vn-brand > span > span { font-weight: 500; }
-.vn-brand i { width: 1px; height: 15px; background: rgba(255, 255, 255, 0.22); margin: 0 2px; }
-.vn-brand svg { color: rgba(255, 255, 255, 0.7); }
+.vn-brand i { width: 1px; height: 15px; background: rgba(16, 65, 79, 0.16); margin: 0 2px; }
 .vn-brand em {
   font-style: normal;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 1.8px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.66);
+  color: #477c88;
 }
 
-/* ---------------------------------------------------------------- stage */
+/* ---------------------------------------------------------------- the sheet */
 
-.vn-stage {
-  --vn-feat: clamp(118px, 22vh, 230px);
+.vn-sheet {
   position: fixed;
   inset: 0;
   z-index: 10;
-  overflow: hidden;
 }
 
-/* ---------------------------------------------------------------- diamonds */
+/* ---- the writing in the empty corner of the table ---- */
 
-.vn-diamond {
+.vn-lede {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: clamp(112px, 17.6vh, 200px);
-  height: clamp(112px, 17.6vh, 200px);
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  transform: translate(-50%, -50%) rotate(45deg);
-  transform-origin: center;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.55),
-    0 0 0 2px rgba(6, 22, 32, 0.5),
-    0 20px 42px rgba(0, 0, 0, 0.45);
-  transition:
-    left 0.6s cubic-bezier(0.2, 0.8, 0.25, 1),
-    top 0.6s cubic-bezier(0.2, 0.8, 0.25, 1),
-    width 0.6s cubic-bezier(0.2, 0.8, 0.25, 1),
-    height 0.6s cubic-bezier(0.2, 0.8, 0.25, 1),
-    transform 0.35s cubic-bezier(0.2, 0.8, 0.25, 1),
-    box-shadow 0.3s ease;
-  will-change: transform, left, top, width, height;
+  left: 4vw;
+  top: 15vh;
+  width: min(20vw, 310px);
+  min-width: 230px;
+  animation: vn-rise 0.55s ease both;
 }
 
-.vn-diamond-inner { position: absolute; inset: 0; display: block; }
-
-.vn-diamond-inner img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.6s ease;
-}
-
-.vn-diamond-gloss {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(205deg, rgba(255, 255, 255, 0.14) 0%, rgba(4, 18, 26, 0.34) 100%);
-  transition: opacity 0.3s ease;
-}
-
-/* the little red index, like the difficulty number on a reference tile */
-.vn-num {
-  position: absolute;
-  right: 14%;
-  bottom: 12%;
-  transform: rotate(-45deg);
-  font-family: "Manrope", sans-serif;
-  font-size: clamp(11px, 1.5vh, 15px);
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  color: #ff5b63;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65), 0 0 10px rgba(255, 60, 76, 0.4);
-}
-
-/* the lit cover: bigger, brighter, with a tinted halo */
-.vn-diamond.is-hero {
-  z-index: 8;
-  width: clamp(210px, 52vh, 620px);
-  height: clamp(210px, 52vh, 620px);
-  box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.94),
-    0 0 40px 0 var(--tint, rgba(255, 255, 255, 0.35)),
-    0 30px 64px rgba(0, 0, 0, 0.5);
-}
-.vn-diamond.is-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 3px solid var(--tint, #fff);
-  opacity: 0.8;
-  pointer-events: none;
-}
-.vn-diamond.is-hero .vn-diamond-gloss {
-  background: linear-gradient(205deg, rgba(255, 255, 255, 0.1) 0%, rgba(4, 18, 26, 0.26) 100%);
-}
-.vn-diamond.is-hero .vn-num {
-  right: 12%;
-  bottom: 10%;
-  font-size: clamp(15px, 2.4vh, 24px);
-}
-
-.vn-diamond:hover,
-.vn-diamond:focus-visible {
-  z-index: 9;
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.03);
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 26px 4px var(--tint, rgba(255, 255, 255, 0.45)),
-    0 28px 60px rgba(0, 0, 0, 0.5);
-}
-.vn-diamond:hover .vn-diamond-inner img { transform: scale(1.05); }
-
-/* ---------------------------------------------------------------- featured + shuffle */
-
-.vn-featured {
-  left: calc(var(--vn-feat) * 0.707 + 14px);
-  top: 37%;
-  width: var(--vn-feat);
-  height: var(--vn-feat);
-  background:
-    radial-gradient(120% 120% at 22% 0%, rgba(255, 255, 255, 0.34), transparent 58%),
-    linear-gradient(200deg, #ffa53d 0%, #f2760c 52%, #d25700 100%);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.55),
-    0 0 32px 2px rgba(242, 118, 12, 0.35),
-    0 20px 40px rgba(0, 0, 0, 0.4);
-}
-.vn-featured::after,
-.vn-select::after {
-  content: "";
-  position: absolute;
-  inset: 7%;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  pointer-events: none;
-}
-.vn-featured-inner {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
+.vn-tag {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  transform: rotate(-45deg);
-  color: #fff;
-}
-.vn-featured-inner b {
-  font-family: "Manrope", sans-serif;
-  font-size: clamp(9px, 1.35vh, 13px);
+  gap: 6px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 1.5px;
+  letter-spacing: 2.2px;
   text-transform: uppercase;
-  text-shadow: 0 1px 6px rgba(120, 50, 0, 0.4);
+  color: #4f7f8b;
 }
 
-.vn-shuffle {
-  left: 11%;
-  top: 62%;
-  width: clamp(48px, 7vh, 66px);
-  height: clamp(48px, 7vh, 66px);
-  background: rgba(9, 30, 42, 0.55);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.35),
-    0 14px 26px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-.vn-ghost-inner {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  transform: rotate(-45deg);
-  color: rgba(255, 255, 255, 0.85);
-}
-
-/* ---------------------------------------------------------------- the red diamond */
-
-.vn-select {
-  left: 85%;
-  top: 74%;
-  width: clamp(170px, 29vh, 300px);
-  height: clamp(170px, 29vh, 300px);
-  z-index: 10;
-  background:
-    radial-gradient(120% 120% at 24% 0%, rgba(255, 255, 255, 0.34), transparent 58%),
-    linear-gradient(200deg, #f4606c 0%, #e4162f 58%, #b70d22 100%);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.6),
-    0 0 40px 6px rgba(232, 26, 48, 0.4),
-    0 30px 60px rgba(0, 0, 0, 0.5);
-}
-.vn-select::after { inset: 8%; border-width: 2px; border-color: rgba(255, 255, 255, 0.72); }
-.vn-select-inner {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  transform: rotate(-45deg);
-  font-family: "Manrope", sans-serif;
-  font-size: clamp(17px, 3vh, 30px);
+.vn-lede h1 {
+  margin: 12px 0 0;
+  font-size: clamp(30px, 6.6vh, 64px);
+  line-height: 0.9;
+  letter-spacing: -2.6px;
   font-weight: 800;
-  letter-spacing: 2.4px;
-  color: #fff;
-  text-shadow: 0 2px 10px rgba(120, 6, 20, 0.5);
-}
-.vn-select:hover {
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.03);
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 52px 8px rgba(232, 26, 48, 0.5),
-    0 34px 66px rgba(0, 0, 0, 0.55);
+  color: #0c3644;
 }
 
-/* ---------------------------------------------------------------- type */
+.vn-lede-note {
+  margin: 14px 0 0;
+  max-width: 27ch;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #557982;
+}
 
-.vn-head {
-  position: absolute;
-  right: 3.2%;
-  top: 6.5%;
-  z-index: 12;
-  max-width: 38vw;
-  text-align: right;
-  animation: vn-rise 0.5s ease both;
-}
-.vn-head h1 {
-  margin: 0;
-  font-size: clamp(24px, 5.2vh, 50px);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -1.2px;
-  color: #fff;
-  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.6), 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-.vn-head p {
-  margin: 9px 0 0;
-  font-size: clamp(9px, 1.5vh, 12px);
-  font-weight: 600;
-  letter-spacing: 2.6px;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
-}
-.vn-head p span { margin: 0 8px; opacity: 0.55; }
-
-.vn-score {
-  position: absolute;
-  left: 3.2%;
-  bottom: 5%;
-  z-index: 12;
+.vn-lede-pick {
   display: flex;
-  align-items: baseline;
-  gap: 9px;
-  animation: vn-rise 0.5s ease both;
-}
-.vn-score > span {
-  align-self: flex-end;
-  margin-bottom: 12px;
-  font-size: clamp(9px, 1.5vh, 12px);
-  font-weight: 700;
-  letter-spacing: 2.6px;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.66);
-}
-.vn-score b {
-  font-family: "Manrope", sans-serif;
-  font-size: clamp(40px, 8.4vh, 78px);
-  font-weight: 800;
-  line-height: 0.82;
-  letter-spacing: -2px;
-  color: #fff;
-  text-shadow: 0 2px 26px rgba(0, 0, 0, 0.55);
-}
-.vn-score small {
-  font-size: clamp(10px, 1.7vh, 13px);
-  font-weight: 600;
-  letter-spacing: 1.4px;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-@keyframes vn-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* ---------------------------------------------------------------- watch */
-
-.vn-screen {
-  position: relative;
-  z-index: 10;
-  width: min(1020px, calc(100% - 40px));
-  margin: 0 auto;
-  padding: 90px 0 70px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 9px 10px 9px 9px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 #fff9, 0 12px 28px rgba(20, 72, 92, 0.12);
   animation: vn-rise 0.4s ease both;
 }
 
-.vn-watch-head { padding: 0 4px 14px; }
-.vn-watch-head h2 {
-  margin: 0;
-  font-size: clamp(20px, 3.4vh, 28px);
-  letter-spacing: -0.8px;
-  color: #fff;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+.vn-lede-num {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 2px solid var(--vn-pencil);
+  color: var(--vn-pencil);
+  font-family: "Manrope", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  transform: rotate(-4deg);
 }
-.vn-watch-head p {
-  margin: 7px 0 0;
+
+.vn-lede-titles { flex: 1 1 auto; min-width: 0; }
+.vn-lede-titles strong {
+  display: block;
+  font-family: "Manrope", sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: #0e3543;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vn-lede-titles small {
+  display: block;
+  margin-top: 2px;
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 2.4px;
+  letter-spacing: 1px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: #648c96;
 }
 
-.vn-watch-panel {
-  padding: 10px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(9, 30, 42, 0.5);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+.vn-play {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid #a1f6ff;
+  background: linear-gradient(#43e6ff, #00acd4);
+  color: #fff;
+  box-shadow: inset 0 1px 0 #fff6, 0 8px 20px rgba(0, 112, 140, 0.24);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.vn-play:hover { transform: translateY(-1px) scale(1.04); background: linear-gradient(#67edff, #0eb9dd); }
+
+/* ---- the prints ---- */
+
+.vn-prints { position: absolute; inset: 0; }
+
+.vn-print {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  height: calc(var(--h) * var(--k, 1));
+  aspect-ratio: 0.7;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--vn-paper);
+  transform: translate(-50%, -50%) rotate(var(--r));
+  transform-origin: 50% 50%;
+  transition:
+    transform 0.42s cubic-bezier(0.2, 0.8, 0.25, 1),
+    box-shadow 0.35s ease,
+    filter 0.35s ease;
+  box-shadow:
+    0 2px 3px rgba(18, 62, 80, 0.14),
+    0 20px 34px -16px rgba(16, 58, 78, 0.42);
+  will-change: transform;
+  outline: none;
 }
 
-/* No backdrop-filter on the player's parent: a blurred ancestor makes an embedded
-   video stutter. The glass belongs to the panel around it. */
-.vn-player-frame {
+.vn-print-img {
+  position: absolute;
+  inset: 7px 7px 26px;
+  background-image: var(--cover);
+  background-size: cover;
+  background-position: center top;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px rgba(12, 46, 60, 0.08);
+}
+
+/* the number, written in the white margin like a grease pencil */
+.vn-print-num {
+  position: absolute;
+  right: 9px;
+  bottom: 6px;
+  font-family: "Manrope", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--vn-pencil);
+  opacity: 0.85;
+}
+
+/* the title, only on the print you're reading */
+.vn-print-name {
+  position: absolute;
+  left: 9px;
+  bottom: 6px;
+  max-width: calc(100% - 34px);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #4a717c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* the red pencil ring */
+.vn-pencil {
+  position: absolute;
+  inset: -13px -11px;
+  width: calc(100% + 22px);
+  height: calc(100% + 26px);
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transform: rotate(-1.5deg);
+  transition: opacity 0.22s ease;
+}
+.vn-pencil ellipse {
+  fill: none;
+  stroke: var(--vn-pencil);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 0.4px rgba(232, 71, 90, 0.5));
+}
+
+/* ---- reading a print ---- */
+
+.vn-print.is-hot {
+  transform: translate(-50%, -54%) rotate(0deg) scale(1.055);
+  box-shadow:
+    0 3px 4px rgba(18, 62, 80, 0.16),
+    0 34px 54px -18px rgba(16, 58, 78, 0.5);
+  filter: saturate(1.03);
+  z-index: 6;
+}
+.vn-print.is-hot .vn-print-name { opacity: 1; transform: none; }
+.vn-print.is-hot .vn-pencil { opacity: 1; }
+.vn-print.is-hot .vn-pencil ellipse {
+  animation: vn-draw 0.6s cubic-bezier(0.4, 0.1, 0.2, 1) forwards;
+}
+.vn-print:focus-visible { box-shadow: 0 0 0 2px var(--vn-accent), 0 26px 44px -16px rgba(16, 58, 78, 0.5); }
+
+@keyframes vn-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes vn-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------------------------------------------------------------- pulling a frame */
+
+.vn-pull {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  background: #08212b;
+  animation: vn-pull-veil 0.72s ease forwards;
+}
+.vn-pull.is-done { opacity: 0; }
+
+.vn-pull-art {
+  position: absolute;
+  inset: 0;
+  background-image: var(--cover);
+  background-size: cover;
+  background-position: center 26%;
+  filter: blur(14px) brightness(0.62) saturate(1.1);
+  transform: scale(1.1);
+  animation: vn-pull-zoom 0.72s cubic-bezier(0.3, 0.6, 0.3, 1) forwards;
+}
+
+.vn-pull-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: vn-pull-flash 0.5s ease forwards;
+}
+
+@keyframes vn-pull-veil {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes vn-pull-zoom {
+  0% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+@keyframes vn-pull-flash {
+  0% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+
+/* ---------------------------------------------------------------- the screening */
+
+.vn-view {
+  position: relative;
+  z-index: 10;
+  width: min(1020px, calc(100% - 44px));
+  margin: 0 auto;
+  padding: 92px 0 64px;
+  animation: vn-rise 0.5s ease both;
+}
+
+.vn-view-head { text-align: center; padding-bottom: 16px; }
+.vn-view-head h2 {
+  margin: 10px 0 6px;
+  font-size: clamp(24px, 4.4vh, 40px);
+  letter-spacing: -1.2px;
+  color: #0c3644;
+}
+.vn-view-head p {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #5d848e;
+}
+
+.vn-view-panel {
+  padding: 12px;
+  border-radius: 22px;
+  border: 1px solid var(--vn-line);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 #fff9, 0 26px 60px rgba(16, 62, 82, 0.22);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+}
+
+/* no backdrop-filter on the video's parent — it makes playback stutter */
+.vn-player {
   position: relative;
   aspect-ratio: 16 / 9;
-  border-radius: 13px;
+  border-radius: 14px;
   overflow: hidden;
-  background: #04131b;
+  background: #08222d;
+  box-shadow: 0 12px 30px rgba(16, 62, 82, 0.24);
 }
-.vn-player-frame iframe {
+.vn-player iframe {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -514,56 +477,59 @@
   border: 0;
 }
 
-.vn-watch-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 4px 2px;
-}
+.vn-view-actions { display: flex; align-items: center; gap: 10px; padding: 13px 6px 3px; }
 
-.vn-ct-primary {
+.vn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 40px;
   padding: 0 18px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  background: linear-gradient(#43e6ff, #00a8ce);
-  color: #06303c;
+  border-radius: 11px;
+  border: 1px solid #a1f6ff;
+  background: linear-gradient(#43e6ff, #00acd4);
+  color: #fff;
   font-size: 11.5px;
   font-weight: 700;
-  box-shadow: inset 0 1px 0 #fff6, 0 8px 22px rgba(0, 108, 136, 0.35);
-  transition: transform 0.18s ease, filter 0.18s ease;
+  box-shadow: inset 0 1px 0 #fff6, 0 8px 20px rgba(0, 112, 140, 0.24);
+  transition: transform 0.18s ease, background 0.18s ease;
 }
-.vn-ct-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+.vn-primary:hover { transform: translateY(-1px); background: linear-gradient(#67edff, #0eb9dd); }
 
-.vn-watch-link {
+.vn-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
-  padding: 0 10px;
   min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
   font-size: 11px;
   font-weight: 650;
-  color: rgba(255, 255, 255, 0.78);
+  color: #2c6b7c;
+  text-decoration: none;
   transition: color 0.18s ease;
 }
-.vn-watch-link:hover { color: #fff; }
+.vn-link:hover { color: #068bab; }
+.vn-link-btn { margin-left: auto; }
+
+/* the room goes dark for the screening, like the lights going down */
+.vn-room.is-dark .vn-table { filter: brightness(0.5) saturate(0.8); }
+.vn-room.is-dark .vn-table,
+.vn-room.is-dark .vn-glow { transition: filter 0.4s ease; }
 
 /* ---------------------------------------------------------------- portrait */
 
 .vn-rotate { display: none; }
 
 @media (orientation: portrait) and (max-width: 1100px) {
-  .vn-stage,
-  .vn-screen { display: none; }
+  .vn-sheet,
+  .vn-view { display: none; }
   .vn-rotate {
     position: fixed;
     inset: 0;
-    z-index: 20;
+    z-index: 80;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -572,8 +538,8 @@
     padding: 30px;
     text-align: center;
     background:
-      radial-gradient(90% 70% at 50% 18%, rgba(18, 60, 78, 0.6), transparent 62%),
-      rgba(6, 24, 34, 0.92);
+      radial-gradient(90% 70% at 50% 16%, rgba(255, 255, 255, 0.95), transparent 66%),
+      rgba(238, 253, 255, 0.94);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
@@ -583,13 +549,13 @@
     width: 62px;
     height: 62px;
     border-radius: 20px;
-    color: var(--vn-cyan);
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--vn-accent);
+    background: #fff;
+    box-shadow: 0 10px 26px rgba(20, 72, 92, 0.16);
     animation: vn-turn 2.4s ease-in-out infinite;
   }
-  .vn-rotate strong { font-family: "Manrope", sans-serif; font-size: 17px; }
-  .vn-rotate p { font-size: 12px; color: rgba(255, 255, 255, 0.65); }
+  .vn-rotate strong { font-family: "Manrope", sans-serif; font-size: 17px; color: #0c3644; }
+  .vn-rotate p { font-size: 12px; color: #4c7c88; }
 }
 
 @keyframes vn-turn {
@@ -599,47 +565,40 @@
 
 /* ---------------------------------------------------------------- short frames */
 
-@media (max-height: 560px) {
+@media (max-height: 640px) {
   .vn-bar { top: 10px; left: 12px; right: 12px; gap: 8px; }
   .vn-round { width: 32px; height: 32px; border-radius: 10px; }
   .vn-brand { padding: 3px 10px 3px 3px; gap: 7px; }
   .vn-brand img { width: 22px; height: 22px; border-radius: 7px; }
   .vn-brand > span { font-size: 11.5px; }
+  .vn-brand i,
   .vn-brand em { display: none; }
-  .vn-brand i { display: none; }
 
-  .vn-head { top: 15%; right: 4%; max-width: 36vw; }
-  .vn-head h1 { font-size: clamp(15px, 4.2vh, 24px); letter-spacing: -0.5px; }
-  .vn-head p { margin-top: 5px; font-size: 8px; letter-spacing: 1.8px; }
+  .vn-lede { top: 13vh; width: min(24vw, 250px); }
+  .vn-lede h1 { font-size: clamp(20px, 7vh, 38px); letter-spacing: -1.6px; }
+  .vn-lede-note { display: none; }
+  .vn-lede-pick { margin-top: 12px; padding: 7px; gap: 8px; border-radius: 12px; }
+  .vn-lede-num { width: 30px; height: 30px; font-size: 12px; border-radius: 9px; }
+  .vn-lede-titles strong { font-size: 12px; }
+  .vn-lede-titles small { font-size: 8.5px; }
+  .vn-play { width: 30px; height: 30px; border-radius: 9px; }
 
-  .vn-score { bottom: 5%; gap: 7px; }
-  .vn-score > span { font-size: 8px; letter-spacing: 1.8px; }
-  .vn-score b { font-size: clamp(24px, 8.4vh, 40px); }
-  .vn-score small { font-size: 9px; }
+  .vn-print { --k: 0.84; padding: 0; }
+  .vn-print-img { inset: 5px 5px 20px; }
+  .vn-print-num { font-size: 9px; bottom: 4px; right: 6px; }
+  .vn-print-name { display: none; }
 
-  .vn-diamond { width: clamp(78px, 16vh, 132px); height: clamp(78px, 16vh, 132px); }
-  .vn-diamond.is-hero { width: clamp(190px, 50vh, 260px); height: clamp(190px, 50vh, 260px); }
-  .vn-stage { --vn-feat: clamp(86px, 22vh, 140px); }
-  .vn-featured { top: 36%; }
-  .vn-shuffle { left: 10%; top: 63%; }
-  .vn-select { left: 84%; top: 70%; width: clamp(150px, 28vh, 200px); height: clamp(150px, 28vh, 200px); }
-  .vn-screen { padding: 64px 0 26px; }
-}
-
-/* Very short, wide frames: pull the lattice in so nothing grazes an edge. */
-@media (max-height: 420px) and (orientation: landscape) {
-  .vn-diamond { left: calc(var(--x) - 2%); }
-  .vn-select { left: 82%; top: 68%; }
-  .vn-featured { display: none; }
+  .vn-view { padding: 58px 0 26px; }
+  .vn-view-head { padding-bottom: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vn-shell *,
-  .vn-shell *::before,
-  .vn-shell *::after {
+  .vn-room *,
+  .vn-room *::before,
+  .vn-room *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .vn-bg { transition: opacity 0.2s linear; }
+  .vn-print.is-hot .vn-pencil ellipse { stroke-dashoffset: 0; }
 }
