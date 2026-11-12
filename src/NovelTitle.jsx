@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft, Users, Play, X, Loader2, Sparkles, Layers,
+  ChevronLeft, Users, Play, X, Loader2, Sparkles, Layers, Check, Plus, ArrowUpRight,
 } from "lucide-react";
 import { findNovelByTitle, similarNovels } from "./vndb.js";
+import { askForNovel } from "./vn-requests.js";
 
 // titlevnpage — one novel on the table.
 //
@@ -32,13 +33,15 @@ function Plate({ children, className = "" }) {
   );
 }
 
-export default function NovelTitle({ novel, onBack, onPick, onWatchTogether }) {
+export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onRequested }) {
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
   const [playing, setPlaying] = useState(false);
   const [similarOpen, setSimilarOpen] = useState(false);
   const [similar, setSimilar] = useState([]);
   const [similarState, setSimilarState] = useState("idle"); // idle | reading | ready | empty | failed
+  const [ask, setAsk] = useState("idle"); // idle | sending | sent | already | failed
+  const [askNote, setAskNote] = useState("");
 
   /* Our six prints carry the cover and the walkthrough; the archive fills in the writing. */
   useEffect(() => {
@@ -120,6 +123,21 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether }) {
     if (data.firstVideoId) setPlaying(true);
   };
 
+  /* "Request to add": a note to the owner, not a public post. */
+  const sendRequest = () => {
+    if (ask === "sending" || ask === "sent" || ask === "already") return;
+    setAsk("sending");
+    askForNovel({ id: data.vndbId, title: data.title })
+      .then((result) => {
+        setAsk(result.already ? "already" : "sent");
+        onRequested?.();
+      })
+      .catch((err) => {
+        setAsk("failed");
+        setAskNote(String(err?.message || "couldn’t send that").slice(0, 60));
+      });
+  };
+
   return (
     <div className="tv" role="region" aria-label={`${data.title} — title page`}>
       {/* the cover at its own aspect, sharp; the paper it's laid on */}
@@ -190,9 +208,21 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether }) {
       <div className="tv-pad">
         <span className="tv-pad-note">
           {data.firstVideoId ? (
-            <><Play size={9} fill="currentColor" /> full walkthrough</>
+            <>
+              <Play size={9} fill="currentColor" /> full walkthrough
+              {data.playlistId && (
+                <a
+                  className="tv-playlist"
+                  href={`https://www.youtube.com/playlist?list=${data.playlistId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  playlist <ArrowUpRight size={10} />
+                </a>
+              )}
+            </>
           ) : (
-            <><Sparkles size={9} /> on the table</>
+            <><Sparkles size={9} /> not on the table yet</>
           )}
         </span>
 
@@ -219,10 +249,35 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether }) {
             </button>
           )}
 
-          {data.firstVideoId && (
+          {data.firstVideoId ? (
             <button type="button" className="tv-go" onClick={startWatching}>
               <span className="tv-go-word">GO</span>
               <small>watch</small>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`tv-request${ask === "sent" || ask === "already" ? " is-asked" : ""}`}
+              onClick={sendRequest}
+              disabled={ask === "sending" || ask === "sent" || ask === "already" || !data.vndbId}
+            >
+              {ask === "sent" || ask === "already" ? <Check size={15} /> : <Plus size={15} />}
+              <span>
+                {ask === "sent" || ask === "already"
+                  ? "Requested"
+                  : ask === "sending"
+                    ? "Sending…"
+                    : "Request to add"}
+              </span>
+              <small>
+                {ask === "already"
+                  ? "already on the list"
+                  : ask === "sent"
+                    ? "the owner will see it"
+                    : ask === "failed"
+                      ? askNote || "couldn’t send"
+                      : "ask for a walkthrough"}
+              </small>
             </button>
           )}
         </div>

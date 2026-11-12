@@ -1379,3 +1379,125 @@
   .tv-sheet-inner { padding: 11px 13px 14px; }
   .tv-mini strong { font-size: 9px; }
 }
+
+/* ================================================================ requests bell
+
+   Only rendered when the server says this session is the owner's — see vn-requests.mjs.
+   A quiet circle like the arrows, with a pencil-red count when there's something waiting. */
+
+.vn-bell { position: relative; }
+
+.vn-bell-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+  background: var(--vn-pencil);
+  font-style: normal;
+  font-family: "Manrope", sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(180, 30, 55, 0.4);
+}
+
+.vn-bell-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(300px, 78vw);
+  max-height: 54vh;
+  overflow: auto;
+  padding: 12px 13px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--vn-line);
+  background: rgba(255, 253, 247, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 0 #fff9, 0 24px 48px -18px rgba(16, 58, 78, 0.42);
+  animation: vn-rise 0.2s ease both;
+}
+
+.vn-bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1.5px solid rgba(232, 71, 90, 0.3);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #c13846;
+}
+.vn-bell-head button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(22, 72, 90, 0.07);
+  color: #4b7d8a;
+}
+
+.vn-bell-empty {
+  margin: 10px 2px 6px;
+  font-size: 11px;
+  color: #5b7d88;
+}
+
+.vn-bell-list { list-style: none; margin: 2px 0 0; padding: 0; }
+.vn-bell-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(22, 72, 90, 0.08);
+}
+.vn-bell-list li:last-child { border-bottom: 0; }
+.vn-bell-title {
+  font-family: "Manrope", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #12414f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn-bell-meta {
+  grid-column: 1;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #7a9aa2;
+}
+.vn-bell-list button {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(47, 143, 107, 0.3);
+  border-radius: 8px;
+  background: rgba(47, 143, 107, 0.1);
+  color: #2f8f6b;
+  transition: background 0.16s ease;
+}
+.vn-bell-list button:hover { background: rgba(47, 143, 107, 0.2); }
+
+@media (max-height: 640px) {
+  .tv-request { min-width: 132px; height: 62px; padding: 0 12px; border-radius: 12px; }
+  .tv-request span { font-size: 10.5px; }
+  .tv-request small { font-size: 7px; letter-spacing: 1px; }
+}
