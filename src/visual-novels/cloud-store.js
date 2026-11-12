@@ -233,6 +233,13 @@ export const VnCloud = {
     return data.games || [];
   },
 
+  // The file list for one game: what exists and how big each file is. Small, and the same
+  // document the runtime stages its placeholders from, so the shelf and the engine always agree
+  // on what the game weighs.
+  async manifest(gameId) {
+    return (await api(`/manifest/${encodeURIComponent(gameId)}`)).json();
+  },
+
   // Reading position, theme, text speed — the small state that should follow the reader around.
   async loadState(slot) {
     try {

@@ -156,6 +156,46 @@
   background: color-mix(in srgb, currentColor 5%, transparent);
 }
 
+/* --- the player ---------------------------------------------------------- */
+
+.vn-player {
+  display: grid;
+  gap: 8px;
+}
+
+.vn-canvas {
+  display: block;
+  width: 100%;
+  /* 4:3 is what RealLive-era art is authored for; a wider box would letterbox anyway, and the
+     runtime sizes its own backing store. */
+  aspect-ratio: 4 / 3;
+  border: 0;
+  border-radius: 12px;
+  background: #000;
+}
+
+.vn-player-overlay {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 12px;
+  text-align: center;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.vn-player-overlay p { margin: 0; font-size: 0.85rem; }
+.vn-player-overlay.error { background: color-mix(in srgb, #ff6b6b 14%, transparent); }
+
+.vn-player-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+}
+
 /* --- saves --------------------------------------------------------------- */
 
 .vn-saves { display: grid; gap: 8px; }

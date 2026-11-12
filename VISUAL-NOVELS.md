@@ -36,14 +36,42 @@ encrypted blobs in a Durable Object). This section takes the same idea further a
 A WebAssembly engine reads its files through a filesystem that only exists inside the browser tab.
 So the bytes always have to arrive on the device — the question is how many are *kept*.
 
-- **An engine that reads lazily** (ONScripter's placeholder files, KiriKiri's virtual filesystem,
-  Umineko's WasmFS) touches a few files at a time. Streaming suits it perfectly: a 3 GB game costs
-  the phone tens of MB of cache.
-- **An engine that loads its whole game into memory** (rlvm, Ren'Py) needs that memory *on the
-  device*. Cloud storage moves the bytes off the disk, not out of RAM. On a 4 GB phone, a 1.5 GB
-  game is still a 1.5 GB problem.
+- **An engine that reads lazily** touches a few files at a time, so streaming suits it perfectly: a
+  multi-GB game costs the phone tens of MB. This covers more engines than the top-level noberu
+  README implies — see the correction below.
+- **An engine that loads its whole game into memory** (Ren'Py: "the whole game still has to fit in
+  memory") needs that memory *on the device*. Cloud storage moves the bytes off the disk, not out
+  of RAM. On a 4 GB phone, a 1.5 GB game is still a 1.5 GB problem.
 
-The section says this out loud in the UI rather than letting a reader discover it mid-game.
+### Correction: rlvm is lazy, and is the *best* fit here
+
+An earlier version of this document listed rlvm alongside Ren'Py as memory-hungry. That is wrong,
+and it came from noberu's top-level README, which is out of date on this point.
+`rlvm-runtime/README.md` and `rlvm.html` say otherwise:
+
+> rlvm reads files synchronously and **used to** get the whole game copied into memory first. A
+> phone's tab is killed long before Clannad's 5 GB fits, so now the engine's `openat` syscall is
+> replaced: opening a placeholder first reads that one file in, then the open proceeds.
+
+Concretely, in `rlvm.html`:
+
+- every picked file becomes a MEMFS placeholder that reports its real size but holds no data
+  (`node.contents = null; node.usedBytes = file.size; node.lazyFile = file`)
+- `lazyFS.loadSync(path)` reads that one file on first open
+- loaded files are kept most-recently-opened first up to a budget — **256 MB on touch devices**,
+  1 GB elsewhere — and evicted past it, then reread on next open
+- measured on Clannad (Steam, 3,922 files, 5.1 GB): the title screen needs about **10 MB**, the
+  prologue about **40 MB**; forced down to a 20 MB budget it kept playing through 77
+  drop-and-reload cycles
+
+So a 5 GB Key game already runs in tens of MB of RAM. That makes rlvm the *strongest* candidate
+for cloud streaming, not the weakest: its architecture is placeholders-plus-load-on-open, which is
+exactly what a range-request file source provides. The remaining constraint is **per file** —
+`readSync` pulls a whole file in 8 MB pieces when it is opened, so one enormous file is still one
+enormous download, though it can then be evicted like any other.
+
+The section says the memory picture out loud in the UI rather than letting a reader discover it
+mid-game.
 
 ---
 
@@ -116,14 +144,24 @@ opaque bytes anyway.
 
 ## Adding a game
 
-1. Put the files under `games/<id>/`, keeping the folder layout the game shipped.
-2. Write `games/<id>/manifest.json`: `{ "id": "...", "files": [{ "path": "data/script.txt", "size": 16 }] }`.
-3. Add the title to `catalog.json`: `{ "games": [{ "id", "title", "engine", "language" }] }`.
+```sh
+node scripts/vn-add-game.mjs /path/to/KINETICDATA \
+  --id kanon --title "Kanon" --engine rlvm --language Japanese
+```
+
+That walks the folder, writes every file under `games/<id>/`, generates the manifest the runtime
+stages from, and adds the title to the shelf. It writes to whichever store the environment names,
+so the same command fills an R2 bucket. It only ever copies files you already have.
+
+Point it at the folder holding `Gameexe.ini` and `Seen.txt`. Some releases put those in a
+`KINETICDATA` or `REALLIVEDATA` subfolder — point at that one, because rlvm expects them directly
+under the game root. The script checks for the engine's marker files and refuses rather than
+uploading gigabytes of the wrong folder.
 
 The manifest exists so the browser can know what it may ask for without holding any of it — that
 list is the whole basis of lazy loading.
 
-For R2, `aws s3 sync ./games/<id> s3://<bucket>/games/<id>` works; the keys are plain paths.
+For R2, `aws s3 sync ./games/<id> s3://<bucket>/games/<id>` works too; the keys are plain paths.
 Filenames with spaces, parentheses, apostrophes and non-ASCII are all handled — the signer's
 path encoding is checked against AWS's own test vectors, see below.
 
@@ -176,9 +214,76 @@ But if you copy noberu's engine runtimes in, which is the sensible way to get pl
 
 ---
 
+## The rlvm runtime
+
+`public/vn/rlvm/` holds a vendored copy of noberu's rlvm runtime (`rlvm.js`, `rlvm.wasm`, the
+Kosugi fallback font, its NOTICE, the upstream README and the GPL licence) — 7.3 MB, which is what
+makes Key's RealLive-era games playable here. `index.html` in that folder is ours.
+
+It is derived from noberu's `rlvm-runtime/rlvm.html` with one substantive change: where noberu
+reads a file the player picked off their own disk, this reads the same file over HTTP from
+`/api/vn/file`. Everything about *how the engine is fed* is noberu's design and is kept intact —
+placeholders that report a real size but hold no data, one file read on first open, and an LRU
+budget that releases what is not open and rereads it later.
+
+### Why the reads look strange
+
+rlvm's engine calls `lazyFS.loadSync(path)` from **inside its `openat` syscall**, so a read cannot
+`await`. The only synchronous read a page has is an XHR, and a synchronous XHR cannot ask for
+binary. So bytes come back as `x-user-defined` text, where `charCodeAt(i) & 0xff` recovers the
+byte.
+
+That has one trap, and it is the reason `?pad=1` exists: text decoding sniffs for a byte order
+mark *before* it honours the charset asked for. A window starting `EF BB BF` silently loses those
+three bytes, and one starting `FF FE` is decoded as UTF-16 and loses half of itself. A leading
+zero byte is never a BOM, so the server prefixes one and the caller drops it. noberu uses the
+identical trick (`SYNC_PAD`) when reading from a local `File`.
+
+Both halves are pinned in `checks/vn-cloud.mjs`: all 256 byte values round-trip, windows starting
+with each of the three BOM shapes come back intact, and a staged game replays its full boot
+sequence — manifest, then every file reassembled from windows — byte for byte.
+
+rlvm has no threads (zero pthread/SharedArrayBuffer references in the build), so it needs no
+COOP/COEP headers and embeds in any page. The runtime posts
+`{ source: "ct-rlvm-runtime", type }` to its parent, and reports `fetched` (downloaded this
+session) and `bytes` (resident now), which the section shows — eviction counts are normal and mean
+the budget is working.
+
+---
+
+## Storage on no budget
+
+The ask was "no low storage, and zero dollars". Those pull against each other, so here is the
+honest picture:
+
+- **Cloudflare R2 free tier** is the only option that is genuinely $0 *and* durable: a fixed
+  amount of storage, no egress fee at any tier, and the S3 API this code already speaks. Egress is
+  the whole cost question when the payload is gigabytes, and R2 does not charge it. **I could not
+  verify the current free-tier numbers from this sandbox** (only github.com, npm and PyPI are
+  reachable), so check the live limits before committing — treat any figure you remember as
+  unconfirmed.
+- The catch is capacity, not cost. Key's games are big: noberu measured Clannad's Steam release at
+  **5.1 GB, 3,922 files**. A 10 GB bucket is two such games. Streaming keeps the *phone* small; it
+  does nothing for the bucket.
+- **Render's free disk** is $0 and already wired up, but it is scratch space wiped on restart.
+  Fine as a cache, wrong for saves you care about.
+
+A workable $0 shape: R2 for a small shelf of the games you actually play, disk mode for
+experimenting. Saves are tens of KB and fit anywhere.
+
+---
+
 ## What is not built yet
 
-The storage layer is complete and checked. The **engine adapters are not** — the shelf has nothing
-to play yet, and the Play button says so rather than pretending. Each engine needs an iframe
-adapter following noberu's contract (expose one `*InstallAndBoot` function, report back with
-`postMessage`), plus the cross-origin-isolation headers on the page that hosts it.
+- **Other engines.** Only rlvm is wired up. SiglusEngine is the natural next one for Key's later
+  run (Little Busters!, Rewrite+, Summer Pockets, planetarian HD, the Steam Clannad/Kanon
+  re-releases) and is an easier fit: it reads each file with `.slice()` only when the engine opens
+  it, needs no threads, and so needs no COOP/COEP headers.
+- **Cloud save sync for in-game saves.** Saves currently go to the browser's IndexedDB via IDBFS,
+  exactly as noberu does. The cloud save API is built and checked, but nothing exports the
+  engine's own save files into it yet — so an in-game save does not yet follow you to another
+  device. The vault-level `state` slot does.
+- **Not verified against a real game.** The byte-feeding path is checked end to end, and the wasm
+  is noberu's shipped build, but no actual Key title has been booted here: this sandbox has no
+  browser (Playwright's download host is unreachable) and no game files. Expect the first real
+  boot to surface things the checks cannot see.

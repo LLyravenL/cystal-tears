@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>Crystal Tears — rlvm runtime</title>
+  <!--
+    Boots a RealLive-era game (Key's Kanon, Air, Clannad, Little Busters, Planetarian) with no game
+    files on the device at all.
+
+    Derived from noberu's rlvm-runtime/rlvm.html (GPL-3.0; see LICENSE and UPSTREAM-README.md in
+    this folder), with one substantive change: where noberu reads a file the player picked from
+    their own disk, this reads the same file over HTTP from /api/vn/file. Everything about how the
+    engine is fed is noberu's design and is kept as-is — placeholders that report a real size but
+    hold no data, one file read on first open, and an LRU budget that drops what is not open.
+
+    That design is what makes this possible on a phone. rlvm's engine calls lazyFS.loadSync() from
+    inside its openat syscall, so a read cannot await; the only synchronous read a page has is an
+    XHR, and it cannot ask for binary, so bytes arrive as "x-user-defined" text behind a pad byte
+    (see the ?pad=1 note in server/vn-cloud.mjs).
+
+    Host contract, the same convention noberu's runtimes use:
+      parent.postMessage({ source: "ct-rlvm-runtime", type, ... })
+      type is one of status | booting | running | error | exited | stats
+  -->
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      /* Nearest-neighbour: RealLive art is low resolution and blurring it looks worse than pixels. */
+      image-rendering: pixelated;
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      gap: 8px;
+      padding: 24px;
+      text-align: center;
+      color: #cfd8dc;
+      font: 14px/1.5 ui-monospace, "IBM Plex Mono", monospace;
+      background: rgba(0, 0, 0, 0.82);
+      transition: opacity 0.3s ease;
+    }
+
+    #overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #overlay .title {
+      font-size: 15px;
+      color: #fff;
+    }
+
+    #overlay .error {
+      color: #ff8a80;
+      max-width: 52ch;
+      white-space: pre-wrap;
+    }
+
+    #overlay .stats {
+      font-size: 11px;
+      opacity: 0.6;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="overlay">
+    <div class="title" id="overlay-title">Starting…</div>
+    <div id="overlay-detail"></div>
+    <div class="stats" id="overlay-stats"></div>
+  </div>
+
+  <script>
+    "use strict";
+
+    const params = new URLSearchParams(location.search);
+    const GAME = params.get("game") || "";
+    // The engine's own budget. noberu's numbers: 256 MB where there is no hover (a phone or a
+    // tablet), 1 GB where there is. Both are far below the size of the games this plays.
+    const TOUCH = matchMedia("(hover: none) and (pointer: coarse)").matches;
+    let lazyBudget = (TOUCH ? 256 : 1024) * 1024 * 1024;
+
+    // Read in 8 MB pieces, as noberu does, so the temporary "x-user-defined" string stays small.
+    const SYNC_PIECE = 8 * 1024 * 1024;
+
+    const canvasEl = document.getElementById("canvas");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlay-title");
+    const overlayDetail = document.getElementById("overlay-detail");
+    const overlayStats = document.getElementById("overlay-stats");
+
+    function post(type, extra) {
+      parent.postMessage(Object.assign({ source: "ct-rlvm-runtime", type }, extra || {}), "*");
+    }
+
+    function say(title, detail) {
+      overlayTitle.textContent = title;
+      if (detail !== undefined) overlayDetail.textContent = detail;
+      overlayDetail.className = "";
+    }
+
+    function showCrash(error) {
+      overlay.classList.remove("hidden");
+      overlayTitle.textContent = "The game stopped.";
+      overlayDetail.textContent = String((error && error.message) || error);
+      overlayDetail.className = "error";
+    }
+
+    // Filesystem errors from Emscripten carry only an errno, which says nothing about which of
+    // several multi-gigabyte files failed or how far into it. Name the file and the offset.
+    function fsStep(description, fn) {
+      try {
+        return fn();
+      } catch (error) {
+        const detail = error && error.errno !== undefined
+          ? `errno ${error.errno}`
+          : String((error && error.message) || error);
+        throw new Error(`${description}: ${detail}`);
+      }
+    }
+
+    // --- the cloud file source ---------------------------------------------
+
+    const fileUrl = (path) =>
+      `/api/vn/file/${encodeURIComponent(GAME)}/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+    // One synchronous read of one window of one file.
+    //
+    // `pad=1` asks the server to prefix a zero byte. Text decoding sniffs for a byte order mark
+    // before it honours the charset asked for, so without the pad a window starting EF BB BF loses
+    // those bytes and one starting FF FE is decoded as UTF-16. A zero byte is never a BOM. The
+    // first character is dropped again below.
+    function readWindow(path, start, end) {
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", `${fileUrl(path)}?pad=1`, false);
+      xhr.setRequestHeader("Range", `bytes=${start}-${end}`);
+      xhr.overrideMimeType("text/plain; charset=x-user-defined");
+      xhr.send();
+      const text = xhr.responseText;
+      const want = end - start + 1;
+      if (xhr.status !== 200 || text.length !== want + 1) {
+        throw new Error(`HTTP ${xhr.status}, read ${text.length - 1} of ${want} bytes at ${start}`);
+      }
+      const bytes = new Uint8Array(want);
+      for (let i = 1; i < text.length; i++) bytes[i - 1] = text.charCodeAt(i) & 0xff;
+      return bytes;
+    }
+
+    function readWhole(path, size) {
+      const bytes = new Uint8Array(size);
+      for (let offset = 0; offset < size; offset += SYNC_PIECE) {
+        const end = Math.min(offset + SYNC_PIECE, size) - 1;
+        bytes.set(readWindow(path, offset, end), offset);
+      }
+      return bytes;
+    }
+
+    // --- the lazy filesystem -----------------------------------------------
+    //
+    // noberu's design, pointed at the network. Each entry is a MEMFS placeholder that reports the
+    // file's real size (rlvm stat()s files before opening them) but holds no data; opening one
+    // reads that file in; loaded files are kept most-recently-opened first up to the budget and
+    // dropped past it, then reread on next open.
+
+    function makeLazyFS(Mod) {
+      const FS = Mod.FS;
+      const loaded = new Map(); // node -> bytes, in order of last use
+      let loadedBytes = 0;
+      let evictions = 0;
+      let requests = 0;
+      // Every byte this session has actually pulled off the network, evicted or not. This is the
+      // number that answers "how much of my phone is this using", and it is not the same as what
+      // is resident: eviction drops bytes from memory but they were still downloaded.
+      let fetchedBytes = 0;
+
+      const nodeAt = (path) => {
+        try {
+          return FS.lookupPath(path, { follow: true }).node;
+        } catch (error) {
+          return null;
+        }
+      };
+
+      function touchNode(node) {
+        if (!loaded.has(node)) return;
+        const bytes = loaded.get(node);
+        loaded.delete(node);
+        loaded.set(node, bytes);
+      }
+
+      function isOpen(node) {
+        return FS.streams.some((stream) => stream && stream.node === node);
+      }
+
+      // `keep` is the file being opened right now: loaded but not open yet, so it would otherwise
+      // be the first thing dropped.
+      function evict(keep = null) {
+        for (const [node, bytes] of loaded) {
+          if (loadedBytes <= lazyBudget) break;
+          if (node === keep || isOpen(node)) continue;
+          node.contents = null;
+          node.lazyLoaded = false;
+          loaded.delete(node);
+          loadedBytes -= bytes;
+          evictions++;
+        }
+      }
+
+      return {
+        needs(path) {
+          const node = nodeAt(path);
+          return !!(node && node.lazyPath && !node.lazyLoaded);
+        },
+        loadSync(path) {
+          const node = nodeAt(path);
+          if (!node || !node.lazyPath || node.lazyLoaded) return;
+          requests++;
+          const bytes = readWhole(node.lazyPath, node.usedBytes);
+          fetchedBytes += bytes.length;
+          node.contents = bytes;
+          node.usedBytes = bytes.length;
+          node.lazyLoaded = true;
+          loaded.set(node, bytes.length);
+          loadedBytes += bytes.length;
+          evict(node);
+        },
+        stats() {
+          return { files: loaded.size, bytes: loadedBytes, fetched: fetchedBytes, budget: lazyBudget, evictions, requests };
+        },
+        setBudget(bytes) {
+          lazyBudget = bytes;
+          evict();
+        },
+        opened(stream, flags) {
+          const node = stream.node;
+          if (!node.lazyPath) return;
+          // Written to: it is no longer the cloud file, so never drop it.
+          if (flags & 3) {
+            node.lazyPath = null;
+            if (loaded.has(node)) {
+              loadedBytes -= loaded.get(node);
+              loaded.delete(node);
+            }
+            return;
+          }
+          touchNode(node);
+        },
+      };
+    }
+
+    // --- staging -----------------------------------------------------------
+
+    // Creates /game's placeholders from the manifest, preserving the folder structure the game
+    // shipped. Nothing is downloaded here: this is a list of names and sizes, which is the whole
+    // reason a 5 GB game can start on a phone.
+    function stageFromManifest(Mod, manifest) {
+      const FS = Mod.FS;
+      const files = manifest.files || [];
+      if (!files.length) throw new Error("That game has no files in its manifest.");
+      let staged = 0;
+      for (const entry of files) {
+        const relative = String(entry.path || "").replace(/^\/+/, "");
+        if (!relative) continue;
+        const path = "/game/" + relative;
+        const directory = path.slice(0, path.lastIndexOf("/"));
+        if (directory) fsStep(`mkdir "${directory}"`, () => FS.mkdirTree(directory));
+        fsStep(`create "${relative}"`, () => FS.writeFile(path, new Uint8Array(0)));
+        const node = FS.lookupPath(path).node;
+        node.contents = null;
+        node.usedBytes = Number(entry.size) || 0;
+        node.lazyPath = relative;
+        node.lazyLoaded = false;
+        staged++;
+      }
+      Mod.lazyFS = makeLazyFS(Mod);
+      return staged;
+    }
+
+    // --- module ------------------------------------------------------------
+
+    let modulePromise = null;
+    function loadModule() {
+      if (modulePromise) return modulePromise;
+      modulePromise = new Promise((resolve, reject) => {
+        window.Module = {
+          canvas: canvasEl,
+          print: (text) => console.log("[rlvm]", text),
+          printErr: (text) => console.error("[rlvm]", text),
+          onAbort: (what) => reject(new Error("rlvm aborted: " + what)),
+          preRun: [
+            function setUpVirtualFilesystem() {
+              // Free identifiers inside the Emscripten module closure (FS/IDBFS/ENV), not
+              // properties of Module.
+              FS.mkdir("/game");
+              FS.mkdir("/fonts");
+              // /home already exists in MEMFS; mount over it so in-game saves persist in this
+              // browser's IndexedDB. Cloud saves are a separate path (the host page owns those).
+              FS.mount(IDBFS, {}, "/home");
+              ENV.HOME = "/home";
+
+              addRunDependency("rlvm-idbfs-load");
+              FS.syncfs(true, (err) => {
+                if (err) console.error("IDBFS initial sync failed", err);
+                removeRunDependency("rlvm-idbfs-load");
+              });
+            },
+          ],
+          onRuntimeInitialized: () => resolve(Module),
+        };
+
+        const script = document.createElement("script");
+        script.src = "rlvm.js";
+        script.onerror = () => reject(new Error("Failed to load rlvm.js"));
+        document.body.appendChild(script);
+      });
+      return modulePromise;
+    }
+
+    let fallbackFontLoaded = false;
+    async function ensureFallbackFont(Mod) {
+      if (fallbackFontLoaded) return;
+      const response = await fetch("assets/fallback.ttf");
+      if (!response.ok) throw new Error("Could not fetch the fallback font: " + response.status);
+      Mod.FS.writeFile("/fonts/fallback.ttf", new Uint8Array(await response.arrayBuffer()));
+      fallbackFontLoaded = true;
+    }
+
+    // --- boot --------------------------------------------------------------
+
+    let booted = false;
+
+    async function boot() {
+      if (booted) return;
+      booted = true;
+      try {
+        if (!GAME) throw new Error("No game was named. Expected ?game=<id>.");
+
+        say("Reading the shelf…");
+        post("status", { text: "reading the manifest" });
+        const response = await fetch(`/api/vn/manifest/${encodeURIComponent(GAME)}`);
+        if (!response.ok) throw new Error(`No such game on the server (HTTP ${response.status}).`);
+        const manifest = await response.json();
+
+        say("Loading the engine…");
+        post("status", { text: "loading the rlvm engine" });
+        const Mod = await loadModule();
+
+        const count = stageFromManifest(Mod, manifest);
+        say("Preparing the game…", `${count} files listed, none downloaded yet`);
+        post("status", { text: `staged ${count} files` });
+
+        await ensureFallbackFont(Mod);
+
+        post("booting", {});
+        Mod.onGameExit = () => {
+          Mod.FS.syncfs(false, () => post("exited", {}));
+        };
+        Mod.ccall("rlvm_start", null, ["string"], ["/game"]);
+
+        // Flush in-game saves on a timer rather than hooking every C++ save site, and report how
+        // much of the game is actually resident — the number that answers "how much of my phone is
+        // this using".
+        setInterval(() => {
+          Mod.FS.syncfs(false, () => { });
+          post("stats", Mod.lazyFS.stats());
+        }, 5000);
+        window.addEventListener("beforeunload", () => Mod.FS.syncfs(false, () => { }));
+
+        overlay.classList.add("hidden");
+        post("running", { game: GAME });
+      } catch (error) {
+        console.error(error);
+        showCrash(error);
+        post("error", { message: String((error && error.message) || error) });
+      }
+    }
+
+    // The host page tells us when to start, so it can show its own loading state first.
+    window.addEventListener("message", (event) => {
+      const data = event.data || {};
+      if (data.source !== "ct-vn-host") return;
+      if (data.type === "boot") boot();
+      if (data.type === "stats") post("stats", window.Module && window.Module.lazyFS ? window.Module.lazyFS.stats() : null);
+    });
+
+    // Useful on its own: ?autoload=1 boots immediately, which is how this page is tested.
+    if (params.get("autoload") === "1") boot();
+    else say("Ready", "Waiting for the shelf…");
+  </script>
+</body>
+
+</html>

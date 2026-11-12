@@ -146,6 +146,80 @@ function SaveSlots({ game, unlocked, onChanged }) {
   );
 }
 
+// Which engines this build can actually run, and the page that runs them. A title whose engine is
+// not here is shown but cannot be played, and says so rather than failing on click.
+const RUNTIMES = {
+  rlvm: "/vn/rlvm/index.html",
+};
+
+const ENGINE_NAMES = {
+  rlvm: "RealLive (Key's Kanon, Air, Clannad, Little Busters, Planetarian)",
+};
+
+function Player({ game, onExit }) {
+  const frame = useRef(null);
+  const [status, setStatus] = useState("starting");
+  const [detail, setDetail] = useState("");
+  const [stats, setStats] = useState(null);
+  const [failed, setFailed] = useState("");
+
+  useEffect(() => {
+    const onMessage = (event) => {
+      const data = event.data || {};
+      if (data.source !== "ct-rlvm-runtime") return;
+      if (data.type === "status") { setStatus("loading"); setDetail(data.text || ""); }
+      if (data.type === "booting") { setStatus("booting"); setDetail("reading the first files…"); }
+      if (data.type === "running") { setStatus("running"); setDetail(""); }
+      if (data.type === "stats") setStats(data);
+      if (data.type === "exited") { setStatus("exited"); setDetail("The game quit."); }
+      if (data.type === "error") { setStatus("error"); setFailed(data.message || "Unknown error."); }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  // The runtime waits for an explicit boot so it can be shown in a known state first.
+  const start = () => {
+    frame.current?.contentWindow?.postMessage({ source: "ct-vn-host", type: "boot" }, "*");
+  };
+
+  useEffect(() => {
+    const id = setTimeout(start, 400);
+    return () => clearTimeout(id);
+  }, [game.id]);
+
+  return (
+    <div className="vn-player">
+      <iframe
+        ref={frame}
+        className="vn-canvas"
+        src={`/vn/rlvm/index.html?game=${encodeURIComponent(game.id)}`}
+        title={`${game.title} — playing`}
+        allow="autoplay; fullscreen; gamepad"
+      />
+      {status !== "running" && (
+        <div className={`vn-player-overlay ${status === "error" ? "error" : ""}`}>
+          <strong>{status === "error" ? "The game stopped" : status === "exited" ? "Finished" : "Loading"}</strong>
+          <p>{failed || detail || "…"}</p>
+          {status === "error" && <button type="button" className="soft-button" onClick={start}>Try again</button>}
+        </div>
+      )}
+      <div className="vn-player-bar">
+        <button type="button" className="soft-button" onClick={onExit}>Stop</button>
+        {stats && (
+          <span className="muted">
+            {/* The two numbers that matter on a small device: what was downloaded this session, and
+                what is being held in memory right now. Evictions are normal — it means the budget
+                is working, not that something broke. */}
+            downloaded {megabytes(stats.fetched)} · holding {megabytes(stats.bytes)} of {megabytes(stats.budget)}
+            {stats.evictions > 0 && ` · ${stats.evictions} released and reread`}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function VisualNovels() {
   const [info, setInfo] = useState(null);
   const [usage, setUsage] = useState(null);
@@ -153,8 +227,8 @@ export default function VisualNovels() {
   const [error, setError] = useState("");
   const [unlocked, setUnlocked] = useState(() => VnCloud.validVault(VnCloud.vaultKey));
   const [picked, setPicked] = useState(null);
-  const [pulled, setPulled] = useState(0);
-  const sourceRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [manifest, setManifest] = useState(null);
 
   const refreshMeta = useCallback(async () => {
     try {
@@ -174,21 +248,25 @@ export default function VisualNovels() {
 
   useEffect(() => { refreshMeta(); }, [refreshMeta]);
 
+  // The shelf entry names the game; the manifest is what says which files exist and how big they
+  // are. Reading it is cheap (one small JSON document) and it is the same document the runtime
+  // stages from, so the size shown here is the size the engine will actually work with.
   const open = async (game) => {
     setPicked(game);
-    setPulled(0);
-    const source = VnCloud.fileSource(game.id, { onProgress: ({ fetchedBytes }) => setPulled(fetchedBytes) });
-    sourceRef.current = source;
+    setPlaying(false);
+    setManifest(null);
     try {
-      await source.list();
+      setManifest(await VnCloud.manifest(game.id));
     } catch (e) {
       setError(`${game.title}: ${e.message}`);
     }
   };
 
+  const files = manifest?.files || picked?.files || [];
   const totalBytes = useMemo(
-    () => (picked?.files || []).reduce((sum, file) => sum + (file.size || 0), 0),
-    [picked],
+    () => files.reduce((sum, file) => sum + (file.size || 0), 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [manifest, picked],
   );
 
   return (
@@ -207,28 +285,33 @@ export default function VisualNovels() {
 
       {picked ? (
         <section className="vn-game glass">
-          <button type="button" className="soft-button" onClick={() => setPicked(null)}>Back to the shelf</button>
+          <button type="button" className="soft-button" onClick={() => { setPlaying(false); setPicked(null); }}>Back to the shelf</button>
           <h3>{picked.title}</h3>
-          <p className="muted">{picked.engine} · {(picked.files || []).length} files</p>
-          <div className="vn-progress">
-            <div className="vn-progress-bar">
-              <span style={{ width: totalBytes ? `${Math.min(100, (pulled / totalBytes) * 100)}%` : "0%" }} />
-            </div>
-            <p className="muted">
-              Pulled to this device: {megabytes(pulled)}
-              {totalBytes ? ` of ${megabytes(totalBytes)}` : ""} — the rest stays on the server.
-            </p>
-          </div>
-          <p className="vn-note">
-            An engine that reads its files lazily keeps this number small for the whole game. One
-            that loads everything into memory (rlvm, Ren'Py) still needs that memory here, however
-            the bytes arrived.
-          </p>
-          <div className="vn-actions">
-            <button type="button" className="primary" disabled={!picked.runtime} title={picked.runtime ? "" : "No runtime is mounted for this engine yet"}>
-              <Play size={15} /> {picked.runtime ? "Play" : "Runtime not mounted"}
-            </button>
-          </div>
+          <p className="muted">{ENGINE_NAMES[picked.engine] || picked.engine} · {(picked.files || []).length} files{totalBytes ? ` · ${megabytes(totalBytes)} on the server` : ""}</p>
+
+          {playing ? (
+            <Player game={picked} onExit={() => setPlaying(false)} />
+          ) : (
+            <>
+              <p className="vn-note">
+                Nothing is downloaded until the game asks for it. A file is fetched the first time
+                the engine opens it and released again once the memory budget is full, so a
+                multi-gigabyte game stays inside a few hundred MB on a phone — the engine measures
+                about 10 MB for a title screen and 40 MB for a prologue.
+              </p>
+              <div className="vn-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!RUNTIMES[picked.engine]}
+                  title={RUNTIMES[picked.engine] ? "" : "No runtime is built for this engine yet"}
+                  onClick={() => setPlaying(true)}
+                >
+                  <Play size={15} /> {RUNTIMES[picked.engine] ? "Play" : "Runtime not built yet"}
+                </button>
+              </div>
+            </>
+          )}
           <SaveSlots game={picked} unlocked={unlocked} onChanged={refreshMeta} />
         </section>
       ) : (

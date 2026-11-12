@@ -519,6 +519,200 @@ test("the in-memory store works too, so a demo needs no disk", async () => {
   assert.equal(Buffer.concat(chunks).toString(), "el");
 });
 
+test("a padded slice arrives with a leading zero byte, for the engine's synchronous read", async () => {
+  const api = await routes();
+  try {
+    await api.store.driver.put("games/demo/manifest.json", "{}");
+    await api.store.driver.put("games/demo/data/script.txt", Buffer.from("0123456789abcdef"));
+
+    const padded = await fetch(api.url("/api/vn/file/demo/data/script.txt?pad=1"), {
+      headers: { range: "bytes=4-7" },
+    });
+    // 200, not 206: the body no longer matches the range byte for byte, and a synchronous XHR
+    // only looks at 200 anyway. The real window is named in X-VN-Range.
+    assert.equal(padded.status, 200);
+    assert.equal(padded.headers.get("x-vn-range"), "bytes 4-7/16");
+    const bytes = new Uint8Array(await padded.arrayBuffer());
+    assert.deepEqual([...bytes], [0, 0x34, 0x35, 0x36, 0x37], "one pad byte, then the window");
+    assert.equal(padded.headers.get("content-length"), "5", "the pad counts toward the length");
+
+    // Without pad, the same request is still a plain 206 — the default is unchanged.
+    const plain = await fetch(api.url("/api/vn/file/demo/data/script.txt"), {
+      headers: { range: "bytes=4-7" },
+    });
+    assert.equal(plain.status, 206);
+    assert.deepEqual([...new Uint8Array(await plain.arrayBuffer())], [0x34, 0x35, 0x36, 0x37]);
+  } finally {
+    await api.close();
+  }
+});
+
+// The reason the pad exists. Text decoding sniffs for a byte order mark before it honours the
+// charset asked for, so a window that *starts* with a BOM loses bytes. These are the exact shapes
+// that break an "x-user-defined" read, and they are plausible in real game data: a UTF-8 script,
+// and UTF-16 text, which Shift-JIS-era engines do ship.
+test("a window starting with a byte order mark still reads back intact", async () => {
+  const api = await routes();
+  try {
+    const cases = [
+      ["utf8-bom", Buffer.from([0xef, 0xbb, 0xbf, 0x41, 0x42, 0x43])],
+      ["utf16-le", Buffer.from([0xff, 0xfe, 0x41, 0x00, 0x42, 0x00])],
+      ["utf16-be", Buffer.from([0xfe, 0xff, 0x00, 0x41, 0x00, 0x42])],
+    ];
+    await api.store.driver.put("games/demo/manifest.json", "{}");
+    for (const [name, bytes] of cases) {
+      await api.store.driver.put(`games/demo/${name}.bin`, bytes);
+
+      const response = await fetch(api.url(`/api/vn/file/demo/${name}.bin?pad=1`), {
+        headers: { range: `bytes=0-${bytes.length - 1}` },
+      });
+      assert.equal(response.status, 200, name);
+      const got = new Uint8Array(await response.arrayBuffer());
+      assert.equal(got[0], 0, `${name}: starts with the pad byte`);
+      assert.deepEqual(
+        [...got.subarray(1)], [...bytes],
+        `${name}: a BOM at the start of the window must not be eaten`,
+      );
+    }
+  } finally {
+    await api.close();
+  }
+});
+
+test("a padded read of a whole file is the file, plus one byte", async () => {
+  const api = await routes();
+  try {
+    await api.store.driver.put("games/demo/manifest.json", "{}");
+    const bytes = Buffer.from("0123456789abcdef");
+    await api.store.driver.put("games/demo/whole.bin", bytes);
+    const response = await fetch(api.url("/api/vn/file/demo/whole.bin?pad=1"));
+    assert.equal(response.status, 200);
+    const got = new Uint8Array(await response.arrayBuffer());
+    assert.equal(got.length, bytes.length + 1);
+    assert.equal(got[0], 0);
+    assert.deepEqual([...got.subarray(1)], [...bytes]);
+  } finally {
+    await api.close();
+  }
+});
+
+// The decode the runtime page performs, reproduced exactly. A synchronous XHR cannot ask for
+// binary, so bytes arrive as "x-user-defined" text: 0x00-0x7F map to U+0000-U+007F and
+// 0x80-0xFF map to U+F780-U+F7FF. `charCodeAt(i) & 0xff` recovers the byte in both halves, which
+// is why the mask works — and why it is worth pinning, since getting it wrong corrupts every
+// archive silently rather than failing.
+const decodeUserDefined = (text) => {
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
+  return out;
+};
+const encodeUserDefined = (bytes) =>
+  [...bytes].map((b) => String.fromCharCode(b < 0x80 ? b : 0xf700 + b)).join("");
+
+test("every byte value survives the engine's synchronous text read", async () => {
+  const api = await routes();
+  try {
+    // All 256 values, including the three BOM shapes and both halves of the x-user-defined split.
+    const original = Uint8Array.from({ length: 256 }, (_unused, i) => i);
+    await api.store.driver.put("games/demo/manifest.json", "{}");
+    await api.store.driver.put("games/demo/all-bytes.bin", Buffer.from(original));
+
+    const response = await fetch(api.url("/api/vn/file/demo/all-bytes.bin?pad=1"), {
+      headers: { range: "bytes=0-255" },
+    });
+    assert.equal(response.status, 200);
+
+    // Simulate what the browser hands back: the pad byte plus the body, as x-user-defined text.
+    const raw = new Uint8Array(await response.arrayBuffer());
+    const asText = encodeUserDefined(raw);
+    assert.equal(asText.charCodeAt(0), 0, "the pad byte arrives as NUL");
+
+    const decoded = decodeUserDefined(asText).subarray(1);
+    assert.deepEqual([...decoded], [...original], "all 256 byte values round-trip");
+  } finally {
+    await api.close();
+  }
+});
+
+test("a file read in 8 MB-style windows reassembles byte for byte", async () => {
+  const api = await routes();
+  try {
+    // Not 8 MB — the point is the windowing, and the seams are where a bug would hide. A pattern
+    // that changes every byte makes a dropped or duplicated byte obvious.
+    const size = 1000;
+    const original = Uint8Array.from({ length: size }, (_unused, i) => (i * 7 + 13) & 0xff);
+    await api.store.driver.put("games/demo/manifest.json", "{}");
+    await api.store.driver.put("games/demo/windowed.bin", Buffer.from(original));
+
+    const PIECE = 128;
+    const assembled = new Uint8Array(size);
+    for (let offset = 0; offset < size; offset += PIECE) {
+      const end = Math.min(offset + PIECE, size) - 1;
+      const response = await fetch(api.url("/api/vn/file/demo/windowed.bin?pad=1"), {
+        headers: { range: `bytes=${offset}-${end}` },
+      });
+      assert.equal(response.status, 200);
+      const raw = new Uint8Array(await response.arrayBuffer());
+      assert.equal(raw.length, end - offset + 2, `window at ${offset} is the pad plus the range`);
+      assembled.set(decodeUserDefined(encodeUserDefined(raw)).subarray(1), offset);
+    }
+    assert.deepEqual([...assembled], [...original], "every window landed at the right offset");
+  } finally {
+    await api.close();
+  }
+});
+
+// Replays, request for request, what public/vn/rlvm/index.html does when a game boots: read the
+// manifest, then for each file read it in windows with ?pad=1 and reassemble. This is the whole
+// cloud-streaming path end to end, minus the wasm — and the wasm is the part noberu has already
+// shipped. If this passes, the engine is being fed correct bytes.
+test("a staged game boots: manifest, then every file reassembles from windows", async () => {
+  const api = await routes();
+  try {
+    // A fixture shaped like a RealLive release: nested folders, an awkward name, and a file that
+    // starts with a BOM (the case the pad byte exists for).
+    const original = {
+      "Gameexe.ini": Buffer.from('VER=1.0\n#DLL.000="RealLive"\n'),
+      "Seen.txt": Buffer.from(Uint8Array.from({ length: 900 }, (_u, i) => (i * 31 + 7) & 0xff)),
+      "SEEEN/scene0001.ss": Buffer.from(Uint8Array.from({ length: 4096 }, (_u, i) => (i * 17) & 0xff)),
+      "SEEEN/bom test (final).txt": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("BOM at start")]),
+      "VOICE/v0001.nwa": Buffer.from(Uint8Array.from({ length: 1024 }, (_u, i) => 0xff - (i & 0xff))),
+    };
+    const files = Object.entries(original).map(([path, body]) => ({ path, size: body.length }));
+    await api.store.driver.put("games/demo/manifest.json", JSON.stringify({ id: "demo", files }));
+    for (const [path, body] of Object.entries(original)) {
+      await api.store.driver.put(`games/demo/${path}`, body);
+    }
+
+    // Step 1: the runtime reads the manifest.
+    const manifest = await (await fetch(api.url("/api/vn/manifest/demo"))).json();
+    assert.equal(manifest.files.length, 5);
+
+    // Step 2: for each listed file, read it in windows and reassemble.
+    const PIECE = 512; // stands in for the runtime's 8 MB; the seams are what matter
+    for (const entry of manifest.files) {
+      const assembled = new Uint8Array(entry.size);
+      for (let offset = 0; offset < entry.size; offset += PIECE) {
+        const end = Math.min(offset + PIECE, entry.size) - 1;
+        const url = api.url(`/api/vn/file/demo/${entry.path.split("/").map(encodeURIComponent).join("/")}?pad=1`);
+        const response = await fetch(url, { headers: { range: `bytes=${offset}-${end}` } });
+        assert.equal(response.status, 200, `${entry.path} at ${offset}: HTTP ${response.status}`);
+        const raw = new Uint8Array(await response.arrayBuffer());
+        assert.equal(raw[0], 0, `${entry.path}: pad byte`);
+        const bytes = decodeUserDefined(encodeUserDefined(raw)).subarray(1);
+        assert.equal(bytes.length, end - offset + 1, `${entry.path}: window length`);
+        assembled.set(bytes, offset);
+      }
+      assert.deepEqual(
+        [...assembled], [...original[entry.path]],
+        `${entry.path} did not come back intact`,
+      );
+    }
+  } finally {
+    await api.close();
+  }
+});
+
 let failures = 0;
 for (const [name, fn] of cases) {
   try {

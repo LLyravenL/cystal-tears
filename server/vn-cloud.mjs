@@ -383,6 +383,9 @@ const MAX_BLOB = 512 * 1024;
 const MAX_JSON = 64 * 1024;
 const SLOTS_PER_GAME = 64;
 
+// One zero byte, written ahead of a padded slice. See the `?pad=1` note on the file route.
+const PAD_BYTE = Buffer.from([0]);
+
 export function installVisualNovels(app, { store, csrf, asyncRoute, log = () => {} } = {}) {
   const { driver, quota } = store;
   // index.mjs has its own asyncRoute; defaulting to the same thing keeps this usable on its own
@@ -596,10 +599,22 @@ export function installVisualNovels(app, { store, csrf, asyncRoute, log = () => 
       res.set("Content-Length", String(info.size));
       return res.status(200).end();
     }
+
+    // `?pad=1` prefixes the body with one zero byte. It exists for one reader: rlvm's engine calls
+    // its lazy loader from *inside* the openat syscall, so the bytes have to arrive synchronously,
+    // and the only synchronous read a page has is an XHR that cannot ask for binary. Such a read
+    // comes back as "x-user-defined" text, and text decoding sniffs for a byte order mark *before*
+    // honouring the charset asked for — so a slice starting EF BB BF loses those three bytes, and
+    // one starting FF FE or FE FF is decoded as UTF-16 and loses half of itself. A leading zero
+    // byte is never a BOM, so it survives and the caller drops it. noberu uses the identical trick
+    // (`SYNC_PAD` in rlvm.html) when it reads from a local File.
+    const pad = req.query.pad === "1" || req.query.pad === "true";
+
     if (!range) {
       const whole = await driver.slice(key, 0, info.size - 1);
       if (!whole) return res.status(404).json({ error: "No such file.", code: "VN_NO_FILE" });
-      res.set("Content-Length", String(info.size));
+      res.set("Content-Length", String(info.size + (pad ? 1 : 0)));
+      if (pad) res.write(PAD_BYTE);
       return whole.stream.pipe(res);
     }
     const start = range[1] === "" ? Math.max(0, info.size - Number(range[2])) : Number(range[1]);
@@ -611,9 +626,16 @@ export function installVisualNovels(app, { store, csrf, asyncRoute, log = () => 
       return res.status(416).end();
     }
     const length = end - start + 1;
-    res.status(206);
+    // A padded answer is 200, not 206: the body no longer matches the range byte for byte, and a
+    // synchronous XHR only ever looks at 200 anyway. The true window is named in X-VN-Range so
+    // nothing about the underlying file is hidden.
+    res.status(pad ? 200 : 206);
     res.set("Content-Range", `bytes ${start}-${end}/${slice.size}`);
-    res.set("Content-Length", String(length));
+    res.set("Content-Length", String(length + (pad ? 1 : 0)));
+    if (pad) {
+      res.set("X-VN-Range", `bytes ${start}-${end}/${slice.size}`);
+      res.write(PAD_BYTE);
+    }
     if (slice.contentType) res.type(slice.contentType);
     return slice.stream.pipe(res);
   }));
