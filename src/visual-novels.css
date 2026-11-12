@@ -1,18 +1,18 @@
 /* Visual Novels — the diamond stage.
-   Same world, same glass, same type as the rest of Crystal Tears: the site's aero backdrop,
-   white frosted panels (--panel / --line), Manrope headings, DM Sans body, cyan accents.
-   The palette is pulled from each story's own cover art instead of a second theme, so the
-   section reads as another room in the same house rather than a different product.
-   Names are prefixed "vn-". */
+   The layout borrows VOEZ's song select: one large lit diamond, a lattice of smaller ones
+   beside it, a red "select" diamond at the corner, and the title sitting low and quiet.
+   Everything is painted in Crystal Tears' own materials — aero backdrop, white frost
+   (--vn-panel), Manrope headings, DM Sans body, cyan accent — so it reads as another room
+   of the same site. Names are prefixed "vn-". */
 
 .vn-shell {
   --vn-ink: #164858;
   --vn-muted: #5a7d86;
   --vn-line: rgba(255, 255, 255, 0.82);
-  --vn-panel: rgba(243, 255, 255, 0.62);
+  --vn-panel: rgba(245, 255, 255, 0.6);
   --vn-cyan: #00a8ce;
-  --vn-cyan-deep: #068bab;
-  --vn-tint: #7cc9dd;
+  --vn-red: #e8475a;
+  --vn-scale: 1;
   position: fixed;
   inset: 0;
   z-index: 950;
@@ -29,47 +29,56 @@
 .vn-shell h1,
 .vn-shell h2 { font-family: "Manrope", sans-serif; }
 
-/* ---------------------------------------------------------------- world + art */
+/* ---------------------------------------------------------------- art + light */
 
 .vn-world {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background:
-    linear-gradient(180deg, #3ebde522, #b5efef44 42%, #dffaf196 100%),
-    url("/aero-world.jpg") center / cover no-repeat;
+  background: #bfeeee url("/aero-world.jpg") center / cover no-repeat;
   pointer-events: none;
 }
 
+/* The cover art is the stage, not wallpaper: full brightness, no blur, only a soft
+   darkening at the very bottom so the small type keeps its edge. */
 .vn-bg {
   position: fixed;
   inset: 0;
   z-index: 1;
   background-size: cover;
-  background-position: center 32%;
+  background-position: center 30%;
   opacity: 0;
-  transform: scale(1.06);
-  filter: saturate(1.08) blur(0.8px);
-  transition: opacity 0.9s ease, transform 9s ease-out;
+  transform: scale(1.03);
+  transition: opacity 0.7s ease, transform 9s ease-out;
   pointer-events: none;
 }
 
 .vn-bg.is-active {
-  opacity: 0.62;
+  opacity: 0.96;
   transform: scale(1);
 }
 
-/* The frosted wash that makes the art a backdrop instead of wallpaper, and gives the white
-   glass something soft to sit on. */
-.vn-frost {
+.vn-bg.is-active.is-solo {
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+.vn-scrim {
   position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   background:
-    radial-gradient(105% 95% at 6% 4%, rgba(255, 255, 255, 0.84), transparent 56%),
-    radial-gradient(90% 80% at 100% 12%, rgba(222, 255, 255, 0.34), transparent 64%),
-    linear-gradient(180deg, rgba(240, 253, 255, 0.42), rgba(226, 250, 250, 0.62) 55%, rgba(208, 244, 242, 0.82) 100%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 26%),
+    linear-gradient(0deg, rgba(9, 38, 51, 0.42) 0%, rgba(9, 38, 51, 0.06) 34%, transparent 58%),
+    radial-gradient(80% 70% at 0% 100%, rgba(9, 38, 51, 0.3), transparent 62%);
+  transition: opacity 0.5s ease;
+}
+
+.vn-stage.is-solo .vn-scrim {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 24%),
+    linear-gradient(0deg, rgba(9, 38, 51, 0.5) 0%, rgba(9, 38, 51, 0.08) 36%, transparent 62%);
 }
 
 .vn-motes { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
@@ -77,14 +86,14 @@
 .vn-mote {
   position: absolute;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 9px rgba(255, 255, 255, 0.85);
   animation: vn-drift 16s ease-in-out infinite alternate;
 }
 
 @keyframes vn-drift {
-  from { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0.35; }
-  to   { transform: translate3d(14px, -26px, 0) scale(1.15); opacity: 0.9; }
+  from { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0.25; }
+  to   { transform: translate3d(10px, -22px, 0) scale(1.1); opacity: 0.75; }
 }
 
 /* ---------------------------------------------------------------- glass */
@@ -94,97 +103,77 @@
   border: 1px solid var(--vn-line);
   box-shadow:
     inset 0 1px 0 #fff9,
-    0 8px 32px rgba(22, 78, 103, 0.08);
-  border-radius: 20px;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+    0 8px 32px rgba(14, 56, 76, 0.16);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
 }
 
 /* ---------------------------------------------------------------- bar */
 
 .vn-bar {
-  position: sticky;
-  top: 18px;
-  z-index: 20;
-  width: min(1180px, calc(100% - 40px));
-  margin: 18px auto 0;
-  padding: 9px 12px;
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 30;
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-radius: 16px;
+  gap: 10px;
+  pointer-events: none;
 }
+.vn-bar > * { pointer-events: auto; }
 
 .vn-round {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border-radius: 11px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.5);
   color: #2c6b7c;
   transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
+.vn-round:hover { background: #fff; color: #068bab; transform: translateY(-1px); }
 
-.vn-round:hover { background: #fff; color: var(--vn-cyan-deep); transform: translateY(-1px); }
-.vn-bar > .vn-round:first-child { border-color: rgba(255, 255, 255, 0.9); }
-
-.vn-brand { display: flex; align-items: center; gap: 8px; }
+.vn-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px 6px 6px;
+  border-radius: 14px;
+}
 .vn-brand img {
   width: 26px;
   height: 26px;
   border-radius: 8px;
   object-fit: cover;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
 }
 .vn-brand > span {
   font-family: "Manrope", sans-serif;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: -0.6px;
+  color: #10414f;
   white-space: nowrap;
 }
 .vn-brand > span > span { font-weight: 500; }
-
-.vn-bar-divider {
+.vn-brand i {
   width: 1px;
-  height: 20px;
-  background: linear-gradient(180deg, transparent, rgba(22, 72, 88, 0.2), transparent);
+  height: 16px;
+  background: rgba(16, 65, 79, 0.18);
+  margin: 0 2px;
 }
-
-.vn-bar-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.vn-brand svg { color: #3d7d8c; }
+.vn-brand em {
+  font-style: normal;
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 1.7px;
+  letter-spacing: 1.6px;
   text-transform: uppercase;
-  color: #3d7484;
-}
-
-.vn-browse-pill {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.6);
-  color: #226374;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.2px;
-  transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
-}
-.vn-browse-pill:hover {
-  background: #fff;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(22, 78, 103, 0.12);
+  color: #3d7d8c;
 }
 
 /* ---------------------------------------------------------------- stage */
@@ -192,124 +181,52 @@
 .vn-stage {
   position: relative;
   z-index: 10;
-  width: min(1180px, calc(100% - 40px));
+  height: 100dvh;
+  min-height: 560px;
+  max-width: 1500px;
   margin: 0 auto;
-  min-height: calc(100vh - 130px);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(380px, 500px);
-  align-items: center;
-  gap: 32px;
-  padding: 34px 0 80px;
+  overflow: hidden;
 }
 
-.vn-title-block { max-width: 460px; }
-
-.vn-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 1.9px;
-  text-transform: uppercase;
-  color: #46808c;
-}
-
-.vn-title-block h1 {
-  margin: 14px 0 0;
-  font-size: clamp(40px, 6.4vw, 76px);
-  line-height: 0.98;
-  letter-spacing: -2.6px;
-  font-weight: 800;
-  color: #12414f;
-  animation: vn-rise 0.55s cubic-bezier(0.22, 0.8, 0.3, 1) both;
-}
-
-.vn-stage-note {
-  margin: 16px 0 0;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: var(--vn-muted);
-}
-
-.vn-hint {
-  margin: 22px 0 0;
-  font-size: 10.5px;
-  letter-spacing: 0.3px;
-  color: rgba(64, 105, 116, 0.85);
-}
-
-.vn-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-/* prev / next */
-.vn-stepper { display: flex; gap: 8px; }
-.vn-stepper .vn-round { width: 38px; height: 38px; border-radius: 12px; }
-
-/* story counter */
-.vn-track {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 9px 13px;
-  border-radius: 12px;
-  color: #4d7d89;
-}
-.vn-track strong { font-family: "Manrope", sans-serif; font-size: 13px; color: #14495a; }
-.vn-track small { font-size: 9px; letter-spacing: 0.6px; }
-
-/* ---------------------------------------------------------------- the cluster */
+/* ---------------------------------------------------------------- cluster */
 
 .vn-cluster {
-  position: relative;
-  justify-self: center;
-  width: min(480px, 100%);
+  position: absolute;
+  right: 2%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(640px, 54vw);
   aspect-ratio: 1;
+  transition: right 0.55s cubic-bezier(0.2, 0.8, 0.25, 1), transform 0.55s cubic-bezier(0.2, 0.8, 0.25, 1);
 }
 
-.vn-ring {
-  position: absolute;
-  inset: 4%;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: inset 0 0 60px rgba(255, 255, 255, 0.35);
-  animation: vn-ring-turn 120s linear infinite;
-}
-.vn-ring::after {
-  content: "";
-  position: absolute;
-  inset: 9%;
-  border-radius: 50%;
-  border: 1px dashed rgba(0, 168, 206, 0.22);
-}
-
-@keyframes vn-ring-turn {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
+.vn-stage.is-solo .vn-cluster { right: 50%; transform: translate(50%, -50%); }
 
 .vn-diamond {
   position: absolute;
   left: var(--x);
   top: var(--y);
-  width: calc(var(--s, 96) * 1px * var(--vn-scale, 1));
-  height: calc(var(--s, 96) * 1px * var(--vn-scale, 1));
+  width: calc(var(--s) * 1px * var(--vn-scale));
+  height: calc(var(--s) * 1px * var(--vn-scale));
   padding: 0;
   border: 0;
-  border-radius: 22%;
-  background: rgba(255, 255, 255, 0.5);
+  border-radius: 14%;
+  background: #ffffff3d;
   overflow: hidden;
   transform: translate(-50%, -50%) rotate(45deg);
+  transform-origin: center;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.9),
-    0 10px 26px rgba(18, 68, 92, 0.16);
-  transition: box-shadow 0.28s ease, filter 0.28s ease, transform 0.28s ease;
-  will-change: transform;
+    0 0 0 1.5px rgba(255, 255, 255, 0.85),
+    0 14px 30px rgba(9, 42, 58, 0.22);
+  transition:
+    left 0.55s cubic-bezier(0.2, 0.8, 0.25, 1),
+    top 0.55s cubic-bezier(0.2, 0.8, 0.25, 1),
+    width 0.55s cubic-bezier(0.2, 0.8, 0.25, 1),
+    height 0.55s cubic-bezier(0.2, 0.8, 0.25, 1),
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.25, 1),
+    opacity 0.4s ease,
+    box-shadow 0.3s ease;
+  will-change: transform, left, top, width, height;
 }
 
 .vn-diamond-inner { position: absolute; inset: 0; display: block; }
@@ -319,13 +236,14 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.6s ease;
 }
 
-.vn-diamond-shade {
+.vn-diamond-gloss {
   position: absolute;
   inset: 0;
-  background: linear-gradient(200deg, rgba(255, 255, 255, 0.1), rgba(12, 40, 54, 0.42));
-  transition: opacity 0.28s ease;
+  background: linear-gradient(205deg, rgba(255, 255, 255, 0.12) 10%, rgba(9, 38, 51, 0.14) 100%);
+  transition: opacity 0.3s ease;
 }
 
 .vn-diamond-label {
@@ -333,211 +251,234 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%) rotate(-45deg);
-  width: 150%;
-  padding: 0 4px;
-  text-align: center;
+  padding: 4px 11px;
+  border-radius: 7px;
   font-family: "Manrope", sans-serif;
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 800;
-  letter-spacing: 0.8px;
-  line-height: 1.25;
+  letter-spacing: 0.9px;
+  line-height: 1.3;
   text-transform: uppercase;
+  white-space: nowrap;
   color: #fff;
-  text-shadow: 0 1px 6px rgba(8, 30, 42, 0.55);
+  background: rgba(9, 38, 51, 0.45);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.3s ease, background 0.3s ease;
 }
 
-/* Hover and focus: a small settle, not a spin. */
+/* Like the reference: only the lit tile is named; the rest are art alone. */
+.vn-diamond.is-hero .vn-diamond-label { opacity: 1; }
+
+/* Hover: a breath, not a spin. */
 .vn-diamond:hover,
 .vn-diamond:focus-visible {
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.045);
   box-shadow:
     0 0 0 2px rgba(255, 255, 255, 0.95),
-    0 16px 34px rgba(18, 68, 92, 0.22);
+    0 18px 36px rgba(9, 42, 58, 0.28);
 }
-.vn-diamond:hover .vn-diamond-shade,
-.vn-diamond:focus-visible .vn-diamond-shade { opacity: 0.5; }
+.vn-diamond:hover { transform: translate(-50%, -50%) rotate(45deg) scale(1.04); }
+.vn-diamond:hover .vn-diamond-inner img { transform: scale(1.04); }
 
-.vn-diamond.is-active {
+.vn-diamond.is-hero {
+  z-index: 6;
+  border-radius: 10%;
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 1),
-    0 0 0 5px color-mix(in srgb, var(--tint) 55%, transparent),
-    0 16px 34px rgba(18, 68, 92, 0.2);
+    0 0 0 2px rgba(255, 255, 255, 0.96),
+    0 0 0 12px rgba(255, 255, 255, 0.16),
+    0 30px 60px rgba(9, 42, 58, 0.3);
 }
-.vn-diamond.is-active .vn-diamond-shade { opacity: 0.28; }
+.vn-diamond.is-hero .vn-diamond-gloss {
+  background: linear-gradient(205deg, rgba(255, 255, 255, 0.1) 0%, rgba(9, 38, 51, 0.22) 100%);
+}
+.vn-diamond.is-hero .vn-diamond-label {
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  padding: 5px 13px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.86);
+  color: #10414f;
+  text-shadow: none;
+  box-shadow: 0 4px 14px rgba(9, 42, 58, 0.18);
+}
 
-/* The tap: one quiet quarter-turn of life, nothing more. */
-.vn-diamond.is-tapped {
-  animation: vn-tap 0.34s cubic-bezier(0.3, 0.8, 0.4, 1);
+/* One story only: the chosen diamond steps forward, the others leave. */
+.vn-diamond.is-gone {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.82);
 }
 
-@keyframes vn-tap {
-  0%   { transform: translate(-50%, -50%) rotate(45deg) scale(1); }
-  45%  { transform: translate(-50%, -50%) rotate(52deg) scale(1.05); }
-  100% { transform: translate(-50%, -50%) rotate(45deg) scale(1); }
+.vn-stage.is-solo .vn-diamond.is-hero {
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.06);
+}
+.vn-stage.is-solo .vn-diamond.is-hero:hover {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.08);
 }
 
-/* The old red GO is now plain glass: it opens the shelf, it is not the loudest thing here. */
-.vn-enter {
-  left: 81%;
-  top: 51%;
-  --s: 92;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.95);
+/* ---------------------------------------------------------------- the red diamond */
+
+.vn-select {
+  left: 80%;
+  top: 86%;
+  z-index: 8;
+  width: calc(186px * var(--vn-scale));
+  height: calc(186px * var(--vn-scale));
+  border-radius: 12%;
+  background:
+    radial-gradient(120% 120% at 20% 0%, rgba(255, 255, 255, 0.34), transparent 58%),
+    linear-gradient(200deg, #f4606c 0%, #e8475a 46%, #cf2f45 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 0 13px rgba(232, 71, 90, 0.18),
+    0 26px 46px rgba(120, 20, 38, 0.34);
+  transition:
+    left 0.5s cubic-bezier(0.2, 0.8, 0.25, 1),
+    top 0.5s cubic-bezier(0.2, 0.8, 0.25, 1),
+    width 0.5s cubic-bezier(0.2, 0.8, 0.25, 1),
+    height 0.5s cubic-bezier(0.2, 0.8, 0.25, 1),
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
 }
-.vn-enter-inner {
+
+.vn-select::after {
+  content: "";
+  position: absolute;
+  inset: 11%;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 8%;
+  pointer-events: none;
+}
+
+.vn-select-inner {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
   transform: rotate(-45deg);
-}
-.vn-enter-disc {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
   color: #fff;
-  background: linear-gradient(#43e6ff, #00acd4);
-  box-shadow: inset 0 1px 0 #fff6, 0 4px 12px rgba(0, 107, 142, 0.2);
-  transition: transform 0.3s ease;
 }
-.vn-enter-label {
+.vn-select-inner b {
   font-family: "Manrope", sans-serif;
-  font-size: 8.5px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  color: #1a5468;
+  letter-spacing: 2.4px;
+  text-shadow: 0 1px 6px rgba(120, 16, 34, 0.4);
 }
-.vn-enter:hover .vn-enter-disc { transform: translateY(-1px) scale(1.06); }
+
+.vn-select:hover {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.045);
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 16px rgba(232, 71, 90, 0.22),
+    0 30px 54px rgba(120, 20, 38, 0.38);
+}
+.vn-select:hover .vn-select-inner b { letter-spacing: 3px; }
+
+.vn-stage.is-solo .vn-select {
+  left: 50%;
+  top: 87%;
+  width: calc(198px * var(--vn-scale));
+  height: calc(198px * var(--vn-scale));
+}
+
+/* ---------------------------------------------------------------- the title card */
+
+.vn-info {
+  position: absolute;
+  left: 3%;
+  bottom: 5%;
+  z-index: 12;
+  width: min(330px, 34vw);
+  padding: 16px 18px 14px;
+  border-radius: 18px;
+  animation: vn-rise 0.45s ease both;
+}
+
+.vn-eyebrow {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 1.9px;
+  text-transform: uppercase;
+  color: #43707c;
+}
+
+.vn-info h1 {
+  margin: 7px 0 0;
+  font-size: clamp(20px, 2.3vw, 27px);
+  line-height: 1.1;
+  letter-spacing: -1px;
+  font-weight: 800;
+  color: #10414f;
+}
+
+.vn-info-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.vn-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-right: auto;
+  color: #48727e;
+}
+.vn-count b { font-family: "Manrope", sans-serif; font-size: 15px; color: #10414f; }
+.vn-count small { font-size: 9px; letter-spacing: 0.6px; }
+
+.vn-info .vn-round {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.9);
+}
 
 @keyframes vn-rise {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 
-/* ---------------------------------------------------------------- browse + watch */
+/* ---------------------------------------------------------------- watch */
 
 .vn-screen {
   position: relative;
   z-index: 10;
-  width: min(1180px, calc(100% - 40px));
+  width: min(1000px, calc(100% - 40px));
   margin: 0 auto;
-  padding: 46px 0 90px;
-  animation: vn-rise 0.45s ease both;
+  padding: 84px 0 80px;
+  animation: vn-rise 0.4s ease both;
 }
 
-.vn-screen-head { margin-bottom: 26px; }
-.vn-screen-head h2 {
-  margin: 10px 0 0;
-  font-size: clamp(26px, 3.4vw, 34px);
-  letter-spacing: -1.3px;
-  color: #12414f;
-}
-.vn-screen-head h2 span { color: var(--vn-cyan); }
-.vn-screen-head p { margin: 9px 0 0; font-size: 12px; color: var(--vn-muted); }
-
-.vn-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.vn-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 10px 10px 12px;
-  border-radius: 18px;
-  text-align: left;
-  transition: transform 0.24s ease, box-shadow 0.24s ease, background 0.24s ease;
-}
-.vn-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: inset 0 1px 0 #fff, 0 16px 34px rgba(22, 78, 103, 0.14);
-}
-.vn-card.is-current { box-shadow: inset 0 1px 0 #fff, 0 0 0 2px rgba(0, 168, 206, 0.35), 0 12px 28px rgba(22, 78, 103, 0.12); }
-
-.vn-card-art {
-  display: block;
-  position: relative;
-  aspect-ratio: 3 / 4;
-  border-radius: 12px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.5);
-}
-.vn-card-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.6s ease;
-}
-.vn-card:hover .vn-card-art img { transform: scale(1.03); }
-.vn-card-art::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 52%, rgba(14, 46, 60, 0.4));
-}
-
-.vn-card-foot { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
-.vn-card-foot > span:first-child { display: grid; gap: 3px; min-width: 0; }
-.vn-card-foot strong {
-  font-family: "Manrope", sans-serif;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  color: #14495a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.vn-card-foot small { font-size: 10px; color: var(--vn-muted); letter-spacing: 0.2px; }
-
-.vn-card-go {
-  margin-left: auto;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  color: #fff;
-  background: linear-gradient(#43e6ff, #00acd4);
-  border: 1px solid #a1f6ff;
-  box-shadow: inset 0 1px 0 #fff6;
-  transition: transform 0.2s ease, filter 0.2s ease;
-}
-.vn-card:hover .vn-card-go { transform: scale(1.06); filter: brightness(1.04); }
-
-/* watch: the player and nothing else */
-.vn-watch { max-width: 1000px; }
-.vn-watch-head { padding: 0 4px 14px; }
+.vn-watch-head { padding: 0 4px 12px; }
 .vn-watch-head h2 {
   margin: 0;
   font-size: clamp(18px, 2.4vw, 22px);
   letter-spacing: -0.7px;
-  color: #12414f;
+  color: #0f3e4c;
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.5);
 }
 
-.vn-watch-panel {
-  padding: 12px;
-  border-radius: 20px;
-}
+.vn-watch-panel { padding: 11px; border-radius: 20px; }
 
-/* No backdrop-filter on the element that holds the frame: a blurred ancestor makes an
-   embedded player stutter. The panel around it is glass; this box is not. */
+/* No backdrop-filter on the player's ancestor: a blurred parent makes an embedded
+   video stutter. The glass is the panel around it. */
 .vn-player-frame {
   position: relative;
   aspect-ratio: 16 / 9;
   border-radius: 14px;
   overflow: hidden;
   background: #0c2430;
-  box-shadow: 0 10px 26px rgba(12, 36, 48, 0.2);
+  box-shadow: 0 10px 26px rgba(9, 42, 58, 0.24);
 }
 .vn-player-frame iframe {
   position: absolute;
@@ -551,7 +492,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 6px 4px;
+  padding: 13px 5px 3px;
 }
 
 .vn-ct-primary {
@@ -562,56 +503,81 @@
   min-height: 39px;
   padding: 0 16px;
   border-radius: 10px;
-  font-size: 11px;
-  font-weight: 650;
-  transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
-}
-
-.vn-ct-primary {
   border: 1px solid #a1f6ff;
   background: linear-gradient(#43e6ff, #00acd4);
   color: #fff;
-  box-shadow: inset 0 1px 0 #fff6, 0 4px 12px rgba(0, 107, 142, 0.14);
+  font-size: 11px;
+  font-weight: 650;
+  box-shadow: inset 0 1px 0 #fff6, 0 4px 12px rgba(0, 107, 142, 0.18);
+  transition: background 0.18s ease, transform 0.18s ease;
 }
 .vn-ct-primary:hover { background: linear-gradient(#67edff, #0eb9dd); transform: translateY(-1px); }
 
+.vn-watch-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 10px;
+  min-height: 39px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: #1d6070;
+  opacity: 0.85;
+  transition: opacity 0.18s ease;
+}
+.vn-watch-link:hover { opacity: 1; }
 
 /* ---------------------------------------------------------------- responsive */
 
-@media (max-width: 1080px) {
-  .vn-stage { grid-template-columns: minmax(0, 1fr) minmax(320px, 430px); gap: 20px; }
-  .vn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1180px) {
+  .vn-cluster { width: min(560px, 56vw); right: 2%; }
+  .vn-info { width: min(300px, 36vw); }
 }
 
-@media (max-width: 860px) {
-  .vn-bar { width: calc(100% - 24px); top: 12px; margin-top: 12px; gap: 9px; }
-  .vn-bar-label { display: none; }
-  .vn-bar-divider { display: none; }
-  .vn-browse-pill { margin-left: auto; padding: 0 11px; }
-
-  .vn-stage {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    width: calc(100% - 32px);
-    padding-top: 26px;
-    gap: 8px;
+@media (max-width: 900px) {
+  .vn-shell { --vn-scale: 0.78; }
+  .vn-stage { height: auto; min-height: 100dvh; padding: 74px 0 26px; display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: visible; }
+  .vn-cluster {
+    position: relative;
+    right: auto;
+    top: auto;
+    transform: none;
+    width: min(470px, 92vw);
+    order: 1;
   }
-  .vn-title-block { max-width: 100%; text-align: center; }
-  .vn-title-block h1 { font-size: clamp(34px, 11vw, 54px); letter-spacing: -1.8px; }
-  .vn-row { justify-content: center; margin-top: 20px; }
-  .vn-cluster { width: min(390px, 88vw); margin-top: 10px; --vn-scale: 0.72; }
-  .vn-diamond-label { font-size: 7.5px; letter-spacing: 0.5px; }
-  .vn-hint { margin-top: 16px; text-align: center; }
-
-  .vn-screen { width: calc(100% - 32px); padding-top: 30px; }
-  .vn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .vn-card-foot strong { font-size: 12px; }
-  .vn-watch-actions { flex-wrap: wrap; padding: 12px 2px 2px; }
-  .vn-ct-primary { flex: 1 1 150px; }
+  .vn-stage.is-solo .vn-cluster { right: auto; transform: none; }
+  .vn-stage.is-solo .vn-select { top: 84%; }
+  .vn-cluster { margin-bottom: 26px; }
+  .vn-info {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    order: 2;
+    width: min(470px, 92vw);
+    margin-top: 4px;
+    text-align: center;
+  }
+  .vn-info-row { justify-content: center; }
+  .vn-count { margin-right: 6px; }
+  .vn-brand em { display: none; }
 }
 
-@media (max-width: 420px) {
-  .vn-grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 560px) {
+  .vn-shell { --vn-scale: 0.62; }
+  .vn-bar { top: 10px; left: 10px; right: 10px; }
+  .vn-brand { padding-right: 10px; }
+  .vn-brand > span { font-size: 12px; }
+  .vn-cluster { width: 94vw; }
+  .vn-info { width: 94vw; padding: 13px 14px 12px; }
+  .vn-info h1 { font-size: 19px; }
+  .vn-diamond-label { font-size: 7px; padding: 1px 5px; letter-spacing: 0.5px; }
+  .vn-diamond.is-hero .vn-diamond-label { font-size: 8.5px; letter-spacing: 1px; }
+  .vn-select-inner b { font-size: 11px; letter-spacing: 1.8px; }
+  .vn-screen { width: calc(100% - 28px); padding-top: 76px; }
+  .vn-watch-actions { flex-wrap: wrap; }
+  .vn-ct-primary { flex: 1 1 160px; }
+  .vn-watch-link { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -622,6 +588,5 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .vn-ring { animation: none; }
   .vn-bg { transition: opacity 0.2s linear; }
 }
