@@ -16,12 +16,12 @@ const AUTOCYCLE_MS = 7000;
 // Positions are percentages of the whole stage, so the composition keeps the same shape at
 // any window size. Slot 0 is the big lit diamond.
 const SLOTS = [
-  { x: "36%", y: "51%" },
-  { x: "52%", y: "26%" },
-  { x: "66%", y: "32%" },
-  { x: "54%", y: "41%" },
-  { x: "70%", y: "48%" },
-  { x: "58%", y: "63%" },
+  { x: "33%", y: "54%" },
+  { x: "45%", y: "29%" },
+  { x: "66%", y: "25%" },
+  { x: "75%", y: "44%" },
+  { x: "56%", y: "40%" },
+  { x: "66%", y: "56%" },
 ];
 
 export default function VisualNovels({ onClose, onWatchTogether }) {
