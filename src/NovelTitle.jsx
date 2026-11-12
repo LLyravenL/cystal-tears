@@ -1,45 +1,36 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft, Users, Play, X, Loader2, Sparkles, Layers, Check, Plus, ArrowUpRight,
+  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight,
 } from "lucide-react";
 import { findNovelByTitle, similarNovels } from "./vndb.js";
 import { askForNovel } from "./vn-requests.js";
 
-// titlevnpage — one novel on the table.
+// titlevnpage — the print, pulled off the table and laid out as a spread.
 //
-// Nothing here is stretched. The cover sits at its own aspect on the right, full height, so
-// it is only ever scaled *down* — which is why this page is sharp on a phone and on a
-// desktop. The left half is the same paper the contact sheet is printed on, holding the
-// writing: title, original title, synopsis, tags, rating, release.
+// The contact sheet is a table of prints. Opening one should feel like taking that print off
+// it: the cover sits here as a print with its white margin and its pencil number, the synopsis
+// is typed on an index card resting against it, and the novel's name is set large in the space
+// that's left. The rating is a rubber stamp, because that's what a rating on a printed sheet is.
 //
-// The corner logic is borrowed from a rhythm-game HUD — identity top-left, number top-right,
-// a big number bottom-left, a cluster bottom-right with GO shouting — but the materials are
-// ours: glass plates with crop marks, print-margin paper, red pencil.
+// Nothing is stretched: the cover is shown in a print at its own size, never blown up to fill
+// a frame. What's behind it is paper, a soft wash of the same cover, and the light-table grid.
 //
-// Controls only exist when they do something:
-//   GO            plays the walkthrough — only for novels that actually have one
-//   Watch2Gether  same condition
-//   Similar       the archive's neighbours for this novel, in a panel of small prints
-//   back          one step back through the section
+// Controls are only the ones that do something:
+//   GO / Request   play the walkthrough, or ask the owner to add one
+//   Watch2Gether   hand the walkthrough to a room (only when there is one)
+//   Similar        the archive's neighbours, as a sheet of small prints
 
-const CORNERS = ["tl", "tr", "bl", "br"];
+const IMG = (url) => (url ? `url("${url}")` : "none");
 
-function Plate({ children, className = "" }) {
-  return (
-    <div className={`tv-plate ${className}`}>
-      {CORNERS.map((c) => <i key={c} className={`tv-crop tv-crop-${c}`} aria-hidden="true" />)}
-      {children}
-    </div>
-  );
-}
-
-export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onRequested }) {
+export default function NovelTitle({
+  novel, index, total, onBack, onPick, onWatchTogether, onRequested,
+}) {
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
   const [playing, setPlaying] = useState(false);
   const [similarOpen, setSimilarOpen] = useState(false);
   const [similar, setSimilar] = useState([]);
-  const [similarState, setSimilarState] = useState("idle"); // idle | reading | ready | empty | failed
+  const [similarState, setSimilarState] = useState("idle");
   const [ask, setAsk] = useState("idle"); // idle | sending | sent | already | failed
   const [askNote, setAskNote] = useState("");
 
@@ -81,11 +72,11 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onR
       rating: novel.rating ?? found?.rating ?? null,
       votecount: novel.votecount ?? found?.votecount ?? 0,
       length: novel.length || found?.length || "",
-      /* our prints know their own release year; the archive's is a fallback */
       released: novel.released || novel.year || found?.released || "",
       developer: novel.developer || found?.developer || "",
       developerId: found?.developerId || novel.developerId || null,
       content: found?.content || "",
+      vndbId: found?.id || (novel.source === "vndb" ? novel.id : ""),
       firstVideoId: novel.firstVideoId || null,
       playlistId: novel.playlistId || null,
     };
@@ -116,16 +107,10 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onR
       .catch(() => setSimilarState("failed"));
   }, [novel, data.tagIds, data.developerId, similarState]);
 
-  const year = String(data.released || "").slice(0, 4);
-  const [whole, ...decimals] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
+  /* ---------------------------------------------------------------- request */
 
-  const startWatching = () => {
-    if (data.firstVideoId) setPlaying(true);
-  };
-
-  /* "Request to add": a note to the owner, not a public post. */
   const sendRequest = () => {
-    if (ask === "sending" || ask === "sent" || ask === "already") return;
+    if (ask === "sending" || ask === "sent" || ask === "already" || !data.vndbId) return;
     setAsk("sending");
     askForNovel({ id: data.vndbId, title: data.title })
       .then((result) => {
@@ -138,156 +123,177 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onR
       });
   };
 
+  const year = String(data.released || "").slice(0, 4);
+  const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
+  const hasWalkthrough = Boolean(data.firstVideoId);
+  const number = index ? String(index).padStart(2, "0") : "";
+
   return (
-    <div className="tv" role="region" aria-label={`${data.title} — title page`}>
-      {/* the cover at its own aspect, sharp; the paper it's laid on */}
-      <div className="tv-art" aria-hidden="true">
-        <span className="tv-wash" style={{ backgroundImage: `url("${data.cover}")` }} />
-        <span className="tv-panel" style={{ backgroundImage: `url("${data.cover}")` }} />
-        <span className="tv-blend" />
-        <span className="tv-grid" />
+    <div className="tp" role="region" aria-label={`${data.title} — title page`}>
+      {/* paper, a wash of the cover, and the light table */}
+      <div className="tp-field" aria-hidden="true">
+        <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
+        <span className="tp-grid" />
+        <span className="tp-edge" />
       </div>
 
-      {/* identity, top-left */}
-      <div className="tv-who">
-        <span className="tv-thumb" style={{ backgroundImage: `url("${data.cover}")` }} />
-        <span className="tv-who-text">
-          <strong>{data.title}</strong>
-          <small>{data.alttitle || data.developer || "Visual novel"}</small>
-        </span>
-        {state === "loading" && <Loader2 className="tv-spin" size={13} aria-label="Reading the archive" />}
-      </div>
-
-      {/* the number, top-right, where the reference puts calibration */}
-      <Plate className="tv-meter">
-        <span className="tv-meter-label">VNDB rating</span>
-        <span className="tv-meter-num">
-          {whole}{decimals.length > 0 && <em>.{decimals.join("")}</em>}
-        </span>
-        <span className="tv-meter-foot">
-          {data.votecount ? `${data.votecount.toLocaleString()} votes` : "no votes yet"}
-        </span>
-      </Plate>
-
-      {/* the synopsis, in the print margin */}
-      <div className="tv-card">
-        <span className="tv-card-eyebrow">{data.content || "Visual novel"}{data.length ? ` · ${data.length}` : ""}</span>
-        <p className="tv-card-text">
-          {data.description
-            ? data.description.length > 300 ? `${data.description.slice(0, 300).trimEnd()}…` : data.description
-            : state === "loading"
-              ? "Reading the archive…"
-              : state === "offline"
-                ? "The archive couldn’t be reached, so there’s no synopsis for this one yet."
-                : "No synopsis in the archive for this one."}
-        </p>
-        {data.tags.length > 0 && (
-          <div className="tv-tags">
-            {data.tags.slice(0, 6).map((t) => <span key={t}>{t}</span>)}
-          </div>
-        )}
-        <div className="tv-card-meta">
-          <span>{data.developer || "Unknown developer"}</span>
-          {year && <><i>·</i><span>{year}</span></>}
-          {data.length && <><i>·</i><span>{data.length}</span></>}
-        </div>
-      </div>
-
-      {/* bottom-left: back, and the year instead of a score */}
-      <div className="tv-mark">
-        <button type="button" className="tv-back" onClick={onBack} aria-label="Back to the contact sheet">
-          <ChevronLeft size={20} />
+      <header className="tp-bar">
+        <button type="button" className="tp-back" onClick={onBack} aria-label="Back to the contact sheet">
+          <ChevronLeft size={18} />
         </button>
-        <div className="tv-year">
-          <span>Released</span>
-          <strong>{year || "—"}</strong>
-        </div>
-      </div>
-
-      {/* bottom-right: the cluster */}
-      <div className="tv-pad">
-        <span className="tv-pad-note">
-          {data.firstVideoId ? (
-            <>
-              <Play size={9} fill="currentColor" /> full walkthrough
-              {data.playlistId && (
-                <a
-                  className="tv-playlist"
-                  href={`https://www.youtube.com/playlist?list=${data.playlistId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  playlist <ArrowUpRight size={10} />
-                </a>
-              )}
-            </>
-          ) : (
-            <><Sparkles size={9} /> not on the table yet</>
-          )}
+        <span className="tp-crumb">
+          <em>Crystal Tears</em>
+          <i aria-hidden="true" />
+          <span>Visual Novels</span>
+          {number && <><i aria-hidden="true" /><b>{number}{total ? ` / ${String(total).padStart(2, "0")}` : ""}</b></>}
         </span>
+        {data.vndbId && <span className="tp-id">{data.vndbId}</span>}
+      </header>
 
-        <div className="tv-pad-row">
-          <Plate className="tv-chip tv-chip-length">
-            <span>Length</span>
-            <strong>{data.length || "—"}</strong>
-          </Plate>
+      <div className="tp-stage">
+        {/* ---- the print, and the card resting against it ---- */}
+        <div className="tp-left">
+          <figure className="tp-print">
+            <span className="tp-print-img" style={{ backgroundImage: IMG(data.cover) }} />
+            <figcaption>
+              {number && <b>{number}</b>}
+              <span>{data.developer || "Visual novel"}</span>
+            </figcaption>
+          </figure>
 
-          <button type="button" className="tv-similar-btn" onClick={openSimilar}>
-            <Layers size={13} />
-            Similar
-          </button>
+          <article className="tp-card">
+            <span className="tp-card-head">Synopsis</span>
+            <p className="tp-card-text">
+              {data.description
+                ? data.description.length > 340 ? `${data.description.slice(0, 340).trimEnd()}…` : data.description
+                : state === "loading"
+                  ? "Reading the archive…"
+                  : state === "offline"
+                    ? "The archive couldn’t be reached, so there’s no synopsis for this one yet."
+                    : "No synopsis in the archive for this one."}
+            </p>
+            {data.tags.length > 0 && (
+              <ul className="tp-tags">
+                {data.tags.slice(0, 5).map((t) => <li key={t}>{t}</li>)}
+              </ul>
+            )}
+          </article>
+        </div>
 
-          {/* only offered where a walkthrough actually exists */}
-          {data.firstVideoId && (
-            <button
-              type="button"
-              className="tv-w2g"
-              onClick={() => onWatchTogether?.(data.firstVideoId)}
-              aria-label="Watch together"
-            >
-              <Users size={16} />
-            </button>
+        {/* ---- the name, the facts, the action ---- */}
+        <div className="tp-right">
+          {number && <span className="tp-ghost" aria-hidden="true">{number}</span>}
+
+          <span className="tp-eyebrow">
+            {data.content || "Visual novel"}
+            {data.vndbId && <i aria-hidden="true" />}
+            {data.vndbId && <span>{data.vndbId}</span>}
+          </span>
+
+          <h1 className="tp-title">
+            {data.title}
+            <svg className="tp-underline" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M2 7.5C58 3.2 118 2.4 176 4.1c42 1.2 82 3.1 122 5.4" pathLength="1" />
+            </svg>
+          </h1>
+
+          {data.alttitle && data.alttitle !== data.title && (
+            <p className="tp-alt">{data.alttitle}</p>
           )}
 
-          {data.firstVideoId ? (
-            <button type="button" className="tv-go" onClick={startWatching}>
-              <span className="tv-go-word">GO</span>
-              <small>watch</small>
+          <dl className="tp-facts">
+            <div>
+              <dt>Released</dt>
+              <dd>{year || "—"}</dd>
+            </div>
+            <div>
+              <dt>Length</dt>
+              <dd>{data.length || "—"}</dd>
+            </div>
+            <div>
+              <dt>Developer</dt>
+              <dd>{data.developer || "—"}</dd>
+            </div>
+          </dl>
+
+          <div className="tp-actions">
+            {hasWalkthrough ? (
+              <button type="button" className="tp-go" onClick={() => setPlaying(true)}>
+                <span>GO</span>
+                <small>watch</small>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`tp-request${ask === "sent" || ask === "already" ? " is-asked" : ""}`}
+                onClick={sendRequest}
+                disabled={ask === "sending" || ask === "sent" || ask === "already" || !data.vndbId}
+              >
+                {ask === "sent" || ask === "already" ? <Check size={14} /> : <Plus size={14} />}
+                <span>
+                  {ask === "sent" || ask === "already"
+                    ? "Requested"
+                    : ask === "sending"
+                      ? "Sending…"
+                      : "Request to add"}
+                </span>
+                <small>
+                  {ask === "already"
+                    ? "already asked"
+                    : ask === "sent"
+                      ? "the owner will see it"
+                      : ask === "failed"
+                        ? askNote || "couldn’t send"
+                        : "ask for a walkthrough"}
+                </small>
+              </button>
+            )}
+
+            {hasWalkthrough && (
+              <button
+                type="button"
+                className="tp-btn"
+                onClick={() => onWatchTogether?.(data.firstVideoId)}
+              >
+                <Users size={14} />
+                <span>Watch2Gether</span>
+              </button>
+            )}
+
+            <button type="button" className="tp-btn" onClick={openSimilar}>
+              <Layers size={14} />
+              <span>Similar</span>
             </button>
-          ) : (
-            <button
-              type="button"
-              className={`tv-request${ask === "sent" || ask === "already" ? " is-asked" : ""}`}
-              onClick={sendRequest}
-              disabled={ask === "sending" || ask === "sent" || ask === "already" || !data.vndbId}
-            >
-              {ask === "sent" || ask === "already" ? <Check size={15} /> : <Plus size={15} />}
-              <span>
-                {ask === "sent" || ask === "already"
-                  ? "Requested"
-                  : ask === "sending"
-                    ? "Sending…"
-                    : "Request to add"}
-              </span>
-              <small>
-                {ask === "already"
-                  ? "already on the list"
-                  : ask === "sent"
-                    ? "the owner will see it"
-                    : ask === "failed"
-                      ? askNote || "couldn’t send"
-                      : "ask for a walkthrough"}
-              </small>
-            </button>
-          )}
+
+            {hasWalkthrough && data.playlistId && (
+              <a
+                className="tp-btn tp-btn-link"
+                href={`https://www.youtube.com/playlist?list=${data.playlistId}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Play size={13} />
+                <span>Playlist</span>
+                <ArrowUpRight size={12} />
+              </a>
+            )}
+          </div>
+
         </div>
       </div>
 
-      {/* ------------------------------------------------------------ similar panel */}
+      {/* the rating, stamped on the corner like it was pressed there */}
+      <span className="tp-stamp" aria-label={`VNDB rating ${data.rating ?? "unrated"}`}>
+        <b>{ratingWhole}{ratingRest.length > 0 && <em>.{ratingRest.join("")}</em>}</b>
+        <span>VNDB</span>
+        <i>{data.votecount ? `${data.votecount.toLocaleString()} votes` : "unrated"}</i>
+      </span>
+
+      {/* ------------------------------------------------------------ similar */}
       {similarOpen && (
-        <div className="tv-sheet" role="dialog" aria-label={`Similar to ${data.title}`}>
-          <div className="tv-sheet-inner">
-            <div className="tv-sheet-head">
+        <div className="tp-modal" role="dialog" aria-label={`Similar to ${data.title}`}>
+          <div className="tp-modal-inner">
+            <div className="tp-modal-head">
               <span>Similar to {data.title}</span>
               <button type="button" onClick={() => setSimilarOpen(false)} aria-label="Close similar">
                 <X size={15} />
@@ -295,27 +301,27 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onR
             </div>
 
             {similarState === "reading" && (
-              <p className="tv-sheet-note"><Loader2 className="tv-spin" size={13} /> Reading the archive…</p>
+              <p className="tp-modal-note"><Loader2 className="tp-spin" size={13} /> Reading the archive…</p>
             )}
             {(similarState === "empty" || similarState === "failed") && (
-              <p className="tv-sheet-note">The archive had nothing close to this one.</p>
+              <p className="tp-modal-note">The archive had nothing close to this one.</p>
             )}
 
             {similarState === "ready" && (
-              <div className="tv-similar-grid">
+              <div className="tp-similar-grid">
                 {similar.map((n, i) => (
                   <button
                     key={n.id}
                     type="button"
-                    className="tv-mini"
-                    style={{ "--cover": `url("${n.cover}")` }}
+                    className="tp-mini"
+                    style={{ "--cover": IMG(n.cover) }}
                     onClick={() => {
                       setSimilarOpen(false);
                       onPick?.(n);
                     }}
                   >
-                    <span className="tv-mini-img" aria-hidden="true" />
-                    <span className="tv-mini-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="tp-mini-img" aria-hidden="true" />
+                    <span className="tp-mini-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                     <strong>{n.title}</strong>
                     <small>{n.developer || n.year || ""}</small>
                   </button>
@@ -326,11 +332,11 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onR
         </div>
       )}
 
-      {/* the walkthrough, in place */}
-      {playing && data.firstVideoId && (
-        <div className="tv-player-wrap" role="dialog" aria-label="Walkthrough player">
-          <div className="tv-player">
-            <div className="tv-player-frame">
+      {/* ------------------------------------------------------------ the walkthrough */}
+      {playing && hasWalkthrough && (
+        <div className="tp-player-wrap" role="dialog" aria-label="Walkthrough player">
+          <div className="tp-player">
+            <div className="tp-player-frame">
               <iframe
                 src={`https://www.youtube-nocookie.com/embed/${data.firstVideoId}?list=${data.playlistId || ""}&autoplay=1&rel=0`}
                 title={`${data.title} — full walkthrough`}
@@ -338,7 +344,7 @@ export default function NovelTitle({ novel, onBack, onPick, onWatchTogether, onR
                 allowFullScreen
               />
             </div>
-            <div className="tv-player-bar">
+            <div className="tp-player-bar">
               <span>{data.title}</span>
               <button type="button" onClick={() => setPlaying(false)} aria-label="Close the walkthrough">
                 <X size={16} />
