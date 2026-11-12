@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2,
+  X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Bell, Check,
 } from "lucide-react";
 import { VISUAL_NOVELS } from "./visual-novels.js";
 import { searchNovels } from "./vndb.js";
+import { readRequests, clearRequest } from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
 import "./visual-novels.css";
 
@@ -44,11 +45,38 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchState, setSearchState] = useState("idle"); // idle | reading | found | empty | failed
   const [found, setFound] = useState(0);
+  const [bell, setBell] = useState({ owner: false, count: 0, requests: [] });
+  const [bellOpen, setBellOpen] = useState(false);
   const timer = useRef(null);
   const inputRef = useRef(null);
 
   const showing = items[hot] || items[0];
   const prints = useMemo(() => items.slice(0, SLOTS), [items]);
+
+  /* ---------------------------------------------------------------- requests
+
+     The queue for "request to add" is the owner's alone, so the server decides whether there
+     is a bell at all and this just renders what it says. */
+
+  const refreshRequests = useCallback(() => {
+    readRequests()
+      .then((data) => setBell({ owner: !!data.owner, count: data.count || 0, requests: data.requests || [] }))
+      .catch(() => setBell({ owner: false, count: 0, requests: [] }));
+  }, []);
+
+  useEffect(() => {
+    refreshRequests();
+  }, [refreshRequests]);
+
+  useEffect(() => {
+    if (screen === "sheet") refreshRequests();
+  }, [screen, refreshRequests]);
+
+  const clearOne = useCallback((id) => {
+    clearRequest(id)
+      .then(() => refreshRequests())
+      .catch(() => {});
+  }, [refreshRequests]);
 
   /* ---------------------------------------------------------------- history
 
@@ -237,6 +265,47 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           </div>
 
           <div className="vn-bar-right">
+            {bell.owner && (
+              <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
+                <button
+                  type="button"
+                  className="vn-round"
+                  onClick={() => setBellOpen((v) => !v)}
+                  aria-label={`Requests to add${bell.count ? ` (${bell.count})` : ""}`}
+                  aria-expanded={bellOpen}
+                >
+                  <Bell size={17} />
+                  {bell.count > 0 && <i className="vn-bell-dot">{bell.count}</i>}
+                </button>
+
+                {bellOpen && (
+                  <div className="vn-bell-panel">
+                    <div className="vn-bell-head">
+                      <span>Requests to add</span>
+                      <button type="button" onClick={() => setBellOpen(false)} aria-label="Close requests">
+                        <X size={12} />
+                      </button>
+                    </div>
+                    {bell.requests.length === 0 ? (
+                      <p className="vn-bell-empty">Nothing asked for yet.</p>
+                    ) : (
+                      <ul className="vn-bell-list">
+                        {bell.requests.map((r) => (
+                          <li key={r.id}>
+                            <span className="vn-bell-title">{r.title}</span>
+                            <span className="vn-bell-meta">{r.vndbId} · {new Date(r.at).toLocaleDateString()}</span>
+                            <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
+                              <Check size={12} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
               <input
                 ref={inputRef}
@@ -363,6 +432,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           onBack={toSheet}
           onPick={openNovel}
           onWatchTogether={onWatchTogether}
+          onRequested={refreshRequests}
         />
       )}
     </div>
