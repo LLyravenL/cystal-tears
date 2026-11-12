@@ -1086,9 +1086,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         />,
         document.body,
       )}
-      {/* Visual Novels: a diamond stage with the cover art as its backdrop. */}
+      {/* Visual Novels: a diamond stage with the cover art as its backdrop. Its watch room can
+          hand the walkthrough straight to a Watch2Gether room, seeded like any other player. */}
       {view === "visual-novels" && createPortal(
-        <VisualNovels onClose={() => nav("home")} />,
+        <VisualNovels
+          onClose={() => nav("home")}
+          onWatchTogether={(videoId) => { setPartySeed({ type: "youtube", videoId }); nav("together"); }}
+        />,
         document.body,
       )}
     </div>
