@@ -17,6 +17,7 @@ import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import MusicPage from "./MusicPage.jsx";
+import VisualNovels from "./VisualNovels.jsx";
 import { RADIO_ELEMENT_ID } from "./radio.js";
 import { TAPE_HOST_ID, TAPE_ELEMENT_ID } from "./youtube.js";
 import { fadeOutRoom, cancelRoomFade, holdSiteMusic } from "./room-audio.js";
@@ -777,7 +778,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["together", "Watch2Gether", Users]];
+  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["novels", "Visual Novels", BookOpen], ["music", "Music", Music], ["together", "Watch2Gether", Users]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = (
@@ -1030,6 +1031,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           {view === "profile" && <AccountPage account={account} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
+          {view === "novels" && <VisualNovels />}
           
           {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await fetchJikan(`anime?q=${encodeURIComponent(term)}&limit=8`); return d.data.map(mapJikanAnime).filter(Boolean); }} />}
           

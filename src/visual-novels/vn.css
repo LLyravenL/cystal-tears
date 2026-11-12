@@ -1,0 +1,205 @@
+/* The visual-novel shelf. Colours and glass come from the site's theme; this file only lays the
+   section out, so it inherits the same dark/light handling as every other page. */
+
+.vn-page {
+  display: grid;
+  gap: 18px;
+  padding-bottom: 40px;
+}
+
+.vn-head h2 {
+  margin: 0 0 6px;
+  font-size: 1.5rem;
+}
+
+.vn-head p {
+  margin: 0;
+  max-width: 62ch;
+}
+
+.vn-banner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, #ff6b6b 12%, transparent);
+  font-size: 0.9rem;
+}
+
+/* --- the store status ---------------------------------------------------- */
+
+.vn-storage,
+.vn-vault,
+.vn-game {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+
+.vn-storage-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.vn-storage-icon.ok { background: color-mix(in srgb, #4dd0a5 18%, transparent); }
+.vn-storage-icon.warn { background: color-mix(in srgb, #ffb454 20%, transparent); }
+
+.vn-storage strong,
+.vn-vault strong { display: block; margin-bottom: 3px; }
+.vn-storage p { margin: 0; }
+
+.vn-storage-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 7px;
+  font-size: 0.78rem;
+}
+
+.vn-storage-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* --- the vault key ------------------------------------------------------- */
+
+.vn-vault {
+  grid-template-columns: auto 1fr minmax(160px, 220px) auto;
+}
+
+.vn-vault input {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.vn-vault .vn-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #ff8080;
+  font-size: 0.82rem;
+}
+
+/* --- the shelf ----------------------------------------------------------- */
+
+.vn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.vn-card {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.vn-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.vn-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* --- a game -------------------------------------------------------------- */
+
+.vn-game { grid-template-columns: 1fr; gap: 10px; }
+.vn-game h3 { margin: 4px 0 0; }
+.vn-game .soft-button { justify-self: start; }
+
+.vn-actions { display: flex; gap: 10px; }
+
+.vn-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.vn-progress-bar span {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, #27bddd 70%, transparent);
+  transition: width 0.2s ease;
+}
+
+.vn-progress p { margin: 7px 0 0; font-size: 0.8rem; }
+
+.vn-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+/* --- saves --------------------------------------------------------------- */
+
+.vn-saves { display: grid; gap: 8px; }
+.vn-saves-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vn-saves p { margin: 0; }
+
+.vn-saves ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vn-saves li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font-size: 0.85rem;
+}
+
+.vn-saves li button {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.vn-saves li button:hover { background: color-mix(in srgb, #ff6b6b 20%, transparent); }
+
+.vn-slot { font-weight: 600; }
+
+.vn-error { color: #ff8080; }
+
+@media (max-width: 720px) {
+  .vn-vault { grid-template-columns: 1fr; }
+  .vn-vault input, .vn-vault button { width: 100%; }
+  .vn-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
