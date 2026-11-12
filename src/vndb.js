@@ -21,13 +21,13 @@ const FIELDS = {
   full: [
     "id", "title", "alttitle", "released", "rating", "votecount",
     "length", "length_minutes", "content_rating", "description",
-    "developers.name", "tags.name", "tags.rating", "tags.category",
+    "developers.id", "developers.name", "tags.name", "tags.rating", "tags.category",
     "image.url", "image.sexual", "image.violence",
     "screenshots.url", "screenshots.sexual", "screenshots.violence",
   ].join(","),
   mid: [
     "id", "title", "alttitle", "released", "rating", "votecount", "length",
-    "description", "developers.name",
+    "description", "developers.id", "developers.name",
     "image.url", "image.sexual", "image.violence",
   ].join(","),
   lite: ["id", "title", "image.url", "image.sexual", "image.violence"].join(","),
@@ -144,6 +144,7 @@ export function normalise(vn) {
     length: lengthLabel(vn.length_minutes, vn.length),
     content: CONTENT[vn.content_rating] || "",
     developer: vn.developers?.[0]?.name || "",
+    developerId: vn.developers?.[0]?.id || null,
     description: plainText(vn.description),
     tags,
     playlistId: null,
@@ -193,10 +194,34 @@ export async function fetchNovel(id, { signal } = {}) {
  * comes from the archive by title rather than by id — the ids were never hard-coded.
  */
 export async function findNovelByTitle(title, { signal } = {}) {
-  const results = await searchNovels(title, { limit: 8, signal });
+  const results = await searchNovels(title, { limit: 12, signal });
   if (!results.length) return null;
   const wanted = slug(title);
-  const exact = results.find((n) => slug(n.title) === wanted);
-  const near = results.find((n) => slug(n.title).startsWith(wanted) || wanted.startsWith(slug(n.title)));
-  return exact || near || results[0];
+  const rank = (n) => {
+    const candidate = slug(n.title);
+    if (candidate === wanted) return 0;
+    if (candidate.startsWith(wanted) || wanted.startsWith(candidate)) return 1;
+    return 2;
+  };
+  // A fan expansion can outrank the game it extends; the vote count settles those ties.
+  return [...results].sort((a, b) => rank(a) - rank(b) || (b.votecount || 0) - (a.votecount || 0))[0];
+}
+
+/** Everything else by one developer — the button that replaced the artwork toggle. */
+export async function searchByDeveloper(developerId, { limit = 24, signal } = {}) {
+  if (!developerId) return [];
+  const attempts = [
+    {
+      filters: ["and", ["developer", "=", developerId], ["content_rating", "<=", 1]],
+      fields: FIELDS.full,
+      sort: "rating",
+      reverse: true,
+      results: limit,
+    },
+    { filters: ["developer", "=", developerId], fields: FIELDS.full, sort: "rating", reverse: true, results: limit },
+    { filters: ["developer", "=", developerId], fields: FIELDS.mid, sort: "rating", reverse: true, results: limit },
+  ];
+
+  const results = await query(attempts, signal);
+  return results.filter(isPresentable).map(normalise).filter(Boolean);
 }
