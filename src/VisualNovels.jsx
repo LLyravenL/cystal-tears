@@ -353,7 +353,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           <div className="vn-lede">
             <span className="vn-tag">
               {searchState === "reading"
-                ? <Loader2 className="tv-spin" size={11} />
+                ? <Loader2 className="tp-spin" size={11} />
                 : searchOpen ? <Search size={11} /> : <Sparkles size={11} />}
               {eyebrow}
             </span>
@@ -429,6 +429,8 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {screen === "title" && heldNovel && (
         <NovelTitle
           novel={heldNovel}
+          index={hot + 1}
+          total={prints.length}
           onBack={toSheet}
           onPick={openNovel}
           onWatchTogether={onWatchTogether}
