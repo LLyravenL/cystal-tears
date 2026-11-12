@@ -713,6 +713,27 @@ test("a staged game boots: manifest, then every file reassembles from windows", 
   }
 });
 
+// The engine calls into Module.lazyFS by name from inside its own compiled syscall. If those names
+// ever drift — a newer noberu build, a rename here — boot fails with errno -29 and nothing says
+// why. Pin the contract against the actual shipped binary.
+test("the runtime provides every lazyFS method the compiled engine calls", async () => {
+  const { readFile: read } = await import("node:fs/promises");
+  const engine = (await read(join(process.cwd(), "public/vn/rlvm/rlvm.js"), "utf8"));
+  const page = (await read(join(process.cwd(), "public/vn/rlvm/index.html"), "utf8"));
+
+  // What the wasm glue actually calls: `lazy.needs(`, `lazy.loadSync(`, `lazy.opened(`.
+  const called = new Set([...engine.matchAll(/\blazy\.([a-zA-Z_]+)\(/g)].map((m) => m[1]));
+  assert.ok(called.size >= 3, `expected the engine to call into lazyFS, found ${[...called]}`);
+
+  // What the host page's makeLazyFS returns.
+  const returned = page.match(/return \{([\s\S]*?)\n {6}\};/);
+  assert.ok(returned, "could not find the lazyFS object in the runtime page");
+  const provides = new Set([...returned[1].matchAll(/^ {8}(\w+)\(/gm)].map((m) => m[1]));
+
+  const missing = [...called].filter((name) => !provides.has(name));
+  assert.deepEqual(missing, [], `the engine calls lazyFS methods the page does not provide: ${missing}`);
+});
+
 let failures = 0;
 for (const [name, fn] of cases) {
   try {
