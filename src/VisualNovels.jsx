@@ -2,47 +2,49 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   X, ChevronLeft, ChevronRight, Play, Users, BookOpen, ArrowUpRight,
 } from "lucide-react";
-import { VISUAL_NOVELS, SHORT_TITLES, walkthroughEmbed } from "./visual-novels.js";
+import { VISUAL_NOVELS, walkthroughEmbed } from "./visual-novels.js";
 import "./visual-novels.css";
 
-// Two screens, built around the diamond lattice from the reference:
-//   stage — the six stories as diamonds, one of them large and lit, with the red SELECT
-//           diamond at the corner. Tapping a story leaves it alone on the stage.
-//   watch — the walkthrough, and a way to share it in Watch2Gether. Nothing else.
+// Two screens:
+//   browse — every cover as a diamond in the reference's lattice: one large and lit,
+//            the others fanned around it, and the red SELECT diamond at the corner.
+//            Hovering a tile lights it; clicking one opens that story.
+//   watch  — the walkthrough, and a way to share it in Watch2Gether. Nothing else.
 
-const AUTOCYCLE_MS = 6500;
+const AUTOCYCLE_MS = 7000;
 
-// Slot 0 is the big lit diamond; the rest fan out to the right of it. Positions are
-// percentages of the cluster box and the sizes are in px at scale 1.
+// Slot 0 is the big lit diamond; the rest fan out to the right of it. Percentages are of
+// the cluster box, sizes are px at scale 1.
 const SLOTS = [
-  { x: "27%", y: "47%", d: 296 },
-  { x: "65%", y: "14%", d: 132 },
-  { x: "85%", y: "29%", d: 132 },
-  { x: "64%", y: "44%", d: 112 },
-  { x: "85%", y: "57%", d: 132 },
-  { x: "66%", y: "73%", d: 112 },
+  { x: "30%", y: "52%", d: 34 },
+  { x: "61%", y: "20%", d: 13.5 },
+  { x: "79%", y: "36%", d: 12 },
+  { x: "58%", y: "47%", d: 11 },
+  { x: "81%", y: "59%", d: 12.5 },
+  { x: "60%", y: "74%", d: 11.5 },
 ];
 
 export default function VisualNovels({ onClose, onWatchTogether }) {
-  const [screen, setScreen] = useState("stage"); // stage | watch
+  const [screen, setScreen] = useState("browse"); // browse | watch
   const [active, setActive] = useState(0);
-  const [solo, setSolo] = useState(false);
   const [picked, setPicked] = useState(false);
-  const stageRef = useRef(null);
+  const [openIndex, setOpenIndex] = useState(0);
 
   const novel = VISUAL_NOVELS[active];
+  const opened = VISUAL_NOVELS[openIndex];
 
   // The lit diamond drifts through the six until someone takes over.
   useEffect(() => {
-    if (picked || screen !== "stage" || solo) return undefined;
+    if (picked || screen !== "browse") return undefined;
     const timer = setInterval(() => setActive((i) => (i + 1) % VISUAL_NOVELS.length), AUTOCYCLE_MS);
     return () => clearInterval(timer);
-  }, [picked, screen, solo]);
+  }, [picked, screen]);
 
-  const choose = useCallback((index) => {
+  const open = useCallback((index) => {
     setPicked(true);
     setActive(index);
-    setSolo(true);
+    setOpenIndex(index);
+    setScreen("watch");
   }, []);
 
   const step = useCallback((delta) => {
@@ -51,20 +53,23 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   }, []);
 
   const back = useCallback(() => {
-    if (screen === "watch") setScreen("stage");
-    else if (solo) setSolo(false);
+    if (screen === "watch") setScreen("browse");
     else onClose();
-  }, [screen, solo, onClose]);
+  }, [screen, onClose]);
 
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") back();
-      else if (screen === "stage" && e.key === "ArrowRight") step(1);
-      else if (screen === "stage" && e.key === "ArrowLeft") step(-1);
+      else if (screen === "browse" && e.key === "ArrowRight") step(1);
+      else if (screen === "browse" && e.key === "ArrowLeft") step(-1);
+      else if (screen === "browse" && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        open(active);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [back, screen, step]);
+  }, [back, screen, step, open, active]);
 
   // Slow, sparse light — generated once so it never reshuffles on a render.
   const motes = useMemo(() => Array.from({ length: 12 }, (_, i) => ({
@@ -75,11 +80,13 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     duration: `${15 + ((i * 11) % 9)}s`,
   })), []);
 
-  // Slot 0 belongs to whichever story is lit; the others keep their order.
+  // Slot 0 belongs to whichever cover is lit; the rest keep their order.
   const slotFor = (index) => {
     const order = [active, ...VISUAL_NOVELS.map((_, i) => i).filter((i) => i !== active)];
     return SLOTS[order.indexOf(index)];
   };
+
+  const shown = screen === "watch" ? opened : novel;
 
   return (
     <div className="vn-shell" role="region" aria-label="Visual Novels">
@@ -87,7 +94,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {VISUAL_NOVELS.map((n, i) => (
         <div
           key={n.id}
-          className={`vn-bg${i === active ? " is-active" : ""}${solo ? " is-solo" : ""}`}
+          className={`vn-bg${i === (screen === "watch" ? openIndex : active) ? " is-active" : ""}`}
           style={{ backgroundImage: `url("${n.cover}")` }}
           aria-hidden="true"
         />
@@ -103,8 +110,8 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       </div>
 
       <header className="vn-bar">
-        <button type="button" className="vn-round vn-glass" onClick={back} aria-label={screen === "watch" ? "Back to the stories" : solo ? "Back to all stories" : "Back to Crystal Tears"}>
-          {screen === "stage" && !solo ? <X size={17} /> : <ChevronLeft size={18} />}
+        <button type="button" className="vn-round vn-glass" onClick={back} aria-label={screen === "watch" ? "Back to the covers" : "Back to Crystal Tears"}>
+          {screen === "watch" ? <ChevronLeft size={18} /> : <X size={17} />}
         </button>
         <div className="vn-brand vn-glass">
           <img src="/site-icon.jpg" alt="" />
@@ -113,16 +120,27 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           <BookOpen size={13} />
           <em>Visual Novels</em>
         </div>
+        {screen === "browse" && (
+          <div className="vn-bar-right">
+            <button type="button" className="vn-round vn-glass" onClick={() => step(-1)} aria-label="Previous cover">
+              <ChevronLeft size={17} />
+            </button>
+            <button type="button" className="vn-round vn-glass" onClick={() => step(1)} aria-label="Next cover">
+              <ChevronRight size={17} />
+            </button>
+          </div>
+        )}
       </header>
 
-      {/* ---------------------------------------------------------------- stage */}
-      {screen === "stage" && (
-        <div
-          className={`vn-stage${solo ? " is-solo" : ""}`}
-          ref={stageRef}
-          onClick={(e) => { if (!e.target.closest(".vn-diamond")) setSolo(false); }}
-        >
-          <div className="vn-cluster" role="group" aria-label="Choose a story">
+      {/* ---------------------------------------------------------------- browse */}
+      {screen === "browse" && (
+        <div className="vn-stage">
+          <div
+            className="vn-cluster"
+            role="group"
+            aria-label="Visual novel covers"
+            onMouseEnter={() => setPicked(true)}
+          >
             {VISUAL_NOVELS.map((n, i) => {
               const slot = slotFor(i);
               const hero = i === active;
@@ -130,17 +148,17 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 <button
                   key={n.id}
                   type="button"
-                  className={`vn-diamond${hero ? " is-hero" : ""}${solo && !hero ? " is-gone" : ""}`}
+                  className={`vn-diamond${hero ? " is-hero" : ""}`}
                   style={{ "--tint": n.tint, "--s": hero ? SLOTS[0].d : slot.d, "--x": slot.x, "--y": slot.y }}
-                  onClick={(e) => { e.stopPropagation(); if (solo && hero) return; choose(i); }}
-                  aria-label={`${n.title} — open`}
-                  aria-pressed={hero}
-                  tabIndex={solo && !hero ? -1 : 0}
+                  onMouseEnter={() => { setPicked(true); setActive(i); }}
+                  onFocus={() => setActive(i)}
+                  onClick={() => open(i)}
+                  aria-label={`Open ${n.title}`}
                 >
                   <span className="vn-diamond-inner">
-                    <img src={hero ? n.cover : n.card} alt="" loading="lazy" decoding="async" />
+                    <img src={n.cover} alt="" loading="lazy" decoding="async" />
                     <span className="vn-diamond-gloss" />
-                    <span className="vn-diamond-label">{SHORT_TITLES[n.id] || n.title}</span>
+                    <span className="vn-diamond-label">{n.title}</span>
                   </span>
                 </button>
               );
@@ -150,11 +168,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             <button
               type="button"
               className="vn-diamond vn-select"
-              onClick={(e) => { e.stopPropagation(); setScreen("watch"); }}
+              onClick={() => open(active)}
               aria-label={`Watch the ${novel.title} walkthrough`}
             >
               <span className="vn-select-inner">
-                <Play size={solo ? 20 : 16} fill="currentColor" />
+                <Play size={18} fill="currentColor" />
                 <b>SELECT</b>
               </span>
             </button>
@@ -168,12 +186,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 <b>{String(active + 1).padStart(2, "0")}</b>
                 <small>/ {String(VISUAL_NOVELS.length).padStart(2, "0")}</small>
               </span>
-              <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous story">
-                <ChevronLeft size={17} />
-              </button>
-              <button type="button" className="vn-round" onClick={() => step(1)} aria-label="Next story">
-                <ChevronRight size={17} />
-              </button>
+              <span className="vn-info-note">Tap a cover to open it</span>
             </div>
           </div>
         </div>
@@ -183,24 +196,24 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {screen === "watch" && (
         <div className="vn-screen vn-watch">
           <div className="vn-watch-head">
-            <h2>{novel.title}</h2>
+            <h2>{shown.title}</h2>
           </div>
           <div className="vn-watch-panel vn-glass">
             <div className="vn-player-frame">
               <iframe
-                key={novel.id}
-                src={walkthroughEmbed(novel)}
-                title={`${novel.title} — full walkthrough`}
+                key={shown.id}
+                src={walkthroughEmbed(shown)}
+                title={`${shown.title} — full walkthrough`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 loading="lazy"
               />
             </div>
             <div className="vn-watch-actions">
-              <button type="button" className="vn-ct-primary" onClick={() => onWatchTogether?.(novel.firstVideoId)}>
+              <button type="button" className="vn-ct-primary" onClick={() => onWatchTogether?.(shown.firstVideoId)}>
                 <Users size={16} /> Watch2Gether
               </button>
-              <a className="vn-watch-link" href={`https://www.youtube.com/watch?v=${novel.firstVideoId}&list=${novel.playlistId}`} target="_blank" rel="noreferrer">
+              <a className="vn-watch-link" href={`https://www.youtube.com/watch?v=${shown.firstVideoId}&list=${shown.playlistId}`} target="_blank" rel="noreferrer">
                 Playlist <ArrowUpRight size={14} />
               </a>
             </div>
