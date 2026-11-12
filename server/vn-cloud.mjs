@@ -343,7 +343,16 @@ function s3Driver({ endpoint, bucket, region, accessKeyId, secretAccessKey }) {
       if (from > to || from >= head.size) return { status: 416, size: head.size };
       const response = statusOf(await request("GET", key, { headers: { range: `bytes=${from}-${to}` } }));
       if (!response) return null;
-      return { status: 206, size: head.size, stream: response.body, contentType: response.headers.get("content-type") || undefined };
+      // fetch hands back a web ReadableStream, and the route pipes its answer straight to the
+      // response. The disk and memory drivers both return a Node stream, so convert here rather
+      // than at the call site: without this every ranged read of a game file 500s against a real
+      // bucket with "slice.stream.pipe is not a function".
+      return {
+        status: 206,
+        size: head.size,
+        stream: Readable.fromWeb(response.body),
+        contentType: response.headers.get("content-type") || undefined,
+      };
     },
   };
 }

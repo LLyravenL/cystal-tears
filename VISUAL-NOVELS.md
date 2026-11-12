@@ -95,6 +95,14 @@ which is the entire cost question when the payload is gigabytes of game data. Se
 variables and nothing else changes; set only some of them and the store logs a warning and falls
 back to disk rather than taking the site down.
 
+The drivers differ in one place that mattered: `fetch` returns a *web* `ReadableStream`, while the
+disk and memory drivers return a Node stream, and the file route pipes its answer straight to the
+response. Until that was converted with `Readable.fromWeb`, every ranged read of a game file
+returned a 500 (`slice.stream.pipe is not a function`) against a real bucket — the streaming path
+only ever worked on disk. `checks/vn-cloud.mjs` now runs the whole streaming path against a bucket
+again, padded and windowed, and asserts that every ranged request had `range` in its signed header
+list, since a bucket refuses one that did not.
+
 Note for this repo's deploy: the frontend is on Vercel/Netlify and the API on **Render's free
 plan**, whose disk is scratch space that is wiped on restart. Disk mode is therefore a cache, not
 storage. `/api/vn/storage` reports which backend is live and whether it survives a restart, and the

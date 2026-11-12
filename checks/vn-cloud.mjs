@@ -307,10 +307,12 @@ test("s3 falls back to disk when its settings are half-entered", async () => {
 
 // A real Express app, the way index.mjs mounts it — including the global express.json that eats
 // request streams before the routes see them.
-async function routes({ quota = 512 * 1024 * 1024 } = {}) {
+async function routes({ quota = 512 * 1024 * 1024, store: given } = {}) {
   const app = express();
   app.use(express.json({ limit: "24kb" }));
-  const store = createDiskStore(join(dir, `routes-${Math.random().toString(36).slice(2)}`), { quota });
+  // A caller can inject a store, which is how the routes get exercised against S3 rather than
+  // only against the local disk.
+  const store = given || createDiskStore(join(dir, `routes-${Math.random().toString(36).slice(2)}`), { quota });
   installVisualNovels(app, { store, csrf: (_req, _res, next) => next() });
   const http = createServer(app);
   const port = await listen(http);
@@ -905,6 +907,71 @@ test("a file the engine writes to is detached from the cloud copy", async () => 
   } finally {
     api.close();
     rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+// Streaming has only ever been exercised against the local disk driver above, but a $0 deployment
+// means an S3-shaped bucket (R2), and the two drivers differ in exactly the place that matters
+// here: ranges. A range that is signed wrong, or a padded range the bucket answers differently,
+// shows up as a corrupt game and nothing else. So the whole streaming path runs again against a
+// bucket, including the signature check the fake bucket performs on every request.
+test("game files stream byte for byte out of an S3 bucket, padded and ranged", async () => {
+  const { server, seen } = fakeS3();
+  const port = await listen(server);
+  let api = null;
+  try {
+    const { createStoreFromEnv } = await import("../server/vn-cloud.mjs");
+    const { driver } = createStoreFromEnv({
+      VN_DRIVER: "s3",
+      VN_S3_ENDPOINT: `http://127.0.0.1:${port}`,
+      VN_S3_BUCKET: "bucket",
+      VN_S3_REGION: "us-east-1",
+      VN_S3_KEY_ID: "AKIDEXAMPLE",
+      VN_S3_SECRET: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+    });
+    assert.equal(driver.kind, "s3");
+
+    const store = { driver, kind: "s3", durable: true, note: "bucket" };
+    api = await routes({ store });
+
+    const files = Object.entries(GAME_FIXTURE).map(([path, body]) => ({ path, size: body.length }));
+    await driver.put("games/demo/manifest.json", JSON.stringify({ id: "demo", files }));
+    for (const [path, body] of Object.entries(GAME_FIXTURE)) {
+      await driver.put(`games/demo/${path}`, body);
+    }
+
+    const manifest = await (await fetch(api.url("/api/vn/manifest/demo"))).json();
+    assert.equal(manifest.files.length, files.length);
+
+    for (const entry of manifest.files) {
+      const encoded = entry.path.split("/").map(encodeURIComponent).join("/");
+      // Read it in windows, exactly as the runtime does.
+      const PIECE = 512;
+      const assembled = new Uint8Array(entry.size);
+      for (let offset = 0; offset < entry.size; offset += PIECE) {
+        const end = Math.min(offset + PIECE, entry.size) - 1;
+        const response = await fetch(api.url(`/api/vn/file/demo/${encoded}?pad=1`), {
+          headers: { range: `bytes=${offset}-${end}` },
+        });
+        assert.equal(response.status, 200, `${entry.path} at ${offset}: HTTP ${response.status}`);
+        const raw = new Uint8Array(await response.arrayBuffer());
+        assert.equal(raw.length, end - offset + 2, `${entry.path} at ${offset}: pad plus the range`);
+        assert.equal(raw[0], 0, `${entry.path} at ${offset}: the pad byte is there`);
+        assembled.set(raw.subarray(1), offset);
+      }
+      assert.deepEqual([...assembled], [...GAME_FIXTURE[entry.path]], `${entry.path} streamed intact`);
+    }
+
+    // The bucket refuses anything whose range header is not in the signed header list, so a
+    // surviving round trip is also proof the range is being signed.
+    const ranged = seen.filter((request) => request.range);
+    assert.ok(ranged.length > 0, "the stream made ranged requests");
+    for (const request of ranged) {
+      assert.ok(request.named.includes("range"), `range was not signed on ${request.key}`);
+    }
+  } finally {
+    if (api) await api.close();
+    await close(server);
   }
 });
 

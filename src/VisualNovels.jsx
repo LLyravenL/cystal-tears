@@ -373,7 +373,9 @@ export default function VisualNovels() {
         <section className="vn-shelf">
           {!games.length && !error && (
             <p className="muted">
-              Nothing on the shelf yet. Add a title to <code>catalog.json</code> in the store — see
+              Nothing on the shelf yet. Add a title with{" "}
+              <code>npm run vn:add-game -- /path/to/KINETICDATA --id kanon --title "Kanon" --engine rlvm</code>{" "}
+              — it uploads the files, writes the manifest and lists the game here. See{" "}
               <code>VISUAL-NOVELS.md</code>.
             </p>
           )}
