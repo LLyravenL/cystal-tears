@@ -2702,18 +2702,3 @@
 @media (prefers-reduced-motion: reduce) {
   .tp-ring ellipse { animation: none; stroke-dashoffset: .25; }
 }
-
-/* YouTube remains visible and user-controlled; never a hidden audio extractor. */
-.tp-soundtrack { position: fixed; right: 18px; bottom: 18px; z-index: 55; width: 320px; padding: 12px; background: #f7faf4; color: #385955; border: 1px solid #c8dad6; border-radius: 5px 16px 16px 5px; box-shadow: 0 12px 40px #234a5733; text-align: left; }
-.tp-soundtrack header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.tp-soundtrack header small { display: block; font-size: 8px; letter-spacing: 2px; color: #aa6570; margin-bottom: 4px; }
-.tp-soundtrack header strong { display: block; font: 15px Georgia,serif; }
-.tp-soundtrack header button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #c8dad6; background: transparent; border-radius: 50%; color: inherit; }
-.tp-soundtrack-video { width: 100%; min-height: 200px; background: #102c35; }
-.tp-soundtrack-video iframe { width: 100%; height: 200px; display: block; }
-.tp-soundtrack p { font-size: 10px; line-height: 1.5; margin: 8px 0 4px; }
-.tp-soundtrack > a { color: #6b8580; font-size: 9px; }
-@media (max-height: 520px) and (orientation: landscape) {
-  .tp-soundtrack { right: 8px; bottom: 6px; padding: 8px; width: 300px; max-height: calc(100vh - 54px); overflow-y: auto; }
-  .tp-soundtrack header { margin-bottom: 6px; }
-}

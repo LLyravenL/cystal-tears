@@ -6,7 +6,6 @@ import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } fro
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed } from "./visual-novels.js";
 import { useNovelAudio } from "./vn-audio.js";
-import NovelSoundtrack from "./NovelSoundtrack.jsx";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
@@ -36,10 +35,6 @@ export default function NovelTitle({
   beloved = [], onBeloved, similarPool = [],
 }) {
   const playerFrame = useRef(null);
-  const soundtrack = useRef(null);
-  const afterSoundtrack = (action) => {
-    if (soundtrack.current) soundtrack.current.stop().then(action); else action();
-  };
   const [runtime, setRuntime] = useState(null);
   const [soundOn, setSoundOn] = useState(true);
   const [detail, setDetail] = useState(null);
@@ -52,7 +47,8 @@ export default function NovelTitle({
   const [ask, setAsk] = useState("idle");
   const [askNote, setAskNote] = useState("");
 
-  useNovelAudio(novel.soundtrackUrl, !playing && soundOn);
+  const stopSoundtrack = useNovelAudio(novel.soundtrackUrl, !playing && soundOn);
+  const afterSoundtrack = (action) => stopSoundtrack().then(action);
 
   useEffect(() => {
     setPlaying(false);
@@ -410,7 +406,6 @@ export default function NovelTitle({
               <span>Similar</span>
             </button>
 
-            {!playing && novel.soundtrack && <NovelSoundtrack ref={soundtrack} track={novel.soundtrack} title={data.title} />}
             {novel.soundtrackUrl && <button type="button" className="tp-btn" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>Soundtrack {soundOn ? "on" : "off"}</button>}
 
           </div>
