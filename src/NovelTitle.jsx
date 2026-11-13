@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip, Heart,
 } from "lucide-react";
-import { fetchNovel, findNovelByTitle, similarNovels } from "./vndb.js";
+import { fetchNovel, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
@@ -67,7 +67,7 @@ export default function NovelTitle({
     let live = true;
     const controller = new AbortController();
     setState("loading");
-    findNovelByTitle(novel.title, { signal: controller.signal })
+    fetchCuratedDetails(novel, { signal: controller.signal })
       .then((found) => {
         if (!live) return;
         setDetail(found);
@@ -101,7 +101,7 @@ export default function NovelTitle({
       developer: novel.developer || found?.developer || "",
       developerId: found?.developerId || novel.developerId || null,
       content: found?.content || "",
-      vndbId: found?.id || (novel.source === "vndb" ? novel.id : ""),
+      vndbId: /^v\d+$/.test(found?.id || "") ? found.id : "",
       firstVideoId: novel.firstVideoId || null,
       playlistId: novel.playlistId || null,
     };
