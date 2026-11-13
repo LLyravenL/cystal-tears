@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
+import { createVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
 
-// Only assign direct audio URLs when their use on this site is permitted.
+// Independent VN audio, with the same iframe command technique as the collection.
+export const VN_AUDIO_FADE_MS = 5000;
 let current = null;
 export function useNovelAudio(url, enabled) {
   const active = useRef(null);
@@ -8,7 +10,8 @@ export function useNovelAudio(url, enabled) {
   useEffect(() => {
     if (!url || !enabled) return undefined;
     current?.finish();
-    const audio = new Audio(url);
+    const videoId = youtubeVideoId(url);
+    const audio = videoId ? createVnYouTubeAudio(videoId) : new Audio(url);
     audio.loop = true;
     audio.volume = 0;
     let timer, startTimer, finished = false, outgoing = null, resolveStop;
@@ -17,7 +20,7 @@ export function useNovelAudio(url, enabled) {
       clearInterval(timer);
       const start = audio.volume, at = Date.now();
       timer = setInterval(() => {
-        const p = Math.min(1, (Date.now() - at) / 600);
+        const p = Math.min(1, (Date.now() - at) / VN_AUDIO_FADE_MS);
         audio.volume = start + (end - start) * p;
         if (p === 1) { clearInterval(timer); done?.(); }
       }, 30);
@@ -30,6 +33,7 @@ export function useNovelAudio(url, enabled) {
         document.removeEventListener("keydown", retry);
         audio.removeEventListener("error", failed);
         audio.pause();
+        audio.destroy?.();
         if (current === handle) { current = null; hold(false); }
         if (active.current === handle) active.current = null;
         resolveStop?.();
@@ -41,7 +45,8 @@ export function useNovelAudio(url, enabled) {
         clearTimeout(startTimer);
         document.removeEventListener("pointerdown", retry);
         document.removeEventListener("keydown", retry);
-        fade(0, () => handle.finish());
+        if (audio.volume <= 0) handle.finish();
+        else fade(0, () => handle.finish());
         return outgoing;
       },
     };

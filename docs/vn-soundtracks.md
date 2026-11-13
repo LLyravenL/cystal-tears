@@ -1,30 +1,35 @@
-# Invisible title-page audio
+# VN soundtracks
 
-The visible YouTube soundtrack players and six video mappings have been removed.
-No YouTube audio is extracted or hidden in an iframe.
+The seven user-selected URLs in `VN_SOUNDTRACK_REFERENCES` are now playable through
+an isolated YouTube iframe/postMessage transport, using the same command technique
+as the music collection. No music-section files, shared tape singleton, collection
+queue, volume settings, or controls are changed. No audio is extracted/downloaded.
 
-`useNovelAudio` supports optional `soundtrackUrl` direct audio sources. Opening a
-configured novel starts playback at zero volume, holds Crystal Tears' background
-music, and fades the track up after the site music fades down. Home, GO, Similar
-selection and Watch2Gether await a fade-out before navigation. Unmounts fade out
-as well. A media error releases the music hold. Autoplay rejection leaves site
-music alone and retries on the next interaction. The walkthrough keeps its own
-independent hold.
+| Title | User-provided YouTube selection |
+| --- | --- |
+| AIR | https://youtu.be/X9diLclWJVg |
+| Kanon | https://youtu.be/HrD-Ue318v0 |
+| Little Busters! | https://youtu.be/UppbLQI562s |
+| CLANNAD | https://youtu.be/uSp52w0y3Xg |
+| Hourglass of Summer | https://youtu.be/OBmgdSLI0JY |
+| Higurashi | https://youtu.be/xtVg3QlNZuE |
+| Corpse Party | https://youtu.be/XOzJ56yihVQ |
 
-## Source investigation
+Opening a mapped title creates a VN-only offscreen host. Playback starts at volume
+zero. Once playback is confirmed, the OST waits for the site's music to fade down,
+then fades to 35% over **5,000 ms**. The outgoing track fades to zero over **5,000 ms**
+and is then stopped/destroyed. GO, Home, Similar selection and Watch2Gether await
+the outgoing fade before navigating; browser-driven unmounts retain the host until
+the fade completes. Tracks without an assigned source remain silent. Direct audio
+sources are still supported.
 
-Searches for the six home novels did not establish usable direct streams with
-permission for this site's background playback. **All six remain unassigned and
-therefore silent; soundtrack playback is not complete.** No unrelated medley is
-substituted. The existing bundled Key anime medley is not an individual game's OST
-and its presence alone does not establish permission, so it is not used here.
+VN iframe messages are validated by exact origin and source, then consumed in the
+capture phase so the collection's legacy global YouTube listener cannot mistake
+VN playback/ending for a collection event. Other frames' messages are untouched.
 
-Candidate results were downloads/reuploads rather than confirmed permitted sources:
-- https://archive.org/details/ClannadOriginalSountrackCD1
-- https://archive.org/details/keyclassic-ksla-0090
-- https://downloads.khinsider.com/game-soundtracks/album/higurashi-no-naku-koro-ni-kai-original-soundtrack
-- https://www.reddit.com/r/Higurashinonakakoroni/comments/qbioga/can_i_download_the_original_higurashi_ost/
-
-These search results are not proof that no suitable source exists. No candidate
-was imported, hotlinked, or treated as licensed. To enable a title, assign a
-permitted direct audio URL and record its provenance/permission here.
+Autoplay may require a subsequent interaction; blocked playback releases the
+background-music hold. Embedding refusals also release it. Actual video embedding,
+regional availability, and device support for programmatic volume have not been
+verified. Some mobile devices can ignore YouTube volume commands; tests use mocked
+player messages and cannot guarantee physical-device fades. No visible player is
+added to the title-page layout.
