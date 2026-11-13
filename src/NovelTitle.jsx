@@ -3,6 +3,7 @@ import {
   ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip,
 } from "lucide-react";
 import { fetchNovel, findNovelByTitle, similarNovels } from "./vndb.js";
+import Cover from "./Cover.jsx";
 import { askForNovel } from "./vn-requests.js";
 
 // titlevnpage — the desk the print landed on.
@@ -26,7 +27,7 @@ import { askForNovel } from "./vn-requests.js";
 const IMG = (url) => (url ? `url("${url}")` : "none");
 
 export default function NovelTitle({
-  novel, index, total, onBack, onPick, onWatchTogether, onRequested,
+  novel, index, total, onBack, onPick, onWatchTogether, onRequested, queueFull = false,
 }) {
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
@@ -123,7 +124,7 @@ export default function NovelTitle({
   }, [novel, data.tagIds, data.developerId, similarState]);
 
   const sendRequest = () => {
-    if (ask === "sending" || ask === "sent" || ask === "already" || ask === "full" || !data.vndbId) return;
+    if (ask === "sending" || ask === "sent" || ask === "already" || full || !data.vndbId) return;
     setAsk("sending");
     askForNovel({ id: data.vndbId, title: data.title })
       .then((result) => {
@@ -138,6 +139,10 @@ export default function NovelTitle({
       });
   };
 
+  // The month's five are the whole site's, so the page knows before the click: if the queue is
+  // full the button says so instead of inviting a refusal.
+  const full = queueFull || ask === "full";
+
   const year = String(data.released || "").slice(0, 4);
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
   const hasWalkthrough = Boolean(data.firstVideoId);
@@ -146,6 +151,8 @@ export default function NovelTitle({
   const status =
     ask === "sent" || ask === "already"
       ? "Requested"
+      : full
+        ? "Queue full"
       : hasWalkthrough
         ? "On the table"
         : "Archive only";
@@ -181,25 +188,13 @@ export default function NovelTitle({
         {/* ---------------- the desk: prints, tape, pencil, card, stamp ---------------- */}
         <div className="tp-desk">
           <div className="tp-printstack">
-          {data.screens[1] && (
-            <span
-              className="tp-behind tp-behind-a"
-              style={{ backgroundImage: `url("${data.screens[1]}")` }}
-              aria-hidden="true"
-            />
-          )}
-          {data.screens[0] && (
-            <span
-              className="tp-behind tp-behind-b"
-              style={{ backgroundImage: `url("${data.screens[0]}")` }}
-              aria-hidden="true"
-            />
-          )}
+          {data.screens[1] && <Cover className="tp-behind tp-behind-a" src={data.screens[1]} alt="" />}
+          {data.screens[0] && <Cover className="tp-behind tp-behind-b" src={data.screens[0]} alt="" />}
 
           <figure className="tp-print">
             <span className="tp-tape tp-tape-tl" aria-hidden="true" />
             <span className="tp-tape tp-tape-br" aria-hidden="true" />
-            <span className="tp-print-img" style={{ backgroundImage: IMG(data.cover) }} />
+            <Cover className="tp-print-img" src={data.cover} alt={data.title} eager />
             <svg className="tp-ring" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
               <ellipse cx="50" cy="66" rx="47" ry="64" pathLength="1" />
             </svg>
@@ -277,14 +272,14 @@ export default function NovelTitle({
                 type="button"
                 className={`tp-request${ask === "sent" || ask === "already" ? " is-asked" : ""}`}
                 onClick={sendRequest}
-                disabled={ask === "sending" || ask === "sent" || ask === "already" || ask === "full" || !data.vndbId}
+                disabled={ask === "sending" || ask === "sent" || ask === "already" || full || !data.vndbId}
               >
                 {ask === "sent" || ask === "already" ? <Check size={14} /> : <Plus size={14} />}
                 <span>
                   {ask === "sent" || ask === "already"
                     ? "Requested"
-                    : ask === "full"
-                      ? "Five this month"
+                    : full
+                      ? "Queue full"
                       : ask === "sending" ? "Sending…" : "Request to add"}
                 </span>
                 <small>
@@ -292,8 +287,8 @@ export default function NovelTitle({
                     ? "already on the list"
                     : ask === "sent"
                       ? "it’s on the list"
-                      : ask === "full"
-                        ? "the monthly five are taken"
+                      : full
+                        ? askNote || "five asked for this month"
                         : ask === "failed"
                           ? askNote || "couldn’t send"
                           : "ask for a walkthrough"}
@@ -364,7 +359,7 @@ export default function NovelTitle({
                       onPick?.(n);
                     }}
                   >
-                    <span className="tp-mini-img" aria-hidden="true" />
+                    <Cover className="tp-mini-img" src={n.cover} alt="" />
                     <span className="tp-mini-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                     <strong>{n.title}</strong>
                     <small>{n.developer || n.year || ""}</small>

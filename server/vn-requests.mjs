@@ -30,6 +30,13 @@ const sha = (value) => createHash("sha256").update(String(value)).digest("hex");
 export const monthKey = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
+// The day the five come back: the first of next month, written the way the panel says it.
+export const opensOn = (date = new Date()) =>
+  new Date(date.getFullYear(), date.getMonth() + 1, 1).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+  });
+
 // The curator: whose per-title ratings the site already reads for its Editor's choice badges.
 export const CURATOR_ANILIST_NAME = "leloill1";
 
@@ -121,6 +128,8 @@ export function installVnRequests(app, { log, csrf } = {}) {
       limit: MONTHLY_LIMIT,
       used,
       left: Math.max(0, MONTHLY_LIMIT - used),
+      full: used >= MONTHLY_LIMIT,
+      opensOn: opensOn(),
       month,
       owner: isOwner(req),
       count: state.requests.length,
@@ -147,7 +156,7 @@ export function installVnRequests(app, { log, csrf } = {}) {
     const budgetNow = budget();
     if (budgetNow.left <= 0)
       return res.status(409).json({
-        error: "All five requests for this month are taken.",
+        error: `Queue full — five asked for this month. It opens again on ${opensOn()}.`,
         code: "MONTH_FULL",
         ...budgetNow,
       });
@@ -171,7 +180,14 @@ export function installVnRequests(app, { log, csrf } = {}) {
   function budget() {
     const month = monthKey();
     const used = Number(state.months[month]) || 0;
-    return { limit: MONTHLY_LIMIT, used, left: Math.max(0, MONTHLY_LIMIT - used), month };
+    return {
+      limit: MONTHLY_LIMIT,
+      used,
+      left: Math.max(0, MONTHLY_LIMIT - used),
+      full: used >= MONTHLY_LIMIT,
+      opensOn: opensOn(),
+      month,
+    };
   }
 
   app.post("/api/vn/requests/:id/done", (req, res) => {
