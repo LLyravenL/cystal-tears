@@ -83,55 +83,77 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
      One entry for the sheet, one for the title page. Back steps through them; only the
      step off the sheet leaves the section. */
 
-  const pushState = (value) => {
+  /* App already keeps one history entry per screen ({ ctNav }). The section must not stack
+     its own entries underneath those - when it did, Back popped the app's entry and restored
+     the home screen instead of the sheet. So every move here annotates the current entry
+     instead: { ...ctNav, vn } keeps the app's snapshot intact while telling this section which
+     of its screens is showing. */
+  const annotate = (vn) => {
+    const base = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    return { ...base, vn };
+  };
+
+  const remember = (vn, replace = false) => {
     try {
-      window.history.pushState(value, "");
+      if (replace) window.history.replaceState(annotate(vn), "");
+      else window.history.pushState(annotate(vn), "");
     } catch {
-      /* a WebView that refuses history still navigates — the state below carries it */
+      /* a WebView that refuses history still navigates: the screen state below carries it */
     }
   };
 
-  const popState = () => {
+  const stepBack = (fallback) => {
     try {
-      if (window.history.state?.vn) window.history.back();
+      if (window.history.state?.vn) {
+        window.history.back();
+        return;
+      }
     } catch {
       /* nothing to pop */
     }
+    fallback();
   };
 
+  /* the close callback is held in a ref so this effect can run exactly once: re-running it
+     would re-stamp "sheet" over a "title" entry and break Back all over again */
+  const closeRef = useRef(onClose);
   useEffect(() => {
-    if (!window.history.state?.vn) pushState({ vn: "sheet" });
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    /* describe the entry the app created for this screen rather than adding another */
+    if (!window.history.state?.vn) remember("sheet", true);
 
     const onPop = (e) => {
       window.clearTimeout(timer.current);
       const next = e.state?.vn;
       if (next === "sheet") setScreen("sheet");
       else if (next === "title") setScreen("title");
-      else onClose();
+      else closeRef.current();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  /* Leaving the section: close it here *and* give the history entry back, so an old phone
-     that never registered the entry still ends up on the site rather than inside it. */
   const leave = useCallback(() => {
-    onClose();
-    popState();
+    stepBack(onClose);
   }, [onClose]);
 
-  /* Back from a title page: the screen changes immediately; history follows if it can. */
+  /* Back from a title page: move first, let history follow, so a popped entry can never
+     strand the section on the wrong screen. */
   const toSheet = useCallback(() => {
     window.clearTimeout(timer.current);
     setScreen("sheet");
-    popState();
+    stepBack(() => {});
   }, []);
 
   const pull = useCallback((novel) => {
     if (!novel || screen === "pulling") return;
     setHeldNovel(novel);
     setScreen("pulling");
-    pushState({ vn: "title" });
+    remember("title");
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setScreen("title"), PULL_MS);
   }, [screen]);
@@ -198,7 +220,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     if (!novel) return;
     setHeldNovel(novel);
     setScreen("title");
-    pushState({ vn: "title" });
+    remember("title");
   }, []);
 
   /* ---------------------------------------------------------------- keys */
