@@ -4,16 +4,17 @@
 // sheet simply has no favourites, and every section still works.
 
 const BELOVED = "ct-vn-beloved";
+const SNAPSHOTS = "ct-vn-beloved-details";
 const SEEN = "ct-vn-seen";
 const SEEN_MAX = 24;
 
 export const keyOf = (novel) =>
-  !novel ? "" : String(novel.source === "vndb" && novel.id ? novel.id : novel.title || novel.id || "");
+  !novel ? "" : novel._savedKey || String(novel.source === "vndb" && novel.id ? novel.id : novel.title || novel.id || "");
 
 function read(key) {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(key) || "[]");
-    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : [];
+    return Array.isArray(parsed) ? [...new Set(parsed.filter((v) => typeof v === "string" && v.trim()))] : [];
   } catch {
     return [];
   }
@@ -34,11 +35,39 @@ export function isBeloved(key) {
   return readBeloved().includes(key);
 }
 
-export function toggleBeloved(key) {
+export function readBelovedNovel(key) {
+  try {
+    const novel = JSON.parse(window.localStorage.getItem(SNAPSHOTS) || "{}")[key];
+    return novel && keyOf(novel) === key ? novel : null;
+  } catch { return null; }
+}
+
+export function rememberBelovedNovel(novel) {
+  const key = keyOf(novel);
+  if (!novel || novel._unavailable || !readBeloved().includes(key)) return;
+  try {
+    const current = JSON.parse(window.localStorage.getItem(SNAPSHOTS) || "{}");
+    const snapshot = {};
+    for (const field of ["_savedKey", "id", "source", "title", "alttitle", "cover", "year", "released", "developer", "developerId",
+      "rating", "votecount", "length", "description", "tags", "tagIds", "tagSignals", "content", "playlistId", "firstVideoId"])
+      if (novel[field] !== undefined) snapshot[field] = novel[field];
+    write(SNAPSHOTS, { ...current, [key]: snapshot });
+  } catch { /* Storage may be unavailable; the saved keys still work. */ }
+}
+
+export function unavailableBeloved(key) {
+  const saved = readBelovedNovel(key);
+  return saved ? { ...saved, _stale: true } : { id: key, source: /^v\d+$/.test(key) ? "vndb" : "saved",
+    title: /^v\d+$/.test(key) ? `Saved novel · ${key}` : key,
+    cover: null, _savedKey: key, _unavailable: true };
+}
+
+export function toggleBeloved(key, novel) {
   if (!key) return readBeloved();
   const list = readBeloved();
   const next = list.includes(key) ? list.filter((value) => value !== key) : [key, ...list];
   write(BELOVED, next);
+  if (novel && next.includes(key)) rememberBelovedNovel(novel);
   return next;
 }
 
