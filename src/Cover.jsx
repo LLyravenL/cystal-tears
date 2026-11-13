@@ -27,17 +27,17 @@ function routes(src) {
   return list;
 }
 
-export default function Cover({ src, className = "", alt = "", eager = false, ...rest }) {
+export default function Cover({ src, fallbackSrc, className = "", alt = "", eager = false, ...rest }) {
   const [route, setRoute] = useState(0);
   const [gone, setGone] = useState(false);
-  const list = routes(src);
+  const list = [...new Set([...routes(src), ...routes(fallbackSrc)])];
 
   useEffect(() => {
     setRoute(0);
     setGone(false);
-  }, [src]);
+  }, [src, fallbackSrc]);
 
-  if (!src || gone || !list.length) {
+  if (gone || !list.length) {
     return <span className={`${className} is-empty`} aria-hidden="true" {...rest} />;
   }
 
