@@ -11,8 +11,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 window.history.replaceState({ vn: 'sheet', ctNav: { view: 'visual-novels' } }, '');
 window.localStorage.setItem('ct-vn-beloved', JSON.stringify(Array.from({length: 8}, (_, i) => `v${10 + i}`)));
 const record = (id) => ({ id, title: `Novel ${id}`, description: 'A story',
-  image: { url: 'https://t.vndb.org/cv/1.jpg', sexual: 0 },
-  tags: [{id:'g1', name:'Drama', rating:2.5, category:'cont'}],
+  image: { url: 'https://t.vndb.org/cv/1.jpg', sexual: 0, violence: 0, dims: [1280,720] },
+  tags: [{id:'g1', name:'Time Travel', rating:2.5, category:'cont'}, {id:'g2', name:'Psychological Horror', rating:2.5, category:'cont'}],
   developers: [{id:'p1', name:'Studio'}],
 });
 globalThis.fetch = async (url, options) => {
@@ -47,6 +47,7 @@ try {
   assert.equal(document.querySelectorAll('.vn-lens').length, 0, 'Focused section hides other sections');
   assert.equal(document.querySelector('h1').textContent, 'For you');
   assert.equal(document.querySelectorAll('.vn-print').length, 6);
+  assert.match(document.querySelector('.vn-affinity').textContent, /Because you love Novel v/);
   await click(document.querySelector('[aria-label="Next page"]'));
   assert.match(document.querySelector('.vn-pagination').textContent, /Page 2/);
   await click(button('All sections'));
@@ -65,6 +66,13 @@ try {
   const similarButton = [...document.querySelectorAll('button')].find(el => /similar/i.test(el.textContent));
   await click(similarButton);
   assert.ok(document.querySelectorAll('.tp-mini').length > 0, 'Similar panel displays neighbours');
+  assert.ok(document.querySelector('.tp.has-similar'));
+  assert.equal(document.querySelector('.tp-drawer').getAttribute('aria-hidden'), 'false');
+  assert.equal(document.querySelector('.tp-modal'), null, 'Similar is a side wing, not a blocking modal');
+  assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v50'), 'Keep the VNDB catalogue ID visible');
+  await click(document.querySelector('[aria-label="Close similar"]'));
+  assert.equal(document.querySelector('.tp.has-similar'), null);
+  assert.equal(document.querySelector('.tp-drawer').getAttribute('aria-hidden'), 'true');
   console.log('VN focused sections, history, six-per-page pagination and Similar component checks passed');
 } finally {
   await act(async () => root.unmount());

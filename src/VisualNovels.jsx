@@ -4,7 +4,7 @@ import {
   ListPlus, BellOff, Bell, Flame, Star, Home, Heart,
 } from "lucide-react";
 import { VISUAL_NOVELS } from "./visual-novels.js";
-import { fetchNovel, findNovelByTitle, popularNovels, similarNovels, searchNovels } from "./vndb.js";
+import { fetchNovel, findNovelByTitle, popularNovels, resolveRecommendationSeed, similarNovels, searchNovels } from "./vndb.js";
 import {
   claimRequests,
   clearRequest,
@@ -13,6 +13,7 @@ import {
   requestNotificationPermission,
   useRequestQueue,
 } from "./vn-requests.js";
+import { rankRecommendations } from "./vn-recommendations.js";
 import NovelTitle from "./NovelTitle.jsx";
 import Cover from "./Cover.jsx";
 import { keyOf, noteSeen, readBeloved, toggleBeloved } from "./vn-shelf.js";
@@ -34,12 +35,12 @@ import "./visual-novels.css";
 
 // x / y are percentages of the stage, h is print height in vh, r the resting angle.
 const PRINTS = [
-  { x: 46, y: 30, h: 34, r: -4 },
-  { x: 72, y: 27.5, h: 27, r: 5 },
-  { x: 88, y: 40, h: 23, r: -3 },
-  { x: 40, y: 71, h: 33, r: 3 },
-  { x: 61, y: 75, h: 27, r: -6 },
-  { x: 82, y: 69, h: 24, r: 4 },
+  { x: 44, y: 32, h: 24, r: -3 },
+  { x: 66, y: 29, h: 24, r: 3 },
+  { x: 87, y: 35, h: 24, r: -2 },
+  { x: 44, y: 72, h: 24, r: 2 },
+  { x: 66, y: 71, h: 24, r: -3 },
+  { x: 87, y: 73, h: 24, r: 2 },
 ];
 
 // the four sections, in the order they are drawn
@@ -111,6 +112,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           const local = VISUAL_NOVELS.find((n) => keyOf(n) === key);
           if (lens === "beloved" && local) return local;
           try {
+            if (lens === "foryou") return await resolveRecommendationSeed(key, { signal });
             return /^v\d+$/.test(key)
               ? await fetchNovel(key, { signal })
               : await findNovelByTitle(key, { signal });
@@ -141,14 +143,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         }
         for (const novel of neighbours) {
           if (excluded.has(keyOf(novel)) || titles.has(novel.title.toLowerCase())) continue;
-          const previous = candidates.get(keyOf(novel));
-          candidates.set(keyOf(novel), { novel, weight: (previous?.weight || 0) + 1 });
+          candidates.set(keyOf(novel), novel);
         }
       }
       if (failures && !candidates.size) throw new Error("Favourites unavailable");
-      return [...candidates.values()]
-        .sort((a, b) => b.weight - a.weight || (b.novel.rating || 0) - (a.novel.rating || 0))
-        .map(({ novel }) => novel);
+      return rankRecommendations([...candidates.values()], seeds);
     }
     load().then((results) => {
       if (signal.aborted) return;
@@ -165,6 +164,17 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const currentPage = Math.min(page, pages - 1);
   const prints = shelf.slice(currentPage * SLOTS, (currentPage + 1) * SLOTS);
   const showing = prints[hot] || prints[0];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const novel of VISUAL_NOVELS.filter((entry) => !entry.cover)) {
+      findNovelByTitle(novel.title, { signal: controller.signal }).then((found) => {
+        if (!controller.signal.aborted && found?.cover) setItems((current) => current.map((entry) =>
+          entry.id === novel.id ? { ...entry, cover: found.cover, screens: found.screens } : entry));
+      }).catch(() => {});
+    }
+    return () => controller.abort();
+  }, []);
 
   /* ---------------------------------------------------------------- requests
 
@@ -444,7 +454,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           ? "Nothing matched · showing the six"
           : origin === "archive"
             ? `Archive · ${Math.min(found, SLOTS)} of ${found}`
-            : "Contact sheet · 06 prints";
+            : "Story gallery · 6 novels";
 
   return (
     <div className={`vn-room${lens !== "home" ? " vn-section-room" : ""}`} role="region" aria-label="Visual Novels">
@@ -605,10 +615,10 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
         {/* the arrows live at the bottom right, out of the reading */}
         <div className="vn-arrows">
-          <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous print">
+          <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous novel">
             <ChevronLeft size={18} />
           </button>
-          <button type="button" className="vn-round" onClick={() => step(1)} aria-label="Next print">
+          <button type="button" className="vn-round" onClick={() => step(1)} aria-label="Next novel">
             <ChevronRight size={18} />
           </button>
         </div>
@@ -637,7 +647,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 : lens === "beloved" ? "All the stories you have kept close to your heart."
                 : origin === "archive"
                   ? "Pulled from the archive. Explicit-rated artwork is filtered out; story content may still be mature."
-                  : "Six stories, printed to the table. Point at a frame to read it; pull one to open it."}
+                  : "Six stories to explore. Choose a novel to read more and open its walkthrough."}
             </p>
             <div className="vn-lede-pick" key={showing?.id}>
               <span className="vn-lede-num">{String(hot + 1).padStart(2, "0")}</span>
@@ -655,6 +665,9 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               </button>
             </div>
 
+            {lens === "foryou" && showing?.recommendationReason && (
+              <p className="vn-affinity" role="status">{showing.recommendationReason}</p>
+            )}
             {lens === "home" && <nav className="vn-lenses" aria-label="Sections">
               {LENSES.filter(({ id }) => id !== "home").map(({ id, label, Icon }) => (
                 <button
@@ -688,7 +701,8 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 onMouseEnter={() => setHot(i)}
                 onFocus={() => setHot(i)}
                 onClick={() => pull(n)}
-                aria-label={`Open ${n.title}`}
+                title={n.recommendationReason || n.title}
+                aria-label={`Open ${n.title}${n.recommendationReason ? `. ${n.recommendationReason}` : ""}`}
               >
                 <Cover className="vn-print-img" src={n.cover} alt="" eager={i < 2} />
                 <span className="vn-print-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
