@@ -90,6 +90,9 @@ try {
   for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/api\/vndb\/img\?u=/, 'Home prefers the same moderated VNDB art as search');
   await click(document.querySelectorAll('.vn-print')[3]);
   assert.match(document.querySelector('.vn-pull-art').getAttribute('src'),/cv%2F1/,'Opening uses the selected cover, never a screenshot');
+  assert.ok(document.querySelector('.tp.is-entering'),'Title and automatic OST mount during the cover transition');
+  assert.equal(document.querySelector('.tp.is-entering').getAttribute('aria-hidden'),'true');
+  assert.ok(document.querySelector('[data-vn-soundtrack="OBmgdSLI0JY"]'),'Selected OST is prepared before the title appears');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
   await act(flush);
@@ -213,6 +216,7 @@ try {
   for (const title of ['AIR','CLANNAD','Kanon','Natsuiro no Sunadokei','Higurashi no Naku Koro ni','Corpse Party','Little Busters!']) {
     await act(async () => { await mountArchive(title); await flush(); });
     assert.ok(document.querySelector('.tp-go'),`${title} search result has its walkthrough`);
+    assert.ok(!/Soundtrack (on|off)/.test(document.querySelector('.tp').textContent),'Soundtrack is automatic without an on/off button');
     assert.equal(document.querySelector('.tp-request'),null,`${title} must not ask to add it again`);
   }
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });

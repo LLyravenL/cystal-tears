@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
-import { walkthroughEmbed, walkthroughFor, VN_SOUNDTRACK_REFERENCES } from "./visual-novels.js";
+import { walkthroughEmbed, walkthroughFor, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio } from "./vn-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import Cover from "./Cover.jsx";
@@ -33,7 +33,7 @@ const IMG = (url) => (url ? `url("${url}")` : "none");
 
 export default function NovelTitle({
   novel, index, total, onBack, onPick, onWatchTogether, onRequested, queueFull = false,
-  beloved = [], onBeloved, similarPool = [],
+  beloved = [], onBeloved, similarPool = [], entering = false,
 }) {
   const page = useRef(null);
   const phoneNotes = usePhoneNotes();
@@ -41,7 +41,6 @@ export default function NovelTitle({
   const watchPosition = useRef(0);
   const [placeNote, setPlaceNote] = useState("");
   const [runtime, setRuntime] = useState(null);
-  const [soundOn, setSoundOn] = useState(true);
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
   const [playing, setPlaying] = useState(false);
@@ -52,8 +51,8 @@ export default function NovelTitle({
   const [ask, setAsk] = useState("idle");
   const [askNote, setAskNote] = useState("");
 
-  const soundtrackUrl = novel.soundtrackUrl || VN_SOUNDTRACK_REFERENCES[walkthroughFor(novel)?.id] || null;
-  const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing && soundOn);
+  const soundtrackUrl = soundtrackFor(novel);
+  const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing);
   const afterSoundtrack = (action) => stopSoundtrack().then(action);
 
   useEffect(() => {
@@ -257,7 +256,7 @@ export default function NovelTitle({
       if (!event.target.closest('.tp-drawer, .tp-id, .tp-synopsis-open, [aria-controls="vn-similar-drawer"]')) {
         setSynopsisOpen(false); setSimilarOpen(false);
       }
-    }} className={`tp${phoneNotes ? " is-pocket" : ""}${(similarOpen || synopsisOpen) ? (phoneNotes ? " has-pocket-notes" : " has-similar") : ""}`} role="region" aria-label={`${data.title} — title page`}>
+    }} aria-hidden={entering || undefined} className={`tp${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || synopsisOpen) ? (phoneNotes ? " has-pocket-notes" : " has-similar") : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -433,7 +432,6 @@ export default function NovelTitle({
               <span>Similar</span>
             </button>
 
-            {soundtrackUrl && <button type="button" className="tp-btn" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>Soundtrack {soundOn ? "on" : "off"}</button>}
 
           </div>
         </div>

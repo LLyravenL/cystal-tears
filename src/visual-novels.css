@@ -2777,3 +2777,8 @@
 .vn-bell-list li .vn-request-open:focus-visible { outline: 2px solid var(--vn-pencil); outline-offset: 1px; }
 .vn-request-open .vn-bell-title { min-width: 0; }
 .vn-request-open .vn-bell-meta { flex-shrink: 0; }
+
+/* Start the OST transport during the opening cover transition. Keep the title
+   hidden and its decorative animations paused until that transition finishes. */
+.tp.is-entering { visibility: hidden; pointer-events: none; }
+.tp.is-entering *, .tp.is-entering *::before, .tp.is-entering *::after { animation-play-state: paused !important; }
