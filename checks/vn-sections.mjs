@@ -69,7 +69,8 @@ try {
   assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vn-hourglass/,'The original portrait cover is not replaced');
   assert.ok(document.querySelector('.tp-card-text').textContent.length<=181,'Synopsis stays short until opened');
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'N/A','Unknown YouTube duration is compact N/A');
-  assert.ok(document.querySelector('.tp-ring path'),'Pencil arc uses explicit SVG geometry, not browser-dependent dash lengths');
+  assert.equal(document.querySelector('.tp-ring path').getAttribute('pathLength'),'1000','Pencil draw animation is normalized on the explicit arc');
+  assert.equal(document.querySelector('.tp-ring path').getAttribute('d'),'M69.86 8 A47 64 0 1 1 30.14 8','The longer arc retains an open gap');
 
   await click(document.querySelector('.tp-synopsis-open'));
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
