@@ -307,3 +307,13 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
 
   return [];
 }
+
+/** Popularity is readership (vote count), not the highest average rating. */
+export async function popularNovels({ signal } = {}) {
+  const results = await query([
+    { filters: ["content_rating", "<=", 1], fields: FIELDS.full, sort: "votecount", reverse: true, results: 24 },
+    { filters: ["id", ">=", "v1"], fields: FIELDS.full, sort: "votecount", reverse: true, results: 24 },
+    { filters: ["id", ">=", "v1"], fields: FIELDS.mid, sort: "votecount", reverse: true, results: 24 },
+  ], signal);
+  return results.filter(isPresentable).map(normalise);
+}
