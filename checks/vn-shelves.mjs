@@ -10,14 +10,9 @@ assert.equal(normalise(safe).cover, '/api/vndb/img?u=https%3A%2F%2Ft.vndb.org%2F
 assert.ok(normalise(record('v3')).cover, 'Portrait artwork is not discarded');
 assert.ok(normalise(record('v3', {image:art({dims:[900,900]})})).cover, 'Keep original cover art rather than requiring landscape dimensions');
 for (const bad of [
-  record('v2',{image:art({sexual:1.5})}),
-  record('v2',{image:art({sexual:undefined})}),
-  record('v2',{image:art({violence:undefined})}),
   record('v2',{tags:undefined}),
   record('v2',{tags:[{id:'g1',name:'Unrated metadata',rating:2}]}),
   record('v2',{tags:[tag('g3','Nukige')]}),
-  record('v2',{tags:[tag('g3','Full Nudity')]}),
-  record('v2',{tags:[tag('g3','Sexual Intercourse',{category:'ero'})]}),
 ]) assert.equal(isPresentable(bad),false,JSON.stringify(bad));
 assert.equal(isPresentable(record('v3',{image:art({sexual:1}),tags:[tag('g3','Ecchi',{category:'ero'})]})),true,'Mild suggestive content remains allowed');
 assert.deepEqual(normalise(record('v3',{screenshots:[art({sexual:2,dims:[1280,720]})]})).screens,[]);
@@ -26,7 +21,7 @@ globalThis.fetch = async (_url, options) => {
   const body = JSON.parse(options.body); calls.push(body);
   assert.ok(!JSON.stringify(body).includes('content_rating'), 'Kana has no such field/filter');
   const own = body.filters[0] === 'id' && body.filters[1] === '=';
-  return {ok:true,json:async()=>({results:own ? [record(body.filters[2])] : [safe, record('v2',{image:art({sexual:2})})]})};
+  return {ok:true,json:async()=>({results:own ? [record(body.filters[2])] : [safe, record('v2',{tags:[...tags,tag('g99','Nukige')]})]})};
 };
 assert.deepEqual((await popularNovels()).map(n=>n.id),['v1']);
 assert.equal(calls[0].sort,'votecount');
@@ -38,7 +33,7 @@ assert.deepEqual(await similarNovels({...normalise(safe)}),[],'Never recommend t
 calls.length=0;
 assert.deepEqual((await similarNovels({id:'v3',source:'vndb',title:'Seed'})).map(n=>n.id),['v1']);
 assert.deepEqual(calls[0].filters,['id','=','v3'],'Thin metadata is hydrated');
-assert.deepEqual(calls[1].filters,['tag','=','g1']);
+assert.deepEqual(calls[1].filters,['and',['tag','=','g1'],['tag','=','g2']]);
 calls.length=0;
 await similarNovels({id:'v3',title:'Seed',tags:tags.map(t=>t.name),developerId:'p1'});
 assert.deepEqual(calls[0].filters,['developer','=', ['id','=','p1']]);
@@ -58,6 +53,11 @@ assert.match(rankRecommendations(candidates,seeds)[0].recommendationReason,/Belo
 assert.deepEqual(rankRecommendations(candidates,[]),[],'No beloved means no made-up recommendations');
 globalThis.fetch=async()=>{throw new Error('offline');};
 await assert.rejects(similarNovels({id:'v3',tags:['Time Travel'],tagIds:['g1']}),/offline/);
+const mature=record('v3',{title:'Saya no Uta',tags:[...tags,tag('g3','Sexual Intercourse',{category:'ero'}),tag('g4','Full Nudity')],image:art({sexual:2})});
+assert.equal(isPresentable(mature),true,'Story-led mature horror must remain in the catalogue');
+assert.equal(normalise(mature).cover,null,'Explicit art is hidden, not the mature story itself');
+for(const image of [art({sexual:1.5}),art({sexual:undefined}),art({violence:undefined})])
+  assert.equal(normalise(record('v3',{image})).cover,null,'Unrated or explicit art never renders');
 console.log('Original cover artwork, fail-closed moderation, seed resolution, multi-tag relevance and reasons passed');
 
 const {spawnSync}=await import('node:child_process');
@@ -102,12 +102,26 @@ assert.ok(!css.includes('Landscape artwork unavailable'));
 assert.match(css,/\.vn-room \.vn-rotate \{ display: flex; z-index: 200;/);
 console.log('Six bundled original covers, portrait layout, rotation gate and bounded pencil outlines passed');
 
-// Item-to-item reader evidence is useful even without two identical story tags;
-// stale evidence from a different beloved profile must never steer this profile.
-const readerCandidate={id:'v901',title:'Reader match',tags:[],recommendationSignals:[
-  {source:'vnclub',seedId:'v10',type:'readers',rank:0},
-]};
-assert.deepEqual(rankRecommendations([readerCandidate],seeds).map(n=>n.id),['v901']);
-assert.match(rankRecommendations([readerCandidate],seeds)[0].recommendationReason,/Readers who liked Beloved story.*VNClub/);
-assert.deepEqual(rankRecommendations([readerCandidate],[{id:'v11',title:'Different favourite',tags:[]}]),[]);
-console.log('VNClub collaborative evidence is retained only for matching beloved seeds');
+// Preserve legacy keys and the full saved count, even before snapshots exist.
+const memory=new Map();
+const originalWindow=globalThis.window;
+globalThis.window={localStorage:{getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)}};
+const {readBeloved, unavailableBeloved, rememberBelovedNovel, readBelovedNovel, toggleBeloved, keyOf}=await import('../src/vn-shelf.js');
+try {
+  memory.set('ct-vn-beloved',JSON.stringify(['v10','v11','v12','v13','v14','v15','v16']));
+  assert.equal(readBeloved().length,7);
+  assert.equal(readBeloved().map(unavailableBeloved).length,7,'An archive outage cannot turn seven saved keys into an empty shelf');
+  assert.ok(readBeloved().map(unavailableBeloved).every(n=>n._unavailable));
+  const saved={id:'v10',source:'vndb',title:'Remembered story',cover:null,tags:['Mystery']};
+  rememberBelovedNovel(saved);
+  assert.equal(unavailableBeloved('v10').title,'Remembered story');
+  assert.equal(unavailableBeloved('v10')._stale,true);
+  memory.set('ct-vn-beloved',JSON.stringify(['Old title key']));
+  rememberBelovedNovel({...saved,_savedKey:'Old title key'});
+  assert.equal(keyOf(readBelovedNovel('Old title key')),'Old title key','Legacy title-key favourites retain their identity after VNDB hydration');
+  assert.deepEqual(toggleBeloved('Old title key'),[]);
+} finally { if(originalWindow===undefined) delete globalThis.window; else globalThis.window=originalWindow; }
+const broad={id:'v30',title:'Kitchen sink',tags:['Time Travel','Psychological Horror','Sports','Politics','Mecha','Cooking']};
+const focused={id:'v31',title:'Focused match',tags:['Time Travel','Psychological Horror']};
+assert.equal(rankRecommendations([broad,focused],seeds)[0].id,'v31','Weighted overlap rewards actual profile fit, not raw tag count');
+console.log('Seven-entry offline Beloved, legacy snapshot identity and weighted relevance passed');

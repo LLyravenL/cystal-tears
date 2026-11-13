@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip, Heart,
 } from "lucide-react";
-import { fetchNovel, fetchCuratedDetails, similarNovels } from "./vndb.js";
+import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
@@ -57,7 +57,9 @@ export default function NovelTitle({
         let live = true;
         fetchNovel(novel.id)
           .then((full) => {
-            if (live && full) setDetail((current) => ({ ...current, ...full }));
+            if (live && full) setDetail((current) => ({ ...current, ...full,
+              screens: full.screens?.length ? full.screens : current?.screens || [],
+            }));
           })
           .catch(() => {});
         return () => {
@@ -87,15 +89,16 @@ export default function NovelTitle({
 
   const data = useMemo(() => {
     const found = detail || novel;
-    const screens = (novel.screens?.length ? novel.screens : found?.screens) || [];
+    const screens = (found?.screens?.length ? found.screens : novel.screens) || [];
     return {
-      title: novel.title,
+      title: novel._unavailable && found?.title ? found.title : novel.title,
       alttitle: novel.alttitle || found?.alttitle || "",
       cover: novel.cover || found?.cover || "",
-      screens: screens.slice(0, 2),
+      screens: screens.slice(0, 3),
       description: found?.description || novel.description || "",
       tags: found?.tags?.length ? found.tags : novel.tags || [],
       tagIds: found?.tagIds || novel.tagIds || [],
+      tagSignals: found?.tagSignals || novel.tagSignals || [],
       rating: novel.rating ?? found?.rating ?? null,
       votecount: novel.votecount ?? found?.votecount ?? 0,
       length: novel.length || found?.length || "",
@@ -108,6 +111,15 @@ export default function NovelTitle({
       playlistId: novel.playlistId || null,
     };
   }, [novel, detail]);
+
+  useEffect(() => {
+    if (!data.vndbId || data.screens.length >= 3) return undefined;
+    const controller = new AbortController();
+    fetchNovelScreens(data.vndbId, { signal: controller.signal }).then((screens) => {
+      if (!controller.signal.aborted && screens.length) setDetail((current) => ({ ...current, screens }));
+    }).catch(() => { /* Keep the cover and synopsis usable if stills are unavailable. */ });
+    return () => controller.abort();
+  }, [data.vndbId, novel]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -125,8 +137,8 @@ export default function NovelTitle({
   // A shared studio or a single broad genre must never fill the drawer by itself.
   const localSimilar = useCallback(() => {
     return rankRecommendations(similarPool, [{ ...novel, id: data.vndbId || novel.id,
-      tags: data.tags, developer: data.developer, developerId: data.developerId }], { limit: 6 });
-  }, [similarPool, novel, data.tags, data.developer, data.developerId, data.vndbId]);
+      tags: data.tags, tagSignals: data.tagSignals, developer: data.developer, developerId: data.developerId }], { limit: 6 });
+  }, [similarPool, novel, data.tags, data.tagSignals, data.developer, data.developerId, data.vndbId]);
 
   const openSimilar = useCallback(() => {
     setSynopsisOpen(false);
@@ -134,7 +146,7 @@ export default function NovelTitle({
     if (similarState === "reading" || similarState === "ready") return;
     const shelf = localSimilar();
     setSimilarState("reading");
-    similarNovels({ ...novel, id: data.vndbId || novel.id, tags: data.tags, tagIds: data.tagIds, developer: data.developer, developerId: data.developerId }, { limit: 6 })
+    similarNovels({ ...novel, id: data.vndbId || novel.id, tags: data.tags, tagSignals: data.tagSignals, tagIds: data.tagIds, developer: data.developer, developerId: data.developerId }, { limit: 6 })
       .then((list) => {
         const merged = [...list];
         for (const found of shelf) {
@@ -148,7 +160,7 @@ export default function NovelTitle({
         setSimilar(shelf.slice(0, 6));
         setSimilarState(shelf.length ? "ready" : "failed");
       });
-  }, [novel, data.tags, data.tagIds, data.developer, data.developerId, data.vndbId, similarState, localSimilar]);
+  }, [novel, data.tags, data.tagSignals, data.tagIds, data.developer, data.developerId, data.vndbId, similarState, localSimilar]);
 
   const sendRequest = () => {
     if (ask === "sending" || ask === "sent" || ask === "already" || full || !data.vndbId) return;
@@ -227,8 +239,6 @@ export default function NovelTitle({
         {/* ---------------- the desk: prints, tape, pencil, card, stamp ---------------- */}
         <div className="tp-desk">
           <div className="tp-printstack">
-          {data.screens[1] && <Cover className="tp-behind tp-behind-a" src={data.screens[1]} alt="" />}
-          {data.screens[0] && <Cover className="tp-behind tp-behind-b" src={data.screens[0]} alt="" />}
 
           <figure className="tp-print">
             <span className="tp-tape tp-tape-tl" aria-hidden="true" />
@@ -242,6 +252,12 @@ export default function NovelTitle({
               <span>{data.developer || "Visual novel"}</span>
             </figcaption>
           </figure>
+          {data.screens.length > 0 && (
+            <div className="tp-scenes" role="group" aria-label={`Screenshots from ${data.title}`}>
+              {data.screens.map((src, i) => <Cover key={src} className={`tp-scene tp-scene-${i + 1}`} src={src}
+                alt={`${data.title} screenshot ${i + 1}`} eager={i === 0} />)}
+            </div>
+          )}
 
           <article className="tp-card">
             <Paperclip className="tp-clip" size={22} aria-hidden="true" />
@@ -250,7 +266,7 @@ export default function NovelTitle({
             <span className="tp-card-head">Synopsis · Read more</span>
             <span className="tp-card-text">
               {data.description
-                ? data.description.length > 330 ? `${data.description.slice(0, 330).trimEnd()}…` : data.description
+                ? data.description.length > 180 ? `${data.description.slice(0, 180).trimEnd()}…` : data.description
                 : state === "loading"
                   ? "Reading the archive…"
                   : state === "offline"
@@ -302,6 +318,13 @@ export default function NovelTitle({
             <div><span>Length</span><strong>{data.length || "—"}</strong></div>
             <div><span>Developer</span><strong>{data.developer || "—"}</strong></div>
           </div>
+
+          <div className="tp-extras" aria-label="Story details">
+            <span><b>{data.rating != null ? `${Math.round(data.rating)} / 100` : "Unrated"}</b> VNDB rating</span>
+            <span><b>{data.votecount ? data.votecount.toLocaleString() : "—"}</b> reader votes</span>
+            <span><b>{hasWalkthrough ? "Watchthrough" : "Archive entry"}</b> {hasWalkthrough ? "Available here" : "Request a walkthrough"}</span>
+          </div>
+          {data.tags.length > 0 && <p className="tp-story-notes">{data.tags.slice(0, 3).join(" · ")}</p>}
 
           <div className="tp-actions">
             {hasWalkthrough ? (

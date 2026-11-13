@@ -26,23 +26,12 @@ function remember(key, value) {
   cache.set(key, { at: Date.now(), value });
 }
 
-/** Defence in depth: the client filters too, but nothing explicit leaves this route. */
-function presentable(vn) {
-  if (!vn || !vn.id) return false;
-  if (vn.content_rating === 2) return false;
-  if ((vn.image?.sexual ?? 0) >= 2) return false;
-  if ((vn.image?.violence ?? 0) >= 2) return false;
-  return Boolean(vn.image?.url);
-}
-
-function cleanScreenshots(vn) {
-  if (!Array.isArray(vn.screenshots)) return vn;
-  return {
-    ...vn,
-    screenshots: vn.screenshots.filter(
-      (s) => (s?.sexual ?? 0) < 2 && (s?.violence ?? 0) < 2,
-    ),
-  };
+/** Sanitize images without discarding a story's metadata for adult-edition art. */
+const safeImage = (image) => Boolean(image?.url && Number.isFinite(image.sexual) && image.sexual < 1.5
+  && Number.isFinite(image.violence) && image.violence < 2);
+function cleanArtwork(vn) {
+  return { ...vn, image: safeImage(vn.image) ? vn.image : null,
+    screenshots: (vn.screenshots || []).filter(safeImage) };
 }
 
 // Story-only requests intentionally omit artwork. The old blanket image check
@@ -52,10 +41,21 @@ const STORY_FIELDS = new Set([
   "tags.category", "tags.spoiler", "developers.id", "developers.name",
   "description", "released", "rating", "votecount", "length", "length_minutes",
 ]);
+const SCREEN_FIELDS = new Set(["id", "screenshots.url", "screenshots.dims", "screenshots.sexual", "screenshots.violence"]);
 export function shapeVndbResults(results, fields) {
   const requested = String(fields).split(",").map((field) => field.trim());
+  if (requested.some((field) => field.startsWith("screenshots.")) && requested.every((field) => SCREEN_FIELDS.has(field))) {
+    return results.filter((vn) => /^v\d+$/.test(vn?.id || "")).map((vn) => ({
+      id: vn.id,
+      screenshots: (vn.screenshots || []).filter((image) => image?.url
+        && Number.isFinite(image.sexual) && image.sexual < 1.5
+        && Number.isFinite(image.violence) && image.violence < 2
+        && Array.isArray(image.dims) && image.dims[0] > image.dims[1])
+        .slice(0, 12).map(({ url, dims, sexual, violence }) => ({ url, dims, sexual, violence })),
+    }));
+  }
   const storyOnly = requested.length > 0 && requested.every((field) => STORY_FIELDS.has(field));
-  if (!storyOnly) return results.filter(presentable).map(cleanScreenshots);
+  if (!storyOnly) return results.filter((vn) => /^v\d+$/.test(vn?.id || "")).map(cleanArtwork);
   return results.filter((vn) => /^v\d+$/.test(vn?.id || "")).map((vn) => {
     const story = {};
     for (const name of ["id", "title", "alttitle", "description", "released", "rating", "votecount", "length", "length_minutes"])

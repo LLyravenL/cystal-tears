@@ -9,8 +9,8 @@ import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
 //
 // Two things this file is strict about:
 //
-//   1. Conservative content filtering: erotic/nudity tags and unrated or explicit
-//      artwork are rejected. Missing moderation metadata is not treated as safe.
+//   1. Story-led mature novels are allowed; pornography-focused titles are filtered.
+//      Explicit/unrated artwork is hidden without discarding the story metadata.
 //      This relies on upstream community ratings, not a guarantee about every scene.
 //
 //   2. Surviving a bad field. VNDB rejects a whole request over one unknown field name, and
@@ -38,8 +38,6 @@ const FIELDS = {
     "image.url", "image.dims", "image.sexual", "image.violence",
   ].join(","),
 };
-
-const CONTENT = { 0: "All ages", 1: "Suggestive", 2: "Explicit" };
 
 const LENGTH_BUCKET = {
   1: "< 2 h",
@@ -87,6 +85,7 @@ async function post(body, signal) {
       }
 
       const data = await res.json();
+      if (!Array.isArray(data?.results)) throw new Error("vndb: invalid response shape");
       preferred = ENDPOINTS.indexOf(url);
       return data;
     } catch (err) {
@@ -168,16 +167,13 @@ export function landscapeArtwork(image) {
   return safeArtwork(image) && Array.isArray(image.dims) && image.dims[0] > image.dims[1];
 }
 
-const EXPLICIT_TAG = /nukige|hentai|pornograph|nudity|nude|explicit sex|sex scenes?|sexual intercourse|masturbation|penetration|blowjob|handjob/i;
-const MILD_TAG = /^(ecchi|fanservice|sexual jokes|sexual humor|suggestive content|kissing)$/i;
+// Mature story-led games (including horror/eroge editions) are allowed. Block
+// pornography-focused catalogue categories, not every game with adult scenes.
+const EXPLICIT_FOCUS = /^(nukige|hentai|pornography|pornographic game|sex-focused game)$/i;
 export function isPresentable(vn) {
-  if (!vn?.id || vn.content_rating === 2 || (!Array.isArray(vn.tags) || !vn.tags.length)) return false;
-  // Missing moderation metadata must not silently mean safe.
+  if (!vn?.id || !Array.isArray(vn.tags) || !vn.tags.length) return false;
   if (vn.tags.some((tag) => !tag.category)) return false;
-  if (vn.tags.some((tag) => EXPLICIT_TAG.test(tag.name || "") ||
-    ((tag.rating ?? 0) >= 1 && tag.category === "ero" && !MILD_TAG.test(tag.name || "")))) return false;
-  if (vn.image && !safeArtwork(vn.image)) return false;
-  return true;
+  return !vn.tags.some((tag) => EXPLICIT_FOCUS.test(tag.name || "") && (tag.rating ?? 0) >= 1);
 }
 
 export function normalise(vn) {
@@ -203,11 +199,12 @@ export function normalise(vn) {
     rating: Number.isFinite(vn.rating) ? vn.rating : null,
     votecount: vn.votecount ?? 0,
     length: lengthLabel(vn.length_minutes, vn.length),
-    content: CONTENT[vn.content_rating] || "",
+    content: vn.tags.some((t) => t.category === "ero" && t.rating >= 1) ? "Mature themes" : "Visual novel",
     developer: vn.developers?.[0]?.name || "",
     developerId: vn.developers?.[0]?.id || null,
     description: plainText(vn.description),
-    tags: heavy.slice(0, 16).map((t) => t.name),
+    tags: heavy.slice(0, 24).map((t) => t.name),
+    tagSignals: heavy.slice(0, 24).map(({ id, name, rating }) => ({ id, name, rating })),
     tagIds: heavy.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id),
     playlistId: null,
     firstVideoId: null,
@@ -280,7 +277,8 @@ export async function resolveRecommendationSeed(key, { signal, includeDetails = 
     .sort((a, b) => b.rating - a.rating);
   return { id: raw.id, title: raw.title, source: "vndb", developer: raw.developers?.[0]?.name || "",
     developerId: raw.developers?.[0]?.id || null,
-    tags: storyTags.slice(0, 16).map((t) => t.name),
+    tags: storyTags.slice(0, 24).map((t) => t.name),
+    tagSignals: storyTags.slice(0, 24).map(({ id, name, rating }) => ({ id, name, rating })),
     tagIds: storyTags.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id),
     ...(includeDetails ? { description: plainText(raw.description), released: raw.released || "",
       rating: raw.rating ?? null, votecount: raw.votecount || 0,
@@ -293,6 +291,19 @@ export async function fetchCuratedDetails(novel, { signal } = {}) {
   const curated = VISUAL_NOVELS.find((entry) => entry.id === novel?.id && entry.title === novel?.title);
   if (!curated) return null;
   return resolveRecommendationSeed(curated.title, { signal, includeDetails: true });
+}
+
+/** Individually-rated screenshots, fetched separately from discovery/cover queries.
+ * Curated walkthroughs can show safe stills without importing an adult edition's cover. */
+export async function fetchNovelScreens(id, { signal, limit = 3 } = {}) {
+  if (!/^v\d+$/.test(id || "")) return [];
+  const results = await query([{
+    filters: ["id", "=", id],
+    fields: "id,screenshots.url,screenshots.dims,screenshots.sexual,screenshots.violence",
+    results: 1,
+  }], signal);
+  return [...new Set((results.find((n) => n.id === id)?.screenshots || [])
+    .filter(landscapeArtwork).map((image) => picture(image.url)))].slice(0, limit);
 }
 
 /** Everything else by one developer — the button that replaced the artwork toggle. */
@@ -313,36 +324,6 @@ export async function searchByDeveloper(developerId, { limit = 24, signal } = {}
   return results.filter(isPresentable).map(normalise).filter(Boolean);
 }
 
-/** VNClub contributes candidate IDs and ranks, never unmoderated artwork/details. */
-async function clubNeighbours(novel, { signal, limit }) {
-  if (!/^v\d+$/.test(novel.id || "")) return [];
-  let timer;
-  try {
-    const response = await Promise.race([
-      fetch(`/api/vnclub/similar/${novel.id}`, { signal }),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Recommendation timeout")), 9000); }),
-    ]);
-    if (!response.ok) return [];
-    const data = await response.json();
-    if (data.source !== "vnclub" || data.seedId !== novel.id || !Array.isArray(data.candidates)) return [];
-    const rows = data.candidates.filter((row) => /^v\d+$/.test(row.id || "")
-      && ["content", "readers"].includes(row.type) && Number.isInteger(row.rank) && row.rank >= 0 && row.rank < 12).slice(0, 24);
-    const ids = [...new Set(rows.map((row) => row.id))].filter((id) => id !== novel.id);
-    if (!ids.length) return [];
-    const filters = ids.length === 1 ? ["id", "=", ids[0]] : ["or", ...ids.map((id) => ["id", "=", id])];
-    const raw = await query([
-      { filters, fields: FIELDS.full, results: 24 },
-      { filters, fields: FIELDS.mid, results: 24 },
-    ], signal);
-    const candidates = raw.map(normalise).filter((n) => n && ids.includes(n.id)).map((n) => ({ ...n,
-      recommendationSignals: rows.filter((row) => row.id === n.id).map((row) => ({
-        seedId: novel.id, type: row.type, rank: row.rank, source: "vnclub",
-      })),
-    }));
-    return rankRecommendations(candidates, [novel], { limit });
-  } finally { clearTimeout(timer); }
-}
-
 /**
  * Neighbours: the same archive tags first, then the same developer. Whatever comes back is
  * filtered like everything else, so an explicit cover can't slip in through a tag.
@@ -353,22 +334,21 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
   if (!novel.tags?.length || (!novel.tagIds?.length && !novel.developerId)) {
     novel = (await resolveRecommendationSeed(/^v\d+$/.test(novel.id || "") ? novel.id : novel.title, { signal })) || novel;
   }
-  try {
-    const club = await clubNeighbours(novel, { signal, limit });
-    if (club.length) return club;
-  } catch (error) {
-    if (signal?.aborted || error?.name === "AbortError") throw error;
-    // A third-party outage must not disable our own story-affinity fallback.
-  }
   const pool = new Map();
   let failure = null;
-  // Retrieve neighbours from several tags, then verify multi-tag story affinity.
-  // Never return a high-rated title merely because it shares one broad tag.
-  for (const tag of (novel.tagIds || []).slice(0, 3)) {
+  // Fetch intersections first. A top-rated list for one generic tag often never
+  // contains the more specific stories that actually resemble the seed.
+  const tags = (novel.tagIds || []).slice(0, 4);
+  const filters = [];
+  if (tags.length >= 2) filters.push(["and", ["tag", "=", tags[0]], ["tag", "=", tags[1]]]);
+  if (tags.length >= 3) filters.push(["and", ["tag", "=", tags[0]], ["tag", "=", tags[2]]]);
+  // Single-tag pools supplement intersections, but still must pass affinity scoring.
+  filters.push(...tags.slice(0, 2).map((tag) => ["tag", "=", tag]));
+  for (const filter of filters) {
     try {
       const results = await query([
-        { filters: ["tag", "=", tag], fields: FIELDS.full, sort: "rating", reverse: true, results: 24 },
-        { filters: ["tag", "=", tag], fields: FIELDS.mid, sort: "rating", reverse: true, results: 24 },
+        { filters: filter, fields: FIELDS.full, sort: "rating", reverse: true, results: 24 },
+        { filters: filter, fields: FIELDS.mid, sort: "rating", reverse: true, results: 24 },
       ], signal);
       for (const raw of results) {
         const candidate = normalise(raw);
