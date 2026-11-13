@@ -250,7 +250,7 @@ installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(
 
 // Visual Novels: the archive is read here so old phones never have to reach api.vndb.org.
 installVndbGateway(app, { log: (message) => console.warn(message) });
-installVnRequests(app, { log: (message) => console.warn(message) });
+installVnRequests(app, { log: (message) => console.warn(message), csrf });
 app.get("/api/discover/studio/:id", rateLimit({windowMs:60000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many studio requests. Please wait a minute before retrying."}}), asyncRoute(async(req,res)=>{
   const id=Number(req.params.id);
   if(!Number.isInteger(id)||id<1||id>1000000)return res.status(400).json({error:"Invalid studio ID."});
