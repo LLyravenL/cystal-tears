@@ -60,7 +60,7 @@ try {
   assert.equal(document.querySelector('.vn-own-copy').href,'https://noberu.kitaaura.com/');
   const covers = [...document.querySelectorAll('.vn-print-img')];
   assert.equal(covers.length, 6);
-  for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/vn-(?:.*-2k\.jpg|hourglass\.svg)$/, 'All six local covers must survive an archive outage');
+  for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/vn-(?:.*-2k\.jpg|hourglass\.jpg)$/, 'All six local covers must survive an archive outage');
   await click(document.querySelectorAll('.vn-print')[3]);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
@@ -68,6 +68,8 @@ try {
   assert.equal(document.querySelectorAll('.tp-scene').length,3,'Three safe additional photos appear beside the cover');
   assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vn-hourglass/,'The original portrait cover is not replaced');
   assert.ok(document.querySelector('.tp-card-text').textContent.length<=181,'Synopsis stays short until opened');
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'N/A','Unknown YouTube duration is compact N/A');
+  assert.ok(document.querySelector('.tp-ring path'),'Pencil arc uses explicit SVG geometry, not browser-dependent dash lengths');
 
   await click(document.querySelector('.tp-synopsis-open'));
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
@@ -86,7 +88,23 @@ try {
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
+  assert.equal(document.querySelector('.tp-watch-notebook'),null,'Player has no bulky story sidebar');
+  assert.ok(document.querySelector('.tp-watch-tools'),'Useful controls stay in a compact row');
+  assert.equal(document.querySelector('.tp-player-bar'),null,'No redundant timer or close bar');
+  assert.equal(document.querySelector('.tp-watch-place'),null,'Status text stays hidden until an action needs it');
+  await act(async () => {
+    window.dispatchEvent(new window.MessageEvent('message', {
+      origin:'https://www.youtube-nocookie.com',
+      source:document.querySelector('.tp-player-frame iframe').contentWindow,
+      data:JSON.stringify({info:{currentTime:125,duration:7200}}),
+    })); await flush();
+  });
+  await click(button('Save my place'));
+  assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer')).seconds,125);
+  await click(button('Resume saved place'));
+  assert.match(document.querySelector('.tp-watch-place').textContent,/Returned/);
   await click(document.querySelector('[aria-label="Back to title"]'));
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'2h 0m','Single-video runtime comes from the trusted player message');
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v500'), 'Only a real VNDB-shaped ID appears, never little-busters');
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);

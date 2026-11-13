@@ -96,7 +96,7 @@ assert.equal(EXTRA_WALKTHROUGHS[0].playlistId,'PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRj
 assert.match(walkthroughEmbed(VISUAL_NOVELS[1]),/embed\/videoseries\?[^ ]*list=PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
 assert.match(walkthroughEmbed(VISUAL_NOVELS[0]),/embed\/qfR9BuVRcwA/);
 for(const novel of VISUAL_NOVELS){
-  assert.match(novel.cover,/^\/vn-(?:.*-2k\.jpg|hourglass\.svg)$/);
+  assert.match(novel.cover,/^\/vn-(?:.*-2k\.jpg|hourglass\.jpg)$/);
   assert.ok(existsSync(new URL(`../public${novel.cover}`,import.meta.url)),novel.cover);
 }
 const css=readFileSync(new URL('../src/visual-novels.css',import.meta.url),'utf8');
@@ -130,3 +130,14 @@ const broad={id:'v30',title:'Kitchen sink',tags:['Time Travel','Psychological Ho
 const focused={id:'v31',title:'Focused match',tags:['Time Travel','Psychological Horror']};
 assert.equal(rankRecommendations([broad,focused],seeds)[0].id,'v31','Weighted overlap rewards actual profile fit, not raw tag count');
 console.log('Seven-entry offline Beloved, legacy snapshot identity and weighted relevance passed');
+
+// Parallel loading preserves input ordering and respects its concurrency cap.
+const {mapConcurrent}=await import('../src/vn-loading.js');
+let activeTasks=0,maxTasks=0;
+const parallel=await mapConcurrent([3,1,2,4],2,async n=>{
+  activeTasks++; maxTasks=Math.max(maxTasks,activeTasks);
+  await new Promise(resolve=>setTimeout(resolve,n*2)); activeTasks--; return n*10;
+});
+assert.deepEqual(parallel,[30,10,20,40]);
+assert.equal(maxTasks,2);
+console.log('Bounded shelf concurrency and stable result ordering passed');

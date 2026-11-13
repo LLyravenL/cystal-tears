@@ -1,4 +1,5 @@
 import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from "./visual-novels.js";
+import { mapConcurrent } from "./vn-loading.js";
 import { isStoryTag, rankRecommendations } from "./vn-recommendations.js";
 import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
 
@@ -344,7 +345,7 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
   if (tags.length >= 3) filters.push(["and", ["tag", "=", tags[0]], ["tag", "=", tags[2]]]);
   // Single-tag pools supplement intersections, but still must pass affinity scoring.
   filters.push(...tags.slice(0, 2).map((tag) => ["tag", "=", tag]));
-  for (const filter of filters) {
+  await mapConcurrent(filters, 2, async filter => {
     try {
       const results = await query([
         { filters: filter, fields: FIELDS.full, sort: "rating", reverse: true, results: 24 },
@@ -358,7 +359,7 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
       if (error?.name === "AbortError") throw error;
       failure = error;
     }
-  }
+  });
   if (novel.developerId) {
     try {
       for (const candidate of await searchByDeveloper(novel.developerId, { limit: 24, signal })) pool.set(candidate.id, candidate);
