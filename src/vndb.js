@@ -1,14 +1,15 @@
+import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
+
 // VNDB (Kana API) — the archive behind the Visual Novels table.
 //
 // https://api.vndb.org/kana — POST only, no key needed, CORS-open, so the browser can talk
-// to it directly. Nothing here is proxied through our server.
+// to it directly; our same-origin gateway is preferred for older phones.
 //
 // Two things this file is strict about:
 //
-//   1. Safety. VNDB carries adult titles. Every query asks for all-ages or sexual-content
-//      only (content_rating <= 1, i.e. ecchi is fine, explicit is not) and every result is
-//      checked again on the way out — covers and screenshots flagged explicit are dropped,
-//      so a nude cover can never reach the table even if the filter is ignored upstream.
+//   1. Artwork safety. VNDB carries adult titles. Every result is checked on the way
+//      out: covers and screenshots flagged explicit are dropped. Kana does not expose a
+//      VN content_rating field; artwork safety does not imply an all-ages story.
 //
 //   2. Surviving a bad field. VNDB rejects a whole request over one unknown field name, and
 //      those names do change. Each call therefore walks a ladder of narrower queries and
@@ -23,14 +24,14 @@ let preferred = 0;
 const FIELDS = {
   full: [
     "id", "title", "alttitle", "released", "rating", "votecount",
-    "length", "length_minutes", "content_rating", "description",
+    "length", "length_minutes", "description",
     "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating", "tags.category",
     "image.url", "image.sexual", "image.violence",
     "screenshots.url", "screenshots.sexual", "screenshots.violence",
   ].join(","),
   mid: [
     "id", "title", "alttitle", "released", "rating", "votecount", "length",
-    "description", "developers.id", "developers.name",
+    "description", "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating",
     "image.url", "image.sexual", "image.violence",
   ].join(","),
   lite: ["id", "title", "image.url", "image.sexual", "image.violence"].join(","),
@@ -53,13 +54,25 @@ async function post(body, signal) {
   let last = null;
 
   for (const url of order) {
+    let timeout;
+    let onAbort;
     try {
-      const res = await fetch(url, {
+      const request = fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal,
       });
+      const res = await Promise.race([request, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("vndb: request timed out")), 15000);
+        onAbort = () => {
+          const error = new Error("Request aborted");
+          error.name = "AbortError";
+          reject(error);
+        };
+        if (signal?.aborted) onAbort();
+        else signal?.addEventListener("abort", onAbort);
+      })]);
 
       if (!res.ok) {
         // A bad field is a bad field everywhere; don't spend a second request proving it.
@@ -78,6 +91,9 @@ async function post(body, signal) {
       if (err?.name === "AbortError") throw err;
       if (/^vndb 4\d\d/.test(err?.message || "")) throw err;
       last = err;
+    } finally {
+      clearTimeout(timeout);
+      if (onAbort) signal?.removeEventListener("abort", onAbort);
     }
   }
   throw last || new Error("vndb: no response");
@@ -196,18 +212,17 @@ const slug = (value) => (value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /* ------------------------------------------------------------------ calls */
 
-/** Search the archive. Ecchi allowed, explicit filtered out. */
+/** Search the archive; explicit-rated artwork is filtered out. */
 export async function searchNovels(text, { limit = 12, signal } = {}) {
   const term = (text || "").trim();
   if (term.length < 2) return [];
   const attempts = [
     {
-      filters: ["and", ["search", "=", term], ["content_rating", "<=", 1]],
+      filters: ["search", "=", term],
       fields: FIELDS.full,
       sort: "searchrank",
       results: limit,
     },
-    { filters: ["search", "=", term], fields: FIELDS.full, sort: "searchrank", results: limit },
     { filters: ["search", "=", term], fields: FIELDS.mid, results: limit },
     { filters: ["search", "=", term], fields: FIELDS.lite, results: limit },
   ];
@@ -252,14 +267,13 @@ export async function searchByDeveloper(developerId, { limit = 24, signal } = {}
   if (!developerId) return [];
   const attempts = [
     {
-      filters: ["and", ["developer", "=", developerId], ["content_rating", "<=", 1]],
+      filters: ["developer", "=", ["id", "=", developerId]],
       fields: FIELDS.full,
       sort: "rating",
       reverse: true,
       results: limit,
     },
-    { filters: ["developer", "=", developerId], fields: FIELDS.full, sort: "rating", reverse: true, results: limit },
-    { filters: ["developer", "=", developerId], fields: FIELDS.mid, sort: "rating", reverse: true, results: limit },
+    { filters: ["developer", "=", ["id", "=", developerId]], fields: FIELDS.mid, sort: "rating", reverse: true, results: limit },
   ];
 
   const results = await query(attempts, signal);
@@ -272,19 +286,23 @@ export async function searchByDeveloper(developerId, { limit = 24, signal } = {}
  */
 export async function similarNovels(novel, { limit = 6, signal } = {}) {
   if (!novel) return [];
-  const notSelf = (n) => n && n.id !== novel.id;
-  const tag = novel.tagIds?.[0];
-
-  if (tag) {
+  // Narrow search results and locally curated titles may not contain discovery metadata.
+  if (!novel.tagIds?.length && !novel.developerId) {
+    novel = (/^v\d+$/.test(novel.id || "")
+      ? await fetchNovel(novel.id, { signal })
+      : await findNovelByTitle(novel.title, { signal })) || novel;
+  }
+  const notSelf = (n) => n && n.id !== novel.id && slug(n.title) !== slug(novel.title);
+  let failure = null;
+  for (const tag of (novel.tagIds || []).slice(0, 3)) {
     const attempts = [
       {
-        filters: ["and", ["tag", "=", tag], ["content_rating", "<=", 1]],
+        filters: ["tag", "=", tag],
         fields: FIELDS.full,
         sort: "rating",
         reverse: true,
         results: limit + 2,
       },
-      { filters: ["tag", "=", tag], fields: FIELDS.full, sort: "rating", reverse: true, results: limit + 2 },
       { filters: ["tag", "=", tag], fields: FIELDS.mid, sort: "rating", reverse: true, results: limit + 2 },
     ];
     try {
@@ -293,6 +311,7 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
       if (out.length) return out.slice(0, limit);
     } catch (err) {
       if (err?.name === "AbortError") throw err;
+      failure = err;
     }
   }
 
@@ -302,16 +321,17 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
       if (out.length) return out.slice(0, limit);
     } catch (err) {
       if (err?.name === "AbortError") throw err;
+      failure = err;
     }
   }
 
+  if (failure) throw failure;
   return [];
 }
 
 /** Popularity is readership (vote count), not the highest average rating. */
 export async function popularNovels({ signal } = {}) {
   const results = await query([
-    { filters: ["content_rating", "<=", 1], fields: FIELDS.full, sort: "votecount", reverse: true, results: 24 },
     { filters: ["id", ">=", "v1"], fields: FIELDS.full, sort: "votecount", reverse: true, results: 24 },
     { filters: ["id", ">=", "v1"], fields: FIELDS.mid, sort: "votecount", reverse: true, results: 24 },
   ], signal);

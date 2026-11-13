@@ -88,6 +88,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const [page, setPage] = useState(0);
   const [remoteShelf, setRemoteShelf] = useState([]);
   const [shelfState, setShelfState] = useState("idle");
+  const [shelfAttempt, setShelfAttempt] = useState(0);
 
   useEffect(() => {
     setPage(0);
@@ -122,7 +123,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         seeds.push(...batch.filter(Boolean));
       }
       if (lens === "beloved") {
-        if (failures) throw new Error("Some favourites could not be loaded");
+        if (failures && !seeds.length) throw new Error("Favourites could not be loaded");
         return seeds;
       }
       const candidates = new Map();
@@ -130,7 +131,14 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       const titles = new Set(seeds.map((n) => n.title.toLowerCase()));
       // Every beloved title contributes; repeated neighbours rank higher.
       for (const seed of seeds) {
-        const neighbours = await similarNovels(seed, { limit: 12, signal });
+        let neighbours;
+        try {
+          neighbours = await similarNovels(seed, { limit: 12, signal });
+        } catch (error) {
+          if (signal.aborted) throw error;
+          failures++;
+          continue;
+        }
         for (const novel of neighbours) {
           if (excluded.has(keyOf(novel)) || titles.has(novel.title.toLowerCase())) continue;
           const previous = candidates.get(keyOf(novel));
@@ -150,7 +158,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       if (!signal.aborted) setShelfState("failed");
     });
     return () => controller.abort();
-  }, [lens, beloved]);
+  }, [lens, beloved, shelfAttempt]);
 
   const shelf = lens === "home" ? items : remoteShelf;
   const pages = Math.max(1, Math.ceil(shelf.length / SLOTS));
@@ -233,7 +241,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const remember = (vn, replace = false) => {
     try {
       const base = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-      const next = { ...base, vn };
+      const next = { ...base, vn, vnLens: lens };
       if (!next.ctNav) next.ctNav = { view: "visual-novels" };
       const already = window.history.state?.vn === vn;
       if (replace || already) window.history.replaceState(next, "");
@@ -269,7 +277,10 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     const onPop = (e) => {
       window.clearTimeout(timer.current);
       const next = e.state?.vn;
-      if (next === "sheet") setScreen("sheet");
+      if (next === "sheet") {
+        setScreen("sheet");
+        setLens(e.state?.vnLens || "home");
+      }
       else if (next === "title") setScreen("title");
       else closeRef.current();
     };
@@ -277,6 +288,25 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     return () => window.removeEventListener("popstate", onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const selectLens = (id) => {
+    setLens(id);
+    setSearchOpen(false);
+    setQuery("");
+    if (id === "home") {
+      setItems(VISUAL_NOVELS);
+      setOrigin("library");
+      setSearchState("idle");
+    }
+    try {
+      const base = window.history.state || {};
+      if (id === "home") {
+        if (base.vnLens && base.vnLens !== "home") window.history.back();
+      } else {
+        window.history.pushState({ ...base, vn: "sheet", vnLens: id }, "");
+      }
+    } catch { /* state navigation still works on older WebViews */ }
+  };
 
   const leave = useCallback(() => {
     stepBack(onClose);
@@ -417,7 +447,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             : "Contact sheet · 06 prints";
 
   return (
-    <div className="vn-room" role="region" aria-label="Visual Novels">
+    <div className={`vn-room${lens !== "home" ? " vn-section-room" : ""}`} role="region" aria-label="Visual Novels">
       <div className="vn-table" aria-hidden="true" />
       <div className="vn-glow" aria-hidden="true" />
 
@@ -540,7 +570,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         </header>
 
         {/* search, top right, the same size as every other control */}
-        <div className="vn-tools">
+        <div className="vn-tools" hidden={lens !== "home"}>
           <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
             <input
               ref={inputRef}
@@ -587,18 +617,26 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
       {/* ------------------------------------------------------------ the table */}
       {screen === "sheet" && (
-        <div className="vn-sheet">
+        <div className={`vn-sheet${lens !== "home" ? " vn-section-sheet" : ""}`}>
           <div className="vn-lede">
+            {lens !== "home" && (
+              <button type="button" className="vn-section-back" onClick={() => selectLens("home")}>
+                <ChevronLeft size={14} /> All sections
+              </button>
+            )}
             <span className="vn-tag">
               {searchState === "reading"
                 ? <Loader2 className="tp-spin" size={11} />
                 : searchOpen ? <Search size={11} /> : <Sparkles size={11} />}
-              {eyebrow}
+              {lens === "home" ? eyebrow : "Visual novels · " + (lens === "foryou" ? "From your beloved" : lens === "popular" ? "By readership" : "Your favourites")}
             </span>
-            <h1>Visual<br />Novels</h1>
+            <h1>{lens === "home" ? <>Visual<br />Novels</> : LENSES.find((section) => section.id === lens)?.label}</h1>
             <p className="vn-lede-note">
-              {origin === "archive"
-                  ? "Pulled from the archive. Every cover here is all-ages or suggestive — nothing explicit reaches the table."
+              {lens === "foryou" ? "Stories that share tags and creators with your beloved novels."
+                : lens === "popular" ? "The archive’s most-read stories, ranked by vote count."
+                : lens === "beloved" ? "All the stories you have kept close to your heart."
+                : origin === "archive"
+                  ? "Pulled from the archive. Explicit-rated artwork is filtered out; story content may still be mature."
                   : "Six stories, printed to the table. Point at a frame to read it; pull one to open it."}
             </p>
             <div className="vn-lede-pick" key={showing?.id}>
@@ -617,13 +655,13 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               </button>
             </div>
 
-            <nav className="vn-lenses" aria-label="Sections">
-              {LENSES.map(({ id, label, Icon }) => (
+            {lens === "home" && <nav className="vn-lenses" aria-label="Sections">
+              {LENSES.filter(({ id }) => id !== "home").map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
                   className={`vn-lens${lens === id ? " is-on" : ""}`}
-                  onClick={() => setLens(id)}
+                  onClick={() => selectLens(id)}
                   aria-pressed={lens === id}
                 >
                   <Icon size={12} />
@@ -631,7 +669,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                   {id === "beloved" && beloved.length > 0 && <i>{beloved.length}</i>}
                 </button>
               ))}
-            </nav>
+            </nav>}
           </div>
 
           <div className="vn-prints" aria-busy={lens !== "home" && shelfState === "loading"}>
@@ -672,10 +710,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           {lens !== "home" && prints.length === 0 && (
             <p className="vn-empty" role="status">
               {shelfState === "loading" ? "Reading the archive…"
-                : shelfState === "failed" ? "The archive isn’t answering. Try another section, then come back."
+                : shelfState === "failed" ? "The archive isn’t answering. Please try again."
                 : lens === "beloved" ? "Nothing beloved yet. Open a novel and press the heart on its page."
                 : lens === "foryou" ? (beloved.length ? "No similar novels found for your beloved titles yet." : "Heart a novel to discover stories like your beloved titles.")
                 : "No popular novels available right now."}
+              {shelfState === "failed" && <button type="button" className="vn-retry" onClick={() => setShelfAttempt((n) => n + 1)}>Try again</button>}
             </p>
           )}
 
@@ -699,6 +738,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {/* ------------------------------------------------------------ titlevnpage */}
       {screen === "title" && heldNovel && (
         <NovelTitle
+          key={keyOf(heldNovel)}
           novel={heldNovel}
           index={hot + 1}
           total={prints.length}
