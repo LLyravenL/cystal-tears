@@ -19,11 +19,28 @@
 import { useEffect, useState } from "react";
 
 const JSON_HEADERS = { "Content-Type": "application/json", Accept: "application/json" };
+const KEY_STORE = "ct-vn-owner";
+const EMPTY_HEADERS = { Accept: "application/json" };
+
+// An owner key, when this device has one, is what lets the queue open without an AniList
+// login. It is a bearer token for the request list and nothing else.
+export function ownerKey() {
+  try {
+    return window.localStorage.getItem(KEY_STORE) || "";
+  } catch {
+    return "";
+  }
+}
+
+function withKey(headers = EMPTY_HEADERS) {
+  const key = ownerKey();
+  return key ? { ...headers, "X-VN-Owner": key } : headers;
+}
 const SEEN_KEY = "ct-vn-requests-seen";
 const POLL_MS = 45000;
 
 export async function readRequests() {
-  const res = await fetch("/api/vn/requests", { headers: { Accept: "application/json" } });
+  const res = await fetch("/api/vn/requests", { headers: withKey() });
   if (!res.ok) throw new Error(`requests ${res.status}`);
   return res.json();
 }
@@ -40,14 +57,17 @@ export async function askForNovel({ id, title }) {
 }
 
 export async function clearRequest(id) {
-  const res = await fetch(`/api/vn/requests/${encodeURIComponent(id)}/done`, { method: "POST" });
+  const res = await fetch(`/api/vn/requests/${encodeURIComponent(id)}/done`, {
+    method: "POST",
+    headers: withKey(),
+  });
   if (!res.ok) throw new Error(`requests ${res.status}`);
   return res.json();
 }
 
 /* ---------------------------------------------------------------- the watch */
 
-const EMPTY = { owner: false, signedIn: false, count: 0, requests: [], ready: false };
+const EMPTY = { owner: false, signedIn: false, you: null, via: null, count: 0, requests: [], ready: false };
 
 let state = EMPTY;
 const listeners = new Set();
@@ -134,6 +154,8 @@ export function refreshRequests() {
       const next = {
         owner: !!data.owner,
         signedIn: !!data.signedIn,
+        you: data.you || null,
+        via: data.via || null,
         count: data.count || 0,
         requests: data.requests || [],
         ready: true,
@@ -184,6 +206,26 @@ export function requestNotificationPermission() {
   } catch {
     return Promise.resolve("unsupported");
   }
+}
+
+/* Claim this device with the site password, so the queue opens without an AniList login. */
+export async function claimRequests(password) {
+  // The route is CSRF-checked like the rest of the site's writes, so ask for a fresh token first.
+  const { csrf } = await fetch("/api/access").then((r) => r.json());
+  const res = await fetch("/api/vn/requests/key", {
+    method: "POST",
+    headers: { ...JSON_HEADERS, "X-CSRF-Token": csrf || "" },
+    body: JSON.stringify({ password }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `requests ${res.status}`);
+  try {
+    window.localStorage.setItem(KEY_STORE, data.key);
+  } catch {
+    /* no storage: the key lasts for this page only */
+  }
+  state = EMPTY;
+  return refreshRequests();
 }
 
 /* What a component needs: the last answer, and a way to ask again now. */

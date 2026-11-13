@@ -16,9 +16,11 @@
 // request is also written to the console.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash, timingSafeEqual, randomBytes } from "node:crypto";
 import path from "node:path";
 
 const FILE = path.join(process.cwd(), "data", "vn-requests.json");
+const KEY_FILE = path.join(process.cwd(), "data", "vn-owner-keys.json");
 const MAX = 200;
 const COOLDOWN_MS = 1500;
 
@@ -41,6 +43,28 @@ function save(list) {
 }
 
 const clean = (value, max) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const sha = (value) => createHash("sha256").update(String(value)).digest("hex");
+
+// Owner keys: an alternative to an AniList login, for a device that browses with only the site
+// password. One is minted by POST /api/vn/requests/key, which requires the site password, and
+// the browser keeps it in localStorage and sends it as X-VN-Owner. Only the hash is stored.
+function loadKeys() {
+  try {
+    const parsed = JSON.parse(readFileSync(KEY_FILE, "utf8"));
+    return Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveKeys(keys) {
+  try {
+    mkdirSync(path.dirname(KEY_FILE), { recursive: true });
+    writeFileSync(KEY_FILE, JSON.stringify(keys, null, 2));
+  } catch {
+    /* read-only disk: the AniList route still works */
+  }
+}
 
 // The curator: whose per-title ratings the site already reads for its Editor's choice badges.
 export const CURATOR_ANILIST_NAME = "leloill1";
@@ -64,11 +88,20 @@ export function ownerMatcher(env = process.env) {
   };
 }
 
-export function installVnRequests(app, { log } = {}) {
+export function installVnRequests(app, { log, csrf } = {}) {
   let requests = load();
+  let keys = loadKeys();
   const lastAsk = new Map();
+  const lastKey = new Map();
   const isViewerOwner = ownerMatcher();
-  const isOwner = (req) => isViewerOwner(req.session?.viewer);
+  const isKeyOwner = (req) => {
+    const presented = req.get("X-VN-Owner");
+    if (!presented || !keys.length) return false;
+    const digest = sha(presented);
+    return keys.some((stored) => stored.length === digest.length &&
+      timingSafeEqual(Buffer.from(stored, "utf8"), Buffer.from(digest, "utf8")));
+  };
+  const isOwner = (req) => isViewerOwner(req.session?.viewer) || isKeyOwner(req);
 
   // Whoever the bell belongs to, said once at boot. If the bell ever goes missing, this line
   // and the one below are the two things to look at in the host's log.
@@ -91,19 +124,43 @@ export function installVnRequests(app, { log } = {}) {
   };
 
   app.get("/api/vn/requests", (req, res) => {
-    const owner = isOwner(req);
-    if (!owner && req.session?.viewer) noteMismatch(req.session.viewer);
+    const viewer = req.session?.viewer || null;
+    const byKey = isKeyOwner(req);
+    const owner = byKey || isViewerOwner(viewer);
+    if (!owner && viewer) noteMismatch(viewer);
     const mine = requests.filter((r) => r.session === req.sessionID);
     res.json({
       owner,
-      // Enough for a signed-out-of-AniList owner to know why the bell is missing, without
-      // telling anyone else anything about the queue.
-      signedIn: Boolean(req.session?.viewer),
+      // Told to everyone, and it gives nothing away: whether this browser is signed in, who it is
+      // signed in as, and which rule (if any) let it in. That is what the panel in the sheet bar
+      // reads out when the bell has nothing to show, so a missing bell explains itself.
+      signedIn: Boolean(viewer),
+      you: viewer?.name || null,
+      via: owner ? (byKey ? "device" : "account") : null,
       count: owner ? requests.length : 0,
       latest: owner && requests.length ? requests[0].at : null,
       requests: owner ? requests.slice(0, 60) : [],
       mine: mine.map((r) => r.vndbId),
     });
+  });
+
+  // Mint an owner key. The site password is the price of admission: everyone who can use the
+  // site has it, so this is not a second password, but it is not guessable from the page either,
+  // and nothing in the interface points at it (?vnowner=1 is the only way in).
+  app.post("/api/vn/requests/key", ...(csrf ? [csrf] : []), (req, res) => {
+    const now = Date.now();
+    if (now - (lastKey.get(req.sessionID) || 0) < 3000)
+      return res.status(429).json({ error: "One at a time." });
+    lastKey.set(req.sessionID, now);
+    const expected = process.env.SITE_PASSWORD || "";
+    const given = typeof req.body?.password === "string" ? req.body.password.slice(0, 256) : "";
+    if (!expected || !given || sha(given) !== sha(expected))
+      return res.status(401).json({ error: "That is not the site password." });
+    const key = randomBytes(24).toString("hex");
+    keys = [...keys, sha(key)].slice(-6);
+    saveKeys(keys);
+    log?.("visual novel requests: owner key minted for a device");
+    res.json({ key, ok: true });
   });
 
   app.post("/api/vn/requests", (req, res) => {

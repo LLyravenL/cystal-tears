@@ -667,22 +667,42 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // leaving the site. The URL does not change, so Watch Together's ?room= link is unaffected.
   const navKey = [view, section, discoverSearch, genre, returnView, selected ? String(selected.id) : ""].join("|");
   const historyMounted = useRef(false);
+  // Set while a popstate is being applied: the state change it causes is the entry we are
+  // already on, so it must be described, never pushed.
+  const restoring = useRef(false);
   useEffect(() => {
     const snap = { view, section, discoverSearch, genre, returnView, selected: selected || null };
+    // Visual Novels is one screen with its own two views (the sheet and a title page). Its
+    // marker has to be written by whoever creates the entry, or it lands on the entry underneath
+    // - which is why Back used to step out of the section instead of back to the sheet.
+    const vn = view === "visual-novels" ? window.history.state?.vn || "sheet" : undefined;
     try {
       // First run (page load): describe the current entry without adding one.
       if (!historyMounted.current) {
         historyMounted.current = true;
-        window.history.replaceState({ ctNav: snap }, "");
+        window.history.replaceState({ ctNav: snap, ...(vn ? { vn } : {}) }, "");
+        return;
+      }
+      if (restoring.current) {
+        window.history.replaceState({ ...window.history.state, ctNav: snap, ...(vn ? { vn } : {}) }, "");
         return;
       }
       const cur = window.history.state && window.history.state.ctNav;
-      if (cur && cur.view === view && cur.section === section && cur.discoverSearch === discoverSearch &&
-          cur.genre === genre && cur.returnView === returnView &&
-          String(cur.selected ? cur.selected.id : "") === (selected ? String(selected.id) : "")) return;
-      // Going back to an entry restores its state, so only a real change adds an entry.
-      if (cur) window.history.pushState({ ctNav: snap }, "");
-      else window.history.replaceState({ ctNav: snap }, "");
+      const same = cur && cur.view === view && cur.section === section &&
+        cur.discoverSearch === discoverSearch && cur.genre === genre &&
+        cur.returnView === returnView &&
+        String(cur.selected ? cur.selected.id : "") === (selected ? String(selected.id) : "");
+      // The section's own entry must never be replaced while a title page is open over it.
+      if (same && (vn ? window.history.state?.vn === vn : true)) return;
+      if (same) {
+        window.history.replaceState({ ...window.history.state, ctNav: snap, ...(vn ? { vn } : {}) }, "");
+        return;
+      }
+      // Going back to an entry restores its state, so only a real change adds an entry. A new
+      // Visual Novels entry always starts at the sheet, whatever was open on the entry below.
+      const entry = view === "visual-novels" ? { ctNav: snap, vn: "sheet" } : { ctNav: snap };
+      if (cur) window.history.pushState(entry, "");
+      else window.history.replaceState(entry, "");
     } catch {
       // History unavailable or state too large: the site still works, Back just leaves it.
     }
@@ -692,6 +712,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     const onPop = (e) => {
       const s = e.state && e.state.ctNav;
       if (!s) return;
+      restoring.current = true;
+      window.setTimeout(() => {
+        restoring.current = false;
+      }, 0);
       setView(s.view);
       setSection(s.section);
       setDiscoverSearch(s.discoverSearch);

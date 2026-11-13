@@ -17,3 +17,4 @@ images/
 
 # runtime: visual novel requests are per-deployment, not source
 data/vn-requests.json
+data/vn-owner-keys.json
