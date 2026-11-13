@@ -3890,3 +3890,25 @@ svg {
     --episode-highlight-shadow: transparent;
   }
 }
+
+/* the stale-build chip: a phone that cached last week's bundle says so instead of looking broken */
+.build-chip {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 138, 168, 0.4);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 16px 34px -18px rgba(6, 40, 54, 0.6);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: #0d7e9c;
+  cursor: pointer;
+}

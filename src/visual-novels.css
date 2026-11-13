@@ -2180,3 +2180,36 @@
 .vn-diag-trace-list b { color: #0d7e9c; }
 .vn-diag-trace-list em { font-style: normal; color: #a2503f; }
 .vn-diag-trace-list i { font-style: normal; color: #5c7f89; }
+
+/* the queue when the month's five are gone */
+.vn-bell-full {
+  display: grid;
+  gap: 2px;
+  margin: 9px 0 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(193, 56, 70, 0.28);
+  background: rgba(255, 238, 239, 0.86);
+}
+.vn-bell-full b {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: #b3263c;
+}
+.vn-bell-full span {
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #7a4048;
+}
+.vn-bell-budget {
+  margin: 9px 0 2px;
+  font-size: 9.5px;
+  letter-spacing: 0.3px;
+  color: var(--vn-soft);
+}
+.vn-bell-budget b {
+  font-weight: 800;
+  color: #0e3543;
+}
