@@ -6,6 +6,7 @@
 export const VISUAL_NOVELS = [
   {
     id: "air",
+    soundtrack: { videoId: "Zmkm70Bk-YE", name: "Natsukage" },
     title: "AIR",
     developer: "Key",
     year: 2000,
@@ -17,6 +18,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "clannad",
+    soundtrack: { videoId: "UNs0NYEggTk", name: "Nagisa" },
     title: "CLANNAD",
     developer: "Key",
     year: 2004,
@@ -28,6 +30,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "kanon",
+    soundtrack: { videoId: "E7ZQYYSTQlQ", name: "Yume no Ato" },
     title: "Kanon",
     developer: "Key",
     year: 1999,
@@ -39,6 +42,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "hourglass-of-summer",
+    soundtrack: { videoId: "PVEyov_w4vM", name: "Hourglass of Summer" },
     title: "Hourglass of Summer",
     archiveTitle: "Natsuiro no Sunadokei",
     developer: "Princess Soft",
@@ -51,6 +55,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "higurashi",
+    soundtrack: { videoId: "h2SK27kE77U", name: "Higurashi · Game soundtrack" },
     title: "Higurashi When They Cry",
     archiveTitle: "Higurashi no Naku Koro ni",
     developer: "07th Expansion",
@@ -63,6 +68,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "corpse-party",
+    soundtrack: { videoId: "L3DNiFlqW-o", name: "Chapter 1 · PSP soundtrack" },
     title: "Corpse Party",
     developer: "Team GrisGris",
     year: 2010,

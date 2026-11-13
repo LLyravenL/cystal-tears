@@ -6,6 +6,7 @@ import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } fro
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed } from "./visual-novels.js";
 import { useNovelAudio } from "./vn-audio.js";
+import NovelSoundtrack from "./NovelSoundtrack.jsx";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
@@ -35,6 +36,10 @@ export default function NovelTitle({
   beloved = [], onBeloved, similarPool = [],
 }) {
   const playerFrame = useRef(null);
+  const soundtrack = useRef(null);
+  const afterSoundtrack = (action) => {
+    if (soundtrack.current) soundtrack.current.stop().then(action); else action();
+  };
   const [runtime, setRuntime] = useState(null);
   const [soundOn, setSoundOn] = useState(true);
   const [detail, setDetail] = useState(null);
@@ -136,7 +141,7 @@ export default function NovelTitle({
       if (playing) setPlaying(false);
       else if (similarOpen) setSimilarOpen(false);
       else if (synopsisOpen) setSynopsisOpen(false);
-      else onBack();
+      else afterSoundtrack(onBack);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -238,7 +243,7 @@ export default function NovelTitle({
       </div>
 
       <header className="tp-bar">
-        <button type="button" className="tp-back" onClick={onBack} aria-label="Back to the story gallery">
+        <button type="button" className="tp-back" onClick={() => afterSoundtrack(onBack)} aria-label="Back to the story gallery">
           <ChevronLeft size={18} />
         </button>
         <span className="tp-crumb">
@@ -360,7 +365,7 @@ export default function NovelTitle({
 
           <div className="tp-actions">
             {hasWalkthrough ? (
-              <button type="button" className="tp-go" onClick={() => setPlaying(true)}>
+              <button type="button" className="tp-go" onClick={() => afterSoundtrack(() => setPlaying(true))}>
                 <span>GO</span>
                 <small>watch</small>
               </button>
@@ -394,7 +399,7 @@ export default function NovelTitle({
             )}
 
             {data.firstVideoId && (
-              <button type="button" className="tp-btn" onClick={() => { setPlaying(false); onWatchTogether?.(data.firstVideoId); }}>
+              <button type="button" className="tp-btn" onClick={() => afterSoundtrack(() => { setPlaying(false); onWatchTogether?.(data.firstVideoId); })}>
                 <Users size={14} />
                 <span>Watch2Gether</span>
               </button>
@@ -405,6 +410,7 @@ export default function NovelTitle({
               <span>Similar</span>
             </button>
 
+            {!playing && novel.soundtrack && <NovelSoundtrack ref={soundtrack} track={novel.soundtrack} title={data.title} />}
             {novel.soundtrackUrl && <button type="button" className="tp-btn" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>Soundtrack {soundOn ? "on" : "off"}</button>}
 
           </div>
@@ -456,7 +462,7 @@ export default function NovelTitle({
                     style={{ "--cover": IMG(n.cover) }}
                     onClick={() => {
                       setSimilarOpen(false);
-                      onPick?.(n);
+                      afterSoundtrack(() => onPick?.(n));
                     }}
                   >
                     <Cover className="tp-mini-img" src={n.cover} alt="" />

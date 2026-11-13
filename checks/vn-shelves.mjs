@@ -95,7 +95,10 @@ assert.equal(VISUAL_NOVELS[3].id,'hourglass-of-summer');
 assert.equal(EXTRA_WALKTHROUGHS[0].playlistId,'PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm');
 assert.match(walkthroughEmbed(VISUAL_NOVELS[1]),/embed\/videoseries\?[^ ]*list=PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
 assert.match(walkthroughEmbed(VISUAL_NOVELS[0]),/embed\/qfR9BuVRcwA/);
+assert.equal(new Set(VISUAL_NOVELS.map(n=>n.soundtrack.videoId)).size,6);
 for(const novel of VISUAL_NOVELS){
+  assert.match(novel.soundtrack.videoId,/^[A-Za-z0-9_-]{11}$/);
+  assert.ok(novel.soundtrack.name);
   assert.match(novel.cover,/^\/vn-(?:.*-2k\.jpg|hourglass\.svg)$/);
   assert.ok(existsSync(new URL(`../public${novel.cover}`,import.meta.url)),novel.cover);
 }
