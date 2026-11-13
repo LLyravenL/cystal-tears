@@ -1,26 +1,30 @@
-# Home-gallery soundtrack selections
+# Invisible title-page audio
 
-Six curated YouTube uploads, found through web search. These are third-party
-uploads, not verified official/licensed sources. Search metadata identifies the
-tracks below; live regional availability and embed permissions have not been
-verified. Audio is played through a visible YouTube player, never downloaded or
-extracted. Nothing loads until the listener selects **Listen to soundtrack**.
+The visible YouTube soundtrack players and six video mappings have been removed.
+No YouTube audio is extracted or hidden in an iframe.
 
-| Novel | Selection | Source |
-| --- | --- | --- |
-| AIR | Natsukage (Key Label Sound) | https://www.youtube.com/watch?v=Zmkm70Bk-YE |
-| CLANNAD | Original Soundtrack, track 5: Nagisa | https://www.youtube.com/watch?v=UNs0NYEggTk |
-| Kanon | Yume no Ato, OST Collection | https://www.youtube.com/watch?v=E7ZQYYSTQlQ |
-| Hourglass of Summer | OST 06: Hourglass of Summer | https://www.youtube.com/watch?v=PVEyov_w4vM |
-| Higurashi | Full game OST compilation | https://www.youtube.com/watch?v=h2SK27kE77U |
-| Corpse Party | PSP Chapter 1 Main BGM, version 2 | https://www.youtube.com/watch?v=L3DNiFlqW-o |
+`useNovelAudio` supports optional `soundtrackUrl` direct audio sources. Opening a
+configured novel starts playback at zero volume, holds Crystal Tears' background
+music, and fades the track up after the site music fades down. Home, GO, Similar
+selection and Watch2Gether await a fade-out before navigation. Unmounts fade out
+as well. A media error releases the music hold. Autoplay rejection leaves site
+music alone and retries on the next interaction. The walkthrough keeps its own
+independent hold.
 
-The AIR uploader's description expresses uncertainty about the original edition;
-its exact game-version provenance is not verified. Higurashi uses a compilation,
-not an individual track. No claim is made that these six videos are complete OSTs.
+## Source investigation
 
-The player uses YouTube's IFrame API for volume and state controls. It fades up
-after holding the site's music; Home, GO, Similar selection, and Watch2Gether
-fade it down before navigating. Unmount/error/pause releases the music hold.
-The walkthrough has a separate hold so it remains silent underneath video playback.
-Autoplay restrictions may require another tap on the visible YouTube play control.
+Searches for the six home novels did not establish usable direct streams with
+permission for this site's background playback. **All six remain unassigned and
+therefore silent; soundtrack playback is not complete.** No unrelated medley is
+substituted. The existing bundled Key anime medley is not an individual game's OST
+and its presence alone does not establish permission, so it is not used here.
+
+Candidate results were downloads/reuploads rather than confirmed permitted sources:
+- https://archive.org/details/ClannadOriginalSountrackCD1
+- https://archive.org/details/keyclassic-ksla-0090
+- https://downloads.khinsider.com/game-soundtracks/album/higurashi-no-naku-koro-ni-kai-original-soundtrack
+- https://www.reddit.com/r/Higurashinonakakoroni/comments/qbioga/can_i_download_the_original_higurashi_ost/
+
+These search results are not proof that no suitable source exists. No candidate
+was imported, hotlinked, or treated as licensed. To enable a title, assign a
+permitted direct audio URL and record its provenance/permission here.

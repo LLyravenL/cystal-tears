@@ -1,18 +1,18 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
-// Optional licensed soundtrack assets. No walkthrough audio is used as background music.
-// Retain ownership of the site-music hold until the outgoing track is silent.
+// Only assign direct audio URLs when their use on this site is permitted.
 let current = null;
 export function useNovelAudio(url, enabled) {
+  const active = useRef(null);
+  const stop = useCallback(() => active.current?.fadeOut() || Promise.resolve(), []);
   useEffect(() => {
     if (!url || !enabled) return undefined;
-    current?.stop();
+    current?.finish();
     const audio = new Audio(url);
     audio.loop = true;
     audio.volume = 0;
-    let timer;
-    let stopped = false;
-    const hold = (value) => window.dispatchEvent(new window.CustomEvent("ct-vn-audio", { detail: value }));
+    let timer, startTimer, finished = false, outgoing = null, resolveStop;
+    const hold = value => window.dispatchEvent(new window.CustomEvent("ct-vn-audio", { detail: value }));
     const fade = (end, done) => {
       clearInterval(timer);
       const start = audio.volume, at = Date.now();
@@ -22,20 +22,51 @@ export function useNovelAudio(url, enabled) {
         if (p === 1) { clearInterval(timer); done?.(); }
       }, 30);
     };
-    const handle = { stop() {
-      stopped = true; clearInterval(timer); audio.pause();
-      if (current === handle) { current = null; hold(false); }
-    } };
-    current = handle;
-    hold(true);
-    // Let the main soundtrack fade down before bringing this track in.
-    const startTimer = setTimeout(() => {
-      audio.play().then(() => { if (!stopped) fade(.35); else audio.pause(); }).catch(() => handle.stop());
-    }, 450);
-    return () => {
-      clearTimeout(startTimer);
-      stopped = true;
-      fade(0, () => handle.stop());
+    const handle = {
+      finish() {
+        if (finished) return;
+        finished = true; clearInterval(timer); clearTimeout(startTimer);
+        document.removeEventListener("pointerdown", retry);
+        document.removeEventListener("keydown", retry);
+        audio.removeEventListener("error", failed);
+        audio.pause();
+        if (current === handle) { current = null; hold(false); }
+        if (active.current === handle) active.current = null;
+        resolveStop?.();
+      },
+      fadeOut() {
+        if (finished) return Promise.resolve();
+        if (outgoing) return outgoing;
+        outgoing = new Promise(resolve => { resolveStop = resolve; });
+        clearTimeout(startTimer);
+        document.removeEventListener("pointerdown", retry);
+        document.removeEventListener("keydown", retry);
+        fade(0, () => handle.finish());
+        return outgoing;
+      },
     };
+    const failed = () => handle.finish();
+    const play = () => {
+      if (finished || outgoing) return;
+      hold(true);
+      audio.play().then(() => {
+        if (finished || outgoing) { audio.pause(); return; }
+        document.removeEventListener("pointerdown", retry);
+        document.removeEventListener("keydown", retry);
+        // Stay silent until the site's own music has faded down.
+        startTimer = setTimeout(() => fade(.35), 450);
+      }).catch(() => {
+        if (finished || outgoing) return;
+        hold(false);
+        document.addEventListener("pointerdown", retry);
+        document.addEventListener("keydown", retry);
+      });
+    };
+    function retry() { play(); }
+    current = handle; active.current = handle;
+    audio.addEventListener("error", failed);
+    play();
+    return () => { handle.fadeOut(); };
   }, [url, enabled]);
+  return stop;
 }

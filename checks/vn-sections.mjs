@@ -81,29 +81,9 @@ try {
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'true');
   assert.ok(document.querySelector('.tp'), 'Escape closes synopsis without leaving the title');
 
-  const audioHolds = [];
-  window.addEventListener('ct-vn-audio', e => audioHolds.push(e.detail));
-  let soundtrackDestroyed = false;
-  window.YT = { Player: class {
-    constructor(mount, options) {
-      this.options = options; this.volume = 0;
-      mount.replaceWith(document.createElement('iframe'));
-      queueMicrotask(() => options.events.onReady({target:this}));
-    }
-    setVolume(value) { this.volume = value; }
-    getVolume() { return this.volume; }
-    playVideo() { this.options.events.onStateChange({data:1,target:this}); }
-    pauseVideo() { this.options.events.onStateChange({data:2,target:this}); }
-    destroy() { soundtrackDestroyed = true; }
-  } };
-  await click(button('Listen to soundtrack'));
-  assert.ok(document.querySelector('.tp-soundtrack-video iframe'), 'Soundtrack player stays visible');
-  assert.ok(audioHolds.includes(true), 'Site music is held while the soundtrack plays');
-  assert.match(document.querySelector('.tp-soundtrack > a').href,/PVEyov_w4vM/);
+  assert.equal(document.querySelector('.tp-soundtrack'),null,'No visible soundtrack player');
+  assert.equal(button('Listen to soundtrack'),undefined,'No YouTube soundtrack control');
   await click(document.querySelector('.tp-go'));
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });
-  assert.equal(soundtrackDestroyed,true,'GO destroys the outgoing soundtrack after its fade');
-  assert.equal(audioHolds.at(-1),false,'Soundtrack releases its own music hold');
   assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
   await click(document.querySelector('[aria-label="Back to title"]'));
