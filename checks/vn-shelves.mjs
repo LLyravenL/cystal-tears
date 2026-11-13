@@ -161,4 +161,4 @@ console.log('Bounded shelf concurrency and stable result ordering passed');
 
 
 assert.match(css,/\.tp\.is-pocket \.tp-drawer \{[^}]*transform: none; transition: none; display: none;/s,'Phone sheets do not slide');
-assert.ok(!css.includes('.vn-own-copy'),'Removed promotion styles');
+assert.match(css,/\.vn-own-copy \{ bottom: 5px; font-size: 8px;/,'Compact mobile link sizing retained');

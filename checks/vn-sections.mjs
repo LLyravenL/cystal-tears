@@ -24,6 +24,7 @@ const record = (id, extra = {}) => ({ id, title: `Novel ${id}`, description: ful
   developers: [{id:'p1', name:'Studio'}], ...extra,
 });
 let archiveOffline = false;
+let clearedRequests = 0;
 globalThis.fetch = async (url, options) => {
   if ((String(url).includes('/vndb/vn') || String(url).includes('/kana/vn'))) {
     if (archiveOffline) throw new Error('archive offline');
@@ -36,7 +37,8 @@ globalThis.fetch = async (url, options) => {
     return { ok: true, json: async () => ({ results: body.filters[0] === 'id' && body.filters[1] === '='
       ? [record(body.filters[2])] : body.filters[0] === 'search' ? [record('v500', {title: body.filters[2]})] : Array.from({length: 12}, (_, i) => record(`v${50+i}`)) }) };
   }
-  return { ok: true, json: async () => ({ requests:[], mine:[], count:0 }) };
+  if (String(url).endsWith('/request-1/done')) { clearedRequests++; return {ok:true,json:async()=>({})}; }
+  return { ok: true, json: async () => ({ owner:true, requests:clearedRequests ? [] : [{id:'request-1',vndbId:'v901',title:'Queued story'}], mine:[], count:clearedRequests ? 0 : 1 }) };
 };
 const { outputFiles } = await build({
   stdin: { contents: `import React, {act} from 'react';
@@ -68,7 +70,21 @@ try {
   await click(document.querySelector('button.vn-brand'));
   assert.equal(window.__homeClicks,1,'The site icon invokes navigation to the main site');
 
-  assert.equal(document.querySelector('.vn-own-copy'),null,'No external reader promotion');
+  assert.equal(document.querySelector('.vn-own-copy').href,'https://noberu.kitaaura.com/');
+  assert.match(document.querySelector('.vn-own-copy').textContent,/Have a visual novel of your own/);
+  assert.ok(!/noberu|↗/i.test(document.querySelector('.vn-own-copy').textContent),'Destination brand and arrow are not shown');
+  await click(document.querySelector('.vn-queue'));
+  await click(document.querySelector('.vn-request-open'));
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,750));});
+  assert.equal(document.querySelector('.tp-title > span').textContent,'Queued story');
+  assert.match(document.querySelector('.tp-eyebrow').textContent,/v901/,'Queue opens the requested catalogue ID');
+  await click(document.querySelector('[aria-label="Back to the story gallery"]'));
+  await act(flush);
+  await click(document.querySelector('.vn-queue'));
+  await click(document.querySelector('[aria-label="Clear Queued story"]'));
+  assert.equal(clearedRequests,1,'Owner clear remains a separate action');
+  assert.equal(document.querySelector('.tp'),null,'Clearing does not navigate');
+  await click(document.querySelector('.vn-queue'));
   const covers = [...document.querySelectorAll('.vn-print-img')];
   assert.equal(covers.length, 6);
   for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/api\/vndb\/img\?u=/, 'Home prefers the same moderated VNDB art as search');
