@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
-import { walkthroughEmbed, walkthroughFor } from "./visual-novels.js";
+import { walkthroughEmbed, walkthroughFor, VN_SOUNDTRACK_REFERENCES } from "./visual-novels.js";
 import { useNovelAudio } from "./vn-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import Cover from "./Cover.jsx";
@@ -52,7 +52,8 @@ export default function NovelTitle({
   const [ask, setAsk] = useState("idle");
   const [askNote, setAskNote] = useState("");
 
-  const stopSoundtrack = useNovelAudio(novel.soundtrackUrl, !playing && soundOn);
+  const soundtrackUrl = novel.soundtrackUrl || VN_SOUNDTRACK_REFERENCES[walkthroughFor(novel)?.id] || null;
+  const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing && soundOn);
   const afterSoundtrack = (action) => stopSoundtrack().then(action);
 
   useEffect(() => {
@@ -432,7 +433,7 @@ export default function NovelTitle({
               <span>Similar</span>
             </button>
 
-            {novel.soundtrackUrl && <button type="button" className="tp-btn" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>Soundtrack {soundOn ? "on" : "off"}</button>}
+            {soundtrackUrl && <button type="button" className="tp-btn" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>Soundtrack {soundOn ? "on" : "off"}</button>}
 
           </div>
         </div>
