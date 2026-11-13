@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { createVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
+import { takeVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
 
 // Independent VN audio, with the same iframe command technique as the collection.
 export const VN_AUDIO_FADE_MS = 5000;
@@ -11,7 +11,7 @@ export function useNovelAudio(url, enabled) {
     if (!url || !enabled) return undefined;
     current?.finish();
     const videoId = youtubeVideoId(url);
-    const audio = videoId ? createVnYouTubeAudio(videoId) : new Audio(url);
+    const audio = videoId ? takeVnYouTubeAudio(videoId) : new Audio(url);
     audio.loop = true;
     audio.volume = 0;
     let timer, startTimer, finished = false, outgoing = null, resolveStop;
@@ -53,13 +53,17 @@ export function useNovelAudio(url, enabled) {
     const failed = () => handle.finish();
     const play = () => {
       if (finished || outgoing) return;
+      const heldAt = Date.now();
       hold(true);
       audio.play().then(() => {
         if (finished || outgoing) { audio.pause(); return; }
         document.removeEventListener("pointerdown", retry);
         document.removeEventListener("keydown", retry);
-        // Stay silent until the site's own music has faded down.
-        startTimer = setTimeout(() => fade(.35), 450);
+        // Count loading time toward the site-music handoff rather than adding
+        // another fixed pause after YouTube finally confirms playback.
+        const remaining = Math.max(0, 450 - (Date.now() - heldAt));
+        if (remaining) startTimer = setTimeout(() => fade(.35), remaining);
+        else fade(.35);
       }).catch(() => {
         if (finished || outgoing) return;
         hold(false);

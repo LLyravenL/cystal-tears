@@ -33,3 +33,18 @@ regional availability, and device support for programmatic volume have not been
 verified. Some mobile devices can ignore YouTube volume commands; tests use mocked
 player messages and cannot guarantee physical-device fades. No visible player is
 added to the title-page layout.
+
+
+## Automatic playback and startup latency
+
+The soundtrack toggle has been removed; mapped titles always request their OST
+unless the walkthrough player is open. A single silent iframe is prepared for the
+highlighted title (and on pointer-down), then adopted by the title hook without a
+reload. It expires after 30 seconds if unused and is disposed when the gallery
+unmounts. Preparation itself does not call play or hold the main music.
+
+The title/audio hook now mounts during the 700ms cover transition, with the title
+hidden and decorative animations paused until reveal. Time spent waiting for
+confirmed playback counts toward the 450ms main-music handoff, instead of always
+adding another 450ms afterward. Both actual volume ramps remain 5,000ms. Network,
+YouTube buffering and browser autoplay policy can still delay audible playback.
