@@ -2649,3 +2649,56 @@
   .tp-story-notes { font-size: 9px; margin-top: 6px; }
   .vn-room .vn-pagination { margin-top: 6px; }
 }
+
+/* A quieter editorial finish: open pencil strokes, paper wings, screening room. */
+@media (min-height: 521px) {
+  .tp-ring ellipse { animation-name: tp-three-quarter; }
+  @keyframes tp-three-quarter { to { stroke-dashoffset: .25; } }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .vn-print.is-hot .vn-pencil ellipse { animation-name: vn-open-pencil; stroke-dashoffset: .13; }
+  @keyframes vn-open-pencil { from { stroke-dashoffset: 1; } to { stroke-dashoffset: .13; } }
+}
+.vn-own-copy { position: absolute; left: 3vw; bottom: 15px; z-index: 8; color: #57767b; font-size: 10px; text-decoration: none; line-height: 1.6; }
+.vn-own-copy span { display: block; font-size: 9px; opacity: .8; }
+.vn-own-copy:hover { color: #b74759; }
+.vn-lede-pick { background: rgba(255,255,255,.4); border-radius: 4px 18px 18px 4px; border-left: 2px solid #df7480; box-shadow: 0 8px 22px #224f5910; }
+.vn-lede-num { background: transparent; border: 0; border-radius: 0; font-family: Georgia,serif; color: #b75c68; }
+.vn-play { border-radius: 50%; background: #f6faf7; color: #386c76; box-shadow: none; border: 1px solid #91b6ba66; }
+.tp-id { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.tp-edition { display: block; font-size: 9px; font-weight: 400; line-height: 1.5; max-width: 160px; }
+.tp-drawer { right: 12px; bottom: 12px; border: 1px solid #c8dad6; border-radius: 4px 18px 18px 4px; background: #f7faf4; box-shadow: -12px 12px 40px #234a5715; }
+.tp-drawer .tp-modal-inner { padding: 20px; }
+.tp-drawer .tp-modal-head { position: sticky; top: -20px; z-index: 2; background: #f7faf4; padding: 12px 0 16px; border-bottom: 1px solid #b8cdca; font: 22px Georgia,serif; text-transform: none; letter-spacing: -.4px; align-items: center; }
+.tp-wing-label { display: block; font: 8px sans-serif; letter-spacing: 2px; color: #aa6570; margin-bottom: 7px; }
+.tp-drawer .tp-modal-head button { border: 1px solid #c8dad6; border-radius: 50%; width: 30px; height: 30px; flex-shrink: 0; }
+.tp-drawer .tp-similar-grid { gap: 0; }
+.tp-drawer .tp-mini { padding: 14px 0; border-bottom: 1px solid #d9e3dc; text-align: left; transform: none; }
+.tp-drawer .tp-mini:hover { background: #eaf1e9; transform: none; }
+.tp-drawer .tp-mini strong { font: 15px Georgia,serif; line-height: 1.3; letter-spacing: 0; text-transform: none; }
+.tp-drawer .tp-mini small { color: #637b79; font-weight: 400; }
+.tp-full-synopsis { font: 14px/1.85 Georgia,serif; color: #385955; white-space: pre-line; padding-top: 12px; }
+.tp-player-wrap { background: #edf5ef; background-image: radial-gradient(ellipse at 10% 10%, #cae8e8, transparent 60%); overflow-y: auto; display: block; padding: 28px 5vw; }
+.tp-player { width: min(1080px, 100%); margin: 0 auto; }
+.tp-watch-head { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; color: #335b62; }
+.tp-watch-head small { font-size: 8px; letter-spacing: 2px; }
+.tp-watch-head h2 { font: 32px Georgia,serif; margin: 7px 0 0; }
+.tp-watch-head > span { margin-left: auto; font-size: 10px; color: #6d8583; }
+.tp-player-frame { border-radius: 5px; box-shadow: 0 15px 45px #23495733; border: 5px solid #fff; }
+.tp-player-bar { color: #547773; text-transform: none; letter-spacing: .4px; }
+.tp-player-bar button { color: #547773; border: 1px solid #b6cbc6; background: #fff8; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp-drawer .tp-modal-inner { padding: 12px; }
+  .tp-drawer .tp-modal-head { top: -12px; font-size: 18px; padding: 5px 0 10px; }
+  .tp-full-synopsis { font-size: 12px; line-height: 1.65; }
+  .tp-player-wrap { padding: 12px 5vw; }
+  .tp-watch-head { margin-bottom: 10px; gap: 10px; }
+  .tp-watch-head h2 { font-size: 22px; }
+  .tp-player { max-width: 760px; }
+  .tp-player-frame { width: min(100%, 125vh); margin: auto; }
+  .vn-own-copy { bottom: 5px; font-size: 8px; }
+  .vn-own-copy span { font-size: 7px; display: inline; margin-left: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-ring ellipse { animation: none; stroke-dashoffset: .25; }
+}

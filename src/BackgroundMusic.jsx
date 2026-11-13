@@ -15,12 +15,14 @@ export default function BackgroundMusic({ enabled }) {
   // Held down while the sound room fades its own audio out on the way home: the two must never be
   // heard together, and this one comes back up only once the room has gone quiet.
   const hold = useRef(false);
+  const vnHold = useRef(false);
+  const vnPlayer = useRef(false);
 
   enabledRef.current = enabled;
 
   function fade(ms = 5000) {
     // Mutes the main music on the Creator page
-    const end = hold.current ? 0 : duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
+    const end = (hold.current || vnHold.current || vnPlayer.current) ? 0 : duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
 
     clearInterval(timer.current);
     const a = audio.current;
@@ -65,6 +67,10 @@ export default function BackgroundMusic({ enabled }) {
       if (audio.current?.paused && enabledRef.current) start(); 
     };
     
+    const vn = (e) => { vnHold.current = !!e.detail; fade(vnHold.current ? 400 : 1000); };
+    const vp = (e) => { vnPlayer.current = !!e.detail; fade(vnPlayer.current ? 150 : 1000); };
+    window.addEventListener('ct-vn-player', vp);
+    window.addEventListener('ct-vn-audio', vn);
     window.addEventListener('ct-audio-scene', sc);
     window.addEventListener('ct-tribute-audio', tr);
     window.addEventListener('ct-audio-room', room);
@@ -76,6 +82,8 @@ export default function BackgroundMusic({ enabled }) {
 
     return () => {
       clearInterval(timer.current);
+      window.removeEventListener('ct-vn-player', vp);
+      window.removeEventListener('ct-vn-audio', vn);
       window.removeEventListener('ct-audio-scene', sc);
       window.removeEventListener('ct-tribute-audio', tr);
       window.removeEventListener('ct-audio-room', room);

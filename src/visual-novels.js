@@ -1,9 +1,7 @@
 // Visual Novels — the six prints on the table.
 // Cover art lives in public/ (served from the site root). The walkthroughs are
-// full YouTube series: a visual novel cannot run in a browser, so the long way
-// through each story is watched, not played. Every playlist was checked against
-// its live YouTube page so the embedded player opens on part one with the rest
-// of the series queued up.
+// User-selected walkthroughs. Playlist-only entries open at the start of the list;
+// runtime and edition are not inferred from the original game catalogue.
 
 export const VISUAL_NOVELS = [
   {
@@ -14,8 +12,8 @@ export const VISUAL_NOVELS = [
     cover: "/vn-air-2k.jpg",
     card: "/vn-air-2k.jpg",
     tint: "#7cc9dd",
-    playlistId: "PL0aO_eM0bBsGa2c9FpbowvaMniKNB7Ex4",
-    firstVideoId: "dietFDsCs4s",
+    playlistId: "",
+    firstVideoId: "qfR9BuVRcwA",
   },
   {
     id: "clannad",
@@ -25,8 +23,8 @@ export const VISUAL_NOVELS = [
     cover: "/vn-clannad-2k.jpg",
     card: "/vn-clannad-2k.jpg",
     tint: "#e2a9a9",
-    playlistId: "PLTuWymfbXUqAcdXQdOzhhhUXE0VwkN1Lt",
-    firstVideoId: "x5CBO39EYQ0",
+    playlistId: "PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB",
+    firstVideoId: "",
   },
   {
     id: "kanon",
@@ -36,19 +34,20 @@ export const VISUAL_NOVELS = [
     cover: "/vn-kanon-2k.jpg",
     card: "/vn-kanon-2k.jpg",
     tint: "#9fc9e8",
-    playlistId: "PL0aO_eM0bBsHFiaR2uWZ9TU51P7t_kEEF",
-    firstVideoId: "eQ8PWvgbkGI",
+    playlistId: "PLgnytL3WtfyfMNJ6UxQBpQbpT9tYfVBfa",
+    firstVideoId: "",
   },
   {
-    id: "little-busters",
-    title: "Little Busters!",
-    developer: "Key",
-    year: 2007,
-    cover: "/vn-little-busters-2k.jpg",
-    card: "/vn-little-busters-2k.jpg",
+    id: "hourglass-of-summer",
+    title: "Hourglass of Summer",
+    archiveTitle: "Natsuiro no Sunadokei",
+    developer: "Princess Soft",
+    year: 2002,
+    cover: "/vn-hourglass.svg",
+    card: "/vn-hourglass.svg",
     tint: "#e5c88f",
-    playlistId: "PLAtDOk90eBWjhykygiEpzGiGE8EYyFqp8",
-    firstVideoId: "IsacuO2zcFk",
+    firstVideoId: "sa-bNRlXH1M",
+    playlistId: "",
   },
   {
     id: "higurashi",
@@ -59,19 +58,20 @@ export const VISUAL_NOVELS = [
     cover: "/vn-higurashi-2k.jpg",
     card: "/vn-higurashi-2k.jpg",
     tint: "#d39c96",
-    playlistId: "PL4kpsbL_fJySdqvSi72iXM0DuyC4FPmOg",
-    firstVideoId: "LQSiXl-ISOM",
+    playlistId: "",
+    firstVideoId: "Fl31W5EkXqs",
   },
   {
     id: "corpse-party",
     title: "Corpse Party",
     developer: "Team GrisGris",
-    year: 1995,
+    year: 2010,
+    edition: "PSP · Blood Covered: Repeated Fear",
     cover: "/vn-corpse-party-2k.jpg",
     card: "/vn-corpse-party-2k.jpg",
     tint: "#a9a3d1",
-    playlistId: "PLvKIT7jdIiKy4eJcJI6_22tq-9wYEWkmh",
-    firstVideoId: "O1whmREFZZc",
+    playlistId: "",
+    firstVideoId: "xpG2VhgTYpg",
   },
 ];
 
@@ -79,15 +79,22 @@ export const SHORT_TITLES = {
   air: "AIR",
   clannad: "CLANNAD",
   kanon: "Kanon",
-  "little-busters": "Little Busters!",
+  "hourglass-of-summer": "Hourglass of Summer",
   higurashi: "Higurashi",
   "corpse-party": "Corpse Party",
 };
 
+// Retained for saved entries, but no longer one of the six home prints.
+export const EXTRA_WALKTHROUGHS = [{ id: "little-busters", title: "Little Busters!", developer: "Key", year: 2007,
+  cover: "/vn-little-busters-2k.jpg", playlistId: "PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm", firstVideoId: "" }];
+
 export function walkthroughEmbed(novel) {
-  return `https://www.youtube.com/embed/${novel.firstVideoId}?list=${novel.playlistId}&rel=0&modestbranding=1`;
+  const path = novel.firstVideoId || "videoseries";
+  const params = new URLSearchParams({ rel: "0", autoplay: "1", enablejsapi: "1" });
+  if (novel.playlistId) params.set("list", novel.playlistId);
+  return `https://www.youtube-nocookie.com/embed/${path}?${params}`;
 }
 
 export function walkthroughUrl(novel) {
-  return `https://www.youtube.com/watch?v=${novel.firstVideoId}&list=${novel.playlistId}`;
+  return novel.firstVideoId ? `https://www.youtube.com/watch?v=${novel.firstVideoId}` : `https://www.youtube.com/playlist?list=${novel.playlistId}`;
 }

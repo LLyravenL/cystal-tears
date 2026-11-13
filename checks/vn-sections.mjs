@@ -57,15 +57,16 @@ try {
   await click(document.querySelector('button.vn-brand'));
   assert.equal(window.__homeClicks,1,'The site icon invokes navigation to the main site');
 
+  assert.equal(document.querySelector('.vn-own-copy').href,'https://noberu.kitaaura.com/');
   const covers = [...document.querySelectorAll('.vn-print-img')];
   assert.equal(covers.length, 6);
-  for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/vn-.*-2k\.jpg$/, 'All six local covers must survive an archive outage');
+  for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/vn-(?:.*-2k\.jpg|hourglass\.svg)$/, 'All six local covers must survive an archive outage');
   await click(document.querySelectorAll('.vn-print')[3]);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
   await act(flush);
   assert.equal(document.querySelectorAll('.tp-scene').length,3,'Three safe additional photos appear beside the cover');
-  assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vn-little-busters-2k/,'The original portrait cover is not replaced');
+  assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vn-hourglass/,'The original portrait cover is not replaced');
   assert.ok(document.querySelector('.tp-card-text').textContent.length<=181,'Synopsis stays short until opened');
 
   await click(document.querySelector('.tp-synopsis-open'));
@@ -73,15 +74,23 @@ try {
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
   assert.equal(document.querySelector('.tp-full-synopsis').textContent, fullSynopsis, 'Drawer contains the full synopsis, not the 330-character preview');
   assert.ok(document.querySelector('.tp.has-similar'), 'Synopsis shifts the story aside like Similar');
+  await click(document.querySelector('.tp-title'));
+  assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'true', 'Clicking outside the drawer restores the title');
+  await click(document.querySelector('.tp-synopsis-open'));
   await act(async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', {key:'Escape'})); await flush(); });
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'true');
   assert.ok(document.querySelector('.tp'), 'Escape closes synopsis without leaving the title');
 
+  await click(document.querySelector('.tp-go'));
+  assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
+  assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
+  await click(document.querySelector('[aria-label="Back to title"]'));
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v500'), 'Only a real VNDB-shaped ID appears, never little-busters');
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);
 
   await click(button('For you'));
+  assert.equal(document.querySelector('.vn-own-copy'),null,'Own-copy link is home-only');
   assert.equal(document.querySelectorAll('.vn-lens').length, 0, 'Focused section hides other sections');
   assert.equal(document.querySelector('h1').textContent, 'For you');
   assert.equal(document.querySelectorAll('.vn-print').length, 6);

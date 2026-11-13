@@ -3,7 +3,7 @@ import {
   X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Check,
   ListPlus, BellOff, Bell, Flame, Star, Home, Heart,
 } from "lucide-react";
-import { VISUAL_NOVELS } from "./visual-novels.js";
+import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from "./visual-novels.js";
 import { fetchNovel, findNovelByTitle, popularNovels, resolveRecommendationSeed, similarNovels, searchNovels } from "./vndb.js";
 import {
   claimRequests,
@@ -109,7 +109,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       let failures = 0;
       for (let i = 0; i < beloved.length; i += 4) {
         const batch = await Promise.all(beloved.slice(i, i + 4).map(async (key) => {
-          const local = VISUAL_NOVELS.find((n) => keyOf(n) === key);
+          const local = [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find((n) => keyOf(n) === key);
           if (lens === "beloved" && local) return local;
           try {
             if (lens === "foryou") return await resolveRecommendationSeed(key, { signal });
@@ -622,6 +622,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {/* ------------------------------------------------------------ the table */}
       {screen === "sheet" && (
         <div className={`vn-sheet${lens !== "home" ? " vn-section-sheet" : ""}`}>
+          {lens === "home" && <a className="vn-own-copy" href="https://noberu.kitaaura.com/" target="_blank" rel="noreferrer">Already own a visual novel? <span>Read your copy with Noberu ↗</span></a>}
           <div className="vn-lede">
             {lens !== "home" && (
               <button type="button" className="vn-section-back" onClick={() => selectLens("home")}>
@@ -655,7 +656,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 onClick={() => pull(showing)}
                 aria-label={`Open ${showing?.title || "this novel"}`}
               >
-                <Play size={13} fill="currentColor" />
+                <ChevronRight size={17} />
               </button>
             </div>
 
