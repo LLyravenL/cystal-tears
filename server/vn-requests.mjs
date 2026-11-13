@@ -1,19 +1,19 @@
-// "Request to add" — for the novels that are on the archive but not on our table.
+// "Request to add" — a public wish list for the novels that are on the VNDB archive but not on
+// our table.
 //
-// A request is a note to the owner, not a public board: the queue is only readable by the
-// owner's own session. Owner =
-//   - any AniList id in OWNER_ANILIST_IDS, or
-//   - any AniList name in OWNER_ANILIST_NAME (comma separated), or
-//   - otherwise the site's curator, the account the Editor's choice badges come from
-//     ("leloill1", the same name editors-choice.js reads its ratings from).
+// Anyone using the site can read the queue and see what has been asked for. The only limit is
+// the month: five new titles per calendar month for the whole site, not five per person, which is
+// what "5 in a month" means here. Duplicates are free — asking for something already on the list
+// reports "already" and costs nothing.
 //
-// The curator default is what makes the bell appear without any dashboard configuration;
-// the two variables exist to move it to a different account. A visitor who is not signed in
-// with AniList has no identity to match, so the queue stays shut to them either way.
+// Clearing an entry is the owner's, so the list cannot be wiped by someone browsing it. Owner =
+// any AniList name/id in OWNER_ANILIST_NAME / OWNER_ANILIST_IDS, otherwise the site's curator
+// (the account editors-choice.js already reads ratings from), or a device key minted with the
+// site password at POST /api/vn/requests/key.
 //
-// Requests are kept in data/vn-requests.json so a restart doesn't lose them, and capped at
-// 200. On a host with an ephemeral disk the log line is the durable copy, which is why every
-// request is also written to the console.
+// Requests are kept in data/vn-requests.json so a restart doesn't lose them, and capped at 200.
+// On a host with an ephemeral disk the log line is the durable copy, which is why every request
+// is also written to the console.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash, timingSafeEqual, randomBytes } from "node:crypto";
@@ -23,54 +23,18 @@ const FILE = path.join(process.cwd(), "data", "vn-requests.json");
 const KEY_FILE = path.join(process.cwd(), "data", "vn-owner-keys.json");
 const MAX = 200;
 const COOLDOWN_MS = 1500;
-
-function load() {
-  try {
-    const parsed = JSON.parse(readFileSync(FILE, "utf8"));
-    return Array.isArray(parsed) ? parsed.filter((r) => r && typeof r.vndbId === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function save(list) {
-  try {
-    mkdirSync(path.dirname(FILE), { recursive: true });
-    writeFileSync(FILE, JSON.stringify(list, null, 2));
-  } catch {
-    /* a read-only disk is not a reason to fail the request */
-  }
-}
+const MONTHLY_LIMIT = 5;
 
 const clean = (value, max) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const sha = (value) => createHash("sha256").update(String(value)).digest("hex");
-
-// Owner keys: an alternative to an AniList login, for a device that browses with only the site
-// password. One is minted by POST /api/vn/requests/key, which requires the site password, and
-// the browser keeps it in localStorage and sends it as X-VN-Owner. Only the hash is stored.
-function loadKeys() {
-  try {
-    const parsed = JSON.parse(readFileSync(KEY_FILE, "utf8"));
-    return Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveKeys(keys) {
-  try {
-    mkdirSync(path.dirname(KEY_FILE), { recursive: true });
-    writeFileSync(KEY_FILE, JSON.stringify(keys, null, 2));
-  } catch {
-    /* read-only disk: the AniList route still works */
-  }
-}
+export const monthKey = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 // The curator: whose per-title ratings the site already reads for its Editor's choice badges.
 export const CURATOR_ANILIST_NAME = "leloill1";
 
 // Split out so the rule can be tested without an AniList login: given the environment, which
-// AniList viewer is the owner?
+// AniList viewer owns the queue?
 export function ownerMatcher(env = process.env) {
   const ids = String(env.OWNER_ANILIST_IDS || "")
     .split(",")
@@ -88,12 +52,49 @@ export function ownerMatcher(env = process.env) {
   };
 }
 
+function load() {
+  const empty = { requests: [], months: {} };
+  try {
+    const parsed = JSON.parse(readFileSync(FILE, "utf8"));
+    if (Array.isArray(parsed)) return { requests: parsed.filter(valid), months: {} };
+    if (parsed && Array.isArray(parsed.requests))
+      return {
+        requests: parsed.requests.filter(valid),
+        months: parsed.months && typeof parsed.months === "object" ? parsed.months : {},
+      };
+    return empty;
+  } catch {
+    return empty;
+  }
+}
+
+const valid = (r) => r && typeof r.vndbId === "string";
+
+function loadKeys() {
+  try {
+    const parsed = JSON.parse(readFileSync(KEY_FILE, "utf8"));
+    return Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function write(file, value) {
+  try {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(value, null, 2));
+  } catch {
+    /* a read-only disk is not a reason to fail the request */
+  }
+}
+
 export function installVnRequests(app, { log, csrf } = {}) {
-  let requests = load();
+  let state = load();
   let keys = loadKeys();
   const lastAsk = new Map();
   const lastKey = new Map();
   const isViewerOwner = ownerMatcher();
+
   const isKeyOwner = (req) => {
     const presented = req.get("X-VN-Owner");
     if (!presented || !keys.length) return false;
@@ -103,64 +104,29 @@ export function installVnRequests(app, { log, csrf } = {}) {
   };
   const isOwner = (req) => isViewerOwner(req.session?.viewer) || isKeyOwner(req);
 
-  // Whoever the bell belongs to, said once at boot. If the bell ever goes missing, this line
-  // and the one below are the two things to look at in the host's log.
   const ownerIdsList = String(process.env.OWNER_ANILIST_IDS || "").trim();
   const ownerNameList = String(process.env.OWNER_ANILIST_NAME || "").trim();
   log?.(
-    `visual novel requests: bell for ${
+    `visual novel requests: five a month, list is public, clearing is for ${
       ownerNameList || (ownerIdsList ? `ids ${ownerIdsList}` : `the curator (${CURATOR_ANILIST_NAME})`)
     }`,
   );
 
-  let lastMismatchLog = 0;
-  const noteMismatch = (viewer) => {
-    const now = Date.now();
-    if (now - lastMismatchLog < 5 * 60 * 1000) return;
-    lastMismatchLog = now;
-    log?.(
-      `visual novel requests: ${viewer.name} (#${viewer.id}) asked for the queue and is not the owner`,
-    );
-  };
+  const save = () => write(FILE, state);
 
   app.get("/api/vn/requests", (req, res) => {
-    const viewer = req.session?.viewer || null;
-    const byKey = isKeyOwner(req);
-    const owner = byKey || isViewerOwner(viewer);
-    if (!owner && viewer) noteMismatch(viewer);
-    const mine = requests.filter((r) => r.session === req.sessionID);
+    const month = monthKey();
+    const used = Number(state.months[month]) || 0;
     res.json({
-      owner,
-      // Told to everyone, and it gives nothing away: whether this browser is signed in, who it is
-      // signed in as, and which rule (if any) let it in. That is what the panel in the sheet bar
-      // reads out when the bell has nothing to show, so a missing bell explains itself.
-      signedIn: Boolean(viewer),
-      you: viewer?.name || null,
-      via: owner ? (byKey ? "device" : "account") : null,
-      count: owner ? requests.length : 0,
-      latest: owner && requests.length ? requests[0].at : null,
-      requests: owner ? requests.slice(0, 60) : [],
-      mine: mine.map((r) => r.vndbId),
+      limit: MONTHLY_LIMIT,
+      used,
+      left: Math.max(0, MONTHLY_LIMIT - used),
+      month,
+      owner: isOwner(req),
+      count: state.requests.length,
+      requests: state.requests.slice(0, 60),
+      mine: state.requests.filter((r) => r.session === req.sessionID).map((r) => r.vndbId),
     });
-  });
-
-  // Mint an owner key. The site password is the price of admission: everyone who can use the
-  // site has it, so this is not a second password, but it is not guessable from the page either,
-  // and nothing in the interface points at it (?vnowner=1 is the only way in).
-  app.post("/api/vn/requests/key", ...(csrf ? [csrf] : []), (req, res) => {
-    const now = Date.now();
-    if (now - (lastKey.get(req.sessionID) || 0) < 3000)
-      return res.status(429).json({ error: "One at a time." });
-    lastKey.set(req.sessionID, now);
-    const expected = process.env.SITE_PASSWORD || "";
-    const given = typeof req.body?.password === "string" ? req.body.password.slice(0, 256) : "";
-    if (!expected || !given || sha(given) !== sha(expected))
-      return res.status(401).json({ error: "That is not the site password." });
-    const key = randomBytes(24).toString("hex");
-    keys = [...keys, sha(key)].slice(-6);
-    saveKeys(keys);
-    log?.("visual novel requests: owner key minted for a device");
-    res.json({ key, ok: true });
   });
 
   app.post("/api/vn/requests", (req, res) => {
@@ -175,8 +141,16 @@ export function installVnRequests(app, { log, csrf } = {}) {
     }
     lastAsk.set(req.sessionID, now);
 
-    const existing = requests.find((r) => r.vndbId === vndbId);
-    if (existing) return res.json({ ok: true, already: true });
+    if (state.requests.some((r) => r.vndbId === vndbId))
+      return res.json({ ok: true, already: true, ...budget() });
+
+    const budgetNow = budget();
+    if (budgetNow.left <= 0)
+      return res.status(409).json({
+        error: "All five requests for this month are taken.",
+        code: "MONTH_FULL",
+        ...budgetNow,
+      });
 
     const entry = {
       id: `r${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
@@ -186,17 +160,43 @@ export function installVnRequests(app, { log, csrf } = {}) {
       session: req.sessionID,
       from: clean(req.session?.viewer?.name, 40) || "",
     };
-    requests = [entry, ...requests].slice(0, MAX);
-    save(requests);
+    state.requests = [entry, ...state.requests].slice(0, MAX);
+    const month = monthKey();
+    state.months[month] = (Number(state.months[month]) || 0) + 1;
+    save();
     log?.(`visual novel requested: ${title} (${vndbId})${entry.from ? ` by ${entry.from}` : ""}`);
-    res.json({ ok: true, already: false });
+    res.json({ ok: true, already: false, ...budget() });
   });
+
+  function budget() {
+    const month = monthKey();
+    const used = Number(state.months[month]) || 0;
+    return { limit: MONTHLY_LIMIT, used, left: Math.max(0, MONTHLY_LIMIT - used), month };
+  }
 
   app.post("/api/vn/requests/:id/done", (req, res) => {
     if (!isOwner(req)) return res.status(403).json({ error: "Only the owner clears requests." });
-    const before = requests.length;
-    requests = requests.filter((r) => r.id !== req.params.id);
-    if (requests.length !== before) save(requests);
-    res.json({ ok: true, count: requests.length });
+    const before = state.requests.length;
+    state.requests = state.requests.filter((r) => r.id !== req.params.id);
+    if (state.requests.length !== before) save();
+    res.json({ ok: true, count: state.requests.length, ...budget() });
+  });
+
+  // Mint an owner key, so a device that browses with only the site password can still clear the
+  // queue. Nothing in the interface points at this route; ?vnowner=1 in the address is the way in.
+  app.post("/api/vn/requests/key", ...(csrf ? [csrf] : []), (req, res) => {
+    const now = Date.now();
+    if (now - (lastKey.get(req.sessionID) || 0) < 3000)
+      return res.status(429).json({ error: "One at a time." });
+    lastKey.set(req.sessionID, now);
+    const expected = process.env.SITE_PASSWORD || "";
+    const given = typeof req.body?.password === "string" ? req.body.password.slice(0, 256) : "";
+    if (!expected || !given || sha(given) !== sha(expected))
+      return res.status(401).json({ error: "That is not the site password." });
+    const key = randomBytes(24).toString("hex");
+    keys = [...keys, sha(key)].slice(-6);
+    write(KEY_FILE, keys);
+    log?.("visual novel requests: owner key minted for a device");
+    res.json({ key, ok: true });
   });
 }

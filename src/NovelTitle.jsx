@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip,
 } from "lucide-react";
-import { findNovelByTitle, similarNovels } from "./vndb.js";
+import { fetchNovel, findNovelByTitle, similarNovels } from "./vndb.js";
 import { askForNovel } from "./vn-requests.js";
 
 // titlevnpage — the desk the print landed on.
@@ -41,6 +41,19 @@ export default function NovelTitle({
     if (novel.source === "vndb") {
       setDetail(novel);
       setState("ready");
+      // Search results can come back on the narrow field list (no description, no stills) when
+      // VNDB rejects a wider query. One request by id fills the page in behind the sheet.
+      if (!novel.description && novel.id) {
+        let live = true;
+        fetchNovel(novel.id)
+          .then((full) => {
+            if (live && full) setDetail((current) => ({ ...current, ...full }));
+          })
+          .catch(() => {});
+        return () => {
+          live = false;
+        };
+      }
       return undefined;
     }
     let live = true;
@@ -110,7 +123,7 @@ export default function NovelTitle({
   }, [novel, data.tagIds, data.developerId, similarState]);
 
   const sendRequest = () => {
-    if (ask === "sending" || ask === "sent" || ask === "already" || !data.vndbId) return;
+    if (ask === "sending" || ask === "sent" || ask === "already" || ask === "full" || !data.vndbId) return;
     setAsk("sending");
     askForNovel({ id: data.vndbId, title: data.title })
       .then((result) => {
@@ -118,8 +131,10 @@ export default function NovelTitle({
         onRequested?.();
       })
       .catch((err) => {
-        setAsk("failed");
-        setAskNote(String(err?.message || "couldn’t send that").slice(0, 60));
+        // Five a month for the whole site: when that is used up there is nothing wrong with the
+        // page, so say so plainly instead of "couldn't send".
+        setAsk(err?.code === "MONTH_FULL" ? "full" : "failed");
+        setAskNote(String(err?.message || "couldn’t send that").slice(0, 64));
       });
   };
 
@@ -262,22 +277,26 @@ export default function NovelTitle({
                 type="button"
                 className={`tp-request${ask === "sent" || ask === "already" ? " is-asked" : ""}`}
                 onClick={sendRequest}
-                disabled={ask === "sending" || ask === "sent" || ask === "already" || !data.vndbId}
+                disabled={ask === "sending" || ask === "sent" || ask === "already" || ask === "full" || !data.vndbId}
               >
                 {ask === "sent" || ask === "already" ? <Check size={14} /> : <Plus size={14} />}
                 <span>
                   {ask === "sent" || ask === "already"
                     ? "Requested"
-                    : ask === "sending" ? "Sending…" : "Request to add"}
+                    : ask === "full"
+                      ? "Five this month"
+                      : ask === "sending" ? "Sending…" : "Request to add"}
                 </span>
                 <small>
                   {ask === "already"
-                    ? "already asked"
+                    ? "already on the list"
                     : ask === "sent"
-                      ? "the owner will see it"
-                      : ask === "failed"
-                        ? askNote || "couldn’t send"
-                        : "ask for a walkthrough"}
+                      ? "it’s on the list"
+                      : ask === "full"
+                        ? "the monthly five are taken"
+                        : ask === "failed"
+                          ? askNote || "couldn’t send"
+                          : "ask for a walkthrough"}
                 </small>
               </button>
             )}

@@ -1834,3 +1834,160 @@
   .tp-underline path,
   .tp-ring ellipse { stroke-dashoffset: 0; }
 }
+
+/* ================================================================ old WebViews
+
+   This shelf runs on Android 6 phones, and that browser predates a handful of properties the
+   sheet is written with. It does not fail loudly - it drops the declaration - which is how a
+   table of six prints came out as six blank cards: the print border and its red number were
+   drawn, and the cover inside it, positioned with `inset`, had no size at all.
+
+   Everything below restates those rules in longhand inside @supports, so a modern browser never
+   sees any of it and an old one gets the same picture. */
+
+@supports not (inset: 0px) {
+  /* 1. inset -> four sides */
+  .vn-room { top: 0; right: 0; bottom: 0; left: 0; }
+  .vn-table,
+  .vn-glow,
+  .vn-table::after,
+  .vn-sheet,
+  .vn-pull,
+  .vn-pull-art,
+  .vn-pull-flash,
+  .tp,
+  .tp-dots,
+  .tp-grid,
+  .tp-modal,
+  .tp-player-wrap { top: 0; right: 0; bottom: 0; left: 0; }
+  .vn-table::before { top: -2px; right: -2px; bottom: -2px; left: -2px; }
+  .vn-print-img { top: 7px; right: 7px; bottom: 26px; left: 7px; }
+  .vn-pencil { top: -26px; right: -23px; bottom: -26px; left: -23px; }
+  .tp-wash { top: -14%; right: -14%; bottom: -14%; left: -14%; }
+  .tp-ring { top: -14px; right: -12px; bottom: -14px; left: -12px; }
+  .vn-player iframe { top: 0; right: 0; bottom: 0; left: 0; }
+
+  /* 2. place-items -> the two properties it stands for */
+  .vn-round,
+  .vn-lede-num,
+  .vn-play,
+  .vn-search-btn,
+  .vn-search-clear,
+  .vn-bell-dot,
+  .vn-bell-head button,
+  .vn-bell-list li button,
+  .tp-back,
+  .tp-stamp,
+  .tp-go,
+  .tp-modal-head button,
+  .tp-player-bar button { align-items: center; justify-content: center; }
+
+  /* 3. aspect-ratio -> width or padding, whichever the box is already sized by */
+  .vn-print { width: calc(var(--h) * var(--k, 1) * 0.7); }
+  .vn-player { height: 0; padding-bottom: 56.25%; }
+  .tp-behind { height: 0; padding-bottom: 142.86%; }
+  .tp-print-img { height: 0; padding-bottom: 142.86%; }
+  .tp-mini-img { height: 0; padding-bottom: 142.86%; }
+  .tp-player-frame { height: 0; padding-bottom: 56.25%; }
+
+  /* 4. the minimum gap that keeps the ring around a print rather than on it */
+  .vn-pencil { margin: 0; }
+}
+
+@supports not (width: min(1px, 1px)) {
+  /* 5. min()/clamp() in a width, a height or a font size */
+  .vn-lede { width: 24vw; max-width: 250px; }
+  .tp-print { width: 30vh; }
+  .tp-behind { max-width: 64%; }
+  .tp-card { width: 34vh; }
+  .tp-title { font-size: 44px; }
+  .tp-facts { max-width: 100%; }
+  .vn-bell-panel { width: 272px; }
+  .tp-bignum { font-size: 180px; }
+}
+
+@supports not (gap: 1px) {
+  /* 6. flex gap */
+  .vn-bar > * + * { margin-left: 8px; }
+  .vn-bar-right > * + * { margin-left: 8px; }
+  .vn-brand > * + * { margin-left: 9px; }
+  .vn-lede-pick > * + * { margin-left: 8px; }
+  .tp-actions > * + * { margin-left: 10px; }
+  .tp-meta-row > * + * { margin-left: 12px; }
+  .tp-similar-grid { margin: -5px; }
+  .tp-similar-grid > * { margin: 5px; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  /* the same corrections again on the phone, where the sizes are smaller */
+  .vn-bell-panel { width: 238px; }
+}
+
+/* ================================================================ the phone, on its side
+
+   A 360 px-tall frame cannot hold what a 900 px one can, and the first pass simply kept the
+   desktop arrangement and shrank it: six controls in the bar, a two-line "Visual Novels" heading
+   with a card under it, and six prints pushed into the top-right corner underneath the search
+   field. This is the same sheet, re-hung for the small frame - the bar loses its wordmark, the
+   heading moves down into its own column, and the prints sit in a fanned two rows on the right. */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  /* ---- the bar: five controls, not seven ---- */
+  .vn-bar { top: 7px; left: 9px; right: 9px; gap: 6px; }
+  .vn-bar-right { gap: 5px; }
+  .vn-brand { padding: 3px; gap: 0; border-radius: 11px; }
+  .vn-brand > span,
+  .vn-brand > i,
+  .vn-brand > em { display: none; }
+  .vn-brand img { width: 24px; height: 24px; border-radius: 8px; }
+  .vn-round { width: 30px; height: 30px; border-radius: 10px; }
+  .vn-search { height: 30px; }
+  .vn-search.is-open { max-width: 42vw; }
+  .vn-search-input { font-size: 11px; }
+  .vn-bell-panel { width: 232px; }
+  .vn-arrival { top: 46px; right: 9px; padding: 5px 9px; }
+
+  /* ---- the heading, in its own column ---- */
+  .vn-lede {
+    left: 3vw;
+    top: 19%;
+    width: 30vw;
+    min-width: 0;
+    max-width: 200px;
+  }
+  .vn-tag { font-size: 7.5px; letter-spacing: 1.7px; }
+  .vn-lede h1 {
+    margin-top: 5px;
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: -1px;
+  }
+  .vn-lede-note { display: none; }
+  .vn-lede-pick {
+    margin-top: 9px;
+    padding: 5px 6px;
+    border-radius: 11px;
+    gap: 7px;
+  }
+  .vn-lede-num { width: 26px; height: 26px; border-width: 1.5px; border-radius: 8px; font-size: 11px; }
+  .vn-lede-titles strong { font-size: 10.5px; }
+  .vn-lede-titles small { font-size: 7.5px; letter-spacing: 0.8px; margin-top: 1px; }
+  .vn-play { width: 26px; height: 26px; border-radius: 8px; }
+  .vn-play svg { width: 12px; height: 12px; }
+
+  /* ---- the prints: two fanned rows on the right, clear of the heading ---- */
+  .vn-print { --k: 0.66; }
+  .vn-print:nth-child(1) { left: 47%; top: 30%; }
+  .vn-print:nth-child(2) { left: 63%; top: 25%; }
+  .vn-print:nth-child(3) { left: 79%; top: 31%; }
+  .vn-print:nth-child(4) { left: 51%; top: 72%; }
+  .vn-print:nth-child(5) { left: 68%; top: 77%; }
+  .vn-print:nth-child(6) { left: 85%; top: 70%; }
+  .vn-print-img { top: 5px; right: 5px; bottom: 19px; left: 5px; }
+  .vn-print-num { font-size: 9px; right: 6px; bottom: 4px; }
+  .vn-pencil { top: -16px; right: -14px; bottom: -16px; left: -14px; }
+
+  /* the same corrections for the title page's own small frame */
+  .tp-print { width: min(30vh, 23vw); }
+  .tp-card { width: min(38vw, 200px); }
+}

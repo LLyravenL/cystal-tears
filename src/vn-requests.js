@@ -6,9 +6,8 @@
 // page to work — if the route is missing (an older deploy, or the site served statically)
 // the button reports that it couldn't send and the rest of the title page carries on.
 //
-// The watch: the owner only finds out that someone asked if something keeps asking the
-// server. So one poller lives here for the whole site, started by App and shared by the
-// sheet's bell. It polls every 45 seconds, keeps the last answer in module state, and when
+// The watch: the list only updates for anyone if something keeps asking the server. So one
+// poller lives here for the whole site, started by App and shared by the sheet's bell. It polls every 45 seconds, keeps the last answer in module state, and when
 // the count goes up it announces the new titles three ways: a toast (App listens for
 // `ct-catalogue-notice`), a strip in the Visual Novels bar (`ct-vn-requests-fresh`), and a
 // desktop notification if the owner has allowed them.
@@ -52,7 +51,11 @@ export async function askForNovel({ id, title }) {
     body: JSON.stringify({ vndbId: id, title }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error || `requests ${res.status}`);
+  if (!res.ok) {
+    const error = new Error(data?.error || `requests ${res.status}`);
+    error.code = data?.code;
+    throw error;
+  }
   return data;
 }
 
@@ -67,7 +70,18 @@ export async function clearRequest(id) {
 
 /* ---------------------------------------------------------------- the watch */
 
-const EMPTY = { owner: false, signedIn: false, you: null, via: null, count: 0, requests: [], ready: false };
+const EMPTY = {
+  owner: false,
+  signedIn: false,
+  you: null,
+  via: null,
+  limit: 5,
+  used: 0,
+  left: 5,
+  count: 0,
+  requests: [],
+  ready: false,
+};
 
 let state = EMPTY;
 const listeners = new Set();
@@ -108,7 +122,7 @@ function announce(next) {
   // first poll reports what is already waiting instead of swallowing it.
   const previous = state.ready ? state.count : rememberedCount() || 0;
   rememberCount(next.count);
-  if (!next.owner || next.count <= previous) return;
+  if (next.count <= previous) return;
 
   const known = new Set(state.requests.map((r) => r.id));
   const fresh = next.requests.filter((r) => !known.has(r.id));
@@ -121,7 +135,7 @@ function announce(next) {
   const text =
     fresh.length === 1
       ? `Someone asked for ${fresh[0].title}`
-      : `${next.count} visual novels asked to be added`;
+      : `${next.count} visual novels are waiting to be added`;
 
   try {
     window.dispatchEvent(new CustomEvent("ct-vn-requests-fresh", { detail }));
@@ -156,6 +170,9 @@ export function refreshRequests() {
         signedIn: !!data.signedIn,
         you: data.you || null,
         via: data.via || null,
+        limit: Number.isFinite(data.limit) ? data.limit : 5,
+        used: Number.isFinite(data.used) ? data.used : 0,
+        left: Number.isFinite(data.left) ? data.left : Math.max(0, 5 - (data.used || 0)),
         count: data.count || 0,
         requests: data.requests || [],
         ready: true,
