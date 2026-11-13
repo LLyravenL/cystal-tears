@@ -51,7 +51,7 @@ try {
   assert.deepEqual(recs.map(n=>n.id),['v801']);
   assert.match(recs[0].recommendationReason,/Because you love Fixture seed/);
   assert.ok(recs[0].cover.includes('/cv/1.jpg') || recs[0].cover.includes('%2Fcv%2F1.jpg'));
-  const detail=await fetchCuratedDetails(VISUAL_NOVELS.find(n=>n.id==='little-busters'));
+  const detail=await fetchCuratedDetails(VISUAL_NOVELS.find(n=>n.id==='hourglass-of-summer'));
   assert.equal(detail.description,'A curated story synopsis.');
   assert.equal(detail.id,'v800');
   assert.ok(!('cover' in detail) && !('screens' in detail),'Curated metadata never imports unreviewed artwork');
