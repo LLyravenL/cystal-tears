@@ -91,3 +91,32 @@ export function createVnYouTubeAudio(videoId) {
     },
   };
 }
+
+// Keep just one silent prepared transport. Preparing never calls play or holds
+// site music; the title hook adopts this exact frame when the user opens it.
+let prepared = null;
+let expiry = null;
+export function discardPreparedVnAudio() {
+  clearTimeout(expiry);
+  prepared?.audio.destroy();
+  prepared = null;
+}
+export function prepareVnAudio(url) {
+  const id = youtubeVideoId(url);
+  if (!id || prepared?.id === id) return;
+  discardPreparedVnAudio();
+  const audio = createVnYouTubeAudio(id);
+  prepared = { id, audio };
+  audio.addEventListener("error", () => { if (prepared?.audio === audio) discardPreparedVnAudio(); });
+  expiry = setTimeout(discardPreparedVnAudio, 30000);
+}
+export function takeVnYouTubeAudio(id) {
+  if (prepared?.id === id) {
+    clearTimeout(expiry);
+    const audio = prepared.audio;
+    prepared = null;
+    return audio;
+  }
+  discardPreparedVnAudio();
+  return createVnYouTubeAudio(id);
+}

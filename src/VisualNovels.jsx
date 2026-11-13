@@ -3,7 +3,7 @@ import {
   X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Check,
   ListPlus, BellOff, Bell, Flame, Star, Home, Heart,
 } from "lucide-react";
-import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from "./visual-novels.js";
+import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS, soundtrackFor } from "./visual-novels.js";
 import { fetchNovel, hydrateHomeNovel, findNovelByTitle, popularNovels, resolveRecommendationSeed, similarNovels, searchNovels } from "./vndb.js";
 import {
   claimRequests,
@@ -15,6 +15,7 @@ import {
 } from "./vn-requests.js";
 import { mapConcurrent } from "./vn-loading.js";
 import { rankRecommendations } from "./vn-recommendations.js";
+import { prepareVnAudio, discardPreparedVnAudio } from "./vn-youtube-audio.js";
 import NovelTitle from "./NovelTitle.jsx";
 import Cover from "./Cover.jsx";
 import { keyOf, noteSeen, readBeloved, readBelovedNovel, rememberBelovedNovel, unavailableBeloved, toggleBeloved } from "./vn-shelf.js";
@@ -202,6 +203,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const prints = shelf.slice(currentPage * SLOTS, (currentPage + 1) * SLOTS);
   const showing = prints[hot] || prints[0];
 
+  useEffect(() => {
+    if (screen === "sheet") prepareVnAudio(soundtrackFor(showing));
+  }, [screen, showing]);
+  useEffect(() => () => discardPreparedVnAudio(), []);
+
   /* ---------------------------------------------------------------- requests
 
      The queue for "request to add" is the owner's alone, so the server decides whether there
@@ -367,6 +373,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
   const pull = useCallback((novel) => {
     if (!novel || screen === "pulling") return;
+    prepareVnAudio(soundtrackFor(novel));
     noteSeen(keyOf(novel));
     rememberBelovedNovel(novel);
     setHeldNovel(novel);
@@ -459,7 +466,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     const onKey = (e) => {
       // The title owns Escape (player → drawer → gallery). Do not also pop
       // its history entry when the user is only closing an inline panel.
-      if (screen === "title") return;
+      if (screen === "title" || screen === "pulling") return;
       const typing = e.target instanceof HTMLInputElement;
 
       if (e.key === "Escape") {
@@ -752,6 +759,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 }}
                 onMouseEnter={() => setHot(i)}
                 onFocus={() => setHot(i)}
+                onPointerDown={() => prepareVnAudio(soundtrackFor(n))}
                 onClick={() => pull(n)}
                 title={n.recommendationReason || n.title}
                 aria-label={`Open ${n.title}${n.recommendationReason ? `. ${n.recommendationReason}` : ""}`}
@@ -795,10 +803,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       )}
 
       {/* ------------------------------------------------------------ titlevnpage */}
-      {screen === "title" && heldNovel && (
+      {(screen === "title" || screen === "pulling") && heldNovel && (
         <NovelTitle
           key={keyOf(heldNovel)}
           novel={heldNovel}
+          entering={screen === "pulling"}
           index={hot + 1}
           total={prints.length}
           onBack={toSheet}
