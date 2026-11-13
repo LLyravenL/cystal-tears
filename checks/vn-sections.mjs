@@ -37,6 +37,12 @@ const { outputFiles } = await build({
   stdin: { contents: `import React, {act} from 'react';
     import {createRoot} from 'react-dom/client';
     import VisualNovels from './src/VisualNovels.jsx';
+    import NovelTitle from './src/NovelTitle.jsx';
+    import {searchNovels} from './src/vndb.js';
+    export async function mountArchive(title) {
+      const [novel]=await searchNovels(title);
+      root.render(React.createElement(NovelTitle,{novel,onBack(){}}));
+    }
     export {act};
     export const root = createRoot(document.getElementById('root'));
     export function mount() { root.render(React.createElement(VisualNovels, {onClose(){window.__homeClicks=(window.__homeClicks||0)+1;}})); }`,
@@ -45,7 +51,7 @@ const { outputFiles } = await build({
   define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
   loader: { '.css': 'empty' },
 });
-const { act, mount, root } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+const { act, mount, mountArchive, root } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
 const flush = () => new Promise(resolve => setTimeout(resolve, 20));
 const button = text => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === text);
 const click = async el => { assert.ok(el, 'Button exists'); await act(async () => { el.click(); await flush(); }); };
@@ -58,19 +64,21 @@ try {
   assert.equal(window.__homeClicks,1,'The site icon invokes navigation to the main site');
 
   assert.equal(document.querySelector('.vn-own-copy').href,'https://noberu.kitaaura.com/');
+  assert.ok(!document.querySelector('.vn-own-copy').textContent.includes('↗'),'Noberu link has no redirect arrow');
   const covers = [...document.querySelectorAll('.vn-print-img')];
   assert.equal(covers.length, 6);
-  for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/vn-(?:.*-2k\.jpg|hourglass\.jpg)$/, 'All six local covers must survive an archive outage');
+  for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/api\/vndb\/img\?u=/, 'Home prefers the same moderated VNDB art as search');
   await click(document.querySelectorAll('.vn-print')[3]);
+  assert.match(document.querySelector('.vn-pull-art').getAttribute('src'),/cv%2F1/,'Opening uses the selected cover, never a screenshot');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
   await act(flush);
   assert.equal(document.querySelectorAll('.tp-scene').length,3,'Three safe additional photos appear beside the cover');
-  assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vn-hourglass/,'The original portrait cover is not replaced');
+  assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vndb\/img/,'Title and home share the archive cover');
   assert.ok(document.querySelector('.tp-card-text').textContent.length<=181,'Synopsis stays short until opened');
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'N/A','Unknown YouTube duration is compact N/A');
   assert.equal(document.querySelector('.tp-ring path').getAttribute('pathLength'),'1000','Pencil draw animation is normalized on the explicit arc');
-  assert.equal(document.querySelector('.tp-ring path').getAttribute('d'),'M69.86 8 A47 64 0 1 1 30.14 8','The longer arc retains an open gap');
+  assert.equal(document.querySelector('.tp-ring path').getAttribute('d'),'M80.21 115.03 A47 64 0 1 1 97 66','The longer arc retains an open gap');
 
   await click(document.querySelector('.tp-synopsis-open'));
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
@@ -91,6 +99,7 @@ try {
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
   assert.equal(document.querySelector('.tp-watch-notebook'),null,'Player has no bulky story sidebar');
   assert.ok(document.querySelector('.tp-watch-tools'),'Useful controls stay in a compact row');
+  assert.equal(document.querySelector('.tp-player-wrap .lucide-heart'),null,'No Beloved icon in the player');
   assert.equal(document.querySelector('.tp-player-bar'),null,'No redundant timer or close bar');
   assert.equal(document.querySelector('.tp-watch-place'),null,'Status text stays hidden until an action needs it');
   await act(async () => {
@@ -140,6 +149,7 @@ try {
   assert.equal(document.querySelector('h1').textContent, 'Most popular');
   assert.equal(document.querySelectorAll('.vn-print').length, 6);
   await click(document.querySelector('.vn-print'));
+  assert.ok(document.querySelector('.vn-pull-art[src]'),'Archive entries also render transition artwork');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   const similarButton = [...document.querySelectorAll('button')].find(el => /similar/i.test(el.textContent));
   await click(similarButton);
@@ -159,6 +169,15 @@ try {
   await click(document.querySelector('[aria-label="Close similar"]'));
   assert.equal(document.querySelector('.tp.has-similar'), null);
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
+  for (const title of ['AIR','CLANNAD','Kanon','Natsuiro no Sunadokei','Higurashi no Naku Koro ni','Corpse Party','Little Busters!']) {
+    await act(async () => { await mountArchive(title); await flush(); });
+    assert.ok(document.querySelector('.tp-go'),`${title} search result has its walkthrough`);
+    assert.equal(document.querySelector('.tp-request'),null,`${title} must not ask to add it again`);
+  }
+  await act(async () => { await mountArchive('CLANNAD'); await flush(); });
+  await click(document.querySelector('.tp-go'));
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/videoseries.*PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
+  assert.equal(document.querySelector('.tp-player-wrap .tp-watch-tools'),null,'Playlist player has no empty control strip');
   assert.deepEqual(runtimeErrors, [], 'No uncaught browser event errors');
   console.log('VN focused sections, history, six-per-page pagination and Similar component checks passed');
 } finally {

@@ -606,12 +606,16 @@
 .vn-pull.is-done { opacity: 0; }
 
 .vn-pull-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
   position: absolute;
   inset: 0;
   background-image: var(--cover);
   background-size: cover;
   background-position: center 26%;
-  filter: blur(14px) brightness(0.62) saturate(1.1);
+  filter: blur(5px) brightness(0.68) saturate(1.1);
   transform: scale(1.1);
   animation: vn-pull-zoom 0.72s cubic-bezier(0.3, 0.6, 0.3, 1) forwards;
 }
@@ -2712,4 +2716,15 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .tp-watch-tools { width: min(100%, 125vh); margin: auto; padding-top: 8px; gap: 6px; }
   .tp-watch-tools .tp-btn { min-height: 28px; padding: 5px 9px; font-size: 9px; }
+}
+
+/* Keep the quiet Noberu link readable on tablets/desktops, without touching
+   the compact landscape-phone styles above. */
+@media (min-width: 768px) and (min-height: 521px) {
+  .vn-own-copy { bottom: 20px; padding: 6px 0; font-size: 14px; line-height: 1.65; }
+  .vn-own-copy span { font-size: 13px; opacity: 1; }
+}
+@media (min-width: 1200px) and (min-height: 521px) {
+  .vn-own-copy { font-size: 15px; }
+  .vn-own-copy span { font-size: 14px; }
 }
