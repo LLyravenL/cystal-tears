@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip,
+  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip, Heart,
 } from "lucide-react";
 import { fetchNovel, findNovelByTitle, similarNovels } from "./vndb.js";
 import Cover from "./Cover.jsx";
+import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
 
 // titlevnpage — the desk the print landed on.
@@ -28,6 +29,7 @@ const IMG = (url) => (url ? `url("${url}")` : "none");
 
 export default function NovelTitle({
   novel, index, total, onBack, onPick, onWatchTogether, onRequested, queueFull = false,
+  beloved = [], onBeloved, similarPool = [],
 }) {
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
@@ -111,17 +113,54 @@ export default function NovelTitle({
     return () => window.removeEventListener("keydown", onKey);
   }, [playing, similarOpen, onBack]);
 
+  // Similar has two sources now. The shelf is instant and always available - same developer, or a
+  // shared tag, among the prints already on the table - and the archive only fills the rest. That
+  // is what makes the panel work on a phone with no route to VNDB, and on the six prints, which
+  // have no archive record of their own until one is fetched.
+  const localSimilar = useCallback(() => {
+    const self = keyOf(novel);
+    const tags = new Set((data.tags || []).map((t) => String(t).toLowerCase()));
+    const scored = (similarPool || [])
+      .filter((n) => n && keyOf(n) !== self)
+      .map((n) => {
+        let score = 0;
+        if (n.developer && data.developer && n.developer.toLowerCase() === data.developer.toLowerCase()) score += 3;
+        if (n.developerId && data.developerId && n.developerId === data.developerId) score += 3;
+        const shared = (n.tags || []).filter((t) => tags.has(String(t).toLowerCase())).length;
+        score += shared;
+        return { n, score };
+      })
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((entry) => entry.n);
+    return scored;
+  }, [similarPool, novel, data.tags, data.developer, data.developerId]);
+
   const openSimilar = useCallback(() => {
     setSimilarOpen(true);
     if (similarState === "reading" || similarState === "ready") return;
+    const shelf = localSimilar();
+    if (shelf.length >= 3) {
+      setSimilar(shelf.slice(0, 6));
+      setSimilarState("ready");
+      return;
+    }
     setSimilarState("reading");
     similarNovels({ ...novel, tagIds: data.tagIds, developerId: data.developerId }, { limit: 6 })
       .then((list) => {
-        setSimilar(list);
-        setSimilarState(list.length ? "ready" : "empty");
+        const merged = [...shelf];
+        for (const found of list) {
+          if (!merged.some((n) => keyOf(n) === keyOf(found))) merged.push(found);
+        }
+        setSimilar(merged.slice(0, 6));
+        setSimilarState(merged.length ? "ready" : "empty");
       })
-      .catch(() => setSimilarState("failed"));
-  }, [novel, data.tagIds, data.developerId, similarState]);
+      .catch(() => {
+        // the archive not answering is not the same as there being nothing close
+        setSimilar(shelf.slice(0, 6));
+        setSimilarState(shelf.length ? "ready" : "failed");
+      });
+  }, [novel, data.tagIds, data.developerId, similarState, localSimilar]);
 
   const sendRequest = () => {
     if (ask === "sending" || ask === "sent" || ask === "already" || full || !data.vndbId) return;
@@ -181,7 +220,19 @@ export default function NovelTitle({
             </>
           )}
         </span>
-        {data.vndbId && <span className="tp-id">{data.vndbId}</span>}
+        <div className="tp-bar-right">
+          <button
+            type="button"
+            className={`tp-heart${beloved.includes(keyOf(novel)) ? " is-on" : ""}`}
+            onClick={() => onBeloved?.(novel)}
+            aria-pressed={beloved.includes(keyOf(novel))}
+            aria-label={beloved.includes(keyOf(novel)) ? "Remove from beloved" : "Add to beloved"}
+            title={beloved.includes(keyOf(novel)) ? "On the beloved shelf" : "Put on the beloved shelf"}
+          >
+            <Heart size={15} fill={beloved.includes(keyOf(novel)) ? "currentColor" : "none"} />
+          </button>
+          {data.vndbId && <span className="tp-id">{data.vndbId}</span>}
+        </div>
       </header>
 
       <div className="tp-stage">
@@ -342,8 +393,11 @@ export default function NovelTitle({
             {similarState === "reading" && (
               <p className="tp-modal-note"><Loader2 className="tp-spin" size={13} /> Reading the archive…</p>
             )}
-            {(similarState === "empty" || similarState === "failed") && (
-              <p className="tp-modal-note">The archive had nothing close to this one.</p>
+            {similarState === "empty" && (
+              <p className="tp-modal-note">Nothing on the shelf or in the archive is close to this one.</p>
+            )}
+            {similarState === "failed" && (
+              <p className="tp-modal-note">The archive isn’t answering, and nothing on the shelf shares this one’s tags or studio.</p>
             )}
 
             {similarState === "ready" && (
