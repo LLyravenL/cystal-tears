@@ -125,3 +125,7 @@ export const VN_SOUNDTRACK_REFERENCES = {
   higurashi: "https://youtu.be/xtVg3QlNZuE",
   "corpse-party": "https://youtu.be/XOzJ56yihVQ",
 };
+
+export function soundtrackFor(novel) {
+  return novel?.soundtrackUrl || VN_SOUNDTRACK_REFERENCES[walkthroughFor(novel)?.id] || null;
+}
