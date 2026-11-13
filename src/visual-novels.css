@@ -1991,3 +1991,192 @@
   .tp-print { width: min(30vh, 23vw); }
   .tp-card { width: min(38vw, 200px); }
 }
+
+/* ================================================================ pictures as elements
+
+   Covers are <img> now, not backgrounds, because a background that fails says nothing and an
+   element that fails can walk to the other route to the same picture (src/Cover.jsx). */
+
+.vn-print-img,
+.tp-behind,
+.tp-mini-img,
+.tp-print-img { object-fit: cover; }
+
+.vn-print-img {
+  display: block;
+  width: auto;
+  height: auto;
+  object-position: center top;
+}
+.tp-print-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-position: center top;
+}
+.tp-behind { object-position: center; }
+.tp-mini-img {
+  width: auto;
+  height: auto;
+  object-position: center top;
+}
+
+/* nothing loaded down either route: a quiet empty print rather than a broken-image glyph */
+.vn-print-img.is-empty,
+.tp-print-img.is-empty,
+.tp-behind.is-empty,
+.tp-mini-img.is-empty {
+  background: repeating-linear-gradient(135deg, #f3efe4 0 6px, #eae5d7 6px 12px);
+  min-height: 60px;
+}
+
+/* ================================================================ ?vndiag=1 */
+
+.vn-diag {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  padding: 14px;
+  overflow: auto;
+  background: rgba(6, 34, 46, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: "DM Sans", sans-serif;
+}
+.vn-diag-inner {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  background: #fffdf7;
+  box-shadow: 0 30px 60px -24px rgba(4, 24, 34, 0.7);
+}
+.vn-diag header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(20, 78, 96, 0.14);
+}
+.vn-diag header strong {
+  display: block;
+  font-size: 14px;
+  letter-spacing: -0.2px;
+  color: #0e3543;
+}
+.vn-diag header p {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #5c7f89;
+}
+.vn-diag header button {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(20, 78, 96, 0.2);
+  background: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  color: #28687a;
+  cursor: pointer;
+}
+.vn-diag-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.vn-diag-row {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed rgba(20, 78, 96, 0.12);
+}
+.vn-diag-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #b9c9cd;
+}
+.vn-diag-row.is-ok .vn-diag-dot { background: #2f9e6f; }
+.vn-diag-row.is-warn .vn-diag-dot { background: #d79422; }
+.vn-diag-row.is-bad .vn-diag-dot { background: #c13846; }
+.vn-diag-row b {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0e3543;
+}
+.vn-diag-detail {
+  grid-column: 2;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #5c7f89;
+  word-break: break-word;
+}
+.vn-diag-raw { margin-top: 10px; font-size: 10px; color: #5c7f89; }
+.vn-diag-raw summary { cursor: pointer; font-weight: 700; }
+.vn-diag-raw pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  max-height: 180px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #f2efe6;
+  font-size: 9px;
+  line-height: 1.4;
+  color: #2b4b55;
+}
+
+.vn-diag-trace {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(20, 78, 96, 0.14);
+}
+.vn-diag-trace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vn-diag-trace-head b {
+  font-size: 11px;
+  color: #0e3543;
+}
+.vn-diag-trace-head button {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(20, 78, 96, 0.2);
+  background: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  color: #28687a;
+  cursor: pointer;
+}
+.vn-diag-trace-empty {
+  margin: 6px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #5c7f89;
+}
+.vn-diag-trace-list {
+  list-style: none;
+  margin: 7px 0 0;
+  padding: 0;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.vn-diag-trace-list li {
+  display: grid;
+  grid-template-columns: 54px 76px 1fr auto;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: 9px;
+  color: #2b4b55;
+  border-bottom: 1px dashed rgba(20, 78, 96, 0.1);
+}
+.vn-diag-trace-list b { color: #0d7e9c; }
+.vn-diag-trace-list em { font-style: normal; color: #a2503f; }
+.vn-diag-trace-list i { font-style: normal; color: #5c7f89; }

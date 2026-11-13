@@ -3,6 +3,7 @@ import {
   ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip,
 } from "lucide-react";
 import { fetchNovel, findNovelByTitle, similarNovels } from "./vndb.js";
+import Cover from "./Cover.jsx";
 import { askForNovel } from "./vn-requests.js";
 
 // titlevnpage — the desk the print landed on.
@@ -181,25 +182,13 @@ export default function NovelTitle({
         {/* ---------------- the desk: prints, tape, pencil, card, stamp ---------------- */}
         <div className="tp-desk">
           <div className="tp-printstack">
-          {data.screens[1] && (
-            <span
-              className="tp-behind tp-behind-a"
-              style={{ backgroundImage: `url("${data.screens[1]}")` }}
-              aria-hidden="true"
-            />
-          )}
-          {data.screens[0] && (
-            <span
-              className="tp-behind tp-behind-b"
-              style={{ backgroundImage: `url("${data.screens[0]}")` }}
-              aria-hidden="true"
-            />
-          )}
+          {data.screens[1] && <Cover className="tp-behind tp-behind-a" src={data.screens[1]} alt="" />}
+          {data.screens[0] && <Cover className="tp-behind tp-behind-b" src={data.screens[0]} alt="" />}
 
           <figure className="tp-print">
             <span className="tp-tape tp-tape-tl" aria-hidden="true" />
             <span className="tp-tape tp-tape-br" aria-hidden="true" />
-            <span className="tp-print-img" style={{ backgroundImage: IMG(data.cover) }} />
+            <Cover className="tp-print-img" src={data.cover} alt={data.title} eager />
             <svg className="tp-ring" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
               <ellipse cx="50" cy="66" rx="47" ry="64" pathLength="1" />
             </svg>
@@ -364,7 +353,7 @@ export default function NovelTitle({
                       onPick?.(n);
                     }}
                   >
-                    <span className="tp-mini-img" aria-hidden="true" />
+                    <Cover className="tp-mini-img" src={n.cover} alt="" />
                     <span className="tp-mini-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                     <strong>{n.title}</strong>
                     <small>{n.developer || n.year || ""}</small>
