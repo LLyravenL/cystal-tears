@@ -4,7 +4,7 @@ import {
   ListPlus, BellOff, Bell, Flame, Star, Home, Heart,
 } from "lucide-react";
 import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from "./visual-novels.js";
-import { fetchNovel, findNovelByTitle, popularNovels, resolveRecommendationSeed, similarNovels, searchNovels } from "./vndb.js";
+import { fetchNovel, hydrateHomeNovel, findNovelByTitle, popularNovels, resolveRecommendationSeed, similarNovels, searchNovels } from "./vndb.js";
 import {
   claimRequests,
   clearRequest,
@@ -58,7 +58,9 @@ const PULL_MS = 700;
 export default function VisualNovels({ onClose, onWatchTogether }) {
   const [screen, setScreen] = useState("sheet"); // sheet | pulling | title
   const [items, setItems] = useState(VISUAL_NOVELS);
-  const homeNovels = VISUAL_NOVELS;
+  const [homeNovels, setHomeNovels] = useState(VISUAL_NOVELS);
+  const homeNovelsRef = useRef(homeNovels);
+  homeNovelsRef.current = homeNovels;
   const shelfCache = useRef(new Map());
   const [origin, setOrigin] = useState("library"); // library | archive
   const [hot, setHot] = useState(0);
@@ -93,6 +95,21 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const [remoteShelf, setRemoteShelf] = useState([]);
   const [shelfState, setShelfState] = useState("idle");
   const [shelfAttempt, setShelfAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    mapConcurrent(VISUAL_NOVELS, 2, async novel => {
+      try {
+        const hydrated = await hydrateHomeNovel(novel, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (hydrated === novel) return;
+        const update = list => list.some(n => n.id === novel.id) ? list.map(n => n.id === novel.id ? hydrated : n) : list;
+        setHomeNovels(update);
+        setItems(update);
+      } catch { /* Bundled artwork and walkthroughs still work offline. */ }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     setPage(0);
@@ -177,7 +194,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       if (!signal.aborted) setShelfState("failed");
     });
     return () => controller.abort();
-  }, [lens, beloved, shelfAttempt, homeNovels]);
+  }, [lens, beloved, shelfAttempt]);
 
   const shelf = lens === "home" ? items : remoteShelf;
   const pages = Math.max(1, Math.ceil(shelf.length / SLOTS));
@@ -313,7 +330,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     setSearchOpen(false);
     setQuery("");
     if (id === "home") {
-      setItems(homeNovels);
+      setItems(homeNovelsRef.current);
       setOrigin("library");
       setSearchState("idle");
     }
@@ -377,7 +394,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           setOrigin("archive");
           setSearchState("found");
         } else {
-          setItems(homeNovels);
+          setItems(homeNovelsRef.current);
           setOrigin("library");
           setSearchState("empty");
         }
@@ -385,7 +402,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       })
       .catch((err) => {
         if (err?.name === "AbortError") return;
-        setItems(homeNovels);
+        setItems(homeNovelsRef.current);
         setOrigin("library");
         setSearchState("failed");
         setHot(0);
@@ -397,7 +414,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     if (!searchOpen) return undefined;
     const text = query.trim();
     if (text.length < 2) {
-      setItems(homeNovels);
+      setItems(homeNovelsRef.current);
       setOrigin("library");
       setSearchState("idle");
       setHot(0);
@@ -636,7 +653,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {/* ------------------------------------------------------------ the table */}
       {screen === "sheet" && (
         <div className={`vn-sheet${lens !== "home" ? " vn-section-sheet" : ""}`}>
-          {lens === "home" && <a className="vn-own-copy" href="https://noberu.kitaaura.com/" target="_blank" rel="noreferrer">Already own a visual novel? <span>Read your copy with Noberu ↗</span></a>}
+          {lens === "home" && <a className="vn-own-copy" href="https://noberu.kitaaura.com/" target="_blank" rel="noreferrer">Already own a visual novel? <span>Read your copy with Noberu</span></a>}
           <div className="vn-lede">
             {lens !== "home" && (
               <button type="button" className="vn-section-back" onClick={() => selectLens("home")}>
@@ -725,7 +742,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 title={n.recommendationReason || n.title}
                 aria-label={`Open ${n.title}${n.recommendationReason ? `. ${n.recommendationReason}` : ""}`}
               >
-                <Cover className="vn-print-img" src={n.cover} alt="" eager={i < 2} />
+                <Cover className="vn-print-img" fallbackSrc={n.fallbackCover} src={n.cover} alt="" eager={i < 2} />
                 <span className="vn-print-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                 <span className="vn-print-name" aria-hidden="true">{n.title}</span>
                 <svg className="vn-pencil" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
@@ -758,7 +775,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {/* ------------------------------------------------------------ pulling a print */}
       {screen === "pulling" && heldNovel && (
         <div className="vn-pull" aria-hidden="true">
-          <div className="vn-pull-art" style={{ "--cover": `url("${heldNovel.cover}")` }} />
+          <Cover className="vn-pull-art" fallbackSrc={heldNovel.fallbackCover} src={heldNovel.cover} alt="" eager />
           <div className="vn-pull-flash" />
         </div>
       )}
