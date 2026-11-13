@@ -5,7 +5,7 @@ import {
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor, soundtrackFor } from "./visual-novels.js";
-import { useNovelAudio } from "./vn-audio.js";
+import { useNovelAudio, VN_GO_FADE_MS } from "./vn-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
@@ -53,7 +53,7 @@ export default function NovelTitle({
 
   const soundtrackUrl = soundtrackFor(novel);
   const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing);
-  const afterSoundtrack = (action) => stopSoundtrack().then(action);
+  const afterSoundtrack = (action, duration) => stopSoundtrack(duration).then(action);
 
   useEffect(() => {
     setPlaying(false);
@@ -387,7 +387,7 @@ export default function NovelTitle({
 
           <div className="tp-actions">
             {hasWalkthrough ? (
-              <button type="button" className="tp-go" onClick={() => afterSoundtrack(() => setPlaying(true))}>
+              <button type="button" className="tp-go" onClick={() => afterSoundtrack(() => setPlaying(true), VN_GO_FADE_MS)}>
                 <span>GO</span>
                 <small>watch</small>
               </button>
