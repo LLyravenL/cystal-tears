@@ -2702,3 +2702,14 @@
 @media (prefers-reduced-motion: reduce) {
   .tp-ring ellipse { animation: none; stroke-dashoffset: .25; }
 }
+
+/* An explicit 270-degree arc avoids pathLength/dash differences on mobile SVGs. */
+.tp-ring path { fill: none; stroke: #e8475a; stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .76; }
+.tp-ring { top: -20px; left: -18px; width: calc(100% + 36px); height: calc(100% + 40px); }
+.tp-watch-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; }
+.tp-watch-tools .tp-btn { min-height: 32px; padding: 7px 11px; background: #ffffff65; box-shadow: none; font-size: 10px; }
+.tp-watch-place { margin: 8px 0 0; color: #607c74; font-size: 10px; line-height: 1.5; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp-watch-tools { width: min(100%, 125vh); margin: auto; padding-top: 8px; gap: 6px; }
+  .tp-watch-tools .tp-btn { min-height: 28px; padding: 5px 9px; font-size: 9px; }
+}
