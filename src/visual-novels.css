@@ -2598,3 +2598,11 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .vn-pencil { width: calc(100% + 38px); height: calc(100% + 42px); }
 }
+.vn-room .tp-synopsis-open {
+  display: block; width: 100%; padding: 0; border: 0;
+  background: transparent; text-align: left; color: inherit; font: inherit;
+}
+.tp-synopsis-open .tp-card-text { display: block; }
+.tp-synopsis-open:focus-visible { outline: 2px solid var(--vn-pencil); outline-offset: 5px; }
+.tp-full-synopsis { color: #355763; font-size: 13px; line-height: 1.8; white-space: pre-line; overflow-wrap: break-word; }
+.tp-synopsis-source { display: inline-block; margin-top: 16px; color: #507b87; font-size: 11px; }
