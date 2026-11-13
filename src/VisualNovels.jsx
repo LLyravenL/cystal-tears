@@ -653,7 +653,6 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {/* ------------------------------------------------------------ the table */}
       {screen === "sheet" && (
         <div className={`vn-sheet${lens !== "home" ? " vn-section-sheet" : ""}`}>
-          {lens === "home" && <a className="vn-own-copy" href="https://noberu.kitaaura.com/" target="_blank" rel="noreferrer">Already own a visual novel? <span>Read your copy with Noberu</span></a>}
           <div className="vn-lede">
             {lens !== "home" && (
               <button type="button" className="vn-section-back" onClick={() => selectLens("home")}>

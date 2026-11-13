@@ -2648,9 +2648,6 @@
   .vn-print.is-hot .vn-pencil ellipse { animation-name: vn-open-pencil; stroke-dashoffset: .13; }
   @keyframes vn-open-pencil { from { stroke-dashoffset: 1; } to { stroke-dashoffset: .13; } }
 }
-.vn-own-copy { position: absolute; left: 3vw; bottom: 15px; z-index: 8; color: #57767b; font-size: 10px; text-decoration: none; line-height: 1.6; }
-.vn-own-copy span { display: block; font-size: 9px; opacity: .8; }
-.vn-own-copy:hover { color: #b74759; }
 .vn-lede-pick { background: rgba(255,255,255,.4); border-radius: 4px 18px 18px 4px; border-left: 2px solid #df7480; box-shadow: 0 8px 22px #224f5910; }
 .vn-lede-num { background: transparent; border: 0; border-radius: 0; font-family: Georgia,serif; color: #b75c68; }
 .vn-play { border-radius: 50%; background: #f6faf7; color: #386c76; box-shadow: none; border: 1px solid #91b6ba66; }
@@ -2685,8 +2682,6 @@
   .tp-watch-head h2 { font-size: 22px; }
   .tp-player { max-width: 760px; }
   .tp-player-frame { width: min(100%, 125vh); margin: auto; }
-  .vn-own-copy { bottom: 5px; font-size: 8px; }
-  .vn-own-copy span { font-size: 7px; display: inline; margin-left: 5px; }
 }
 /* Longer open arc, only 2px more clearance per side. Normalize the path itself
    (not a basic ellipse) so drawing finishes on the same geometry at every size.
@@ -2718,13 +2713,38 @@
   .tp-watch-tools .tp-btn { min-height: 28px; padding: 5px 9px; font-size: 9px; }
 }
 
-/* Keep the quiet Noberu link readable on tablets/desktops, without touching
-   the compact landscape-phone styles above. */
-@media (min-width: 768px) and (min-height: 521px) {
-  .vn-own-copy { bottom: 20px; padding: 6px 0; font-size: 14px; line-height: 1.65; }
-  .vn-own-copy span { font-size: 13px; opacity: 1; }
+/* On phones the notes are a separate paper folio, never a squeezed side panel.
+   All overrides are scoped to the phone class; desktop/tablet wings stay intact. */
+.tp-pocket-nav, .tp-pocket-context { display: none; }
+.tp.is-pocket.has-pocket-notes > .tp-bar,
+.tp.is-pocket.has-pocket-notes > .tp-stage,
+.tp.is-pocket.has-pocket-notes > .tp-spine { visibility: hidden; pointer-events: none; }
+.tp.is-pocket .tp-drawer {
+  top: 10px; right: 10px; bottom: 10px; left: 10px; width: auto;
+  z-index: 60; transform: none; transition: none; display: none;
+  border-radius: 5px 18px 18px 5px; border: 1px solid #c5d5ca;
+  background: #f8faf2; box-shadow: 0 12px 38px #21473b29;
 }
-@media (min-width: 1200px) and (min-height: 521px) {
-  .vn-own-copy { font-size: 15px; }
-  .vn-own-copy span { font-size: 14px; }
+.tp.is-pocket .tp-drawer.is-open { display: block; animation: tp-folio-open .16s ease-out; }
+.tp.is-pocket .tp-drawer .tp-modal-inner {
+  padding: 0 18px 18px; overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
 }
+.tp.is-pocket .tp-drawer .tp-modal-head {
+  top: 0; margin: 0; padding: 12px 0 9px; min-height: 56px;
+  font-size: 22px; background: #f8faf2; z-index: 3;
+}
+.tp.is-pocket .tp-drawer .tp-modal-head button { width: 40px; height: 40px; }
+.tp.is-pocket .tp-pocket-nav { display: flex; gap: 7px; padding: 12px 0 0; }
+.tp.is-pocket .tp-pocket-nav button { min-height: 36px; padding: 7px 14px; border-radius: 18px; border: 1px solid #cadbd0; background: transparent; color: #587970; font-size: 11px; cursor: pointer; }
+.tp.is-pocket .tp-pocket-nav button[aria-pressed="true"] { background: #dce9df; color: #264d42; border-color: #a9c5b7; }
+.tp.is-pocket .tp-pocket-context { display: block; color: #8e6670; font-size: 10px; letter-spacing: 1px; margin: 12px 0 0; }
+.tp.is-pocket .tp-full-synopsis { max-width: 68ch; margin: 0; padding: 12px 0; font-size: 14px; line-height: 1.8; }
+.tp.is-pocket .tp-similar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+.tp.is-pocket .tp-drawer .tp-mini { grid-template-columns: 48px minmax(0,1fr); gap: 5px 10px; padding: 14px 0; }
+.tp.is-pocket .tp-drawer .tp-mini-img { width: 48px; height: 69px; }
+.tp.is-pocket .tp-drawer .tp-mini strong { font-size: 14px; }
+.tp.is-pocket .tp-drawer .tp-mini small { font-size: 10px; }
+@keyframes tp-folio-open { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 480px) { .tp.is-pocket .tp-similar-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .tp.is-pocket .tp-drawer.is-open { animation: none; } }
