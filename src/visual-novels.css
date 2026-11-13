@@ -2447,3 +2447,51 @@
   .vn-lens { padding: 3px 0; font-size: 8px; letter-spacing: 1.5px; }
   .vn-lens svg { width: 10px; height: 10px; }
 }
+
+/* The print layer must not intercept the section controls underneath it. */
+.vn-prints { pointer-events: none; }
+.vn-print { pointer-events: auto; }
+.vn-lenses {
+  position: relative;
+  z-index: 5;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 10px 0 0;
+}
+.vn-lens {
+  padding: 8px 9px;
+  border: 1px solid rgba(255,255,255,.75);
+  border-radius: 10px;
+  background: rgba(255,255,255,.35);
+  letter-spacing: .5px;
+  text-transform: none;
+  font-size: 11px;
+  cursor: pointer;
+}
+.vn-lens.is-on { background: rgba(255,255,255,.8); box-shadow: 0 3px 12px #23556812; }
+.vn-lens.is-on span::after { display: none; }
+.vn-lens:focus-visible { outline: 2px solid var(--vn-pencil); outline-offset: 2px; }
+.vn-pagination {
+  position: absolute;
+  z-index: 6;
+  bottom: 18px;
+  left: 60%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px;
+  border: 1px solid #fff;
+  border-radius: 18px;
+  background: rgba(255,255,255,.8);
+  color: #355d69;
+  font-size: 11px;
+}
+.vn-pagination button { display: grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 4px; }
+.vn-pagination button:disabled { opacity: .3; cursor: default; }
+@media (max-width: 600px) {
+  .vn-lenses { gap: 4px; }
+  .vn-lens { padding: 6px; font-size: 9px; letter-spacing: 0; }
+  .vn-pagination { left: 65%; bottom: 10px; }
+}
+.vn-lede { z-index: 4; }

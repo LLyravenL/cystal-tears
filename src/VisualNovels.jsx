@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Check,
   ListPlus, BellOff, Bell, Flame, Star, Home, Heart,
 } from "lucide-react";
 import { VISUAL_NOVELS } from "./visual-novels.js";
-import { findNovelByTitle, searchNovels } from "./vndb.js";
+import { fetchNovel, findNovelByTitle, popularNovels, similarNovels, searchNovels } from "./vndb.js";
 import {
   claimRequests,
   clearRequest,
@@ -15,7 +15,7 @@ import {
 } from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
 import Cover from "./Cover.jsx";
-import { keyOf, noteSeen, orderForLens, readBeloved, readSeen, toggleBeloved } from "./vn-shelf.js";
+import { keyOf, noteSeen, readBeloved, toggleBeloved } from "./vn-shelf.js";
 import "./visual-novels.css";
 
 // Visual Novels — a contact sheet on a light table.
@@ -85,42 +85,77 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const timer = useRef(null);
   const inputRef = useRef(null);
 
-  // "Most popular" needs a rating for the six prints too, and those are ours, not the archive's:
-  // their score is read from VNDB once and remembered for the session.
-  const [ratings, setRatings] = useState({});
-  const askedFor = useRef(new Set());
+  const [page, setPage] = useState(0);
+  const [remoteShelf, setRemoteShelf] = useState([]);
+  const [shelfState, setShelfState] = useState("idle");
+
   useEffect(() => {
-    if (lens !== "popular") return undefined;
-    let live = true;
-    const missing = items.filter(
-      (novel) => !Number.isFinite(novel.rating) && !askedFor.current.has(keyOf(novel)),
-    );
-    missing.slice(0, 6).forEach((novel) => {
-      const key = keyOf(novel);
-      askedFor.current.add(key);
-      findNovelByTitle(novel.title)
-        .then((found) => {
-          if (live && found && Number.isFinite(found.rating))
-            setRatings((current) => ({ ...current, [key]: found.rating }));
-        })
-        .catch(() => {});
+    setPage(0);
+    setHot(0);
+  }, [lens, items, beloved]);
+
+  useEffect(() => {
+    if (lens === "home") return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setRemoteShelf([]);
+    setShelfState("loading");
+    async function load() {
+      if (lens === "popular") return popularNovels({ signal });
+      // Resolve every saved key, not just favourites present in the current search.
+      const seeds = [];
+      let failures = 0;
+      for (let i = 0; i < beloved.length; i += 4) {
+        const batch = await Promise.all(beloved.slice(i, i + 4).map(async (key) => {
+          const local = VISUAL_NOVELS.find((n) => keyOf(n) === key);
+          if (lens === "beloved" && local) return local;
+          try {
+            return /^v\d+$/.test(key)
+              ? await fetchNovel(key, { signal })
+              : await findNovelByTitle(key, { signal });
+          } catch (error) {
+            if (signal.aborted) throw error;
+            failures++;
+            return null;
+          }
+        }));
+        seeds.push(...batch.filter(Boolean));
+      }
+      if (lens === "beloved") {
+        if (failures) throw new Error("Some favourites could not be loaded");
+        return seeds;
+      }
+      const candidates = new Map();
+      const excluded = new Set([...beloved, ...seeds.map(keyOf)]);
+      const titles = new Set(seeds.map((n) => n.title.toLowerCase()));
+      // Every beloved title contributes; repeated neighbours rank higher.
+      for (const seed of seeds) {
+        const neighbours = await similarNovels(seed, { limit: 12, signal });
+        for (const novel of neighbours) {
+          if (excluded.has(keyOf(novel)) || titles.has(novel.title.toLowerCase())) continue;
+          const previous = candidates.get(keyOf(novel));
+          candidates.set(keyOf(novel), { novel, weight: (previous?.weight || 0) + 1 });
+        }
+      }
+      if (failures && !candidates.size) throw new Error("Favourites unavailable");
+      return [...candidates.values()]
+        .sort((a, b) => b.weight - a.weight || (b.novel.rating || 0) - (a.novel.rating || 0))
+        .map(({ novel }) => novel);
+    }
+    load().then((results) => {
+      if (signal.aborted) return;
+      setRemoteShelf(results);
+      setShelfState("ready");
+    }).catch(() => {
+      if (!signal.aborted) setShelfState("failed");
     });
-    return () => {
-      live = false;
-    };
-  }, [lens, items]);
+    return () => controller.abort();
+  }, [lens, beloved]);
 
-  const ranked = useMemo(
-    () => items.map((novel) => ({ ...novel, _rating: ratings[keyOf(novel)] ?? novel.rating })),
-    [items, ratings],
-  );
-
-  // the four sections: the same table, ordered or filtered four ways
-  const shelf = useMemo(
-    () => orderForLens(ranked, lens, { beloved, seen: readSeen() }),
-    [ranked, lens, beloved],
-  );
-  const prints = useMemo(() => shelf.slice(0, SLOTS), [shelf]);
+  const shelf = lens === "home" ? items : remoteShelf;
+  const pages = Math.max(1, Math.ceil(shelf.length / SLOTS));
+  const currentPage = Math.min(page, pages - 1);
+  const prints = shelf.slice(currentPage * SLOTS, (currentPage + 1) * SLOTS);
   const showing = prints[hot] || prints[0];
 
   /* ---------------------------------------------------------------- requests
@@ -275,13 +310,14 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   }, [screen]);
 
   const step = useCallback((d) => {
-    setHot((i) => (i + d + prints.length) % prints.length);
+    if (prints.length) setHot((i) => (i + d + prints.length) % prints.length);
   }, [prints.length]);
 
   /* ---------------------------------------------------------------- the archive */
 
   const runSearch = useCallback((text) => {
     const controller = new AbortController();
+    setLens("home");
     setSearchState("reading");
     searchNovels(text, { signal: controller.signal, limit: 24 })
       .then((results) => {
@@ -598,7 +634,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             </nav>
           </div>
 
-          <div className="vn-prints">
+          <div className="vn-prints" aria-busy={lens !== "home" && shelfState === "loading"}>
             {prints.map((n, i) => (
               <button
                 key={`${n.id}-${i}`}
@@ -626,9 +662,20 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             ))}
           </div>
 
-          {lens === "beloved" && prints.length === 0 && (
-            <p className="vn-empty">
-              Nothing on the beloved shelf yet. Open a novel and press the heart on its page.
+          {pages > 1 && (
+            <nav className="vn-pagination" aria-label="Novel pages">
+              <button type="button" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setHot(0); }} aria-label="Previous page"><ChevronLeft size={14} /></button>
+              <span>Page {currentPage + 1} / {pages}</span>
+              <button type="button" disabled={currentPage + 1 >= pages} onClick={() => { setPage(currentPage + 1); setHot(0); }} aria-label="Next page"><ChevronRight size={14} /></button>
+            </nav>
+          )}
+          {lens !== "home" && prints.length === 0 && (
+            <p className="vn-empty" role="status">
+              {shelfState === "loading" ? "Reading the archive…"
+                : shelfState === "failed" ? "The archive isn’t answering. Try another section, then come back."
+                : lens === "beloved" ? "Nothing beloved yet. Open a novel and press the heart on its page."
+                : lens === "foryou" ? (beloved.length ? "No similar novels found for your beloved titles yet." : "Heart a novel to discover stories like your beloved titles.")
+                : "No popular novels available right now."}
             </p>
           )}
 
