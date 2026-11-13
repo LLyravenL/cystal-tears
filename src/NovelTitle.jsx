@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
-import { walkthroughEmbed } from "./visual-novels.js";
+import { walkthroughEmbed, walkthroughFor } from "./visual-novels.js";
 import { useNovelAudio } from "./vn-audio.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
@@ -62,7 +62,7 @@ export default function NovelTitle({
     setSimilar([]);
     setSimilarState("idle");
     setDetail(null);
-    if (novel.source === "vndb") {
+    if (novel.source === "vndb" || (novel.vndbId && novel.description)) {
       setDetail(novel);
       setState("ready");
       // Search results can come back on the narrow field list (no description, no stills) when
@@ -103,11 +103,12 @@ export default function NovelTitle({
 
   const data = useMemo(() => {
     const found = detail || novel;
+    const walkthrough = walkthroughFor(novel) || walkthroughFor(found);
     const screens = (found?.screens?.length ? found.screens : novel.screens) || [];
     return {
       title: novel._unavailable && found?.title ? found.title : novel.title,
       alttitle: novel.alttitle || found?.alttitle || "",
-      cover: novel.cover || found?.cover || "",
+      cover: found?.cover || novel.cover || "",
       screens: screens.slice(0, 3),
       description: found?.description || novel.description || "",
       tags: found?.tags?.length ? found.tags : novel.tags || [],
@@ -120,9 +121,9 @@ export default function NovelTitle({
       developer: novel.developer || found?.developer || "",
       developerId: found?.developerId || novel.developerId || null,
       content: found?.content || "",
-      vndbId: /^v\d+$/.test(found?.id || "") ? found.id : "",
-      firstVideoId: novel.firstVideoId || null,
-      playlistId: novel.playlistId || null,
+      vndbId: found?.vndbId || novel.vndbId || (/^v\d+$/.test(found?.id || "") ? found.id : ""),
+      firstVideoId: novel.firstVideoId || walkthrough?.firstVideoId || null,
+      playlistId: novel.playlistId || walkthrough?.playlistId || null,
     };
   }, [novel, detail]);
 
@@ -282,9 +283,9 @@ export default function NovelTitle({
           <figure className="tp-print">
             <span className="tp-tape tp-tape-tl" aria-hidden="true" />
             <span className="tp-tape tp-tape-br" aria-hidden="true" />
-            <Cover className="tp-print-img" src={data.cover} alt={data.title} eager />
+            <Cover className="tp-print-img" fallbackSrc={novel.fallbackCover} src={data.cover} alt={data.title} eager />
             <svg className="tp-ring" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
-              <path key={keyOf(novel)} d="M69.86 8 A47 64 0 1 1 30.14 8" pathLength="1000" />
+              <path key={keyOf(novel)} d="M80.21 115.03 A47 64 0 1 1 97 66" pathLength="1000" />
             </svg>
             <figcaption>
               {number && <b>{number}</b>}
@@ -491,9 +492,7 @@ export default function NovelTitle({
                 allowFullScreen
               />
             </div>
-            <div className="tp-watch-tools" aria-label="Watchthrough tools">
-              <button type="button" className="tp-btn" aria-pressed={beloved.includes(keyOf(novel))} onClick={() => onBeloved?.(novel)}><Heart size={14} /><span>{beloved.includes(keyOf(novel)) ? "In Beloved" : "Keep in Beloved"}</span></button>
-              {data.firstVideoId && <>
+            {data.firstVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
               <button type="button" className="tp-btn" onClick={() => {
                 const seconds = Math.floor(watchPosition.current);
                 if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
@@ -510,8 +509,7 @@ export default function NovelTitle({
                   setPlaceNote("Returned to your saved place.");
                 } catch { setPlaceNote("No saved place available."); }
               }}>Resume saved place</button>
-              </>}
-            </div>
+            </div>}
             {placeNote && <p className="tp-watch-place" role="status">{placeNote}</p>}
           </div>
         </div>
