@@ -113,3 +113,15 @@ export function walkthroughFor(novel) {
   return [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find(entry =>
     [entry.title, entry.archiveTitle, ...(entry.aliases || [])].filter(Boolean).some(name => names.includes(titleKey(name)))) || null;
 }
+
+// User-selected soundtracks. YouTube URLs use the isolated VN iframe transport,
+// never HTMLAudioElement or audio extraction.
+export const VN_SOUNDTRACK_REFERENCES = {
+  air: "https://youtu.be/X9diLclWJVg",
+  kanon: "https://youtu.be/HrD-Ue318v0",
+  "little-busters": "https://youtu.be/UppbLQI562s",
+  clannad: "https://youtu.be/uSp52w0y3Xg",
+  "hourglass-of-summer": "https://youtu.be/OBmgdSLI0JY",
+  higurashi: "https://youtu.be/xtVg3QlNZuE",
+  "corpse-party": "https://youtu.be/XOzJ56yihVQ",
+};
