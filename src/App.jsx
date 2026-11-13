@@ -18,6 +18,7 @@ import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
+import { startRequestWatch } from "./vn-requests.js";
 import { RADIO_ELEMENT_ID } from "./radio.js";
 import { TAPE_HOST_ID, TAPE_ELEMENT_ID } from "./youtube.js";
 import { fadeOutRoom, cancelRoomFade, holdSiteMusic } from "./room-audio.js";
@@ -280,6 +281,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [notice, setNotice] = useState("");
   
   useEffect(() => { const h = (e) => setNotice(e.detail); window.addEventListener("ct-catalogue-notice", h); return () => window.removeEventListener("ct-catalogue-notice", h); }, []);
+  // The owner hears about "request to add" wherever they are on the site, not only when the
+  // Visual Novels sheet happens to be open: one poller for the whole app, shared with its bell.
+  useEffect(() => startRequestWatch(), []);
   
   const saved = useMemo(() => Object.entries(manualList).map(([id, item]) => {
     const parsedTitle = typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" };

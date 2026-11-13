@@ -90,6 +90,30 @@ npm run update:tokyoinsider -- ./tokyoinsider-index.html
 
 This writes `data/tokyoinsider-catalog.json` with `complete: true`; the backend then uses that bundled catalogue authoritatively. `npm run update:tokyoinsider -- --live` refreshes from TokyoInsider when the host is reachable. The file must contain the actual series links; title text alone is not enough to guarantee correct URLs.
 
+## "Request to add" notifications
+
+The Visual Novels sheet has a bell for novels someone asked the owner to add. Only the owner
+sees it: the queue is matched to the AniList account the site already reads for its Editor's
+choice badges (**Leloill1**), so nothing has to be configured — sign in with AniList as that
+account and the bell is there. To give the queue to a different account, set either variable
+on the server:
+
+```sh
+OWNER_ANILIST_NAME=SomeAniListName     # comma separated for more than one
+OWNER_ANILIST_IDS=1234567              # AniList numeric ids, comma separated
+```
+
+An explicit `OWNER_ANILIST_NAME` replaces the curator default rather than adding to it.
+Requests need no login to send: they are recorded to `data/vn-requests.json`, capped at 200,
+and logged to the server output, which is the durable copy on a host with an ephemeral disk.
+
+`src/vn-requests.js` keeps one poller for the whole site (started by `App.jsx`, 45 s, plus an
+immediate poll when the tab regains focus). When the count goes up the owner is told three
+ways: the site's toast, a strip beside the bell in the Visual Novels bar, and — if allowed
+from the bell's "Alert me outside the tab" — a desktop notification. Nothing is pushed while
+the site is closed; the count is remembered in `localStorage`, so requests that arrived in the
+meantime are announced on the next visit.
+
 ## Single-server production alternative
 
 Set `PUBLIC_ORIGIN`, `SITE_PASSWORD`, `SESSION_SECRET`, then run `npm run build` and `npm start`. Unless `SERVE_FRONTEND=false`, the Node process serves the built frontend too. For Netlify, use the separate instructions; a normal Vite build alone does not generate its required API rewrite.
