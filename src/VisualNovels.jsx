@@ -353,9 +353,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
               <button
                 type="button"
-                className={`vn-round vn-bell-btn${arrival ? " is-fresh" : ""}${
-                  bell.owner && bell.count ? " has-count" : ""
-                }`}
+                className={`vn-round vn-bell-btn${arrival ? " is-fresh" : ""}`}
                 onClick={openBell}
                 aria-label={`Requests to add${bell.count ? ` (${bell.count})` : ""}`}
                 aria-expanded={bellOpen}
@@ -374,51 +372,15 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                     </button>
                   </div>
 
-                  {!bell.owner ? (
-                    /* Why the queue is shut, in the owner's own words, so a quiet bell explains
-                       itself instead of looking broken. No titles are shown either way. */
-                    <div className="vn-bell-why">
-                      <p>
-                        {bell.you
-                          ? `This browser is signed in as ${bell.you}, and the request queue belongs to the site’s curator.`
-                          : "This browser is not signed in with AniList, so the site cannot tell that it is the curator’s."}
-                      </p>
-                      {bell.you || bell.signedIn ? (
-                        <p className="vn-bell-why-sub">
-                          Requests reach the bell for <b>Leloill1</b> — sign in with that account, or set
-                          OWNER_ANILIST_NAME on the server to the account you use.
-                        </p>
-                      ) : (
-                        <p className="vn-bell-why-sub">
-                          Sign in with AniList as <b>Leloill1</b> and the queue opens here.
-                        </p>
-                      )}
-                      {canClaim && (
-                        <form
-                          className="vn-bell-claim"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            submitClaim();
-                          }}
-                        >
-                          <input
-                            type="password"
-                            placeholder="Site password"
-                            aria-label="Site password"
-                            onChange={(e) => {
-                              claimPassword.current = e.target.value;
-                            }}
-                          />
-                          <button type="submit" disabled={claim.state === "sending"}>
-                            {claim.state === "sending" ? "…" : "Use this device"}
-                          </button>
-                        </form>
-                      )}
-                      {claim.note && <p className="vn-bell-why-sub is-bad">{claim.note}</p>}
-                    </div>
-                  ) : bell.requests.length === 0 ? (
+                  {/* the month's budget, which is the whole rule: five titles, everyone added up */}
+                  <p className={`vn-bell-budget${bell.left === 0 ? " is-full" : ""}`}>
+                    <b>{bell.used ?? 0}</b> of {bell.limit ?? 5} asked for this month
+                    {bell.left > 0 ? ` · ${bell.left} left` : " · full until next month"}
+                  </p>
+
+                  {bell.requests.length === 0 ? (
                     <p className="vn-bell-empty">
-                      Nothing asked for yet. Requests show up here the moment someone asks.
+                      Nothing on the list yet. Open an archive title and ask for it from there.
                     </p>
                   ) : (
                     <ul className="vn-bell-list">
@@ -429,39 +391,52 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                             {r.vndbId}
                             {r.from ? ` · ${r.from}` : ""} · {new Date(r.at).toLocaleDateString()}
                           </span>
-                          <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
-                            <Check size={12} />
-                          </button>
+                          {bell.owner && (
+                            <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
+                              <Check size={12} />
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ul>
                   )}
 
-                  {bell.owner && (
-                    <div className="vn-bell-foot">
-                      {alerts === "granted" ? (
-                        <span className="vn-bell-state">Alerts on while the site is open</span>
-                      ) : alerts === "unsupported" ? (
-                        <span className="vn-bell-state">This browser can’t show alerts</span>
-                      ) : (
-                        <button type="button" className="vn-bell-alert" onClick={allowAlerts}>
-                          <Bell size={11} />
-                          {alerts === "denied" ? "Alerts blocked in the browser" : "Alert me outside the tab"}
+                  <div className="vn-bell-foot">
+                    {canClaim && !bell.owner ? (
+                      <form
+                        className="vn-bell-claim"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          submitClaim();
+                        }}
+                      >
+                        <input
+                          type="password"
+                          placeholder="Site password"
+                          aria-label="Site password"
+                          onChange={(e) => {
+                            claimPassword.current = e.target.value;
+                          }}
+                        />
+                        <button type="submit" disabled={claim.state === "sending"}>
+                          {claim.state === "sending" ? "…" : "Clear as owner"}
                         </button>
-                      )}
-                    </div>
-                  )}
+                      </form>
+                    ) : alerts === "granted" ? (
+                      <span className="vn-bell-state">Alerts on while the site is open</span>
+                    ) : alerts === "unsupported" ? (
+                      <span className="vn-bell-state">This browser can’t show alerts</span>
+                    ) : (
+                      <button type="button" className="vn-bell-alert" onClick={allowAlerts}>
+                        <Bell size={11} />
+                        {alerts === "denied" ? "Alerts blocked in the browser" : "Alert me outside the tab"}
+                      </button>
+                    )}
+                    {claim.note && <p className="vn-bell-why-sub is-bad">{claim.note}</p>}
+                  </div>
                 </div>
               )}
             </div>
-
-            {arrival && bell.owner && (
-              <button type="button" className="vn-arrival" onClick={openBell}>
-                <Bell size={12} />
-                <b>{arrival.fresh === 1 ? arrival.title : `${arrival.count} novels`}</b>
-                <span>asked to be added</span>
-              </button>
-            )}
 
             <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
               <input

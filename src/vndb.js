@@ -102,6 +102,17 @@ async function query(attempts, signal) {
 
 const https = (url) => (url ? (url.startsWith("//") ? `https:${url}` : url) : null);
 
+// Pictures come through our own origin. A VNDB cover served cross-origin is a TLS handshake to
+// a CDN the older Android WebViews on this site's phones refuse, which is why a table could show
+// every title and no artwork; /api/vndb/img hands the phone the same bytes over the connection it
+// is already using. Anything that is not a VNDB picture is left exactly as it was.
+export function picture(url) {
+  const full = https(url);
+  if (!full) return null;
+  if (!/^https:\/\/(t|s)\.vndb\.org\//i.test(full)) return full;
+  return `/api/vndb/img?u=${encodeURIComponent(full)}`;
+}
+
 /** VNDB descriptions are BBCode; the page only wants the readable sentence. */
 export function plainText(value) {
   if (!value) return "";
@@ -143,10 +154,10 @@ export function isPresentable(vn) {
 
 export function normalise(vn) {
   if (!vn) return null;
-  const cover = https(vn.image?.url);
+  const cover = picture(vn.image?.url);
   const shots = (vn.screenshots || [])
     .filter((s) => (s?.sexual ?? 0) < 2 && (s?.violence ?? 0) < 2 && s?.url)
-    .map((s) => https(s.url));
+    .map((s) => picture(s.url));
 
   const tags = (vn.tags || [])
     .filter((t) => t?.name && (t.rating ?? 0) >= 1.6 && (t.category ?? "cont") !== "ero")
