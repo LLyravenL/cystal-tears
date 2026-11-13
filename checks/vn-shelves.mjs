@@ -102,6 +102,11 @@ for(const novel of VISUAL_NOVELS){
 const css=readFileSync(new URL('../src/visual-novels.css',import.meta.url),'utf8');
 assert.match(css,/\.vn-pencil \{ width: calc\(100% \+ 46px\); height: calc\(100% \+ 52px\);/);
 assert.match(css,/\.tp-ring \{ width: calc\(100% \+ 24px\); height: calc\(100% \+ 28px\);/);
+assert.match(css,/animation: tp-ring-draw/);
+assert.match(css,/@keyframes tp-ring-draw/);
+assert.match(css,/\.tp-ring path \{ animation: none; stroke-dashoffset: 0; \}/,'Reduced motion shows the completed arc');
+assert.match(css,/\.tp-ring \{ top: -22px; left: -20px; width: calc\(100% \+ 40px\); height: calc\(100% \+ 44px\);/);
+assert.ok(!css.includes('.tp-ring ellipse'),'No stale ellipse-only animation rules');
 assert.ok(!css.includes('aspect-ratio: 1.65'));
 assert.ok(!css.includes('Landscape artwork unavailable'));
 assert.match(css,/\.vn-room \.vn-rotate \{ display: flex; z-index: 200;/);

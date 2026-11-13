@@ -284,7 +284,7 @@ export default function NovelTitle({
             <span className="tp-tape tp-tape-br" aria-hidden="true" />
             <Cover className="tp-print-img" src={data.cover} alt={data.title} eager />
             <svg className="tp-ring" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M83 20 A47 64 0 1 1 17 20" />
+              <path key={keyOf(novel)} d="M69.86 8 A47 64 0 1 1 30.14 8" pathLength="1000" />
             </svg>
             <figcaption>
               {number && <b>{number}</b>}
