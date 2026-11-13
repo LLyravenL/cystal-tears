@@ -20,6 +20,7 @@ import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
 import VnDiag from "./VnDiag.jsx";
 import { installHistoryTrace } from "./history-trace.js";
+import { installBuildCheck, reloadForFreshBuild } from "./build-check.js";
 import { startRequestWatch } from "./vn-requests.js";
 import { RADIO_ELEMENT_ID } from "./radio.js";
 import { TAPE_HOST_ID, TAPE_ELEMENT_ID } from "./youtube.js";
@@ -282,6 +283,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [partySeed, setPartySeed] = useState(null);
   const [notice, setNotice] = useState("");
   // ?vndiag=1: what this browser can and cannot do, for the phones nobody here can look at.
+  // set when the deployed bundle is not the one this page is running: an old phone will happily
+  // keep last week's JavaScript, and then every fix looks like it did nothing
+  const [staleBuild, setStaleBuild] = useState(false);
   const [vndiag, setVndiag] = useState(() => {
     try {
       return new URLSearchParams(location.search).has("vndiag");
@@ -297,6 +301,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // Records pushes, replaces and pops for ?vndiag=1, so a Back problem can be read instead of
   // guessed at.
   useEffect(() => installHistoryTrace(), []);
+  useEffect(() => installBuildCheck({ onChange: setStaleBuild }), []);
   
   const saved = useMemo(() => Object.entries(manualList).map(([id, item]) => {
     const parsedTitle = typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" };
@@ -1101,6 +1106,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           </footer>
         </main>
       </div>
+      {staleBuild && (
+        <button type="button" className="build-chip" onClick={reloadForFreshBuild}>
+          <RefreshCw size={12} />
+          A newer version is live — tap to reload
+        </button>
+      )}
       {notice && <div className="toast glass" role="status">{notice}</div>}
       {vndiag && createPortal(
         <VnDiag
