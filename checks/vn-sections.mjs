@@ -5,12 +5,15 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
-for (const name of ['window', 'document', 'HTMLElement', 'localStorage', 'history']) globalThis[name] = dom.window[name];
+for (const name of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'localStorage', 'history']) globalThis[name] = dom.window[name];
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const runtimeErrors = [];
+window.addEventListener('error', (event) => { runtimeErrors.push(event.message); event.preventDefault(); });
 window.history.replaceState({ vn: 'sheet', ctNav: { view: 'visual-novels' } }, '');
 window.localStorage.setItem('ct-vn-beloved', JSON.stringify(Array.from({length: 8}, (_, i) => `v${10 + i}`)));
-const record = (id, extra = {}) => ({ id, title: `Novel ${id}`, description: 'A story',
+const fullSynopsis = 'A story. '.repeat(80).trim();
+const record = (id, extra = {}) => ({ id, title: `Novel ${id}`, description: fullSynopsis,
   image: { url: 'https://t.vndb.org/cv/1.jpg', sexual: 0, violence: 0, dims: [600,900] },
   tags: [{id:'g1', name:'Time Travel', rating:2.5, category:'cont'}, {id:'g2', name:'Psychological Horror', rating:2.5, category:'cont'}],
   developers: [{id:'p1', name:'Studio'}], ...extra,
@@ -49,6 +52,15 @@ try {
   await click(document.querySelectorAll('.vn-print')[3]);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
+  await click(document.querySelector('.tp-synopsis-open'));
+  assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
+  assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
+  assert.equal(document.querySelector('.tp-full-synopsis').textContent, fullSynopsis, 'Drawer contains the full synopsis, not the 330-character preview');
+  assert.ok(document.querySelector('.tp.has-similar'), 'Synopsis shifts the story aside like Similar');
+  await act(async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', {key:'Escape'})); await flush(); });
+  assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'true');
+  assert.ok(document.querySelector('.tp'), 'Escape closes synopsis without leaving the title');
+
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v500'), 'Only a real VNDB-shaped ID appears, never little-busters');
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);
@@ -77,12 +89,20 @@ try {
   await click(similarButton);
   assert.ok(document.querySelectorAll('.tp-mini').length > 0, 'Similar panel displays neighbours');
   assert.ok(document.querySelector('.tp.has-similar'));
-  assert.equal(document.querySelector('.tp-drawer').getAttribute('aria-hidden'), 'false');
+  assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'false');
+  await click(document.querySelector('.tp-synopsis-open'));
+  assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
+  assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
+  await click(similarButton);
+  assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'true');
+  assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'false');
+
   assert.equal(document.querySelector('.tp-modal'), null, 'Similar is a side wing, not a blocking modal');
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v50'), 'Keep the VNDB catalogue ID visible');
   await click(document.querySelector('[aria-label="Close similar"]'));
   assert.equal(document.querySelector('.tp.has-similar'), null);
-  assert.equal(document.querySelector('.tp-drawer').getAttribute('aria-hidden'), 'true');
+  assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
+  assert.deepEqual(runtimeErrors, [], 'No uncaught browser event errors');
   console.log('VN focused sections, history, six-per-page pagination and Similar component checks passed');
 } finally {
   await act(async () => root.unmount());

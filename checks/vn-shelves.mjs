@@ -101,3 +101,13 @@ assert.ok(!css.includes('aspect-ratio: 1.65'));
 assert.ok(!css.includes('Landscape artwork unavailable'));
 assert.match(css,/\.vn-room \.vn-rotate \{ display: flex; z-index: 200;/);
 console.log('Six bundled original covers, portrait layout, rotation gate and bounded pencil outlines passed');
+
+// Item-to-item reader evidence is useful even without two identical story tags;
+// stale evidence from a different beloved profile must never steer this profile.
+const readerCandidate={id:'v901',title:'Reader match',tags:[],recommendationSignals:[
+  {source:'vnclub',seedId:'v10',type:'readers',rank:0},
+]};
+assert.deepEqual(rankRecommendations([readerCandidate],seeds).map(n=>n.id),['v901']);
+assert.match(rankRecommendations([readerCandidate],seeds)[0].recommendationReason,/Readers who liked Beloved story.*VNClub/);
+assert.deepEqual(rankRecommendations([readerCandidate],[{id:'v11',title:'Different favourite',tags:[]}]),[]);
+console.log('VNClub collaborative evidence is retained only for matching beloved seeds');

@@ -36,6 +36,7 @@ export default function NovelTitle({
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
   const [playing, setPlaying] = useState(false);
   const [similarOpen, setSimilarOpen] = useState(false);
+  const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [similar, setSimilar] = useState([]);
   const [similarState, setSimilarState] = useState("idle");
   const [ask, setAsk] = useState("idle");
@@ -43,6 +44,7 @@ export default function NovelTitle({
 
   useEffect(() => {
     setSimilarOpen(false);
+    setSynopsisOpen(false);
     setSimilar([]);
     setSimilarState("idle");
     setDetail(null);
@@ -112,11 +114,12 @@ export default function NovelTitle({
       if (e.key !== "Escape") return;
       if (playing) setPlaying(false);
       else if (similarOpen) setSimilarOpen(false);
+      else if (synopsisOpen) setSynopsisOpen(false);
       else onBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [playing, similarOpen, onBack]);
+  }, [playing, similarOpen, synopsisOpen, onBack]);
 
   // Local and archive results use the same multi-tag story-affinity threshold.
   // A shared studio or a single broad genre must never fill the drawer by itself.
@@ -126,19 +129,15 @@ export default function NovelTitle({
   }, [similarPool, novel, data.tags, data.developer, data.developerId, data.vndbId]);
 
   const openSimilar = useCallback(() => {
+    setSynopsisOpen(false);
     setSimilarOpen(true);
     if (similarState === "reading" || similarState === "ready") return;
     const shelf = localSimilar();
-    if (shelf.length >= 3) {
-      setSimilar(shelf.slice(0, 6));
-      setSimilarState("ready");
-      return;
-    }
     setSimilarState("reading");
     similarNovels({ ...novel, id: data.vndbId || novel.id, tags: data.tags, tagIds: data.tagIds, developer: data.developer, developerId: data.developerId }, { limit: 6 })
       .then((list) => {
-        const merged = [...shelf];
-        for (const found of list) {
+        const merged = [...list];
+        for (const found of shelf) {
           if (!merged.some((n) => keyOf(n) === keyOf(found))) merged.push(found);
         }
         setSimilar(merged.slice(0, 6));
@@ -186,7 +185,7 @@ export default function NovelTitle({
         : "Archive only";
 
   return (
-    <div className={`tp${similarOpen ? " has-similar" : ""}`} role="region" aria-label={`${data.title} — title page`}>
+    <div className={`tp${(similarOpen || synopsisOpen) ? " has-similar" : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -246,8 +245,10 @@ export default function NovelTitle({
 
           <article className="tp-card">
             <Paperclip className="tp-clip" size={22} aria-hidden="true" />
-            <span className="tp-card-head">Synopsis</span>
-            <p className="tp-card-text">
+            <button type="button" className="tp-synopsis-open" aria-expanded={synopsisOpen} aria-controls="vn-synopsis-drawer"
+              onClick={() => { setSimilarOpen(false); setSynopsisOpen(true); }}>
+            <span className="tp-card-head">Synopsis · Read more</span>
+            <span className="tp-card-text">
               {data.description
                 ? data.description.length > 330 ? `${data.description.slice(0, 330).trimEnd()}…` : data.description
                 : state === "loading"
@@ -255,7 +256,8 @@ export default function NovelTitle({
                   : state === "offline"
                     ? "The archive couldn’t be reached, so there’s no synopsis for this one yet."
                     : "No synopsis in the archive for this one."}
-            </p>
+            </span>
+            </button>
             <span className="tp-stamp" aria-hidden="true">
               <b>{ratingWhole}{ratingRest.length > 0 && <em>.{ratingRest.join("")}</em>}</b>
               <span>VNDB</span>
@@ -367,6 +369,17 @@ export default function NovelTitle({
       {data.alttitle && data.alttitle !== data.title && (
         <span className="tp-spine" aria-hidden="true">{data.alttitle}</span>
       )}
+
+      <aside id="vn-synopsis-drawer" className={`tp-drawer${synopsisOpen ? " is-open" : ""}`} aria-hidden={!synopsisOpen} aria-label={`Synopsis of ${data.title}`}>
+        <div className="tp-modal-inner">
+          <div className="tp-modal-head">
+            <span>Synopsis · {data.title}</span>
+            <button type="button" onClick={() => setSynopsisOpen(false)} aria-label="Close synopsis"><X size={15} /></button>
+          </div>
+          <p className="tp-full-synopsis">{data.description || (state === "loading" ? "Reading the archive…" : "No synopsis is available right now.")}</p>
+          {data.vndbId && <a className="tp-synopsis-source" href={`https://vndb.org/${data.vndbId}`} target="_blank" rel="noreferrer">Source: VNDB · {data.vndbId}</a>}
+        </div>
+      </aside>
 
       {/* ------------------------------------------------------------ similar */}
       <aside id="vn-similar-drawer" className={`tp-drawer${similarOpen ? " is-open" : ""}`} aria-hidden={!similarOpen} aria-label={`Similar to ${data.title}`}>
