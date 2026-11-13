@@ -875,7 +875,7 @@
 
 .tp-stage {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: grid;
   grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
   gap: 2vw;
@@ -930,8 +930,8 @@
   position: relative;
   z-index: 3;
   margin: 0;
-  width: min(35vh, 26vw);
-  padding: 8px 8px 0;
+  width: min(40vh, 30vw);
+  padding: 9px 9px 0;
   background: #fffefb;
   box-shadow:
     0 2px 3px rgba(18, 62, 80, 0.16),
@@ -1019,8 +1019,8 @@
 .tp-card {
   position: relative;
   z-index: 6;
-  width: min(39vh, 28vw);
-  margin: -10% 0 0 20%;
+  width: min(43vh, 32vw);
+  margin: -9% 0 0 17%;
   padding: 14px 16px 12px;
   border-radius: 2px;
   background-color: #fffdf6;
@@ -1150,43 +1150,46 @@
 .tp-eyebrow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 8.5px;
+  gap: 9px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 2.2px;
+  letter-spacing: 2.8px;
   text-transform: uppercase;
   color: #ff8e9a;
   text-shadow: 0 1px 12px rgba(4, 20, 28, 0.7);
   animation: tp-fade 0.5s ease 0.15s both;
 }
-.tp-eyebrow i { width: 16px; height: 1px; background: currentColor; opacity: 0.45; }
+.tp-eyebrow i { width: 22px; height: 1px; background: currentColor; opacity: 0.45; }
 .tp-eyebrow span { color: rgba(255, 255, 255, 0.55); letter-spacing: 1.6px; }
 
 .tp-title {
   position: relative;
   justify-self: start;
-  margin: 12px 0 0;
-  max-width: 15ch;
+  margin: 14px 0 0;
+  width: calc(100% + 1.5vw);
+  max-width: none;
   font-family: "Manrope", sans-serif;
-  font-size: clamp(30px, 6.6vh, 60px);
+  font-size: clamp(34px, min(11.4vh, 8.8vw), 116px);
   font-weight: 800;
-  line-height: 0.92;
-  letter-spacing: -2.2px;
+  line-height: 0.84;
+  letter-spacing: -0.052em;
+  text-transform: uppercase;
   color: #fff;
   text-shadow: 0 2px 30px rgba(4, 20, 28, 0.55), 0 1px 3px rgba(4, 20, 28, 0.4);
   text-wrap: balance;
 }
 .tp-title > span {
   display: block;
+  text-wrap: balance;
   animation: tp-reveal 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) 0.1s both;
 }
 
 .tp-underline {
   position: absolute;
   left: -2px;
-  bottom: -12px;
+  bottom: -0.2em;
   width: calc(100% + 6px);
-  height: 10px;
+  height: 0.14em;
   overflow: visible;
 }
 .tp-underline path {
@@ -1206,7 +1209,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 26px;
+  margin-top: 20px;
   min-width: 0;
   animation: tp-fade 0.5s ease 0.35s both;
 }
@@ -1216,9 +1219,9 @@
   padding: 3px 8px;
   border: 1.5px solid rgba(255, 143, 154, 0.6);
   border-radius: 3px;
-  font-size: 7.5px;
+  font-size: 8.5px;
   font-weight: 800;
-  letter-spacing: 1.8px;
+  letter-spacing: 2px;
   text-transform: uppercase;
   color: #ffb3bc;
   transform: rotate(-2deg);
@@ -1229,11 +1232,11 @@
 .tp-alt {
   margin: 0;
   min-width: 0;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 1.6px;
+  letter-spacing: 1.8px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.62);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1262,17 +1265,16 @@
 /* the print's number, scribbled big on the pinned art */
 .tp-bignum {
   position: absolute;
-  right: 4vw;
-  top: 9vh;
-  z-index: 3;
+  left: -5vw;
+  bottom: -12vh;
+  z-index: 2;
   font-family: "Manrope", sans-serif;
-  font-size: clamp(80px, 26vh, 220px);
+  font-size: clamp(180px, 54vh, 460px);
   font-weight: 800;
-  line-height: 0.8;
-  letter-spacing: -0.06em;
-  color: rgba(255, 255, 255, 0.26);
-  text-shadow: 0 2px 24px rgba(6, 26, 36, 0.45);
-  transform: rotate(-4deg);
+  line-height: 0.72;
+  letter-spacing: -0.08em;
+  color: rgba(16, 62, 80, 0.16);
+  transform: rotate(-7deg);
   pointer-events: none;
   user-select: none;
   animation: tp-fade 0.8s ease 0.4s both;
@@ -1636,8 +1638,7 @@
   .tp-art { inset-inline: -2%; }
   .tp-art.is-cover { width: 44%; }
   .tp-column { padding: 0 4vw 2vh 1vw; }
-  .tp-bignum { display: none; }
-  .tp-bignum { display: none; }
+  .tp-bignum { font-size: clamp(150px, 52vh, 300px); left: -6vw; bottom: -10vh; }
   .tp-desk { padding-left: 2%; }
 
   .tp-print { width: min(32vh, 21vw); padding: 5px 5px 0; }
@@ -1655,7 +1656,7 @@
   .tp-stamp i { display: none; }
   .tp-strips { display: none; }
 
-  .tp-title { font-size: clamp(24px, 6.6vh, 40px); letter-spacing: -1.5px; max-width: 16ch; margin-top: 8px; }
+  .tp-title { font-size: clamp(26px, min(10.4vh, 6.4vw), 54px); letter-spacing: -0.05em; width: calc(100% + 1vw); margin-top: 8px; }
   .tp-underline { bottom: -8px; height: 7px; }
   .tp-meta-row { margin-top: 16px; gap: 8px; }
   .tp-status { font-size: 6.5px; padding: 2px 6px; letter-spacing: 1.3px; }
