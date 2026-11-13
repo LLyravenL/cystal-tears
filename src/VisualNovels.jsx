@@ -4,7 +4,13 @@ import {
 } from "lucide-react";
 import { VISUAL_NOVELS } from "./visual-novels.js";
 import { searchNovels } from "./vndb.js";
-import { readRequests, clearRequest } from "./vn-requests.js";
+import {
+  clearRequest,
+  markRequestsSeen,
+  refreshRequests,
+  requestNotificationPermission,
+  useRequestQueue,
+} from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
 import "./visual-novels.css";
 
@@ -45,8 +51,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchState, setSearchState] = useState("idle"); // idle | reading | found | empty | failed
   const [found, setFound] = useState(0);
-  const [bell, setBell] = useState({ owner: false, count: 0, requests: [] });
+  const bell = useRequestQueue();
   const [bellOpen, setBellOpen] = useState(false);
+  const [arrival, setArrival] = useState(null);
+  const [alerts, setAlerts] = useState(() =>
+    typeof Notification === "function" ? Notification.permission : "unsupported",
+  );
   const timer = useRef(null);
   const inputRef = useRef(null);
 
@@ -58,80 +68,120 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
      The queue for "request to add" is the owner's alone, so the server decides whether there
      is a bell at all and this just renders what it says. */
 
-  const refreshRequests = useCallback(() => {
-    readRequests()
-      .then((data) => setBell({ owner: !!data.owner, count: data.count || 0, requests: data.requests || [] }))
-      .catch(() => setBell({ owner: false, count: 0, requests: [] }));
+  // The poller itself belongs to the whole site (App starts it), so a request that lands while
+  // you are on Home still reaches you. Here we only listen for the arrival and keep the bar
+  // tidy: a strip when something is new, and the queue when the bell is open.
+  useEffect(() => {
+    const heard = (event) => setArrival(event.detail);
+    window.addEventListener("ct-vn-requests-fresh", heard);
+    return () => window.removeEventListener("ct-vn-requests-fresh", heard);
   }, []);
 
   useEffect(() => {
-    refreshRequests();
-  }, [refreshRequests]);
+    if (!arrival) return undefined;
+    const t = setTimeout(() => setArrival(null), 7000);
+    return () => clearTimeout(t);
+  }, [arrival]);
 
   useEffect(() => {
     if (screen === "sheet") refreshRequests();
-  }, [screen, refreshRequests]);
+  }, [screen]);
+
+  const openBell = useCallback(() => {
+    setBellOpen((open) => {
+      if (!open) markRequestsSeen();
+      return !open;
+    });
+    setArrival(null);
+    refreshRequests();
+  }, []);
 
   const clearOne = useCallback((id) => {
     clearRequest(id)
       .then(() => refreshRequests())
       .catch(() => {});
-  }, [refreshRequests]);
+  }, []);
+
+  const allowAlerts = useCallback(() => {
+    requestNotificationPermission().then((result) => setAlerts(result));
+  }, []);
 
   /* ---------------------------------------------------------------- history
 
      One entry for the sheet, one for the title page. Back steps through them; only the
      step off the sheet leaves the section. */
 
-  const pushState = (value) => {
+  /* App already keeps one history entry per screen ({ ctNav }). The section must not stack
+     its own entries underneath those - when it did, Back popped the app's entry and restored
+     the home screen instead of the sheet. So every move here annotates the current entry
+     instead: { ...ctNav, vn } keeps the app's snapshot intact while telling this section which
+     of its screens is showing. */
+  const annotate = (vn) => {
+    const base = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    return { ...base, vn };
+  };
+
+  const remember = (vn, replace = false) => {
     try {
-      window.history.pushState(value, "");
+      if (replace) window.history.replaceState(annotate(vn), "");
+      else window.history.pushState(annotate(vn), "");
     } catch {
-      /* a WebView that refuses history still navigates — the state below carries it */
+      /* a WebView that refuses history still navigates: the screen state below carries it */
     }
   };
 
-  const popState = () => {
+  const stepBack = (fallback) => {
     try {
-      if (window.history.state?.vn) window.history.back();
+      if (window.history.state?.vn) {
+        window.history.back();
+        return;
+      }
     } catch {
       /* nothing to pop */
     }
+    fallback();
   };
 
+  /* the close callback is held in a ref so this effect can run exactly once: re-running it
+     would re-stamp "sheet" over a "title" entry and break Back all over again */
+  const closeRef = useRef(onClose);
   useEffect(() => {
-    if (!window.history.state?.vn) pushState({ vn: "sheet" });
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    /* describe the entry the app created for this screen rather than adding another */
+    if (!window.history.state?.vn) remember("sheet", true);
 
     const onPop = (e) => {
       window.clearTimeout(timer.current);
       const next = e.state?.vn;
       if (next === "sheet") setScreen("sheet");
       else if (next === "title") setScreen("title");
-      else onClose();
+      else closeRef.current();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  /* Leaving the section: close it here *and* give the history entry back, so an old phone
-     that never registered the entry still ends up on the site rather than inside it. */
   const leave = useCallback(() => {
-    onClose();
-    popState();
+    stepBack(onClose);
   }, [onClose]);
 
-  /* Back from a title page: the screen changes immediately; history follows if it can. */
+  /* Back from a title page: move first, let history follow, so a popped entry can never
+     strand the section on the wrong screen. */
   const toSheet = useCallback(() => {
     window.clearTimeout(timer.current);
     setScreen("sheet");
-    popState();
+    stepBack(() => {});
   }, []);
 
   const pull = useCallback((novel) => {
     if (!novel || screen === "pulling") return;
     setHeldNovel(novel);
     setScreen("pulling");
-    pushState({ vn: "title" });
+    remember("title");
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setScreen("title"), PULL_MS);
   }, [screen]);
@@ -198,7 +248,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     if (!novel) return;
     setHeldNovel(novel);
     setScreen("title");
-    pushState({ vn: "title" });
+    remember("title");
   }, []);
 
   /* ---------------------------------------------------------------- keys */
@@ -269,10 +319,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
                 <button
                   type="button"
-                  className="vn-round"
-                  onClick={() => setBellOpen((v) => !v)}
+                  className={`vn-round vn-bell-btn${arrival ? " is-fresh" : ""}`}
+                  onClick={openBell}
                   aria-label={`Requests to add${bell.count ? ` (${bell.count})` : ""}`}
                   aria-expanded={bellOpen}
+                  title="Requests to add"
                 >
                   <Bell size={17} />
                   {bell.count > 0 && <i className="vn-bell-dot">{bell.count}</i>}
@@ -287,13 +338,20 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                       </button>
                     </div>
                     {bell.requests.length === 0 ? (
-                      <p className="vn-bell-empty">Nothing asked for yet.</p>
+                      <p className="vn-bell-empty">
+                        {bell.signedIn
+                          ? "Nothing asked for yet. Requests show up here the moment someone asks."
+                          : "Sign in with AniList as the site’s curator and requests land here."}
+                      </p>
                     ) : (
                       <ul className="vn-bell-list">
                         {bell.requests.map((r) => (
                           <li key={r.id}>
                             <span className="vn-bell-title">{r.title}</span>
-                            <span className="vn-bell-meta">{r.vndbId} · {new Date(r.at).toLocaleDateString()}</span>
+                            <span className="vn-bell-meta">
+                              {r.vndbId}
+                              {r.from ? ` · ${r.from}` : ""} · {new Date(r.at).toLocaleDateString()}
+                            </span>
                             <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
                               <Check size={12} />
                             </button>
@@ -301,9 +359,29 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                         ))}
                       </ul>
                     )}
+                    <div className="vn-bell-foot">
+                      {alerts === "granted" ? (
+                        <span className="vn-bell-state">Alerts on while the site is open</span>
+                      ) : alerts === "unsupported" ? (
+                        <span className="vn-bell-state">This browser can’t show alerts</span>
+                      ) : (
+                        <button type="button" className="vn-bell-alert" onClick={allowAlerts}>
+                          <Bell size={11} />
+                          {alerts === "denied" ? "Alerts blocked in the browser" : "Alert me outside the tab"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
+            )}
+
+            {arrival && bell.owner && (
+              <button type="button" className="vn-arrival" onClick={openBell}>
+                <Bell size={12} />
+                <b>{arrival.fresh === 1 ? arrival.title : `${arrival.count} novels`}</b>
+                <span>asked to be added</span>
+              </button>
             )}
 
             <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
