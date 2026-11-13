@@ -1,8 +1,9 @@
 // Unit check for src/forYou.js (home "For You" seeds and ranking).
 import assert from "node:assert/strict";
+import { parse } from "graphql";
 import { readFileSync } from "node:fs";
 import {
-  forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled,
+  FOR_YOU_QUERY, canonicalSavedList, storyAffinity, forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled,
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
   topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
@@ -316,7 +317,7 @@ const forYouCases = [
   }],
   ["the taste query asks for genres of many list titles in one request", () => {
     const q = tasteBatchQuery([1, 2, 3]);
-    assert.ok(q.includes("s0: Media(idMal: 1, type: ANIME) { idMal genres }"));
+    assert.ok(q.includes("s0: Media(idMal: 1, type: ANIME) { idMal genres format tags"));
     assert.ok(q.includes("s2: Media(idMal: 3, type: ANIME)"));
     const many = tasteBatchQuery(Array.from({ length: TASTE_CHUNK }, (_, i) => i + 1));
     assert.equal((many.match(/Media\(idMal:/g) || []).length, TASTE_CHUNK, "one aliased lookup per title");
@@ -761,8 +762,55 @@ const forYouCases = [
   }],
 ];
 
+const specific = names => names.map(name => ({name,rank:90}));
+const signalCases = [
+  ["real GraphQL parser accepts all live query builders and Media owns the recommendations", () => {
+    for (const query of [FOR_YOU_QUERY,forYouBatchQuery([1,2]),tasteBatchQuery([1,2]),genreDiscoveryQuery(['Drama','Mystery'])]) assert.ok(parse(query));
+    const media=parse(forYouBatchQuery([1])).definitions[0].selectionSet.selections[0];
+    assert.equal(media.name.value,'Media');
+    assert.equal(media.selectionSet.selections[0].name.value,'recommendations');
+  }],
+  ["canonical IDs never query an AniList-only key as MAL", () => {
+    assert.deepEqual(Object.keys(canonicalSavedList({123:{idMal:44},88:{idAniList:88},9:{}})),['9','44']);
+    assert.deepEqual(Object.keys(canonicalSavedList({88:{idAniList:88}}, id => id === 88 ? 22 : null)),['22']);
+  }],
+  ["specific story themes beat a broad genre or kitchen-sink match", () => {
+    const seed={genres:['Drama','Mystery'],tags:specific(['Time Manipulation','Psychological','Tragedy'])};
+    const close={id:101,genres:['Drama','Mystery'],tags:specific(['Time Manipulation','Psychological','Tragedy'])};
+    const broad={id:102,genres:['Drama'],tags:specific(['School','Male Protagonist'])};
+    const stuffed={id:103,genres:['Drama','Mystery'],tags:specific(['Time Manipulation','Psychological','Tragedy',...Array.from({length:20},(_,i)=>'Other '+i)])};
+    assert.equal(storyAffinity(broad,seed),0);
+    assert.ok(storyAffinity(close,seed)>storyAffinity(stuffed,seed));
+    const out=rankCards([[broad,broad,close,stuffed]],new Set(),24,{seedDetails:new Map([[1,seed]])});
+    assert.deepEqual(out.map(c=>c.id),[101,103]);
+  }],
+  ["spoiler tags never supply affinity", () => {
+    const seed={tags:specific(['Secret identity','Time Loop']).map(t=>({...t,isGeneralSpoiler:true}))};
+    assert.equal(storyAffinity({tags:specific(['Secret identity','Time Loop'])},seed),0);
+  }],
+  ["full-list tags are cached and list edits change the actual candidates", async () => {
+    const store=new Map(), cache={get:id=>store.get(id)||null,set:(id,value)=>store.set(id,value)};
+    const groups={1:['Space Opera','Military'],2:['Cooking','Workplace']};
+    const loaders={taste:async ids=>({data:Object.fromEntries(ids.map((id,i)=>['s'+i,{idMal:id,genres:['Drama'],tags:specific(groups[id])}]))}),
+      anilistBatch:async ids=>batchOf(ids,ids.map(id=>media(rec(id+100,{genres:['Drama'],tags:specific(groups[id])})))),tenrai:async()=>({data:[]})};
+    const one=await loadForYou([1],new Set(),loaders,24,null,{tasteCache:cache});
+    const two=await loadForYou([2],new Set(),loaders,24,null,{tasteCache:cache});
+    assert.deepEqual(one.cards.map(c=>c.id),[101]);
+    assert.deepEqual(two.cards.map(c=>c.id),[102]);
+    assert.equal(store.get(1).tags.length,2);
+  }],
+  ["daily refresh is scheduled and old generation stops crawling", async () => {
+    const app=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
+    assert.ok(app.includes('setInterval(refreshDay, 60000)'));
+    assert.ok(app.includes('profileSeedRows, recommendationDay]'));
+    let calls=0;
+    await loadForYou([1,2],new Set(),{taste:async()=>({}),anilistBatch:async()=>{calls++;return{};}},24,null,{cancelled:()=>true});
+    assert.equal(calls,0);
+  }],
+];
+
 let failed = 0;
-const all = cases.concat(forYouCases);
+const all = cases.concat(forYouCases, signalCases);
 for (const [name, fn] of all) {
   try {
     await fn();

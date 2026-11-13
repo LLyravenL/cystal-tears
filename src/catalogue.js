@@ -343,6 +343,7 @@ export const mapAniListAnime = (al) => {
     seasonYear: al.seasonYear || null,
     averageScore: al.averageScore || 0,
     genres: al.genres || [],
+    tags: al.tags || [],
     status: al.status || "FINISHED",
     studios: { nodes: al.studios?.nodes || [] }
   };
