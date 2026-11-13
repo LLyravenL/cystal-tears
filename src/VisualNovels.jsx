@@ -16,7 +16,7 @@ import {
 import { rankRecommendations } from "./vn-recommendations.js";
 import NovelTitle from "./NovelTitle.jsx";
 import Cover from "./Cover.jsx";
-import { keyOf, noteSeen, readBeloved, toggleBeloved } from "./vn-shelf.js";
+import { keyOf, noteSeen, readBeloved, rememberBelovedNovel, unavailableBeloved, toggleBeloved } from "./vn-shelf.js";
 import "./visual-novels.css";
 
 // Visual Novels — a contact sheet on a light table.
@@ -113,13 +113,19 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           if (lens === "beloved" && local) return local;
           try {
             if (lens === "foryou") return await resolveRecommendationSeed(key, { signal });
-            return /^v\d+$/.test(key)
+            const novel = /^v\d+$/.test(key)
               ? await fetchNovel(key, { signal })
               : await findNovelByTitle(key, { signal });
+            if (novel) {
+              const saved = keyOf(novel) === key ? novel : { ...novel, _savedKey: key };
+              rememberBelovedNovel(saved);
+              return saved;
+            }
+            return unavailableBeloved(key);
           } catch (error) {
             if (signal.aborted) throw error;
             failures++;
-            return null;
+            return lens === "beloved" ? unavailableBeloved(key) : null;
           }
         }));
         seeds.push(...batch.filter(Boolean));
@@ -143,10 +149,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         }
         for (const novel of neighbours) {
           if (excluded.has(keyOf(novel)) || titles.has(novel.title.toLowerCase())) continue;
-          const previous = candidates.get(keyOf(novel));
-          candidates.set(keyOf(novel), { ...novel, recommendationSignals: [
-            ...(previous?.recommendationSignals || []), ...(novel.recommendationSignals || []),
-          ] });
+          candidates.set(keyOf(novel), novel);
         }
       }
       if (failures && !candidates.size) throw new Error("Favourites unavailable");
@@ -334,6 +337,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const pull = useCallback((novel) => {
     if (!novel || screen === "pulling") return;
     noteSeen(keyOf(novel));
+    rememberBelovedNovel(novel);
     setHeldNovel(novel);
     setScreen("pulling");
     remember("title");
@@ -403,6 +407,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const openNovel = useCallback((novel) => {
     if (!novel) return;
     noteSeen(keyOf(novel));
+    rememberBelovedNovel(novel);
     setHeldNovel(novel);
     setScreen("title");
     remember("title");
@@ -465,15 +470,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {screen === "sheet" && (
         <>
         <header className="vn-bar">
-          <button type="button" className="vn-round" onClick={leave} aria-label="Back to Crystal Tears">
-            <X size={18} />
-          </button>
-          <div className="vn-brand">
+          <button type="button" className="vn-brand" onClick={onClose} aria-label="Back to Crystal Tears" title="Back to Crystal Tears">
             <img src="/site-icon.jpg" alt="" />
             <span>Crystal<span>Tears</span></span>
             <i aria-hidden="true" />
             <em>Visual Novels</em>
-          </div>
+          </button>
 
           {/* the queue sits beside the logo, where a shelf's own list belongs */}
           <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
@@ -645,7 +647,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               <span className="vn-lede-num">{String(hot + 1).padStart(2, "0")}</span>
               <div className="vn-lede-titles">
                 <strong>{showing?.title || "—"}</strong>
-                <small>{showing?.developer || "Archive"} · {showing?.year || "—"}</small>
+                <small>{(showing?._unavailable || showing?._stale) ? "Saved · archive unavailable" : `${showing?.developer || "Archive"} · ${showing?.year || "—"}`}</small>
               </div>
               <button
                 type="button"
@@ -657,6 +659,18 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               </button>
             </div>
 
+          {pages > 1 && (
+            <nav className="vn-pagination" aria-label="Novel pages">
+              <button type="button" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setHot(0); }} aria-label="Previous page"><ChevronLeft size={14} /></button>
+              <span aria-live="polite">{currentPage + 1} <i>/ {pages}</i></span>
+              <button type="button" disabled={currentPage + 1 >= pages} onClick={() => { setPage(currentPage + 1); setHot(0); }} aria-label="Next page"><ChevronRight size={14} /></button>
+            </nav>
+          )}
+            {lens === "beloved" && shelf.some((n) => n._unavailable || n._stale) && (
+              <p className="vn-affinity" role="status">Some entries could not be refreshed. Your saved list is intact.
+                <button type="button" className="vn-retry" onClick={() => setShelfAttempt((n) => n + 1)}>Retry</button>
+              </p>
+            )}
             {lens === "foryou" && showing?.recommendationReason && (
               <p className="vn-affinity" role="status">{showing.recommendationReason}</p>
             )}
@@ -706,13 +720,6 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             ))}
           </div>
 
-          {pages > 1 && (
-            <nav className="vn-pagination" aria-label="Novel pages">
-              <button type="button" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setHot(0); }} aria-label="Previous page"><ChevronLeft size={14} /></button>
-              <span>Page {currentPage + 1} / {pages}</span>
-              <button type="button" disabled={currentPage + 1 >= pages} onClick={() => { setPage(currentPage + 1); setHot(0); }} aria-label="Next page"><ChevronRight size={14} /></button>
-            </nav>
-          )}
           {lens !== "home" && prints.length === 0 && (
             <p className="vn-empty" role="status">
               {shelfState === "loading" ? "Reading the archive…"
@@ -754,7 +761,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           onRequested={refreshRequests}
           queueFull={bell.full}
           beloved={beloved}
-          onBeloved={(novel) => setBeloved(toggleBeloved(keyOf(novel)))}
+          onBeloved={(novel) => setBeloved(toggleBeloved(keyOf(novel), novel))}
           similarPool={items}
         />
       )}

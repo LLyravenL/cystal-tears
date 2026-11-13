@@ -2606,3 +2606,46 @@
 .tp-synopsis-open:focus-visible { outline: 2px solid var(--vn-pencil); outline-offset: 5px; }
 .tp-full-synopsis { color: #355763; font-size: 13px; line-height: 1.8; white-space: pre-line; overflow-wrap: break-word; }
 .tp-synopsis-source { display: inline-block; margin-top: 16px; color: #507b87; font-size: 11px; }
+
+/* Small scene prints alongside (not instead of) the original portrait cover. */
+.tp-printstack { isolation: isolate; }
+.tp-scenes {
+  position: absolute; top: 5%; left: 67%; width: min(13vw, 22vh);
+  z-index: 2; display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+}
+.tp-scene {
+  display: block; width: 100%; height: 12vh; object-fit: cover;
+  border: 5px solid #fffdf7; background: #e3edeb;
+  box-shadow: 0 10px 22px -12px rgba(16,58,78,.5);
+  transform: rotate(5deg);
+}
+.tp-scene-2 { transform: translateX(8%) rotate(-4deg); }
+.tp-scene-3 { transform: translateX(-3%) rotate(3deg); }
+.tp.has-similar .tp-scenes { width: min(9vw, 17vh); }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp-scenes { width: 13vw; left: 65%; gap: 5px; }
+  .tp-scene { height: 11vh; border-width: 3px; }
+  /* Keep the short, clickable preview available even on short phone viewports. */
+  .tp .tp-card { display: block; }
+  .tp-synopsis-open .tp-card-text { font-size: 9px; line-height: 1.5; }
+}
+/* Navigation stays with the introduction, never on top of cover artwork. */
+.vn-room .vn-pagination {
+  position: static; transform: none; width: max-content; margin: 12px 0 0;
+  padding: 3px 5px; gap: 10px; border-radius: 10px; font-size: 11px;
+}
+.vn-pagination i { font-style: normal; opacity: .55; }
+.vn-room .vn-pagination button { width: 28px; height: 28px; }
+.vn-room .vn-brand { border: 1px solid rgba(255,255,255,.8); cursor: pointer; }
+.vn-brand:focus-visible { outline: 2px solid var(--vn-pencil); outline-offset: 3px; }
+.tp-extras { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; color: #64818a; font-size: 10px; }
+.tp-extras span { min-width: 0; }
+.tp-extras b { display: block; color: #305c69; font-size: 12px; margin-bottom: 3px; }
+.tp-story-notes { margin: 10px 0 0; font-size: 11px; color: #64818a; line-height: 1.5; }
+.tp.has-similar .tp-extras { gap: 8px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp-extras { margin-top: 8px; font-size: 8px; gap: 5px 10px; }
+  .tp-extras b { font-size: 10px; }
+  .tp-story-notes { font-size: 9px; margin-top: 6px; }
+  .vn-room .vn-pagination { margin-top: 6px; }
+}
