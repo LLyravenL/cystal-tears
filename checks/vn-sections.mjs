@@ -18,10 +18,16 @@ const record = (id, extra = {}) => ({ id, title: `Novel ${id}`, description: ful
   tags: [{id:'g1', name:'Time Travel', rating:2.5, category:'cont'}, {id:'g2', name:'Psychological Horror', rating:2.5, category:'cont'}],
   developers: [{id:'p1', name:'Studio'}], ...extra,
 });
+let archiveOffline = false;
 globalThis.fetch = async (url, options) => {
-  if (String(url).includes('/vndb/vn')) {
+  if ((String(url).includes('/vndb/vn') || String(url).includes('/kana/vn'))) {
+    if (archiveOffline) throw new Error('archive offline');
     const body = JSON.parse(options.body);
     assert.ok(!JSON.stringify(body).includes('content_rating'));
+    if (body.fields.startsWith('id,screenshots.')) return {ok:true,json:async()=>({results:[{id:body.filters[2],screenshots:[
+      ...[1,2,3].map(i=>({url:`https://t.vndb.org/sf/${i}.jpg`,dims:[1280,720],sexual:0,violence:0})),
+      {url:'https://t.vndb.org/sf/unsafe.jpg',dims:[1280,720],sexual:2,violence:0},
+    ]}]})};
     return { ok: true, json: async () => ({ results: body.filters[0] === 'id' && body.filters[1] === '='
       ? [record(body.filters[2])] : body.filters[0] === 'search' ? [record('v500', {title: body.filters[2]})] : Array.from({length: 12}, (_, i) => record(`v${50+i}`)) }) };
   }
@@ -33,7 +39,7 @@ const { outputFiles } = await build({
     import VisualNovels from './src/VisualNovels.jsx';
     export {act};
     export const root = createRoot(document.getElementById('root'));
-    export function mount() { root.render(React.createElement(VisualNovels, {onClose(){}})); }`,
+    export function mount() { root.render(React.createElement(VisualNovels, {onClose(){window.__homeClicks=(window.__homeClicks||0)+1;}})); }`,
     resolveDir: process.cwd(), loader: 'jsx' },
   bundle: true, write: false, format: 'esm', platform: 'browser',
   define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
@@ -46,12 +52,22 @@ const click = async el => { assert.ok(el, 'Button exists'); await act(async () =
 try {
   await act(async () => { mount(); await flush(); });
   assert.equal(document.querySelector('.vn-lens i').textContent, '8');
+  assert.equal(document.querySelectorAll('[aria-label="Back to Crystal Tears"]').length,1);
+  assert.ok(document.querySelector('button.vn-brand'), 'Site icon, not a separate cross, is the home button');
+  await click(document.querySelector('button.vn-brand'));
+  assert.equal(window.__homeClicks,1,'The site icon invokes navigation to the main site');
+
   const covers = [...document.querySelectorAll('.vn-print-img')];
   assert.equal(covers.length, 6);
   for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/vn-.*-2k\.jpg$/, 'All six local covers must survive an archive outage');
   await click(document.querySelectorAll('.vn-print')[3]);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
+  await act(flush);
+  assert.equal(document.querySelectorAll('.tp-scene').length,3,'Three safe additional photos appear beside the cover');
+  assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vn-little-busters-2k/,'The original portrait cover is not replaced');
+  assert.ok(document.querySelector('.tp-card-text').textContent.length<=181,'Synopsis stays short until opened');
+
   await click(document.querySelector('.tp-synopsis-open'));
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
@@ -71,13 +87,23 @@ try {
   assert.equal(document.querySelectorAll('.vn-print').length, 6);
   assert.match(document.querySelector('.vn-affinity').textContent, /Because you love Novel v/);
   await click(document.querySelector('[aria-label="Next page"]'));
-  assert.match(document.querySelector('.vn-pagination').textContent, /Page 2/);
+  assert.match(document.querySelector('.vn-pagination').textContent, /2\s*\/\s*2/);
+  assert.ok(document.querySelector('.vn-lede .vn-pagination'),'Pagination lives outside the artwork area');
   await click(button('All sections'));
   await act(flush);
   await click(button('Beloved8'));
   assert.equal(document.querySelectorAll('.vn-print').length, 6);
   await click(document.querySelector('[aria-label="Next page"]'));
   assert.equal(document.querySelectorAll('.vn-print').length, 2);
+  await click(button('All sections'));
+  await act(flush);
+  archiveOffline = true;
+  await click(button('Beloved8'));
+  assert.equal(document.querySelectorAll('.vn-print').length,6,'Saved snapshots remain visible during an outage');
+  await click(document.querySelector('[aria-label="Next page"]'));
+  assert.equal(document.querySelectorAll('.vn-print').length,2);
+  archiveOffline = false;
+
   await act(async () => { window.history.back(); await flush(); });
   assert.ok(button('Most popular'), 'Browser Back restores section chooser');
   await click(button('Most popular'));
@@ -89,6 +115,7 @@ try {
   await click(similarButton);
   assert.ok(document.querySelectorAll('.tp-mini').length > 0, 'Similar panel displays neighbours');
   assert.ok(document.querySelector('.tp.has-similar'));
+  assert.ok(document.querySelector('.tp-extras'),'Extra details remain in the title column when the drawer opens');
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'false');
   await click(document.querySelector('.tp-synopsis-open'));
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
