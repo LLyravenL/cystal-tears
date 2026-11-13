@@ -376,6 +376,15 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     timer.current = window.setTimeout(() => setScreen("title"), PULL_MS);
   }, [screen]);
 
+  const openRequestTitle = request => {
+    if (!/^v\d+$/.test(request?.vndbId || "")) return;
+    const novel = [...items, ...homeNovels, ...remoteShelf].find(n => n.id === request.vndbId || n.vndbId === request.vndbId);
+    setBellOpen(false);
+    setArrival(null);
+    // Navigate immediately; the standard title page hydrates missing details by ID.
+    pull(novel || { id: request.vndbId, source: "vndb", title: request.title || "Requested visual novel", cover: null });
+  };
+
   const step = useCallback((d) => {
     if (prints.length) setHot((i) => (i + d + prints.length) % prints.length);
   }, [prints.length]);
@@ -565,8 +574,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                   <ul className="vn-bell-list">
                     {bell.requests.map((r) => (
                       <li key={r.id}>
-                        <span className="vn-bell-title">{r.title}</span>
-                        <span className="vn-bell-meta">{r.vndbId}</span>
+                        <button type="button" className="vn-request-open" onClick={() => openRequestTitle(r)}
+                          disabled={!/^v\d+$/.test(r.vndbId || "")} aria-label={`Open ${r.title}`}>
+                          <span className="vn-bell-title">{r.title}</span>
+                          <span className="vn-bell-meta">{r.vndbId}</span>
+                        </button>
                         {bell.owner && (
                           <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
                             <Check size={11} />
@@ -653,6 +665,9 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {/* ------------------------------------------------------------ the table */}
       {screen === "sheet" && (
         <div className={`vn-sheet${lens !== "home" ? " vn-section-sheet" : ""}`}>
+          {lens === "home" && <a className="vn-own-copy" href="https://noberu.kitaaura.com/" target="_blank" rel="noreferrer">
+            Have a visual novel of your own?<span>Read your copy</span>
+          </a>}
           <div className="vn-lede">
             {lens !== "home" && (
               <button type="button" className="vn-section-back" onClick={() => selectLens("home")}>
