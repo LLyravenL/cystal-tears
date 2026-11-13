@@ -1,3 +1,4 @@
+import { isStoryTag, rankRecommendations } from "./vn-recommendations.js";
 import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
 
 // VNDB (Kana API) — the archive behind the Visual Novels table.
@@ -7,9 +8,9 @@ import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
 //
 // Two things this file is strict about:
 //
-//   1. Artwork safety. VNDB carries adult titles. Every result is checked on the way
-//      out: covers and screenshots flagged explicit are dropped. Kana does not expose a
-//      VN content_rating field; artwork safety does not imply an all-ages story.
+//   1. Conservative content filtering: erotic/nudity tags and unrated or explicit
+//      artwork are rejected. Missing moderation metadata is not treated as safe.
+//      This relies on upstream community ratings, not a guarantee about every scene.
 //
 //   2. Surviving a bad field. VNDB rejects a whole request over one unknown field name, and
 //      those names do change. Each call therefore walks a ladder of narrower queries and
@@ -25,16 +26,16 @@ const FIELDS = {
   full: [
     "id", "title", "alttitle", "released", "rating", "votecount",
     "length", "length_minutes", "description",
-    "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating", "tags.category",
-    "image.url", "image.sexual", "image.violence",
-    "screenshots.url", "screenshots.sexual", "screenshots.violence",
+    "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating", "tags.category", "tags.spoiler",
+    "image.url", "image.dims", "image.sexual", "image.violence",
+    "screenshots.url", "screenshots.dims", "screenshots.sexual", "screenshots.violence",
   ].join(","),
   mid: [
     "id", "title", "alttitle", "released", "rating", "votecount", "length",
-    "description", "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating",
-    "image.url", "image.sexual", "image.violence",
+    "description", "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating", "tags.category", "tags.spoiler",
+    "screenshots.url", "screenshots.dims", "screenshots.sexual", "screenshots.violence",
+    "image.url", "image.dims", "image.sexual", "image.violence",
   ].join(","),
-  lite: ["id", "title", "image.url", "image.sexual", "image.violence"].join(","),
 };
 
 const CONTENT = { 0: "All ages", 1: "Suggestive", 2: "Explicit" };
@@ -156,33 +157,38 @@ export function lengthLabel(minutes, bucket) {
   return LENGTH_BUCKET[bucket] || "";
 }
 
-/**
- * Explicit content never leaves this function.
- * content_rating 2 is explicit; image.sexual/violence 2 is an explicit picture.
- */
+// VNDB sexual ratings are continuous (0–2), not integer content certificates.
+// Reject unrated artwork and nude/explicit ratings; mild suggestive art stays allowed.
+export function safeArtwork(image) {
+  return Boolean(image?.url && Number.isFinite(image.sexual) && image.sexual < 1.5
+    && Number.isFinite(image.violence) && image.violence < 2);
+}
+export function landscapeArtwork(image) {
+  return safeArtwork(image) && Array.isArray(image.dims) && image.dims[0] > image.dims[1];
+}
+
+const EXPLICIT_TAG = /nukige|hentai|pornograph|nudity|nude|explicit sex|sex scenes?|sexual intercourse|masturbation|penetration|blowjob|handjob/i;
+const MILD_TAG = /^(ecchi|fanservice|sexual jokes|sexual humor|suggestive content|kissing)$/i;
 export function isPresentable(vn) {
-  if (!vn || !vn.id) return false;
-  if (vn.content_rating === 2) return false;
-  if ((vn.image?.sexual ?? 0) >= 2) return false;
-  if ((vn.image?.violence ?? 0) >= 2) return false;
-  return Boolean(vn.image?.url);
+  if (!vn?.id || vn.content_rating === 2 || (!Array.isArray(vn.tags) || !vn.tags.length)) return false;
+  // Missing moderation metadata must not silently mean safe.
+  if (vn.tags.some((tag) => !tag.category)) return false;
+  if (vn.tags.some((tag) => EXPLICIT_TAG.test(tag.name || "") ||
+    ((tag.rating ?? 0) >= 1 && tag.category === "ero" && !MILD_TAG.test(tag.name || "")))) return false;
+  if (vn.image && !safeArtwork(vn.image)) return false;
+  return true;
 }
 
 export function normalise(vn) {
-  if (!vn) return null;
-  const cover = picture(vn.image?.url);
+  if (!isPresentable(vn)) return null;
+  const artwork = [vn.image, ...(vn.screenshots || [])].find(landscapeArtwork);
+  const cover = artwork ? picture(artwork.url) : null;
   const shots = (vn.screenshots || [])
-    .filter((s) => (s?.sexual ?? 0) < 2 && (s?.violence ?? 0) < 2 && s?.url)
+    .filter(landscapeArtwork)
     .map((s) => picture(s.url));
 
-  const tags = (vn.tags || [])
-    .filter((t) => t?.name && (t.rating ?? 0) >= 1.6 && (t.category ?? "cont") !== "ero")
-    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-    .slice(0, 8)
-    .map((t) => t.name);
-
   const heavy = (vn.tags || [])
-    .filter((t) => t?.id && (t.rating ?? 0) >= 1.6 && (t.category ?? "cont") !== "ero")
+    .filter((t) => t?.id && (t.rating ?? 0) >= 1.6 && t.category === "cont" && (t.spoiler ?? 0) === 0)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 
   return {
@@ -201,8 +207,8 @@ export function normalise(vn) {
     developer: vn.developers?.[0]?.name || "",
     developerId: vn.developers?.[0]?.id || null,
     description: plainText(vn.description),
-    tags: heavy.slice(0, 8).map((t) => t.name),
-    tagIds: heavy.slice(0, 3).map((t) => t.id),
+    tags: heavy.slice(0, 16).map((t) => t.name),
+    tagIds: heavy.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id),
     playlistId: null,
     firstVideoId: null,
   };
@@ -224,7 +230,6 @@ export async function searchNovels(text, { limit = 12, signal } = {}) {
       results: limit,
     },
     { filters: ["search", "=", term], fields: FIELDS.mid, results: limit },
-    { filters: ["search", "=", term], fields: FIELDS.lite, results: limit },
   ];
 
   const results = await query(attempts, signal);
@@ -237,7 +242,6 @@ export async function fetchNovel(id, { signal } = {}) {
   const attempts = [
     { filters: ["id", "=", id], fields: FIELDS.full, results: 1 },
     { filters: ["id", "=", id], fields: FIELDS.mid, results: 1 },
-    { filters: ["id", "=", id], fields: FIELDS.lite, results: 1 },
   ];
   const results = await query(attempts, signal);
   const first = results[0];
@@ -252,14 +256,28 @@ export async function findNovelByTitle(title, { signal } = {}) {
   const results = await searchNovels(title, { limit: 12, signal });
   if (!results.length) return null;
   const wanted = slug(title);
-  const rank = (n) => {
-    const candidate = slug(n.title);
-    if (candidate === wanted) return 0;
-    if (candidate.startsWith(wanted) || wanted.startsWith(candidate)) return 1;
-    return 2;
-  };
-  // A fan expansion can outrank the game it extends; the vote count settles those ties.
-  return [...results].sort((a, b) => rank(a) - rank(b) || (b.votecount || 0) - (a.votecount || 0))[0];
+  // Do not silently substitute a sequel, fan game or unrelated search hit as a seed.
+  return results.filter((n) => slug(n.title) === wanted || slug(n.alttitle) === wanted)
+    .sort((a, b) => (b.votecount || 0) - (a.votecount || 0))[0] || null;
+}
+
+/** Read ONLY non-erotic story metadata for a saved favourite. A beloved original
+ * may have adult editions; that must not erase its story preferences or expose its art. */
+export async function resolveRecommendationSeed(key, { signal } = {}) {
+  const byId = /^v\d+$/.test(key || "");
+  const results = await query([{
+    filters: [byId ? "id" : "search", "=", key],
+    fields: "id,title,alttitle,tags.id,tags.name,tags.rating,tags.category,tags.spoiler,developers.id,developers.name",
+    results: byId ? 1 : 12,
+  }], signal);
+  const raw = results.find((n) => byId ? n.id === key : slug(n.title) === slug(key) || slug(n.alttitle) === slug(key));
+  if (!raw) return null;
+  const storyTags = (raw.tags || []).filter((t) => t.category === "cont" && (t.spoiler ?? 0) === 0 && t.rating >= 1.6)
+    .sort((a, b) => b.rating - a.rating);
+  return { id: raw.id, title: raw.title, source: "vndb", developer: raw.developers?.[0]?.name || "",
+    developerId: raw.developers?.[0]?.id || null,
+    tags: storyTags.slice(0, 16).map((t) => t.name),
+    tagIds: storyTags.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id) };
 }
 
 /** Everything else by one developer — the button that replaced the artwork toggle. */
@@ -287,46 +305,39 @@ export async function searchByDeveloper(developerId, { limit = 24, signal } = {}
 export async function similarNovels(novel, { limit = 6, signal } = {}) {
   if (!novel) return [];
   // Narrow search results and locally curated titles may not contain discovery metadata.
-  if (!novel.tagIds?.length && !novel.developerId) {
-    novel = (/^v\d+$/.test(novel.id || "")
-      ? await fetchNovel(novel.id, { signal })
-      : await findNovelByTitle(novel.title, { signal })) || novel;
+  if (!novel.tags?.length || (!novel.tagIds?.length && !novel.developerId)) {
+    novel = (await resolveRecommendationSeed(/^v\d+$/.test(novel.id || "") ? novel.id : novel.title, { signal })) || novel;
   }
-  const notSelf = (n) => n && n.id !== novel.id && slug(n.title) !== slug(novel.title);
+  const pool = new Map();
   let failure = null;
+  // Retrieve neighbours from several tags, then verify multi-tag story affinity.
+  // Never return a high-rated title merely because it shares one broad tag.
   for (const tag of (novel.tagIds || []).slice(0, 3)) {
-    const attempts = [
-      {
-        filters: ["tag", "=", tag],
-        fields: FIELDS.full,
-        sort: "rating",
-        reverse: true,
-        results: limit + 2,
-      },
-      { filters: ["tag", "=", tag], fields: FIELDS.mid, sort: "rating", reverse: true, results: limit + 2 },
-    ];
     try {
-      const results = await query(attempts, signal);
-      const out = results.filter(isPresentable).map(normalise).filter(notSelf);
-      if (out.length) return out.slice(0, limit);
-    } catch (err) {
-      if (err?.name === "AbortError") throw err;
-      failure = err;
+      const results = await query([
+        { filters: ["tag", "=", tag], fields: FIELDS.full, sort: "rating", reverse: true, results: 24 },
+        { filters: ["tag", "=", tag], fields: FIELDS.mid, sort: "rating", reverse: true, results: 24 },
+      ], signal);
+      for (const raw of results) {
+        const candidate = normalise(raw);
+        if (candidate) pool.set(candidate.id, candidate);
+      }
+    } catch (error) {
+      if (error?.name === "AbortError") throw error;
+      failure = error;
     }
   }
-
   if (novel.developerId) {
     try {
-      const out = (await searchByDeveloper(novel.developerId, { limit: limit + 2, signal })).filter(notSelf);
-      if (out.length) return out.slice(0, limit);
-    } catch (err) {
-      if (err?.name === "AbortError") throw err;
-      failure = err;
+      for (const candidate of await searchByDeveloper(novel.developerId, { limit: 24, signal })) pool.set(candidate.id, candidate);
+    } catch (error) {
+      if (error?.name === "AbortError") throw error;
+      failure = error;
     }
   }
-
-  if (failure) throw failure;
-  return [];
+  const ranked = rankRecommendations([...pool.values()], [novel], { limit });
+  if (!ranked.length && failure) throw failure;
+  return ranked;
 }
 
 /** Popularity is readership (vote count), not the highest average rating. */

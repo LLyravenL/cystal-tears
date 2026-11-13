@@ -2529,34 +2529,86 @@
   .vn-section-back { margin-bottom: 3px; }
   .vn-section-sheet .vn-lede { top: 17vh; }
 }
-/* Portrait phones get a real, scrollable page rather than a rotate-device gate.
-   Keep the scattered print composition on larger/landscape screens. */
+/* Phones remain landscape-only, including title pages and recommendation drawers. */
 @media (orientation: portrait) and (max-width: 1100px) {
-  .vn-room .vn-rotate { display: none; }
-  .vn-room .vn-sheet {
-    display: block;
-    overflow-x: hidden;
-    overflow-y: auto;
-    padding: 85px 20px 32px;
-    -webkit-overflow-scrolling: touch;
-  }
-  .vn-room .vn-lede { position: relative; left: auto; top: auto; width: 100%; max-width: none; min-width: 0; }
-  .vn-room .vn-lede h1 { font-size: 32px; line-height: 1.1; letter-spacing: -1px; }
-  .vn-room .vn-lede-note { display: block; max-width: 36ch; font-size: 12px; margin-top: 10px; }
-  .vn-room .vn-lede-pick { display: none; }
-  .vn-room .vn-lenses { display: flex; flex-wrap: wrap; max-width: none; gap: 6px; margin: 16px 0; }
-  .vn-room .vn-lens { flex: 1 1 90px; font-size: 11px; padding: 9px; }
-  .vn-room .vn-prints { position: relative; inset: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin-top: 24px; }
-  .vn-room .vn-print {
-    position: relative; left: auto; top: auto; width: 100%; height: 220px;
-    height: clamp(160px, 57vw, 290px); transform: none; margin: 0; --k: 1;
-  }
-  .vn-room .vn-print.is-hot { transform: none; }
-  .vn-room .vn-print-name { display: block; }
-  .vn-room .vn-pencil { display: none; }
-  .vn-room .vn-pagination { position: relative; left: auto; bottom: auto; transform: none; width: max-content; margin: 26px auto 0; }
-  .vn-room .vn-empty { position: relative; left: auto; top: auto; bottom: auto; width: auto; transform: none; margin-top: 36px; }
-  .vn-room .vn-arrows { display: none; }
-  .vn-room .vn-tools { max-width: 60%; }
-  .vn-room .vn-search.is-open { width: 100%; }
+  .vn-room .vn-sheet, .vn-room .tp, .vn-room .vn-bar,
+  .vn-room .vn-tools, .vn-room .vn-arrows { display: none; }
+  .vn-room .vn-rotate { display: flex; z-index: 200; }
+}
+
+/* Landscape artwork throughout — never squeeze a portrait image into these frames. */
+.vn-room .vn-print {
+  width: calc(var(--h) * var(--k, 1) * 1.65);
+  aspect-ratio: 1.65;
+}
+.vn-room .vn-print-name { display: block; opacity: 1; transform: none; font-size: 10px; }
+.vn-room .tp-print { width: min(36vw, 48vh); }
+.vn-room .tp-print-img { width: 100%; height: auto; aspect-ratio: 16 / 9; padding-bottom: 0; object-fit: contain; }
+.vn-room .tp-behind { aspect-ratio: 16 / 9; height: auto; padding-bottom: 0; }
+.vn-room .tp-mini-img { aspect-ratio: 16 / 9; object-fit: contain; }
+.vn-room .tp-print-img.is-empty { min-height: 90px; background: linear-gradient(135deg, #ddf5f6, #fff9ed); }
+.vn-room .tp-id { color: #4c7580; text-decoration: none; font-size: 10px; }
+
+/* A non-modal recommendation wing: the story stays visible and usable beside it. */
+.tp { --drawer-width: min(360px, 34vw); }
+.tp-stage { width: 100%; transition: width .35s ease, transform .35s ease; }
+.tp.has-similar .tp-stage { width: calc(100% - var(--drawer-width)); transform: translateX(-1vw); gap: 1.5vw; }
+.tp.has-similar .tp-title { font-size: clamp(22px, 3.8vw, 56px); }
+.tp.has-similar .tp-print { width: min(26vw, 40vh); }
+.tp-drawer {
+  position: fixed; top: 65px; right: 0; bottom: 16px;
+  width: var(--drawer-width); z-index: 40;
+  transform: translateX(105%); visibility: hidden; pointer-events: none;
+  transition: transform .35s ease, visibility 0s .35s;
+  border-left: 1px solid rgba(255,255,255,.9);
+  background: rgba(248,253,252,.97);
+  box-shadow: -10px 12px 32px #173e5519;
+  border-radius: 14px 0 0 14px;
+}
+.tp-drawer.is-open { transform: translateX(0); visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.tp-drawer .tp-modal-inner { width: 100%; height: 100%; max-height: 100%; overflow-y: auto; background: transparent; box-shadow: none; padding: 14px; }
+.tp-drawer .tp-modal-head { letter-spacing: .5px; font-size: 10px; }
+.tp-drawer .tp-modal-head span { white-space: normal; }
+.tp-drawer .tp-similar-grid { grid-template-columns: 1fr; gap: 18px; }
+.tp-drawer .tp-mini { position: relative; grid-template-columns: 80px minmax(0,1fr); column-gap: 10px; }
+.tp-drawer .tp-mini-img { grid-row: 1 / 4; width: 80px; height: 50px; padding: 0; border-width: 2px; }
+.tp-drawer .tp-mini-num { display: none; }
+.tp-drawer .tp-mini strong, .tp-drawer .tp-mini small { grid-column: 2; white-space: normal; overflow: visible; }
+.tp-drawer .tp-mini small { font-size: 10px; line-height: 1.4; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .vn-room .vn-print { --k: .8; }
+  .vn-room .vn-print:nth-child(1) { left: 44%; top: 32%; }
+  .vn-room .vn-print:nth-child(2) { left: 66%; top: 30%; }
+  .vn-room .vn-print:nth-child(3) { left: 87%; top: 34%; }
+  .vn-room .vn-print:nth-child(4) { left: 44%; top: 72%; }
+  .vn-room .vn-print:nth-child(5) { left: 66%; top: 72%; }
+  .vn-room .vn-print:nth-child(6) { left: 87%; top: 74%; }
+  .tp { --drawer-width: 32vw; }
+  .tp-drawer { top: 48px; bottom: 6px; }
+  .tp-drawer .tp-mini { grid-template-columns: 60px minmax(0,1fr); }
+  .tp-drawer .tp-mini-img { width: 60px; height: 38px; }
+}
+@supports not (aspect-ratio: 16 / 9) {
+  .vn-room .tp-print-img { height: 18vh; padding-bottom: 0; }
+  .vn-room .tp-behind { height: 12vh; padding-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-stage, .tp-drawer { transition: none; }
+}
+.vn-affinity { max-width: 30ch; font-size: 10px; line-height: 1.5; color: #4c7580; margin: 10px 0 0; }
+/* Replaced <img> elements need explicit bounds as well as inset coordinates. */
+.vn-room .vn-print-img {
+  top: 7px; left: 7px; right: auto; bottom: auto;
+  width: calc(100% - 14px); height: calc(100% - 33px); object-fit: contain;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .vn-room .vn-print-img { top: 5px; left: 5px; width: calc(100% - 10px); height: calc(100% - 25px); }
+}
+.vn-room .vn-print-img.is-empty, .vn-room .tp-print-img.is-empty {
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #e4f5f4, #fff9ed);
+}
+.vn-room .vn-print-img.is-empty::after, .vn-room .tp-print-img.is-empty::after {
+  content: "Landscape artwork unavailable";
+  padding: 10px; color: #67868c; font-size: 9px; line-height: 1.4; text-align: center;
 }

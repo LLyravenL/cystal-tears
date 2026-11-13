@@ -3,6 +3,7 @@ import {
   ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip, Heart,
 } from "lucide-react";
 import { fetchNovel, findNovelByTitle, similarNovels } from "./vndb.js";
+import { rankRecommendations } from "./vn-recommendations.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
@@ -117,28 +118,12 @@ export default function NovelTitle({
     return () => window.removeEventListener("keydown", onKey);
   }, [playing, similarOpen, onBack]);
 
-  // Similar has two sources now. The shelf is instant and always available - same developer, or a
-  // shared tag, among the prints already on the table - and the archive only fills the rest. That
-  // is what makes the panel work on a phone with no route to VNDB, and on the six prints, which
-  // have no archive record of their own until one is fetched.
+  // Local and archive results use the same multi-tag story-affinity threshold.
+  // A shared studio or a single broad genre must never fill the drawer by itself.
   const localSimilar = useCallback(() => {
-    const self = keyOf(novel);
-    const tags = new Set((data.tags || []).map((t) => String(t).toLowerCase()));
-    const scored = (similarPool || [])
-      .filter((n) => n && keyOf(n) !== self)
-      .map((n) => {
-        let score = 0;
-        if (n.developer && data.developer && n.developer.toLowerCase() === data.developer.toLowerCase()) score += 3;
-        if (n.developerId && data.developerId && n.developerId === data.developerId) score += 3;
-        const shared = (n.tags || []).filter((t) => tags.has(String(t).toLowerCase())).length;
-        score += shared;
-        return { n, score };
-      })
-      .filter((entry) => entry.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .map((entry) => entry.n);
-    return scored;
-  }, [similarPool, novel, data.tags, data.developer, data.developerId]);
+    return rankRecommendations(similarPool, [{ ...novel, id: data.vndbId || novel.id,
+      tags: data.tags, developer: data.developer, developerId: data.developerId }], { limit: 6 });
+  }, [similarPool, novel, data.tags, data.developer, data.developerId, data.vndbId]);
 
   const openSimilar = useCallback(() => {
     setSimilarOpen(true);
@@ -150,7 +135,7 @@ export default function NovelTitle({
       return;
     }
     setSimilarState("reading");
-    similarNovels({ ...novel, id: data.vndbId || novel.id, tagIds: data.tagIds, developerId: data.developerId }, { limit: 6 })
+    similarNovels({ ...novel, id: data.vndbId || novel.id, tags: data.tags, tagIds: data.tagIds, developer: data.developer, developerId: data.developerId }, { limit: 6 })
       .then((list) => {
         const merged = [...shelf];
         for (const found of list) {
@@ -164,7 +149,7 @@ export default function NovelTitle({
         setSimilar(shelf.slice(0, 6));
         setSimilarState(shelf.length ? "ready" : "failed");
       });
-  }, [novel, data.tagIds, data.developerId, similarState, localSimilar]);
+  }, [novel, data.tags, data.tagIds, data.developer, data.developerId, data.vndbId, similarState, localSimilar]);
 
   const sendRequest = () => {
     if (ask === "sending" || ask === "sent" || ask === "already" || full || !data.vndbId) return;
@@ -197,11 +182,11 @@ export default function NovelTitle({
       : full
         ? "Queue full"
       : hasWalkthrough
-        ? "On the table"
+        ? "Walkthrough available"
         : "Archive only";
 
   return (
-    <div className="tp" role="region" aria-label={`${data.title} — title page`}>
+    <div className={`tp${similarOpen ? " has-similar" : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -210,7 +195,7 @@ export default function NovelTitle({
       </div>
 
       <header className="tp-bar">
-        <button type="button" className="tp-back" onClick={onBack} aria-label="Back to the contact sheet">
+        <button type="button" className="tp-back" onClick={onBack} aria-label="Back to the story gallery">
           <ChevronLeft size={18} />
         </button>
         <span className="tp-crumb">
@@ -235,7 +220,7 @@ export default function NovelTitle({
           >
             <Heart size={15} fill={beloved.includes(keyOf(novel)) ? "currentColor" : "none"} />
           </button>
-          {data.vndbId && <span className="tp-id">{data.vndbId}</span>}
+          {data.vndbId && <a className="tp-id" href={`https://vndb.org/${data.vndbId}`} target="_blank" rel="noreferrer" title="Open this novel’s VNDB catalogue entry">{data.vndbId} ↗</a>}
         </div>
       </header>
 
@@ -293,7 +278,7 @@ export default function NovelTitle({
           <span className="tp-eyebrow">
             {data.content || "Visual novel"}
             {data.vndbId && <i aria-hidden="true" />}
-            {data.vndbId && <span>{data.vndbId}</span>}
+            {data.vndbId && <span title="VNDB catalogue ID">{data.vndbId}</span>}
           </span>
 
           <h1 className="tp-title">
@@ -358,7 +343,7 @@ export default function NovelTitle({
               </button>
             )}
 
-            <button type="button" className="tp-btn" onClick={openSimilar}>
+            <button type="button" className="tp-btn" onClick={openSimilar} aria-expanded={similarOpen} aria-controls="vn-similar-drawer">
               <Layers size={14} />
               <span>Similar</span>
             </button>
@@ -384,8 +369,7 @@ export default function NovelTitle({
       )}
 
       {/* ------------------------------------------------------------ similar */}
-      {similarOpen && (
-        <div className="tp-modal" role="dialog" aria-label={`Similar to ${data.title}`}>
+      <aside id="vn-similar-drawer" className={`tp-drawer${similarOpen ? " is-open" : ""}`} aria-hidden={!similarOpen} aria-label={`Similar to ${data.title}`}>
           <div className="tp-modal-inner">
             <div className="tp-modal-head">
               <span>Similar to {data.title}</span>
@@ -420,14 +404,13 @@ export default function NovelTitle({
                     <Cover className="tp-mini-img" src={n.cover} alt="" />
                     <span className="tp-mini-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                     <strong>{n.title}</strong>
-                    <small>{n.developer || n.year || ""}</small>
+                    <small>{n.recommendationReason || n.developer || n.year || ""}</small>
                   </button>
                 ))}
               </div>
             )}
           </div>
-        </div>
-      )}
+        </aside>
 
       {/* ------------------------------------------------------------ the walkthrough */}
       {playing && hasWalkthrough && (
