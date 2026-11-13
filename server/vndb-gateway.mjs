@@ -45,6 +45,31 @@ function cleanScreenshots(vn) {
   };
 }
 
+// Story-only requests intentionally omit artwork. The old blanket image check
+// erased every recommendation seed, so the browser got a successful but empty response.
+const STORY_FIELDS = new Set([
+  "id", "title", "alttitle", "titles.title", "tags.id", "tags.name", "tags.rating",
+  "tags.category", "tags.spoiler", "developers.id", "developers.name",
+  "description", "released", "rating", "votecount", "length", "length_minutes",
+]);
+export function shapeVndbResults(results, fields) {
+  const requested = String(fields).split(",").map((field) => field.trim());
+  const storyOnly = requested.length > 0 && requested.every((field) => STORY_FIELDS.has(field));
+  if (!storyOnly) return results.filter(presentable).map(cleanScreenshots);
+  return results.filter((vn) => /^v\d+$/.test(vn?.id || "")).map((vn) => {
+    const story = {};
+    for (const name of ["id", "title", "alttitle", "description", "released", "rating", "votecount", "length", "length_minutes"])
+      if (requested.includes(name) && vn[name] !== undefined) story[name] = vn[name];
+    if (requested.includes("titles.title")) story.titles = (vn.titles || []).map(({ title }) => ({ title }));
+    if (requested.some((field) => field.startsWith("tags."))) story.tags = (vn.tags || [])
+      .filter((tag) => tag.category === "cont" && (tag.spoiler ?? 0) < 1)
+      .map(({ id, name, rating, category, spoiler }) => ({ id, name, rating, category, spoiler }));
+    if (requested.some((field) => field.startsWith("developers."))) story.developers = (vn.developers || [])
+      .map(({ id, name }) => ({ id, name }));
+    return story;
+  });
+}
+
 /* ------------------------------------------------------------------ pictures
 
    Covers and screenshots live on VNDB's own CDN (t.vndb.org / s.vndb.org). Served straight to
@@ -113,7 +138,7 @@ export function installVndbGateway(app, { log } = {}) {
       const text = await upstream.text();
       if (!upstream.ok) {
         log?.(`vndb ${upstream.status}: ${text.slice(0, 160)}`);
-        res.status(upstream.status === 429 ? 429 : 502).json({ error: "vndb refused the query" });
+        res.status(upstream.status === 400 ? 400 : upstream.status === 429 ? 429 : 502).json({ error: "vndb refused the query" });
         return;
       }
 
@@ -126,7 +151,7 @@ export function installVndbGateway(app, { log } = {}) {
       }
 
       if (Array.isArray(data?.results)) {
-        data.results = data.results.filter(presentable).map(cleanScreenshots);
+        data.results = shapeVndbResults(data.results, body.fields);
       }
 
       remember(key, data);

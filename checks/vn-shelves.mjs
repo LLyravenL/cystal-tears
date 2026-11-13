@@ -6,10 +6,9 @@ const tag = (id, name, extra = {}) => ({id,name,rating:2.5,category:'cont',spoil
 const tags = [tag('g1','Time Travel'),tag('g2','Psychological Horror')];
 const record = (id, extra = {}) => ({id,title:`Novel ${id}`,image:art(),tags,...extra});
 const safe = record('v1', {screenshots:[art({url:'https://t.vndb.org/sf/2.jpg',dims:[1280,720]})]});
-assert.equal(normalise(safe).cover, '/api/vndb/img?u=https%3A%2F%2Ft.vndb.org%2Fsf%2F2.jpg', 'Use landscape still, not portrait box art');
-assert.equal(normalise(record('v3')).cover, null, 'No portrait or square fallback');
-assert.equal(normalise(record('v3', {image:art({dims:[900,900]})})).cover, null);
-assert.equal(normalise(record('v3', {image:art({dims:[1600,900]})})).cover.includes('/api/vndb/img'), true);
+assert.equal(normalise(safe).cover, '/api/vndb/img?u=https%3A%2F%2Ft.vndb.org%2Fcv%2F1.jpg', 'Use the original portrait cover, never substitute a landscape still');
+assert.ok(normalise(record('v3')).cover, 'Portrait artwork is not discarded');
+assert.ok(normalise(record('v3', {image:art({dims:[900,900]})})).cover, 'Keep original cover art rather than requiring landscape dimensions');
 for (const bad of [
   record('v2',{image:art({sexual:1.5})}),
   record('v2',{image:art({sexual:undefined})}),
@@ -59,7 +58,7 @@ assert.match(rankRecommendations(candidates,seeds)[0].recommendationReason,/Belo
 assert.deepEqual(rankRecommendations(candidates,[]),[],'No beloved means no made-up recommendations');
 globalThis.fetch=async()=>{throw new Error('offline');};
 await assert.rejects(similarNovels({id:'v3',tags:['Time Travel'],tagIds:['g1']}),/offline/);
-console.log('Landscape artwork, fail-closed moderation, seed resolution, multi-tag relevance and reasons passed');
+console.log('Original cover artwork, fail-closed moderation, seed resolution, multi-tag relevance and reasons passed');
 
 const {spawnSync}=await import('node:child_process');
 const legacy=spawnSync(process.execPath,['--input-type=module','-e',`
@@ -86,3 +85,19 @@ assert.equal('cover' in seedOnly,false);
 assert.equal('screens' in seedOnly,false);
 assert.equal(isPresentable(record('v89',{tags:[]})),false,'Untagged titles are unverified, not automatically safe');
 console.log('Preference-only seed metadata cannot expose blocked art or erotic tags');
+
+// Presentation regressions: archive availability must not remove local artwork,
+// and the circle SVGs must have explicit bounds instead of intrinsic SVG sizing.
+const {readFileSync,existsSync}=await import('node:fs');
+const {VISUAL_NOVELS}=await import('../src/visual-novels.js');
+for(const novel of VISUAL_NOVELS){
+  assert.match(novel.cover,/^\/vn-.*-2k\.jpg$/);
+  assert.ok(existsSync(new URL(`../public${novel.cover}`,import.meta.url)),novel.cover);
+}
+const css=readFileSync(new URL('../src/visual-novels.css',import.meta.url),'utf8');
+assert.match(css,/\.vn-pencil \{ width: calc\(100% \+ 46px\); height: calc\(100% \+ 52px\);/);
+assert.match(css,/\.tp-ring \{ width: calc\(100% \+ 24px\); height: calc\(100% \+ 28px\);/);
+assert.ok(!css.includes('aspect-ratio: 1.65'));
+assert.ok(!css.includes('Landscape artwork unavailable'));
+assert.match(css,/\.vn-room \.vn-rotate \{ display: flex; z-index: 200;/);
+console.log('Six bundled original covers, portrait layout, rotation gate and bounded pencil outlines passed');

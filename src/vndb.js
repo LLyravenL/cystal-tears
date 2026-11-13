@@ -1,3 +1,4 @@
+import { VISUAL_NOVELS } from "./visual-novels.js";
 import { isStoryTag, rankRecommendations } from "./vn-recommendations.js";
 import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
 
@@ -181,14 +182,13 @@ export function isPresentable(vn) {
 
 export function normalise(vn) {
   if (!isPresentable(vn)) return null;
-  const artwork = [vn.image, ...(vn.screenshots || [])].find(landscapeArtwork);
-  const cover = artwork ? picture(artwork.url) : null;
+  const cover = safeArtwork(vn.image) ? picture(vn.image.url) : null;
   const shots = (vn.screenshots || [])
     .filter(landscapeArtwork)
     .map((s) => picture(s.url));
 
   const heavy = (vn.tags || [])
-    .filter((t) => t?.id && (t.rating ?? 0) >= 1.6 && t.category === "cont" && (t.spoiler ?? 0) === 0)
+    .filter((t) => t?.id && (t.rating ?? 0) >= 1.6 && t.category === "cont" && (t.spoiler ?? 0) < 1)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 
   return {
@@ -263,21 +263,36 @@ export async function findNovelByTitle(title, { signal } = {}) {
 
 /** Read ONLY non-erotic story metadata for a saved favourite. A beloved original
  * may have adult editions; that must not erase its story preferences or expose its art. */
-export async function resolveRecommendationSeed(key, { signal } = {}) {
+export async function resolveRecommendationSeed(key, { signal, includeDetails = false } = {}) {
+  const curated = VISUAL_NOVELS.find((n) => n.title.toLowerCase() === String(key).toLowerCase());
+  key = curated?.archiveTitle || key;
   const byId = /^v\d+$/.test(key || "");
   const results = await query([{
     filters: [byId ? "id" : "search", "=", key],
-    fields: "id,title,alttitle,tags.id,tags.name,tags.rating,tags.category,tags.spoiler,developers.id,developers.name",
+    fields: "id,title,alttitle,titles.title,tags.id,tags.name,tags.rating,tags.category,tags.spoiler,developers.id,developers.name"
+      + (includeDetails ? ",description,released,rating,votecount,length,length_minutes" : ""),
     results: byId ? 1 : 12,
+    sort: byId ? "id" : "searchrank",
   }], signal);
-  const raw = results.find((n) => byId ? n.id === key : slug(n.title) === slug(key) || slug(n.alttitle) === slug(key));
+  const raw = results.find((n) => byId ? n.id === key : slug(n.title) === slug(key) || slug(n.alttitle) === slug(key) || n.titles?.some((t) => slug(t.title) === slug(key)));
   if (!raw) return null;
-  const storyTags = (raw.tags || []).filter((t) => t.category === "cont" && (t.spoiler ?? 0) === 0 && t.rating >= 1.6)
+  const storyTags = (raw.tags || []).filter((t) => t.category === "cont" && (t.spoiler ?? 0) < 1 && t.rating >= 1.6)
     .sort((a, b) => b.rating - a.rating);
   return { id: raw.id, title: raw.title, source: "vndb", developer: raw.developers?.[0]?.name || "",
     developerId: raw.developers?.[0]?.id || null,
     tags: storyTags.slice(0, 16).map((t) => t.name),
-    tagIds: storyTags.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id) };
+    tagIds: storyTags.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id),
+    ...(includeDetails ? { description: plainText(raw.description), released: raw.released || "",
+      rating: raw.rating ?? null, votecount: raw.votecount || 0,
+      length: lengthLabel(raw.length_minutes, raw.length) } : {}) };
+}
+
+// Only our six curated walkthroughs may use story-only details for an adult original.
+// This never returns its artwork or turns that original into a discovery candidate.
+export async function fetchCuratedDetails(novel, { signal } = {}) {
+  const curated = VISUAL_NOVELS.find((entry) => entry.id === novel?.id && entry.title === novel?.title);
+  if (!curated) return null;
+  return resolveRecommendationSeed(curated.title, { signal, includeDetails: true });
 }
 
 /** Everything else by one developer — the button that replaced the artwork toggle. */

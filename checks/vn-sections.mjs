@@ -10,17 +10,17 @@ Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, co
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 window.history.replaceState({ vn: 'sheet', ctNav: { view: 'visual-novels' } }, '');
 window.localStorage.setItem('ct-vn-beloved', JSON.stringify(Array.from({length: 8}, (_, i) => `v${10 + i}`)));
-const record = (id) => ({ id, title: `Novel ${id}`, description: 'A story',
-  image: { url: 'https://t.vndb.org/cv/1.jpg', sexual: 0, violence: 0, dims: [1280,720] },
+const record = (id, extra = {}) => ({ id, title: `Novel ${id}`, description: 'A story',
+  image: { url: 'https://t.vndb.org/cv/1.jpg', sexual: 0, violence: 0, dims: [600,900] },
   tags: [{id:'g1', name:'Time Travel', rating:2.5, category:'cont'}, {id:'g2', name:'Psychological Horror', rating:2.5, category:'cont'}],
-  developers: [{id:'p1', name:'Studio'}],
+  developers: [{id:'p1', name:'Studio'}], ...extra,
 });
 globalThis.fetch = async (url, options) => {
   if (String(url).includes('/vndb/vn')) {
     const body = JSON.parse(options.body);
     assert.ok(!JSON.stringify(body).includes('content_rating'));
     return { ok: true, json: async () => ({ results: body.filters[0] === 'id' && body.filters[1] === '='
-      ? [record(body.filters[2])] : Array.from({length: 12}, (_, i) => record(`v${50+i}`)) }) };
+      ? [record(body.filters[2])] : body.filters[0] === 'search' ? [record('v500', {title: body.filters[2]})] : Array.from({length: 12}, (_, i) => record(`v${50+i}`)) }) };
   }
   return { ok: true, json: async () => ({ requests:[], mine:[], count:0 }) };
 };
@@ -43,6 +43,16 @@ const click = async el => { assert.ok(el, 'Button exists'); await act(async () =
 try {
   await act(async () => { mount(); await flush(); });
   assert.equal(document.querySelector('.vn-lens i').textContent, '8');
+  const covers = [...document.querySelectorAll('.vn-print-img')];
+  assert.equal(covers.length, 6);
+  for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/vn-.*-2k\.jpg$/, 'All six local covers must survive an archive outage');
+  await click(document.querySelectorAll('.vn-print')[3]);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
+  assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
+  assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v500'), 'Only a real VNDB-shaped ID appears, never little-busters');
+  await click(document.querySelector('[aria-label="Back to the story gallery"]'));
+  await act(flush);
+
   await click(button('For you'));
   assert.equal(document.querySelectorAll('.vn-lens').length, 0, 'Focused section hides other sections');
   assert.equal(document.querySelector('h1').textContent, 'For you');
