@@ -107,6 +107,17 @@ An explicit `OWNER_ANILIST_NAME` replaces the curator default rather than adding
 Requests need no login to send: they are recorded to `data/vn-requests.json`, capped at 200,
 and logged to the server output, which is the durable copy on a host with an ephemeral disk.
 
+A device that browses with only the site password (no AniList login) can claim the queue for
+itself: open the site once with `?vnowner=1`, and the bell panel offers a site-password field.
+The server mints an owner key, keeps only its hash in `data/vn-owner-keys.json`, and the browser
+stores the key in `localStorage`; nothing in the interface points at that URL, so a visitor never
+sees a way to ask for the queue. If the bell is open on one device and silent on another, this is
+the difference — the AniList rule follows the account, the key follows the browser.
+
+When the queue is shut, the bell still opens: it says whether this browser is signed in, as whom,
+and that requests belong to the curator. That is deliberate — a silent bell was indistinguishable
+from a broken one.
+
 `src/vn-requests.js` keeps one poller for the whole site (started by `App.jsx`, 45 s, plus an
 immediate poll when the tab regains focus). When the count goes up the owner is told three
 ways: the site's toast, a strip beside the bell in the Visual Novels bar, and — if allowed
