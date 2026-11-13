@@ -137,6 +137,9 @@ export default function NovelTitle({
 
   return (
     <div className="tp" role="region" aria-label={`${data.title} — title page`}>
+      {/* the art, seen through the torn edge of the paper */}
+      <span className="tp-art" style={{ backgroundImage: IMG(data.cover) }} aria-hidden="true" />
+
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -310,6 +313,7 @@ export default function NovelTitle({
         </div>
       </div>
 
+      {number && <span className="tp-bignum" aria-hidden="true">{number}</span>}
       {data.alttitle && data.alttitle !== data.title && (
         <span className="tp-spine" aria-hidden="true">{data.alttitle}</span>
       )}
