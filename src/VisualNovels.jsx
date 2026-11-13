@@ -13,6 +13,7 @@ import {
   useRequestQueue,
 } from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
+import Cover from "./Cover.jsx";
 import "./visual-novels.css";
 
 // Visual Novels — a contact sheet on a light table.
@@ -373,10 +374,19 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                   </div>
 
                   {/* the month's budget, which is the whole rule: five titles, everyone added up */}
-                  <p className={`vn-bell-budget${bell.left === 0 ? " is-full" : ""}`}>
-                    <b>{bell.used ?? 0}</b> of {bell.limit ?? 5} asked for this month
-                    {bell.left > 0 ? ` · ${bell.left} left` : " · full until next month"}
-                  </p>
+                  {bell.full ? (
+                    <p className="vn-bell-full">
+                      <b>Queue full</b>
+                      <span>
+                        Five asked for this month. It opens again on {bell.opensOn || "the 1st"}.
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="vn-bell-budget">
+                      <b>{bell.used ?? 0}</b> of {bell.limit ?? 5} asked for this month ·{" "}
+                      {bell.left ?? 5} left
+                    </p>
+                  )}
 
                   {bell.requests.length === 0 ? (
                     <p className="vn-bell-empty">
@@ -530,7 +540,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 onClick={() => pull(n)}
                 aria-label={`Open ${n.title}`}
               >
-                <span className="vn-print-img" aria-hidden="true" />
+                <Cover className="vn-print-img" src={n.cover} alt="" eager={i < 2} />
                 <span className="vn-print-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                 <span className="vn-print-name" aria-hidden="true">{n.title}</span>
                 <svg className="vn-pencil" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
@@ -567,6 +577,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           onPick={openNovel}
           onWatchTogether={onWatchTogether}
           onRequested={refreshRequests}
+          queueFull={bell.full}
         />
       )}
     </div>

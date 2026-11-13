@@ -18,6 +18,9 @@ import { StatsView } from "./StatsPanel.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
+import VnDiag from "./VnDiag.jsx";
+import { installHistoryTrace } from "./history-trace.js";
+import { installBuildCheck, reloadForFreshBuild } from "./build-check.js";
 import { startRequestWatch } from "./vn-requests.js";
 import { RADIO_ELEMENT_ID } from "./radio.js";
 import { TAPE_HOST_ID, TAPE_ELEMENT_ID } from "./youtube.js";
@@ -279,11 +282,26 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [tribute, setTribute] = useState(false);
   const [partySeed, setPartySeed] = useState(null);
   const [notice, setNotice] = useState("");
+  // ?vndiag=1: what this browser can and cannot do, for the phones nobody here can look at.
+  // set when the deployed bundle is not the one this page is running: an old phone will happily
+  // keep last week's JavaScript, and then every fix looks like it did nothing
+  const [staleBuild, setStaleBuild] = useState(false);
+  const [vndiag, setVndiag] = useState(() => {
+    try {
+      return new URLSearchParams(location.search).has("vndiag");
+    } catch {
+      return false;
+    }
+  });
   
   useEffect(() => { const h = (e) => setNotice(e.detail); window.addEventListener("ct-catalogue-notice", h); return () => window.removeEventListener("ct-catalogue-notice", h); }, []);
   // The owner hears about "request to add" wherever they are on the site, not only when the
   // Visual Novels sheet happens to be open: one poller for the whole app, shared with its bell.
   useEffect(() => startRequestWatch(), []);
+  // Records pushes, replaces and pops for ?vndiag=1, so a Back problem can be read instead of
+  // guessed at.
+  useEffect(() => installHistoryTrace(), []);
+  useEffect(() => installBuildCheck({ onChange: setStaleBuild }), []);
   
   const saved = useMemo(() => Object.entries(manualList).map(([id, item]) => {
     const parsedTitle = typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" };
@@ -1088,7 +1106,28 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           </footer>
         </main>
       </div>
+      {staleBuild && (
+        <button type="button" className="build-chip" onClick={reloadForFreshBuild}>
+          <RefreshCw size={12} />
+          A newer version is live — tap to reload
+        </button>
+      )}
       {notice && <div className="toast glass" role="status">{notice}</div>}
+      {vndiag && createPortal(
+        <VnDiag
+          onClose={() => {
+            setVndiag(false);
+            try {
+              const url = new URL(location.href);
+              url.searchParams.delete("vndiag");
+              window.history.replaceState(window.history.state, "", url.pathname + url.search);
+            } catch {
+              /* the panel is closed either way */
+            }
+          }}
+        />,
+        document.body,
+      )}
       <BaselineTribute open={tribute} onClose={() => setTribute(false)} />
       {/* The sound room is a page of its own — portalled over the site, the way the tribute is. */}
       {view === "music" && createPortal(
