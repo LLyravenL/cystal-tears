@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip, Heart,
+  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, Paperclip, Heart,
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
+import { walkthroughEmbed } from "./visual-novels.js";
+import { useNovelAudio } from "./vn-audio.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
@@ -32,6 +34,9 @@ export default function NovelTitle({
   novel, index, total, onBack, onPick, onWatchTogether, onRequested, queueFull = false,
   beloved = [], onBeloved, similarPool = [],
 }) {
+  const playerFrame = useRef(null);
+  const [runtime, setRuntime] = useState(null);
+  const [soundOn, setSoundOn] = useState(true);
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
   const [playing, setPlaying] = useState(false);
@@ -42,7 +47,11 @@ export default function NovelTitle({
   const [ask, setAsk] = useState("idle");
   const [askNote, setAskNote] = useState("");
 
+  useNovelAudio(novel.soundtrackUrl, !playing && soundOn);
+
   useEffect(() => {
+    setPlaying(false);
+    setRuntime(null);
     setSimilarOpen(false);
     setSynopsisOpen(false);
     setSimilar([]);
@@ -184,7 +193,7 @@ export default function NovelTitle({
 
   const year = String(data.released || "").slice(0, 4);
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
-  const hasWalkthrough = Boolean(data.firstVideoId);
+  const hasWalkthrough = Boolean(data.firstVideoId || data.playlistId);
   const number = index ? String(index).padStart(2, "0") : "";
 
   const status =
@@ -196,8 +205,31 @@ export default function NovelTitle({
         ? "Walkthrough available"
         : "Archive only";
 
+  useEffect(() => {
+    window.dispatchEvent(new window.CustomEvent("ct-vn-player", { detail: playing }));
+    return () => window.dispatchEvent(new window.CustomEvent("ct-vn-player", { detail: false }));
+  }, [playing]);
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const receive = (event) => {
+      if (event.origin !== "https://www.youtube-nocookie.com" || event.source !== playerFrame.current?.contentWindow) return;
+      try {
+        const message = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+        const duration = message?.info?.duration;
+        if (Number.isFinite(duration) && duration > 0) setRuntime(Math.round(duration));
+      } catch { /* Ignore unrelated embed events. */ }
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [playing]);
+
   return (
-    <div className={`tp${(similarOpen || synopsisOpen) ? " has-similar" : ""}`} role="region" aria-label={`${data.title} — title page`}>
+    <div onClick={(event) => {
+      if (!event.target.closest('.tp-drawer, .tp-id, .tp-synopsis-open, [aria-controls="vn-similar-drawer"]')) {
+        setSynopsisOpen(false); setSimilarOpen(false);
+      }
+    }} className={`tp${(similarOpen || synopsisOpen) ? " has-similar" : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -231,7 +263,7 @@ export default function NovelTitle({
           >
             <Heart size={15} fill={beloved.includes(keyOf(novel)) ? "currentColor" : "none"} />
           </button>
-          {data.vndbId && <a className="tp-id" href={`https://vndb.org/${data.vndbId}`} target="_blank" rel="noreferrer" title="Open this novel’s VNDB catalogue entry">{data.vndbId} ↗</a>}
+          <button className="tp-id" type="button" onClick={() => { setSimilarOpen(false); setSynopsisOpen(!synopsisOpen); }} aria-label="Read story notes" aria-controls="vn-synopsis-drawer"><BookOpen size={14} /> Story notes</button>
         </div>
       </header>
 
@@ -314,8 +346,8 @@ export default function NovelTitle({
           </div>
 
           <div className="tp-facts">
-            <div><span>Released</span><strong>{year || "—"}</strong></div>
-            <div><span>Length</span><strong>{data.length || "—"}</strong></div>
+            <div><span>Released</span><strong>{year || "—"}{novel.edition && <small className="tp-edition">{novel.edition}</small>}</strong></div>
+            <div><span>Watch time</span><strong>{runtime ? `${Math.floor(runtime / 3600)}h ${Math.floor(runtime % 3600 / 60)}m · current video` : "Shown in player"}</strong></div>
             <div><span>Developer</span><strong>{data.developer || "—"}</strong></div>
           </div>
 
@@ -361,8 +393,8 @@ export default function NovelTitle({
               </button>
             )}
 
-            {hasWalkthrough && (
-              <button type="button" className="tp-btn" onClick={() => onWatchTogether?.(data.firstVideoId)}>
+            {data.firstVideoId && (
+              <button type="button" className="tp-btn" onClick={() => { setPlaying(false); onWatchTogether?.(data.firstVideoId); }}>
                 <Users size={14} />
                 <span>Watch2Gether</span>
               </button>
@@ -373,18 +405,8 @@ export default function NovelTitle({
               <span>Similar</span>
             </button>
 
-            {hasWalkthrough && data.playlistId && (
-              <a
-                className="tp-btn tp-btn-link"
-                href={`https://www.youtube.com/playlist?list=${data.playlistId}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Play size={13} />
-                <span>Playlist</span>
-                <ArrowUpRight size={12} />
-              </a>
-            )}
+            {novel.soundtrackUrl && <button type="button" className="tp-btn" aria-pressed={soundOn} onClick={() => setSoundOn(!soundOn)}>Soundtrack {soundOn ? "on" : "off"}</button>}
+
           </div>
         </div>
       </div>
@@ -396,7 +418,7 @@ export default function NovelTitle({
       <aside id="vn-synopsis-drawer" className={`tp-drawer${synopsisOpen ? " is-open" : ""}`} aria-hidden={!synopsisOpen} aria-label={`Synopsis of ${data.title}`}>
         <div className="tp-modal-inner">
           <div className="tp-modal-head">
-            <span>Synopsis · {data.title}</span>
+            <span><small className="tp-wing-label">THE STORY</small>Synopsis</span>
             <button type="button" onClick={() => setSynopsisOpen(false)} aria-label="Close synopsis"><X size={15} /></button>
           </div>
           <p className="tp-full-synopsis">{data.description || (state === "loading" ? "Reading the archive…" : "No synopsis is available right now.")}</p>
@@ -408,7 +430,7 @@ export default function NovelTitle({
       <aside id="vn-similar-drawer" className={`tp-drawer${similarOpen ? " is-open" : ""}`} aria-hidden={!similarOpen} aria-label={`Similar to ${data.title}`}>
           <div className="tp-modal-inner">
             <div className="tp-modal-head">
-              <span>Similar to {data.title}</span>
+              <span><small className="tp-wing-label">CONTINUE EXPLORING</small>Similar stories</span>
               <button type="button" onClick={() => setSimilarOpen(false)} aria-label="Close similar">
                 <X size={15} />
               </button>
@@ -452,16 +474,18 @@ export default function NovelTitle({
       {playing && hasWalkthrough && (
         <div className="tp-player-wrap" role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
+            <header className="tp-watch-head"><button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button><div><small>CRYSTAL TEARS / SCREENING ROOM</small><h2>{data.title}</h2></div><span>{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span></header>
             <div className="tp-player-frame">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${data.firstVideoId}?list=${data.playlistId || ""}&autoplay=1&rel=0`}
+              <iframe ref={playerFrame}
+                onLoad={() => playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "vn-player" }), "https://www.youtube-nocookie.com")}
+                src={walkthroughEmbed(data)}
                 title={`${data.title} — full walkthrough`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
             </div>
             <div className="tp-player-bar">
-              <span>{data.title}</span>
+              <span>{runtime ? `${Math.floor(runtime / 3600)}h ${Math.floor(runtime % 3600 / 60)}m · current video` : "Settle in · playback controls are inside the screen"}</span>
               <button type="button" onClick={() => setPlaying(false)} aria-label="Close the walkthrough">
                 <X size={16} />
               </button>
