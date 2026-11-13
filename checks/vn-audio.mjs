@@ -18,8 +18,8 @@ window.addEventListener('ct-vn-audio',e=>holds.push(e.detail));
 const {outputFiles}=await build({stdin:{contents:`
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
-import {useNovelAudio,VN_AUDIO_FADE_MS} from './src/vn-audio.js';
-export {VN_AUDIO_FADE_MS};
+import {useNovelAudio,VN_AUDIO_FADE_MS,VN_GO_FADE_MS} from './src/vn-audio.js';
+export {VN_AUDIO_FADE_MS,VN_GO_FADE_MS};
 export {prepareVnAudio,discardPreparedVnAudio} from "./src/vn-youtube-audio.js";
 export {act};
 export const root=createRoot(document.getElementById('root'));
@@ -87,10 +87,13 @@ window.dispatchEvent(new window.MessageEvent('message',{source:window,origin:'ht
 assert.equal(musicMessages,1,'Other players messages are left untouched');
 receive({event:'onStateChange',info:0});
 assert.ok(commands.some(c=>c.body.func==='seekTo'),'OST loops independently');
-const ytStopping=app.stop();
+assert.equal(app.VN_GO_FADE_MS,2500,'GO uses a two-and-a-half-second fade');
+const goStarted=Date.now();
+const ytStopping=app.stop(app.VN_GO_FADE_MS);
 await wait(1100);
 assert.ok(document.body.contains(host),'Iframe survives throughout the outgoing fade');
 await ytStopping;
+assert.ok(Date.now()-goStarted>=2500 && Date.now()-goStarted<4000,'GO fade completes in 2.5 seconds, not five');
 assert.equal(document.querySelector('[data-vn-soundtrack]'),null,'Iframe is removed only after fade-out');
 assert.equal(holds.at(-1),false);
 await app.act(async()=>{app.mount('https://youtu.be/HrD-Ue318v0');await wait(20);});
