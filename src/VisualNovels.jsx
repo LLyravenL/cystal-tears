@@ -13,6 +13,7 @@ import {
   useRequestQueue,
 } from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
+import Cover from "./Cover.jsx";
 import "./visual-novels.css";
 
 // Visual Novels — a contact sheet on a light table.
@@ -530,7 +531,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 onClick={() => pull(n)}
                 aria-label={`Open ${n.title}`}
               >
-                <span className="vn-print-img" aria-hidden="true" />
+                <Cover className="vn-print-img" src={n.cover} alt="" eager={i < 2} />
                 <span className="vn-print-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                 <span className="vn-print-name" aria-hidden="true">{n.title}</span>
                 <svg className="vn-pencil" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
