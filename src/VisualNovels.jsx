@@ -143,7 +143,10 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         }
         for (const novel of neighbours) {
           if (excluded.has(keyOf(novel)) || titles.has(novel.title.toLowerCase())) continue;
-          candidates.set(keyOf(novel), novel);
+          const previous = candidates.get(keyOf(novel));
+          candidates.set(keyOf(novel), { ...novel, recommendationSignals: [
+            ...(previous?.recommendationSignals || []), ...(novel.recommendationSignals || []),
+          ] });
         }
       }
       if (failures && !candidates.size) throw new Error("Favourites unavailable");
@@ -409,6 +412,9 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
   useEffect(() => {
     const onKey = (e) => {
+      // The title owns Escape (player → drawer → gallery). Do not also pop
+      // its history entry when the user is only closing an inline panel.
+      if (screen === "title") return;
       const typing = e.target instanceof HTMLInputElement;
 
       if (e.key === "Escape") {

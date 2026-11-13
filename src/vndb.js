@@ -313,6 +313,36 @@ export async function searchByDeveloper(developerId, { limit = 24, signal } = {}
   return results.filter(isPresentable).map(normalise).filter(Boolean);
 }
 
+/** VNClub contributes candidate IDs and ranks, never unmoderated artwork/details. */
+async function clubNeighbours(novel, { signal, limit }) {
+  if (!/^v\d+$/.test(novel.id || "")) return [];
+  let timer;
+  try {
+    const response = await Promise.race([
+      fetch(`/api/vnclub/similar/${novel.id}`, { signal }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Recommendation timeout")), 9000); }),
+    ]);
+    if (!response.ok) return [];
+    const data = await response.json();
+    if (data.source !== "vnclub" || data.seedId !== novel.id || !Array.isArray(data.candidates)) return [];
+    const rows = data.candidates.filter((row) => /^v\d+$/.test(row.id || "")
+      && ["content", "readers"].includes(row.type) && Number.isInteger(row.rank) && row.rank >= 0 && row.rank < 12).slice(0, 24);
+    const ids = [...new Set(rows.map((row) => row.id))].filter((id) => id !== novel.id);
+    if (!ids.length) return [];
+    const filters = ids.length === 1 ? ["id", "=", ids[0]] : ["or", ...ids.map((id) => ["id", "=", id])];
+    const raw = await query([
+      { filters, fields: FIELDS.full, results: 24 },
+      { filters, fields: FIELDS.mid, results: 24 },
+    ], signal);
+    const candidates = raw.map(normalise).filter((n) => n && ids.includes(n.id)).map((n) => ({ ...n,
+      recommendationSignals: rows.filter((row) => row.id === n.id).map((row) => ({
+        seedId: novel.id, type: row.type, rank: row.rank, source: "vnclub",
+      })),
+    }));
+    return rankRecommendations(candidates, [novel], { limit });
+  } finally { clearTimeout(timer); }
+}
+
 /**
  * Neighbours: the same archive tags first, then the same developer. Whatever comes back is
  * filtered like everything else, so an explicit cover can't slip in through a tag.
@@ -322,6 +352,13 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
   // Narrow search results and locally curated titles may not contain discovery metadata.
   if (!novel.tags?.length || (!novel.tagIds?.length && !novel.developerId)) {
     novel = (await resolveRecommendationSeed(/^v\d+$/.test(novel.id || "") ? novel.id : novel.title, { signal })) || novel;
+  }
+  try {
+    const club = await clubNeighbours(novel, { signal, limit });
+    if (club.length) return club;
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError") throw error;
+    // A third-party outage must not disable our own story-affinity fallback.
   }
   const pool = new Map();
   let failure = null;
