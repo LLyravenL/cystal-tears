@@ -4,7 +4,13 @@ import {
 } from "lucide-react";
 import { VISUAL_NOVELS } from "./visual-novels.js";
 import { searchNovels } from "./vndb.js";
-import { readRequests, clearRequest } from "./vn-requests.js";
+import {
+  clearRequest,
+  markRequestsSeen,
+  refreshRequests,
+  requestNotificationPermission,
+  useRequestQueue,
+} from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
 import "./visual-novels.css";
 
@@ -45,8 +51,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchState, setSearchState] = useState("idle"); // idle | reading | found | empty | failed
   const [found, setFound] = useState(0);
-  const [bell, setBell] = useState({ owner: false, count: 0, requests: [] });
+  const bell = useRequestQueue();
   const [bellOpen, setBellOpen] = useState(false);
+  const [arrival, setArrival] = useState(null);
+  const [alerts, setAlerts] = useState(() =>
+    typeof Notification === "function" ? Notification.permission : "unsupported",
+  );
   const timer = useRef(null);
   const inputRef = useRef(null);
 
@@ -58,25 +68,43 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
      The queue for "request to add" is the owner's alone, so the server decides whether there
      is a bell at all and this just renders what it says. */
 
-  const refreshRequests = useCallback(() => {
-    readRequests()
-      .then((data) => setBell({ owner: !!data.owner, count: data.count || 0, requests: data.requests || [] }))
-      .catch(() => setBell({ owner: false, count: 0, requests: [] }));
+  // The poller itself belongs to the whole site (App starts it), so a request that lands while
+  // you are on Home still reaches you. Here we only listen for the arrival and keep the bar
+  // tidy: a strip when something is new, and the queue when the bell is open.
+  useEffect(() => {
+    const heard = (event) => setArrival(event.detail);
+    window.addEventListener("ct-vn-requests-fresh", heard);
+    return () => window.removeEventListener("ct-vn-requests-fresh", heard);
   }, []);
 
   useEffect(() => {
-    refreshRequests();
-  }, [refreshRequests]);
+    if (!arrival) return undefined;
+    const t = setTimeout(() => setArrival(null), 7000);
+    return () => clearTimeout(t);
+  }, [arrival]);
 
   useEffect(() => {
     if (screen === "sheet") refreshRequests();
-  }, [screen, refreshRequests]);
+  }, [screen]);
+
+  const openBell = useCallback(() => {
+    setBellOpen((open) => {
+      if (!open) markRequestsSeen();
+      return !open;
+    });
+    setArrival(null);
+    refreshRequests();
+  }, []);
 
   const clearOne = useCallback((id) => {
     clearRequest(id)
       .then(() => refreshRequests())
       .catch(() => {});
-  }, [refreshRequests]);
+  }, []);
+
+  const allowAlerts = useCallback(() => {
+    requestNotificationPermission().then((result) => setAlerts(result));
+  }, []);
 
   /* ---------------------------------------------------------------- history
 
@@ -291,10 +319,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
               <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
                 <button
                   type="button"
-                  className="vn-round"
-                  onClick={() => setBellOpen((v) => !v)}
+                  className={`vn-round vn-bell-btn${arrival ? " is-fresh" : ""}`}
+                  onClick={openBell}
                   aria-label={`Requests to add${bell.count ? ` (${bell.count})` : ""}`}
                   aria-expanded={bellOpen}
+                  title="Requests to add"
                 >
                   <Bell size={17} />
                   {bell.count > 0 && <i className="vn-bell-dot">{bell.count}</i>}
@@ -309,13 +338,20 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                       </button>
                     </div>
                     {bell.requests.length === 0 ? (
-                      <p className="vn-bell-empty">Nothing asked for yet.</p>
+                      <p className="vn-bell-empty">
+                        {bell.signedIn
+                          ? "Nothing asked for yet. Requests show up here the moment someone asks."
+                          : "Sign in with AniList as the site’s curator and requests land here."}
+                      </p>
                     ) : (
                       <ul className="vn-bell-list">
                         {bell.requests.map((r) => (
                           <li key={r.id}>
                             <span className="vn-bell-title">{r.title}</span>
-                            <span className="vn-bell-meta">{r.vndbId} · {new Date(r.at).toLocaleDateString()}</span>
+                            <span className="vn-bell-meta">
+                              {r.vndbId}
+                              {r.from ? ` · ${r.from}` : ""} · {new Date(r.at).toLocaleDateString()}
+                            </span>
                             <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
                               <Check size={12} />
                             </button>
@@ -323,9 +359,29 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                         ))}
                       </ul>
                     )}
+                    <div className="vn-bell-foot">
+                      {alerts === "granted" ? (
+                        <span className="vn-bell-state">Alerts on while the site is open</span>
+                      ) : alerts === "unsupported" ? (
+                        <span className="vn-bell-state">This browser can’t show alerts</span>
+                      ) : (
+                        <button type="button" className="vn-bell-alert" onClick={allowAlerts}>
+                          <Bell size={11} />
+                          {alerts === "denied" ? "Alerts blocked in the browser" : "Alert me outside the tab"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
+            )}
+
+            {arrival && bell.owner && (
+              <button type="button" className="vn-arrival" onClick={openBell}>
+                <Bell size={12} />
+                <b>{arrival.fresh === 1 ? arrival.title : `${arrival.count} novels`}</b>
+                <span>asked to be added</span>
+              </button>
             )}
 
             <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
