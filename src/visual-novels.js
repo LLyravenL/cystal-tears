@@ -6,6 +6,7 @@
 export const VISUAL_NOVELS = [
   {
     id: "air",
+    aliases: ["エアー"],
     title: "AIR",
     developer: "Key",
     year: 2000,
@@ -17,6 +18,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "clannad",
+    aliases: ["クラナド"],
     title: "CLANNAD",
     developer: "Key",
     year: 2004,
@@ -28,6 +30,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "kanon",
+    aliases: ["カノン"],
     title: "Kanon",
     developer: "Key",
     year: 1999,
@@ -39,6 +42,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "hourglass-of-summer",
+    aliases: ["Natsu-iro no Sunadokei", "夏色の砂時計"],
     title: "Hourglass of Summer",
     archiveTitle: "Natsuiro no Sunadokei",
     developer: "Princess Soft",
@@ -51,6 +55,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "higurashi",
+    aliases: ["When They Cry - Higurashi", "ひぐらしのなく頃に"],
     title: "Higurashi When They Cry",
     archiveTitle: "Higurashi no Naku Koro ni",
     developer: "07th Expansion",
@@ -63,6 +68,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "corpse-party",
+    aliases: ["Corpse Party Blood covered", "Corpse Party BloodCovered: ...Repeated Fear", "コープスパーティー ブラッドカバー"],
     title: "Corpse Party",
     developer: "Team GrisGris",
     year: 2010,
@@ -97,4 +103,13 @@ export function walkthroughEmbed(novel) {
 
 export function walkthroughUrl(novel) {
   return novel.firstVideoId ? `https://www.youtube.com/watch?v=${novel.firstVideoId}` : `https://www.youtube.com/playlist?list=${novel.playlistId}`;
+}
+
+const titleKey = title => String(title || "").toLowerCase().replace(/[\s\-_:!.,~…・]/g, "");
+// Exact title/alias matching only: never attach a walkthrough to a sequel or remake
+// merely because it contains a familiar name.
+export function walkthroughFor(novel) {
+  const names = [novel?.title, novel?.alttitle, ...(novel?.aliases || []), ...(novel?.titles || []).map(t => t.title)].filter(Boolean).map(titleKey);
+  return [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find(entry =>
+    [entry.title, entry.archiveTitle, ...(entry.aliases || [])].filter(Boolean).some(name => names.includes(titleKey(name)))) || null;
 }

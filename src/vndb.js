@@ -1,4 +1,4 @@
-import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from "./visual-novels.js";
+import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS, walkthroughFor } from "./visual-novels.js";
 import { mapConcurrent } from "./vn-loading.js";
 import { isStoryTag, rankRecommendations } from "./vn-recommendations.js";
 import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
@@ -26,14 +26,14 @@ let preferred = 0;
 
 const FIELDS = {
   full: [
-    "id", "title", "alttitle", "released", "rating", "votecount",
+    "id", "title", "alttitle", "titles.title", "released", "rating", "votecount",
     "length", "length_minutes", "description",
     "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating", "tags.category", "tags.spoiler",
     "image.url", "image.dims", "image.sexual", "image.violence",
     "screenshots.url", "screenshots.dims", "screenshots.sexual", "screenshots.violence",
   ].join(","),
   mid: [
-    "id", "title", "alttitle", "released", "rating", "votecount", "length",
+    "id", "title", "alttitle", "titles.title", "released", "rating", "votecount", "length",
     "description", "developers.id", "developers.name", "tags.id", "tags.name", "tags.rating", "tags.category", "tags.spoiler",
     "screenshots.url", "screenshots.dims", "screenshots.sexual", "screenshots.violence",
     "image.url", "image.dims", "image.sexual", "image.violence",
@@ -179,6 +179,7 @@ export function isPresentable(vn) {
 
 export function normalise(vn) {
   if (!isPresentable(vn)) return null;
+  const walkthrough = walkthroughFor(vn);
   const cover = safeArtwork(vn.image) ? picture(vn.image.url) : null;
   const shots = (vn.screenshots || [])
     .filter(landscapeArtwork)
@@ -193,6 +194,7 @@ export function normalise(vn) {
     source: "vndb",
     title: vn.title || "Untitled",
     alttitle: vn.alttitle || "",
+    aliases: (vn.titles || []).map(t => t.title).filter(Boolean),
     cover,
     screens: shots,
     year: yearOf(vn.released),
@@ -207,12 +209,13 @@ export function normalise(vn) {
     tags: heavy.slice(0, 24).map((t) => t.name),
     tagSignals: heavy.slice(0, 24).map(({ id, name, rating }) => ({ id, name, rating })),
     tagIds: heavy.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id),
-    playlistId: EXTRA_WALKTHROUGHS.find(n => n.title.toLowerCase() === (vn.title || "").toLowerCase())?.playlistId || null,
-    firstVideoId: null,
+    playlistId: walkthrough?.playlistId || null,
+    firstVideoId: walkthrough?.firstVideoId || null,
+    ...(walkthrough?.edition ? { edition: walkthrough.edition, year: walkthrough.year, released: String(walkthrough.year) } : {}),
   };
 }
 
-const slug = (value) => (value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const slug = (value) => (value || "").toLowerCase().replace(/[^a-z0-9\u0080-\uffff]/g, "");
 
 /* ------------------------------------------------------------------ calls */
 
@@ -255,8 +258,20 @@ export async function findNovelByTitle(title, { signal } = {}) {
   if (!results.length) return null;
   const wanted = slug(title);
   // Do not silently substitute a sequel, fan game or unrelated search hit as a seed.
-  return results.filter((n) => slug(n.title) === wanted || slug(n.alttitle) === wanted)
+  return results.filter((n) => slug(n.title) === wanted || slug(n.alttitle) === wanted || n.aliases?.some(name => slug(name) === wanted))
     .sort((a, b) => (b.votecount || 0) - (a.votecount || 0))[0] || null;
+}
+
+/** Home prints use the same moderated original artwork as search, with bundled
+ * covers only as an offline fallback. Keep local keys and curated playback links. */
+export async function hydrateHomeNovel(novel, { signal } = {}) {
+  const found = await findNovelByTitle(novel.archiveTitle || novel.title, { signal });
+  if (!found) return novel;
+  return { ...found, ...novel, source: "curated", vndbId: found.id,
+    cover: found.cover || novel.cover, card: found.cover || novel.cover, fallbackCover: novel.cover,
+    screens: found.screens || [], description: found.description,
+    tags: found.tags, tagIds: found.tagIds, tagSignals: found.tagSignals,
+    developerId: found.developerId, rating: found.rating, votecount: found.votecount };
 }
 
 /** Read ONLY non-erotic story metadata for a saved favourite. A beloved original
@@ -291,6 +306,8 @@ export async function resolveRecommendationSeed(key, { signal, includeDetails = 
 export async function fetchCuratedDetails(novel, { signal } = {}) {
   const curated = [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find((entry) => entry.id === novel?.id && entry.title === novel?.title);
   if (!curated) return null;
+  const full = await hydrateHomeNovel(curated, { signal });
+  if (full.vndbId) return full;
   return resolveRecommendationSeed(curated.title, { signal, includeDetails: true });
 }
 

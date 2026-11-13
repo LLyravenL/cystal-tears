@@ -8,6 +8,18 @@ const record = (id, extra = {}) => ({id,title:`Novel ${id}`,image:art(),tags,...
 const safe = record('v1', {screenshots:[art({url:'https://t.vndb.org/sf/2.jpg',dims:[1280,720]})]});
 assert.equal(normalise(safe).cover, '/api/vndb/img?u=https%3A%2F%2Ft.vndb.org%2Fcv%2F1.jpg', 'Use the original portrait cover, never substitute a landscape still');
 assert.ok(normalise(record('v3')).cover, 'Portrait artwork is not discarded');
+// Search, discovery and ID fetches must retain the curated walkthrough mappings.
+const {VISUAL_NOVELS: curated, EXTRA_WALKTHROUGHS: extras}=await import('../src/visual-novels.js');
+for (const entry of [...curated,...extras]) {
+  for (const title of [entry.title,entry.archiveTitle,...(entry.aliases || [])].filter(Boolean)) {
+    const result=normalise(record('v990',{title}));
+    assert.equal(result.firstVideoId,entry.firstVideoId || null,title);
+    assert.equal(result.playlistId,entry.playlistId || null,title);
+  }
+}
+assert.equal(normalise(record('v991',{title:'AIR sequel'})).firstVideoId,null,'No substring matching');
+assert.equal(normalise(record('v992',{title:'Localized title',titles:[{title:'CLANNAD'}]})).playlistId,curated[1].playlistId);
+
 assert.ok(normalise(record('v3', {image:art({dims:[900,900]})})).cover, 'Keep original cover art rather than requiring landscape dimensions');
 for (const bad of [
   record('v2',{tags:undefined}),
@@ -146,3 +158,6 @@ const parallel=await mapConcurrent([3,1,2,4],2,async n=>{
 assert.deepEqual(parallel,[30,10,20,40]);
 assert.equal(maxTasks,2);
 console.log('Bounded shelf concurrency and stable result ordering passed');
+
+assert.match(css,/@media \(min-width: 768px\) and \(min-height: 521px\) \{\s*\.vn-own-copy \{[^}]*font-size: 14px/,'Tablet Noberu text is readable');
+assert.match(css,/\.vn-own-copy \{ bottom: 5px; font-size: 8px; \}/,'Compact mobile link sizing stays unchanged');
