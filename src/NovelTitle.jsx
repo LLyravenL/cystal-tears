@@ -35,6 +35,8 @@ export default function NovelTitle({
   beloved = [], onBeloved, similarPool = [],
 }) {
   const playerFrame = useRef(null);
+  const watchPosition = useRef(0);
+  const [placeNote, setPlaceNote] = useState("");
   const [runtime, setRuntime] = useState(null);
   const [soundOn, setSoundOn] = useState(true);
   const [detail, setDetail] = useState(null);
@@ -53,6 +55,8 @@ export default function NovelTitle({
   useEffect(() => {
     setPlaying(false);
     setRuntime(null);
+    watchPosition.current = 0;
+    setPlaceNote("");
     setSimilarOpen(false);
     setSynopsisOpen(false);
     setSimilar([]);
@@ -217,6 +221,8 @@ export default function NovelTitle({
       if (event.origin !== "https://www.youtube-nocookie.com" || event.source !== playerFrame.current?.contentWindow) return;
       try {
         const message = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+        const position = message?.info?.currentTime;
+        if (Number.isFinite(position) && position >= 0) watchPosition.current = position;
         const duration = message?.info?.duration;
         if (Number.isFinite(duration) && duration > 0) setRuntime(Math.round(duration));
       } catch { /* Ignore unrelated embed events. */ }
@@ -278,7 +284,7 @@ export default function NovelTitle({
             <span className="tp-tape tp-tape-br" aria-hidden="true" />
             <Cover className="tp-print-img" src={data.cover} alt={data.title} eager />
             <svg className="tp-ring" viewBox="0 0 100 132" preserveAspectRatio="none" aria-hidden="true">
-              <ellipse cx="50" cy="66" rx="47" ry="64" pathLength="1" />
+              <path d="M83 20 A47 64 0 1 1 17 20" />
             </svg>
             <figcaption>
               {number && <b>{number}</b>}
@@ -348,7 +354,7 @@ export default function NovelTitle({
 
           <div className="tp-facts">
             <div><span>Released</span><strong>{year || "—"}{novel.edition && <small className="tp-edition">{novel.edition}</small>}</strong></div>
-            <div><span>Watch time</span><strong>{runtime ? `${Math.floor(runtime / 3600)}h ${Math.floor(runtime % 3600 / 60)}m · current video` : "Shown in player"}</strong></div>
+            <div><span>Watch time</span><strong>{runtime && !data.playlistId ? `${Math.floor(runtime / 3600)}h ${Math.floor(runtime % 3600 / 60)}m` : "N/A"}</strong></div>
             <div><span>Developer</span><strong>{data.developer || "—"}</strong></div>
           </div>
 
@@ -485,12 +491,28 @@ export default function NovelTitle({
                 allowFullScreen
               />
             </div>
-            <div className="tp-player-bar">
-              <span>{runtime ? `${Math.floor(runtime / 3600)}h ${Math.floor(runtime % 3600 / 60)}m · current video` : "Settle in · playback controls are inside the screen"}</span>
-              <button type="button" onClick={() => setPlaying(false)} aria-label="Close the walkthrough">
-                <X size={16} />
-              </button>
+            <div className="tp-watch-tools" aria-label="Watchthrough tools">
+              <button type="button" className="tp-btn" aria-pressed={beloved.includes(keyOf(novel))} onClick={() => onBeloved?.(novel)}><Heart size={14} /><span>{beloved.includes(keyOf(novel)) ? "In Beloved" : "Keep in Beloved"}</span></button>
+              {data.firstVideoId && <>
+              <button type="button" className="tp-btn" onClick={() => {
+                const seconds = Math.floor(watchPosition.current);
+                if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
+                try {
+                  window.localStorage.setItem(`ct-vn-place:${keyOf(novel)}`, JSON.stringify({ seconds, videoId: data.firstVideoId }));
+                  setPlaceNote("Place saved on this device.");
+                } catch { setPlaceNote("This browser could not save your place."); }
+              }}><BookOpen size={14} /><span>Save my place</span></button>
+              <button type="button" className="tp-btn" onClick={() => {
+                try {
+                  const saved = JSON.parse(window.localStorage.getItem(`ct-vn-place:${keyOf(novel)}`) || "null");
+                  if (!saved || saved.videoId !== data.firstVideoId || !Number.isFinite(saved.seconds)) { setPlaceNote("No saved place for this video yet."); return; }
+                  playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [saved.seconds, true] }), "https://www.youtube-nocookie.com");
+                  setPlaceNote("Returned to your saved place.");
+                } catch { setPlaceNote("No saved place available."); }
+              }}>Resume saved place</button>
+              </>}
             </div>
+            {placeNote && <p className="tp-watch-place" role="status">{placeNote}</p>}
           </div>
         </div>
       )}
