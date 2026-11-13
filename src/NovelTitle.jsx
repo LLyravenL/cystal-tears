@@ -41,6 +41,10 @@ export default function NovelTitle({
   const [askNote, setAskNote] = useState("");
 
   useEffect(() => {
+    setSimilarOpen(false);
+    setSimilar([]);
+    setSimilarState("idle");
+    setDetail(null);
     if (novel.source === "vndb") {
       setDetail(novel);
       setState("ready");
@@ -79,7 +83,7 @@ export default function NovelTitle({
   }, [novel]);
 
   const data = useMemo(() => {
-    const found = novel.source === "vndb" ? novel : detail;
+    const found = detail || novel;
     const screens = (novel.screens?.length ? novel.screens : found?.screens) || [];
     return {
       title: novel.title,
@@ -146,7 +150,7 @@ export default function NovelTitle({
       return;
     }
     setSimilarState("reading");
-    similarNovels({ ...novel, tagIds: data.tagIds, developerId: data.developerId }, { limit: 6 })
+    similarNovels({ ...novel, id: data.vndbId || novel.id, tagIds: data.tagIds, developerId: data.developerId }, { limit: 6 })
       .then((list) => {
         const merged = [...shelf];
         for (const found of list) {
