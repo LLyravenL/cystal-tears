@@ -8,6 +8,11 @@ const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' })
 for (const name of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'localStorage', 'history']) globalThis[name] = dom.window[name];
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const phoneListeners = new Set();
+const phoneMedia = { matches:false, addEventListener:(_event,fn)=>phoneListeners.add(fn), removeEventListener:(_event,fn)=>phoneListeners.delete(fn) };
+window.matchMedia = () => phoneMedia;
+const setPhone = value => { phoneMedia.matches=value; for(const listener of phoneListeners) listener(); };
+
 const runtimeErrors = [];
 window.addEventListener('error', (event) => { runtimeErrors.push(event.message); event.preventDefault(); });
 window.history.replaceState({ vn: 'sheet', ctNav: { view: 'visual-novels' } }, '');
@@ -63,8 +68,7 @@ try {
   await click(document.querySelector('button.vn-brand'));
   assert.equal(window.__homeClicks,1,'The site icon invokes navigation to the main site');
 
-  assert.equal(document.querySelector('.vn-own-copy').href,'https://noberu.kitaaura.com/');
-  assert.ok(!document.querySelector('.vn-own-copy').textContent.includes('↗'),'Noberu link has no redirect arrow');
+  assert.equal(document.querySelector('.vn-own-copy'),null,'No external reader promotion');
   const covers = [...document.querySelectorAll('.vn-print-img')];
   assert.equal(covers.length, 6);
   for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/api\/vndb\/img\?u=/, 'Home prefers the same moderated VNDB art as search');
@@ -169,6 +173,27 @@ try {
   await click(document.querySelector('[aria-label="Close similar"]'));
   assert.equal(document.querySelector('.tp.has-similar'), null);
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
+  await act(async()=>{setPhone(true);await flush();});
+  assert.ok(document.querySelector('.tp.is-pocket'),'Phone uses the reading folio');
+  document.querySelector('.tp-synopsis-open').focus();
+  await click(document.querySelector('.tp-synopsis-open'));
+  const phoneSynopsis=document.querySelector('#vn-synopsis-drawer');
+  assert.equal(phoneSynopsis.getAttribute('role'),'dialog');
+  assert.equal(phoneSynopsis.getAttribute('aria-modal'),'true');
+  assert.equal(document.querySelector('.tp.has-similar'),null,'Mobile never squeezes or translates the title stage');
+  assert.equal(document.querySelector('.tp-stage').getAttribute('aria-hidden'),'true');
+  assert.equal(document.activeElement.getAttribute('aria-label'),'Close synopsis');
+  await click(phoneSynopsis.querySelector('.tp-pocket-nav button:nth-child(2)'));
+  assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'),'false');
+  assert.equal(phoneSynopsis.getAttribute('aria-hidden'),'true');
+  await act(async()=>{window.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape'}));await flush();});
+  assert.equal(document.querySelector('.tp.has-pocket-notes'),null,'Escape returns to the unchanged title');
+  await click(document.querySelector('.tp-synopsis-open'));
+  await act(async()=>{setPhone(false);await flush();});
+  assert.ok(document.querySelector('.tp.has-similar'),'Tablet/desktop restores the existing side-wing layout');
+  assert.equal(document.querySelector('#vn-synopsis-drawer').hasAttribute('aria-modal'),false);
+  await click(document.querySelector('[aria-label="Close synopsis"]'));
+
   for (const title of ['AIR','CLANNAD','Kanon','Natsuiro no Sunadokei','Higurashi no Naku Koro ni','Corpse Party','Little Busters!']) {
     await act(async () => { await mountArchive(title); await flush(); });
     assert.ok(document.querySelector('.tp-go'),`${title} search result has its walkthrough`);

@@ -6,6 +6,7 @@ import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } fro
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor } from "./visual-novels.js";
 import { useNovelAudio } from "./vn-audio.js";
+import { usePhoneNotes } from "./vn-responsive.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
@@ -34,6 +35,8 @@ export default function NovelTitle({
   novel, index, total, onBack, onPick, onWatchTogether, onRequested, queueFull = false,
   beloved = [], onBeloved, similarPool = [],
 }) {
+  const page = useRef(null);
+  const phoneNotes = usePhoneNotes();
   const playerFrame = useRef(null);
   const watchPosition = useRef(0);
   const [placeNote, setPlaceNote] = useState("");
@@ -148,6 +151,22 @@ export default function NovelTitle({
     return () => window.removeEventListener("keydown", onKey);
   }, [playing, similarOpen, synopsisOpen, onBack]);
 
+  useEffect(() => {
+    if (!phoneNotes || (!similarOpen && !synopsisOpen)) return undefined;
+    const opener = document.activeElement;
+    const sheet = page.current?.querySelector(similarOpen ? '#vn-similar-drawer' : '#vn-synopsis-drawer');
+    const focusable = () => [...(sheet?.querySelectorAll('button:not([disabled]), a[href], [tabindex="0"]') || [])];
+    sheet?.querySelector('.tp-modal-head button')?.focus();
+    const trap = event => {
+      if (event.key !== 'Tab') return;
+      const elements = focusable(), first = elements[0], last = elements[elements.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !sheet?.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !sheet?.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener('keydown', trap);
+    return () => { document.removeEventListener('keydown', trap); if (opener?.isConnected) opener.focus(); };
+  }, [phoneNotes, similarOpen, synopsisOpen]);
+
   // Local and archive results use the same multi-tag story-affinity threshold.
   // A shared studio or a single broad genre must never fill the drawer by itself.
   const localSimilar = useCallback(() => {
@@ -233,11 +252,11 @@ export default function NovelTitle({
   }, [playing]);
 
   return (
-    <div onClick={(event) => {
+    <div ref={page} onClick={(event) => {
       if (!event.target.closest('.tp-drawer, .tp-id, .tp-synopsis-open, [aria-controls="vn-similar-drawer"]')) {
         setSynopsisOpen(false); setSimilarOpen(false);
       }
-    }} className={`tp${(similarOpen || synopsisOpen) ? " has-similar" : ""}`} role="region" aria-label={`${data.title} — title page`}>
+    }} className={`tp${phoneNotes ? " is-pocket" : ""}${(similarOpen || synopsisOpen) ? (phoneNotes ? " has-pocket-notes" : " has-similar") : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -245,7 +264,7 @@ export default function NovelTitle({
         <span className="tp-grid" />
       </div>
 
-      <header className="tp-bar">
+      <header className="tp-bar" aria-hidden={phoneNotes && (similarOpen || synopsisOpen) ? true : undefined}>
         <button type="button" className="tp-back" onClick={() => afterSoundtrack(onBack)} aria-label="Back to the story gallery">
           <ChevronLeft size={18} />
         </button>
@@ -275,7 +294,7 @@ export default function NovelTitle({
         </div>
       </header>
 
-      <div className="tp-stage">
+      <div className="tp-stage" aria-hidden={phoneNotes && (similarOpen || synopsisOpen) ? true : undefined}>
         {/* ---------------- the desk: prints, tape, pencil, card, stamp ---------------- */}
         <div className="tp-desk">
           <div className="tp-printstack">
@@ -423,19 +442,24 @@ export default function NovelTitle({
         <span className="tp-spine" aria-hidden="true">{data.alttitle}</span>
       )}
 
-      <aside id="vn-synopsis-drawer" className={`tp-drawer${synopsisOpen ? " is-open" : ""}`} aria-hidden={!synopsisOpen} aria-label={`Synopsis of ${data.title}`}>
+      <aside id="vn-synopsis-drawer" className={`tp-drawer${synopsisOpen ? " is-open" : ""}`} role={phoneNotes ? "dialog" : undefined} aria-modal={phoneNotes && synopsisOpen ? true : undefined} aria-hidden={!synopsisOpen} aria-label={`Synopsis of ${data.title}`}>
         <div className="tp-modal-inner">
           <div className="tp-modal-head">
             <span><small className="tp-wing-label">THE STORY</small>Synopsis</span>
             <button type="button" onClick={() => setSynopsisOpen(false)} aria-label="Close synopsis"><X size={15} /></button>
           </div>
+          <div className="tp-pocket-nav" aria-label="Story pages">
+            <button type="button" aria-pressed="true">Synopsis</button>
+            <button type="button" onClick={openSimilar}>Similar stories</button>
+          </div>
+          <p className="tp-pocket-context">{data.title}</p>
           <p className="tp-full-synopsis">{data.description || (state === "loading" ? "Reading the archive…" : "No synopsis is available right now.")}</p>
           {data.vndbId && <a className="tp-synopsis-source" href={`https://vndb.org/${data.vndbId}`} target="_blank" rel="noreferrer">Source: VNDB · {data.vndbId}</a>}
         </div>
       </aside>
 
       {/* ------------------------------------------------------------ similar */}
-      <aside id="vn-similar-drawer" className={`tp-drawer${similarOpen ? " is-open" : ""}`} aria-hidden={!similarOpen} aria-label={`Similar to ${data.title}`}>
+      <aside id="vn-similar-drawer" className={`tp-drawer${similarOpen ? " is-open" : ""}`} role={phoneNotes ? "dialog" : undefined} aria-modal={phoneNotes && similarOpen ? true : undefined} aria-hidden={!similarOpen} aria-label={`Similar to ${data.title}`}>
           <div className="tp-modal-inner">
             <div className="tp-modal-head">
               <span><small className="tp-wing-label">CONTINUE EXPLORING</small>Similar stories</span>
@@ -443,6 +467,12 @@ export default function NovelTitle({
                 <X size={15} />
               </button>
             </div>
+
+            <div className="tp-pocket-nav" aria-label="Story pages">
+              <button type="button" onClick={() => { setSimilarOpen(false); setSynopsisOpen(true); }}>Synopsis</button>
+              <button type="button" aria-pressed="true">Similar stories</button>
+            </div>
+            <p className="tp-pocket-context">{data.title}</p>
 
             {similarState === "reading" && (
               <p className="tp-modal-note"><Loader2 className="tp-spin" size={13} /> Reading the archive…</p>

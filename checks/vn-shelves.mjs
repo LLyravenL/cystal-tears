@@ -159,5 +159,6 @@ assert.deepEqual(parallel,[30,10,20,40]);
 assert.equal(maxTasks,2);
 console.log('Bounded shelf concurrency and stable result ordering passed');
 
-assert.match(css,/@media \(min-width: 768px\) and \(min-height: 521px\) \{\s*\.vn-own-copy \{[^}]*font-size: 14px/,'Tablet Noberu text is readable');
-assert.match(css,/\.vn-own-copy \{ bottom: 5px; font-size: 8px; \}/,'Compact mobile link sizing stays unchanged');
+
+assert.match(css,/\.tp\.is-pocket \.tp-drawer \{[^}]*transform: none; transition: none; display: none;/s,'Phone sheets do not slide');
+assert.ok(!css.includes('.vn-own-copy'),'Removed promotion styles');
