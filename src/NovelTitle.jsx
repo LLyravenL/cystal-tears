@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, ArrowUpRight, Paperclip,
 } from "lucide-react";
@@ -36,7 +36,6 @@ export default function NovelTitle({
   const [similarState, setSimilarState] = useState("idle");
   const [ask, setAsk] = useState("idle");
   const [askNote, setAskNote] = useState("");
-  const rootRef = useRef(null);
 
   useEffect(() => {
     if (novel.source === "vndb") {
@@ -86,38 +85,6 @@ export default function NovelTitle({
       playlistId: novel.playlistId || null,
     };
   }, [novel, detail]);
-
-  /* A little parallax: the art drifts against the paper and the prints drift the other way,
-     so the page has depth the moment a cursor crosses it. Off for touch and reduced motion. */
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    if (window.matchMedia("(hover: none)").matches) return undefined;
-
-    let frame = 0;
-    let nx = 0;
-    let ny = 0;
-
-    const apply = () => {
-      frame = 0;
-      el.style.setProperty("--px", nx.toFixed(3));
-      el.style.setProperty("--py", ny.toFixed(3));
-    };
-
-    const onMove = (e) => {
-      const rect = el.getBoundingClientRect();
-      nx = (e.clientX - rect.left) / rect.width - 0.5;
-      ny = (e.clientY - rect.top) / rect.height - 0.5;
-      if (!frame) frame = window.requestAnimationFrame(apply);
-    };
-
-    el.addEventListener("pointermove", onMove);
-    return () => {
-      el.removeEventListener("pointermove", onMove);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -169,14 +136,7 @@ export default function NovelTitle({
         : "Archive only";
 
   return (
-    <div className="tp" ref={rootRef} role="region" aria-label={`${data.title} — title page`}>
-      {/* the art, filling the page behind the paper */}
-      <span
-        className={`tp-art${data.screens.length ? " is-photo" : " is-cover"}`}
-        style={{ backgroundImage: IMG(data.screens[0] || data.cover) }}
-        aria-hidden="true"
-      />
-
+    <div className="tp" role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -350,7 +310,6 @@ export default function NovelTitle({
         </div>
       </div>
 
-      {number && <span className="tp-bignum" aria-hidden="true">{number}</span>}
       {data.alttitle && data.alttitle !== data.title && (
         <span className="tp-spine" aria-hidden="true">{data.alttitle}</span>
       )}
