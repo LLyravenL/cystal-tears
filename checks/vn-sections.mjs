@@ -1,0 +1,75 @@
+// Component regressions with a schema-strict, offline Kana fixture. Layout still needs
+// a real-device check: jsdom intentionally does not measure boxes or emulate Android.
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { JSDOM } from 'jsdom';
+
+const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
+for (const name of ['window', 'document', 'HTMLElement', 'localStorage', 'history']) globalThis[name] = dom.window[name];
+Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+window.history.replaceState({ vn: 'sheet', ctNav: { view: 'visual-novels' } }, '');
+window.localStorage.setItem('ct-vn-beloved', JSON.stringify(Array.from({length: 8}, (_, i) => `v${10 + i}`)));
+const record = (id) => ({ id, title: `Novel ${id}`, description: 'A story',
+  image: { url: 'https://t.vndb.org/cv/1.jpg', sexual: 0 },
+  tags: [{id:'g1', name:'Drama', rating:2.5, category:'cont'}],
+  developers: [{id:'p1', name:'Studio'}],
+});
+globalThis.fetch = async (url, options) => {
+  if (String(url).includes('/vndb/vn')) {
+    const body = JSON.parse(options.body);
+    assert.ok(!JSON.stringify(body).includes('content_rating'));
+    return { ok: true, json: async () => ({ results: body.filters[0] === 'id' && body.filters[1] === '='
+      ? [record(body.filters[2])] : Array.from({length: 12}, (_, i) => record(`v${50+i}`)) }) };
+  }
+  return { ok: true, json: async () => ({ requests:[], mine:[], count:0 }) };
+};
+const { outputFiles } = await build({
+  stdin: { contents: `import React, {act} from 'react';
+    import {createRoot} from 'react-dom/client';
+    import VisualNovels from './src/VisualNovels.jsx';
+    export {act};
+    export const root = createRoot(document.getElementById('root'));
+    export function mount() { root.render(React.createElement(VisualNovels, {onClose(){}})); }`,
+    resolveDir: process.cwd(), loader: 'jsx' },
+  bundle: true, write: false, format: 'esm', platform: 'browser',
+  define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
+  loader: { '.css': 'empty' },
+});
+const { act, mount, root } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+const flush = () => new Promise(resolve => setTimeout(resolve, 20));
+const button = text => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === text);
+const click = async el => { assert.ok(el, 'Button exists'); await act(async () => { el.click(); await flush(); }); };
+try {
+  await act(async () => { mount(); await flush(); });
+  assert.equal(document.querySelector('.vn-lens i').textContent, '8');
+  await click(button('For you'));
+  assert.equal(document.querySelectorAll('.vn-lens').length, 0, 'Focused section hides other sections');
+  assert.equal(document.querySelector('h1').textContent, 'For you');
+  assert.equal(document.querySelectorAll('.vn-print').length, 6);
+  await click(document.querySelector('[aria-label="Next page"]'));
+  assert.match(document.querySelector('.vn-pagination').textContent, /Page 2/);
+  await click(button('All sections'));
+  await act(flush);
+  await click(button('Beloved8'));
+  assert.equal(document.querySelectorAll('.vn-print').length, 6);
+  await click(document.querySelector('[aria-label="Next page"]'));
+  assert.equal(document.querySelectorAll('.vn-print').length, 2);
+  await act(async () => { window.history.back(); await flush(); });
+  assert.ok(button('Most popular'), 'Browser Back restores section chooser');
+  await click(button('Most popular'));
+  assert.equal(document.querySelector('h1').textContent, 'Most popular');
+  assert.equal(document.querySelectorAll('.vn-print').length, 6);
+  await click(document.querySelector('.vn-print'));
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
+  const similarButton = [...document.querySelectorAll('button')].find(el => /similar/i.test(el.textContent));
+  await click(similarButton);
+  assert.ok(document.querySelectorAll('.tp-mini').length > 0, 'Similar panel displays neighbours');
+  console.log('VN focused sections, history, six-per-page pagination and Similar component checks passed');
+} finally {
+  await act(async () => root.unmount());
+  dom.window.close();
+}
+// The application imports a shared reconnecting notification client. It intentionally
+// outlives components in production; don't keep the one-shot fixture process alive.
+process.exit(0);
