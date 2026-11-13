@@ -89,9 +89,14 @@ console.log('Preference-only seed metadata cannot expose blocked art or erotic t
 // Presentation regressions: archive availability must not remove local artwork,
 // and the circle SVGs must have explicit bounds instead of intrinsic SVG sizing.
 const {readFileSync,existsSync}=await import('node:fs');
-const {VISUAL_NOVELS}=await import('../src/visual-novels.js');
+const {VISUAL_NOVELS,EXTRA_WALKTHROUGHS,walkthroughEmbed}=await import('../src/visual-novels.js');
+assert.equal(VISUAL_NOVELS.find(n=>n.id==='corpse-party').year,2010);
+assert.equal(VISUAL_NOVELS[3].id,'hourglass-of-summer');
+assert.equal(EXTRA_WALKTHROUGHS[0].playlistId,'PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm');
+assert.match(walkthroughEmbed(VISUAL_NOVELS[1]),/embed\/videoseries\?[^ ]*list=PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
+assert.match(walkthroughEmbed(VISUAL_NOVELS[0]),/embed\/qfR9BuVRcwA/);
 for(const novel of VISUAL_NOVELS){
-  assert.match(novel.cover,/^\/vn-.*-2k\.jpg$/);
+  assert.match(novel.cover,/^\/vn-(?:.*-2k\.jpg|hourglass\.svg)$/);
   assert.ok(existsSync(new URL(`../public${novel.cover}`,import.meta.url)),novel.cover);
 }
 const css=readFileSync(new URL('../src/visual-novels.css',import.meta.url),'utf8');
@@ -100,7 +105,7 @@ assert.match(css,/\.tp-ring \{ width: calc\(100% \+ 24px\); height: calc\(100% \
 assert.ok(!css.includes('aspect-ratio: 1.65'));
 assert.ok(!css.includes('Landscape artwork unavailable'));
 assert.match(css,/\.vn-room \.vn-rotate \{ display: flex; z-index: 200;/);
-console.log('Six bundled original covers, portrait layout, rotation gate and bounded pencil outlines passed');
+console.log('Six bundled portrait covers, portrait layout, rotation gate and bounded pencil outlines passed');
 
 // Preserve legacy keys and the full saved count, even before snapshots exist.
 const memory=new Map();

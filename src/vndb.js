@@ -1,4 +1,4 @@
-import { VISUAL_NOVELS } from "./visual-novels.js";
+import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from "./visual-novels.js";
 import { isStoryTag, rankRecommendations } from "./vn-recommendations.js";
 import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
 
@@ -206,7 +206,7 @@ export function normalise(vn) {
     tags: heavy.slice(0, 24).map((t) => t.name),
     tagSignals: heavy.slice(0, 24).map(({ id, name, rating }) => ({ id, name, rating })),
     tagIds: heavy.filter((t) => isStoryTag(t.name)).slice(0, 6).map((t) => t.id),
-    playlistId: null,
+    playlistId: EXTRA_WALKTHROUGHS.find(n => n.title.toLowerCase() === (vn.title || "").toLowerCase())?.playlistId || null,
     firstVideoId: null,
   };
 }
@@ -261,7 +261,7 @@ export async function findNovelByTitle(title, { signal } = {}) {
 /** Read ONLY non-erotic story metadata for a saved favourite. A beloved original
  * may have adult editions; that must not erase its story preferences or expose its art. */
 export async function resolveRecommendationSeed(key, { signal, includeDetails = false } = {}) {
-  const curated = VISUAL_NOVELS.find((n) => n.title.toLowerCase() === String(key).toLowerCase());
+  const curated = [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find((n) => n.title.toLowerCase() === String(key).toLowerCase());
   key = curated?.archiveTitle || key;
   const byId = /^v\d+$/.test(key || "");
   const results = await query([{
@@ -288,7 +288,7 @@ export async function resolveRecommendationSeed(key, { signal, includeDetails = 
 // Only our six curated walkthroughs may use story-only details for an adult original.
 // This never returns its artwork or turns that original into a discovery candidate.
 export async function fetchCuratedDetails(novel, { signal } = {}) {
-  const curated = VISUAL_NOVELS.find((entry) => entry.id === novel?.id && entry.title === novel?.title);
+  const curated = [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find((entry) => entry.id === novel?.id && entry.title === novel?.title);
   if (!curated) return null;
   return resolveRecommendationSeed(curated.title, { signal, includeDetails: true });
 }
