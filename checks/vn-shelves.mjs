@@ -162,3 +162,13 @@ console.log('Bounded shelf concurrency and stable result ordering passed');
 
 assert.match(css,/\.tp\.is-pocket \.tp-drawer \{[^}]*transform: none; transition: none; display: none;/s,'Phone sheets do not slide');
 assert.match(css,/\.vn-own-copy \{ bottom: 5px; font-size: 8px;/,'Compact mobile link sizing retained');
+
+const {VN_SOUNDTRACK_REFERENCES}=await import('../src/visual-novels.js');
+assert.equal(Object.keys(VN_SOUNDTRACK_REFERENCES).length,7);
+assert.equal(VN_SOUNDTRACK_REFERENCES.air,'https://youtu.be/X9diLclWJVg');
+assert.equal(VN_SOUNDTRACK_REFERENCES.kanon,'https://youtu.be/HrD-Ue318v0');
+assert.equal(VN_SOUNDTRACK_REFERENCES['little-busters'],'https://youtu.be/UppbLQI562s');
+assert.equal(VN_SOUNDTRACK_REFERENCES.clannad,'https://youtu.be/uSp52w0y3Xg');
+assert.equal(VN_SOUNDTRACK_REFERENCES['hourglass-of-summer'],'https://youtu.be/OBmgdSLI0JY');
+assert.equal(VN_SOUNDTRACK_REFERENCES.higurashi,'https://youtu.be/xtVg3QlNZuE');
+assert.equal(VN_SOUNDTRACK_REFERENCES['corpse-party'],'https://youtu.be/XOzJ56yihVQ');
