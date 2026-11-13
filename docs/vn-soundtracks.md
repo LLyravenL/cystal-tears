@@ -48,3 +48,9 @@ hidden and decorative animations paused until reveal. Time spent waiting for
 confirmed playback counts toward the 450ms main-music handoff, instead of always
 adding another 450ms afterward. Both actual volume ramps remain 5,000ms. Network,
 YouTube buffering and browser autoplay policy can still delay audible playback.
+
+## GO handoff
+
+Clicking GO fades the outgoing OST over **2,500 ms** before starting the
+walkthrough. Fade-in and all other outgoing fades remain **5,000 ms**.
+The background-music hold stays active until the outgoing fade finishes.
