@@ -35,12 +35,12 @@ import "./visual-novels.css";
 
 // x / y are percentages of the stage, h is print height in vh, r the resting angle.
 const PRINTS = [
-  { x: 44, y: 32, h: 24, r: -3 },
-  { x: 66, y: 29, h: 24, r: 3 },
-  { x: 87, y: 35, h: 24, r: -2 },
-  { x: 44, y: 72, h: 24, r: 2 },
-  { x: 66, y: 71, h: 24, r: -3 },
-  { x: 87, y: 73, h: 24, r: 2 },
+  { x: 46, y: 30, h: 34, r: -4 },
+  { x: 72, y: 27.5, h: 27, r: 5 },
+  { x: 88, y: 40, h: 23, r: -3 },
+  { x: 40, y: 71, h: 33, r: 3 },
+  { x: 61, y: 75, h: 27, r: -6 },
+  { x: 82, y: 69, h: 24, r: 4 },
 ];
 
 // the four sections, in the order they are drawn
@@ -164,17 +164,6 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const currentPage = Math.min(page, pages - 1);
   const prints = shelf.slice(currentPage * SLOTS, (currentPage + 1) * SLOTS);
   const showing = prints[hot] || prints[0];
-
-  useEffect(() => {
-    const controller = new AbortController();
-    for (const novel of VISUAL_NOVELS.filter((entry) => !entry.cover)) {
-      findNovelByTitle(novel.title, { signal: controller.signal }).then((found) => {
-        if (!controller.signal.aborted && found?.cover) setItems((current) => current.map((entry) =>
-          entry.id === novel.id ? { ...entry, cover: found.cover, screens: found.screens } : entry));
-      }).catch(() => {});
-    }
-    return () => controller.abort();
-  }, []);
 
   /* ---------------------------------------------------------------- requests
 
@@ -516,9 +505,6 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                         {alerts === "granted" ? <Bell size={12} /> : <BellOff size={12} />}
                       </button>
                     )}
-                    <button type="button" className="vn-bell-close" onClick={() => setBellOpen(false)} aria-label="Close">
-                      <X size={12} />
-                    </button>
                   </div>
                 </div>
 
