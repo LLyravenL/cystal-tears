@@ -1,55 +1,43 @@
-// Deterministic story affinity, not a popularity fallback. Broad format/demographic
-// labels cannot make two stories relevant on their own.
-const GENERIC = /^(drama|romance|comedy|adv|visual novel|male protagonist|female protagonist|single protagonist|japanese protagonist|school|high school|modern day|present day|multiple endings|multiple routes|branching plot|first person narration)$/i;
-const clean = (s) => String(s || "").trim().toLowerCase();
-const titleKey = (n) => clean(n.title).replace(/[^a-z0-9]/g, "");
-
-export const isStoryTag = (name) => Boolean(clean(name) && !GENERIC.test(clean(name)));
-
-export function storyMatch(candidate, seed) {
-  const seedTags = new Set((seed.tags || []).map(clean).filter((tag) => tag && !GENERIC.test(tag)));
-  const candidateTags = [...new Set((candidate.tags || []).map(clean).filter((tag) => tag && !GENERIC.test(tag)))];
-  const shared = candidateTags.filter((tag) => seedTags.has(tag));
+// Weighted story affinity: tag strength and relative specificity matter, while
+// format/demographic labels cannot qualify a match. No popularity filler.
+const GENERIC = /^(drama|romance|comedy|adv|visual novel|male protagonist|female protagonist|single protagonist|japanese protagonist|school|high school|modern day|present day|multiple endings|multiple routes|branching plot|first person narration|japanese voice acting|voiced|unvoiced|windows|2d graphics)$/i;
+const clean = value => String(value || '').trim().toLowerCase();
+const titleKey = n => clean(n.title).replace(/[^a-z0-9]/g, '');
+export const isStoryTag = name => Boolean(clean(name) && !GENERIC.test(clean(name)));
+function profile(novel) {
+  const signals = new Map((novel.tagSignals || []).map(t => [clean(t.name), Math.max(0.1, Math.min(3, t.rating || 2)) / 3]));
+  return new Map((novel.tags || []).filter(isStoryTag).map(name => [clean(name), signals.get(clean(name)) || 0.67]));
+}
+export function storyMatch(candidate, seed, specificity = new Map()) {
+  const a = profile(candidate), b = profile(seed);
+  const shared = [...a.keys()].filter(tag => b.has(tag));
   const studio = Boolean(candidate.developerId && candidate.developerId === seed.developerId)
     || Boolean(candidate.developer && seed.developer && clean(candidate.developer) === clean(seed.developer));
-  // Require two meaningful story connections, or one plus the same creator.
   if (shared.length < 2 && !(studio && shared.length)) return null;
-  const union = new Set([...seedTags, ...candidateTags]).size;
-  return { score: shared.length * 2 + shared.length / Math.max(1, union) * 4 + (studio ? 1 : 0), shared, seed };
+  const weight = tag => specificity.get(tag) || 1;
+  const total = map => [...map].reduce((sum, [tag, strength]) => sum + strength * weight(tag), 0);
+  const overlap = shared.reduce((sum, tag) => sum + Math.min(a.get(tag), b.get(tag)) * weight(tag), 0);
+  const dice = 2 * overlap / Math.max(0.01, total(a) + total(b));
+  const coverage = overlap / Math.max(0.01, total(b));
+  shared.sort((x, y) => weight(y) * b.get(y) - weight(x) * b.get(x) || x.localeCompare(y));
+  return { score: 100 * (dice * 0.75 + coverage * 0.2 + (studio ? 0.05 : 0)), shared, seed };
 }
-
 export function rankRecommendations(candidates, seeds, { limit = Infinity } = {}) {
-  seeds = [...new Map(seeds.map((seed) => [seed.id || titleKey(seed), seed])).values()];
-  const ids = new Set(seeds.map((n) => n.id));
-  const titles = new Set(seeds.map(titleKey));
+  seeds = [...new Map(seeds.map(seed => [seed.id || titleKey(seed), seed])).values()];
+  const ids = new Set(seeds.map(n => n.id)), titles = new Set(seeds.map(titleKey));
+  const corpus = [...new Map([...candidates, ...seeds].map(n => [n.id || titleKey(n), n])).values()];
+  const counts = new Map();
+  for (const novel of corpus) for (const tag of profile(novel).keys()) counts.set(tag, (counts.get(tag) || 0) + 1);
+  const specificity = new Map([...counts].map(([tag, count]) => [tag, 1 + Math.log((corpus.length + 1) / (count + 1))]));
   const unique = new Map();
   for (const candidate of candidates) {
     if (ids.has(candidate.id) || titles.has(titleKey(candidate))) continue;
-    const matches = seeds.map((seed) => {
-      const story = storyMatch(candidate, seed);
-      const validSignals = (candidate.recommendationSignals || []).filter((signal) => signal.source === "vnclub"
-        && signal.seedId === seed.id && ["readers", "content"].includes(signal.type)
-        && Number.isInteger(signal.rank) && signal.rank >= 0 && signal.rank < 12);
-      const byType = new Map();
-      for (const signal of validSignals) {
-        if (!byType.has(signal.type) || signal.rank < byType.get(signal.type).rank) byType.set(signal.type, signal);
-      }
-      const signals = [...byType.values()];
-      // Reciprocal ranks combine content and reader evidence on comparable scales.
-      const providerScore = signals.reduce((sum, signal) => sum + 12 / (signal.rank + 2), 0);
-      if (!story && !providerScore) return null;
-      return { seed, score: providerScore + (story?.score || 0), shared: story?.shared || [], signals };
-    }).filter(Boolean).sort((a, b) => b.score - a.score);
+    const matches = seeds.map(seed => storyMatch(candidate, seed, specificity)).filter(Boolean).sort((a, b) => b.score - a.score);
     if (!matches.length) continue;
     const best = matches[0];
-    const fromReaders = best.signals.some((signal) => signal.type === "readers");
-    const reason = best.signals.length
-      ? `${fromReaders ? "Readers who liked" : "Similar to"} ${best.seed.title} · VNClub`
-      : `Because you love ${best.seed.title} · ${best.shared.slice(0, 3).join(", ")}`;
-    unique.set(candidate.id || titleKey(candidate), {
-      ...candidate,
-      affinity: best.score + matches.slice(1).reduce((sum, match) => sum + match.score * 0.25, 0),
-      recommendationReason: reason,
+    unique.set(candidate.id || titleKey(candidate), { ...candidate,
+      affinity: best.score + matches.slice(1).reduce((sum, match) => sum + match.score * 0.15, 0),
+      recommendationReason: `Because you love ${best.seed.title} · ${best.shared.slice(0, 3).join(', ')}`,
     });
   }
   return [...unique.values()].sort((a, b) => b.affinity - a.affinity || String(a.id).localeCompare(String(b.id))).slice(0, limit);
