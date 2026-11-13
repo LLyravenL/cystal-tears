@@ -45,6 +45,34 @@ function cleanScreenshots(vn) {
   };
 }
 
+/* ------------------------------------------------------------------ pictures
+
+   Covers and screenshots live on VNDB's own CDN (t.vndb.org / s.vndb.org). Served straight to
+   the page they are cross-origin over TLS, and the phones this shelf is built for drop them:
+   an Android 6 WebView with an old TLS stack shows a table of blank prints. Handing the browser
+   a same-origin address instead - /api/vndb/img?u=... - sidesteps the handshake, the hotlink
+   policy and any data-saver rule, and it is the only way those pictures have ever appeared on
+   the device that reported it.
+
+   The route is an allow-list: two hosts, https only, images only, capped, cached. */
+
+const IMAGE_HOSTS = new Set(["t.vndb.org", "s.vndb.org"]);
+const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+const IMAGE_CACHE_MAX = 90;
+const imageCache = new Map();
+
+function allowedImage(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    if (!IMAGE_HOSTS.has(parsed.hostname)) return false;
+    if (!/\.(jpg|jpeg|png|webp)$/i.test(parsed.pathname)) return false;
+    return parsed.toString();
+  } catch {
+    return false;
+  }
+}
+
 export function installVndbGateway(app, { log } = {}) {
   app.post("/api/vndb/vn", async (req, res) => {
     const input = req.body && typeof req.body === "object" ? req.body : {};
@@ -107,6 +135,53 @@ export function installVndbGateway(app, { log } = {}) {
     } catch (error) {
       log?.(`vndb gateway failed: ${error?.message || error}`);
       res.status(502).json({ error: "vndb unreachable" });
+    }
+  });
+
+  app.get("/api/vndb/img", async (req, res) => {
+    const target = allowedImage(String(req.query.u || ""));
+    if (!target) {
+      res.status(400).json({ error: "not a vndb picture" });
+      return;
+    }
+    const hit = imageCache.get(target);
+    if (hit && Date.now() - hit.at < 7 * 24 * 3600 * 1000) {
+      res.set("Content-Type", hit.type);
+      res.set("Cache-Control", "public, max-age=604800, immutable");
+      res.end(hit.body);
+      return;
+    }
+    try {
+      const upstream = await fetch(target, {
+        headers: {
+          Accept: "image/*",
+          "User-Agent": "crystal-tears/0.7 (visual novels shelf)",
+        },
+      });
+      if (!upstream.ok) {
+        res.status(404).json({ error: "vndb picture missing" });
+        return;
+      }
+      const type = upstream.headers.get("content-type") || "image/jpeg";
+      if (!/^image\//i.test(type)) {
+        res.status(415).json({ error: "not a picture" });
+        return;
+      }
+      const body = Buffer.from(await upstream.arrayBuffer());
+      if (body.length > IMAGE_MAX_BYTES) {
+        res.status(413).json({ error: "picture too large" });
+        return;
+      }
+      if (imageCache.size >= IMAGE_CACHE_MAX) {
+        imageCache.delete(imageCache.keys().next().value);
+      }
+      imageCache.set(target, { at: Date.now(), type, body });
+      res.set("Content-Type", type);
+      res.set("Cache-Control", "public, max-age=604800, immutable");
+      res.end(body);
+    } catch (error) {
+      log?.(`vndb picture failed: ${error?.message || error}`);
+      res.status(502).json({ error: "vndb picture unreachable" });
     }
   });
 }

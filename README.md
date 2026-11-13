@@ -90,40 +90,43 @@ npm run update:tokyoinsider -- ./tokyoinsider-index.html
 
 This writes `data/tokyoinsider-catalog.json` with `complete: true`; the backend then uses that bundled catalogue authoritatively. `npm run update:tokyoinsider -- --live` refreshes from TokyoInsider when the host is reachable. The file must contain the actual series links; title text alone is not enough to guarantee correct URLs.
 
-## "Request to add" notifications
+## "Request to add"
 
-The Visual Novels sheet has a bell for novels someone asked the owner to add. Only the owner
-sees it: the queue is matched to the AniList account the site already reads for its Editor's
-choice badges (**Leloill1**), so nothing has to be configured — sign in with AniList as that
-account and the bell is there. To give the queue to a different account, set either variable
-on the server:
+The Visual Novels sheet keeps a public wish list of archive titles people want a walkthrough for.
+**Everyone can open it** — the bell in the sheet bar shows the queue and how many of the month's
+five are used — and the only limit is time, not people: **five new titles per calendar month for
+the whole site**, five per person, five altogether. Asking for something already on the list is
+free and says so; the sixth new title in a month is refused with "All five requests for this month
+are taken." and the title page says *Five this month* instead of offering the button again.
 
-```sh
-OWNER_ANILIST_NAME=SomeAniListName     # comma separated for more than one
-OWNER_ANILIST_IDS=1234567              # AniList numeric ids, comma separated
-```
+Clearing an entry is the owner's, so the list cannot be wiped by someone browsing it. Owner = any
+AniList name/id in `OWNER_ANILIST_NAME` / `OWNER_ANILIST_IDS`, otherwise the site's curator (the
+account `editors-choice.js` already reads ratings from, `Leloill1`). A device that browses with
+only the site password can claim the same right: open the site once with `?vnowner=1` and the bell
+panel offers a site-password field, which mints a device key the server keeps only a hash of.
 
-An explicit `OWNER_ANILIST_NAME` replaces the curator default rather than adding to it.
-Requests need no login to send: they are recorded to `data/vn-requests.json`, capped at 200,
-and logged to the server output, which is the durable copy on a host with an ephemeral disk.
-
-A device that browses with only the site password (no AniList login) can claim the queue for
-itself: open the site once with `?vnowner=1`, and the bell panel offers a site-password field.
-The server mints an owner key, keeps only its hash in `data/vn-owner-keys.json`, and the browser
-stores the key in `localStorage`; nothing in the interface points at that URL, so a visitor never
-sees a way to ask for the queue. If the bell is open on one device and silent on another, this is
-the difference — the AniList rule follows the account, the key follows the browser.
-
-When the queue is shut, the bell still opens: it says whether this browser is signed in, as whom,
-and that requests belong to the curator. That is deliberate — a silent bell was indistinguishable
-from a broken one.
+Requests are stored in `data/vn-requests.json` (the month's tally is stored beside them, so
+clearing an entry does not hand the slot back), capped at 200, and logged to the server output.
 
 `src/vn-requests.js` keeps one poller for the whole site (started by `App.jsx`, 45 s, plus an
-immediate poll when the tab regains focus). When the count goes up the owner is told three
-ways: the site's toast, a strip beside the bell in the Visual Novels bar, and — if allowed
-from the bell's "Alert me outside the tab" — a desktop notification. Nothing is pushed while
-the site is closed; the count is remembered in `localStorage`, so requests that arrived in the
-meantime are announced on the next visit.
+immediate poll when the tab regains focus). When the count goes up everyone is told three ways:
+the site's toast, a strip beside the bell in the Visual Novels bar, and — if allowed from the
+bell's "Alert me outside the tab" — a desktop notification. Nothing is pushed while the site is
+closed; the count is remembered in `localStorage`, so requests that arrived in the meantime are
+announced on the next visit.
+
+## VNDB pictures on old phones
+
+Covers and screenshots live on `t.vndb.org` / `s.vndb.org`. Handing those addresses straight to an
+Android 6 WebView showed every title and no artwork, so every VNDB picture is rewritten to
+`/api/vndb/img?u=…` (`picture()` in `src/vndb.js`, route in `server/vndb-gateway.mjs`). The route
+is an allow-list — two hosts, https, image paths only, 8 MB cap, seven-day cache — and the phone
+then loads the picture over the connection it is already using.
+
+`src/visual-novels.css` also ends with an `@supports` block for the same phones: `inset`,
+`aspect-ratio`, `place-items`, `min()`/`clamp()` sizes and flex `gap` are all restated in longhand,
+because that browser drops those declarations silently — which is how six prints came out as six
+blank cards with a red number on each.
 
 ## Single-server production alternative
 
