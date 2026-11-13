@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Bell, Check,
+  X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Check,
+  ListPlus, BellOff, Bell, Flame, Star, Home, Heart,
 } from "lucide-react";
 import { VISUAL_NOVELS } from "./visual-novels.js";
-import { searchNovels } from "./vndb.js";
+import { findNovelByTitle, searchNovels } from "./vndb.js";
 import {
   claimRequests,
   clearRequest,
@@ -14,6 +15,7 @@ import {
 } from "./vn-requests.js";
 import NovelTitle from "./NovelTitle.jsx";
 import Cover from "./Cover.jsx";
+import { keyOf, noteSeen, orderForLens, readBeloved, readSeen, toggleBeloved } from "./vn-shelf.js";
 import "./visual-novels.css";
 
 // Visual Novels — a contact sheet on a light table.
@@ -40,6 +42,14 @@ const PRINTS = [
   { x: 82, y: 69, h: 24, r: 4 },
 ];
 
+// the four sections, in the order they are drawn
+const LENSES = [
+  { id: "home", label: "Home", Icon: Home },
+  { id: "foryou", label: "For you", Icon: Sparkles },
+  { id: "popular", label: "Most popular", Icon: Flame },
+  { id: "beloved", label: "Beloved", Icon: Heart },
+];
+
 const SLOTS = PRINTS.length;
 const PULL_MS = 700;
 
@@ -55,6 +65,8 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const [found, setFound] = useState(0);
   const bell = useRequestQueue();
   const [bellOpen, setBellOpen] = useState(false);
+  const [lens, setLens] = useState("home"); // home | foryou | popular | beloved
+  const [beloved, setBeloved] = useState(() => readBeloved());
   const [arrival, setArrival] = useState(null);
   const [alerts, setAlerts] = useState(() =>
     typeof Notification === "function" ? Notification.permission : "unsupported",
@@ -73,8 +85,43 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const timer = useRef(null);
   const inputRef = useRef(null);
 
-  const showing = items[hot] || items[0];
-  const prints = useMemo(() => items.slice(0, SLOTS), [items]);
+  // "Most popular" needs a rating for the six prints too, and those are ours, not the archive's:
+  // their score is read from VNDB once and remembered for the session.
+  const [ratings, setRatings] = useState({});
+  const askedFor = useRef(new Set());
+  useEffect(() => {
+    if (lens !== "popular") return undefined;
+    let live = true;
+    const missing = items.filter(
+      (novel) => !Number.isFinite(novel.rating) && !askedFor.current.has(keyOf(novel)),
+    );
+    missing.slice(0, 6).forEach((novel) => {
+      const key = keyOf(novel);
+      askedFor.current.add(key);
+      findNovelByTitle(novel.title)
+        .then((found) => {
+          if (live && found && Number.isFinite(found.rating))
+            setRatings((current) => ({ ...current, [key]: found.rating }));
+        })
+        .catch(() => {});
+    });
+    return () => {
+      live = false;
+    };
+  }, [lens, items]);
+
+  const ranked = useMemo(
+    () => items.map((novel) => ({ ...novel, _rating: ratings[keyOf(novel)] ?? novel.rating })),
+    [items, ratings],
+  );
+
+  // the four sections: the same table, ordered or filtered four ways
+  const shelf = useMemo(
+    () => orderForLens(ranked, lens, { beloved, seen: readSeen() }),
+    [ranked, lens, beloved],
+  );
+  const prints = useMemo(() => shelf.slice(0, SLOTS), [shelf]);
+  const showing = prints[hot] || prints[0];
 
   /* ---------------------------------------------------------------- requests
 
@@ -99,6 +146,10 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   useEffect(() => {
     if (screen === "sheet") refreshRequests();
   }, [screen]);
+
+  useEffect(() => {
+    setHot(0);
+  }, [lens, items]);
 
   const openBell = useCallback(() => {
     setBellOpen((open) => {
@@ -215,6 +266,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
   const pull = useCallback((novel) => {
     if (!novel || screen === "pulling") return;
+    noteSeen(keyOf(novel));
     setHeldNovel(novel);
     setScreen("pulling");
     remember("title");
@@ -282,6 +334,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   /* A novel picked out of the similar panel opens like any other print. */
   const openNovel = useCallback((novel) => {
     if (!novel) return;
+    noteSeen(keyOf(novel));
     setHeldNovel(novel);
     setScreen("title");
     remember("title");
@@ -339,6 +392,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       </div>
 
       {screen === "sheet" && (
+        <>
         <header className="vn-bar">
           <button type="button" className="vn-round" onClick={leave} aria-label="Back to Crystal Tears">
             <X size={18} />
@@ -350,143 +404,149 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             <em>Visual Novels</em>
           </div>
 
-          <div className="vn-bar-right">
-            <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
-              <button
-                type="button"
-                className={`vn-round vn-bell-btn${arrival ? " is-fresh" : ""}`}
-                onClick={openBell}
-                aria-label={`Requests to add${bell.count ? ` (${bell.count})` : ""}`}
-                aria-expanded={bellOpen}
-                title="Requests to add"
-              >
-                <Bell size={17} />
-                {bell.count > 0 && <i className="vn-bell-dot">{bell.count}</i>}
-              </button>
+          {/* the queue sits beside the logo, where a shelf's own list belongs */}
+          <div className={`vn-bell${bellOpen ? " is-open" : ""}`}>
+            <button
+              type="button"
+              className={`vn-round vn-queue${arrival ? " is-fresh" : ""}`}
+              onClick={openBell}
+              aria-label={`Requests to add${bell.count ? ` (${bell.count})` : ""}`}
+              aria-expanded={bellOpen}
+              title="Requests to add"
+            >
+              <ListPlus size={17} />
+              {bell.count > 0 && <i className="vn-bell-dot">{bell.count}</i>}
+            </button>
 
-              {bellOpen && (
-                <div className="vn-bell-panel">
-                  <div className="vn-bell-head">
-                    <span>Requests to add</span>
-                    <button type="button" onClick={() => setBellOpen(false)} aria-label="Close requests">
+            {bellOpen && (
+              <div className="vn-bell-panel" role="dialog" aria-label="Requests to add">
+                <div className="vn-bell-head">
+                  <span>Requests</span>
+                  <div className="vn-bell-head-right">
+                    {alerts !== "unsupported" && (
+                      <button
+                        type="button"
+                        className={`vn-bell-alert${alerts === "granted" ? " is-on" : ""}`}
+                        onClick={allowAlerts}
+                        title={
+                          alerts === "granted"
+                            ? "Alerts on while the site is open"
+                            : alerts === "denied"
+                              ? "Alerts blocked in the browser"
+                              : "Alert me outside the tab"
+                        }
+                        aria-label="Desktop alerts"
+                      >
+                        {alerts === "granted" ? <Bell size={12} /> : <BellOff size={12} />}
+                      </button>
+                    )}
+                    <button type="button" className="vn-bell-close" onClick={() => setBellOpen(false)} aria-label="Close">
                       <X size={12} />
                     </button>
                   </div>
-
-                  {/* the month's budget, which is the whole rule: five titles, everyone added up */}
-                  {bell.full ? (
-                    <p className="vn-bell-full">
-                      <b>Queue full</b>
-                      <span>
-                        Five asked for this month. It opens again on {bell.opensOn || "the 1st"}.
-                      </span>
-                    </p>
-                  ) : (
-                    <p className="vn-bell-budget">
-                      <b>{bell.used ?? 0}</b> of {bell.limit ?? 5} asked for this month ·{" "}
-                      {bell.left ?? 5} left
-                    </p>
-                  )}
-
-                  {bell.requests.length === 0 ? (
-                    <p className="vn-bell-empty">
-                      Nothing on the list yet. Open an archive title and ask for it from there.
-                    </p>
-                  ) : (
-                    <ul className="vn-bell-list">
-                      {bell.requests.map((r) => (
-                        <li key={r.id}>
-                          <span className="vn-bell-title">{r.title}</span>
-                          <span className="vn-bell-meta">
-                            {r.vndbId}
-                            {r.from ? ` · ${r.from}` : ""} · {new Date(r.at).toLocaleDateString()}
-                          </span>
-                          {bell.owner && (
-                            <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
-                              <Check size={12} />
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <div className="vn-bell-foot">
-                    {canClaim && !bell.owner ? (
-                      <form
-                        className="vn-bell-claim"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          submitClaim();
-                        }}
-                      >
-                        <input
-                          type="password"
-                          placeholder="Site password"
-                          aria-label="Site password"
-                          onChange={(e) => {
-                            claimPassword.current = e.target.value;
-                          }}
-                        />
-                        <button type="submit" disabled={claim.state === "sending"}>
-                          {claim.state === "sending" ? "…" : "Clear as owner"}
-                        </button>
-                      </form>
-                    ) : alerts === "granted" ? (
-                      <span className="vn-bell-state">Alerts on while the site is open</span>
-                    ) : alerts === "unsupported" ? (
-                      <span className="vn-bell-state">This browser can’t show alerts</span>
-                    ) : (
-                      <button type="button" className="vn-bell-alert" onClick={allowAlerts}>
-                        <Bell size={11} />
-                        {alerts === "denied" ? "Alerts blocked in the browser" : "Alert me outside the tab"}
-                      </button>
-                    )}
-                    {claim.note && <p className="vn-bell-why-sub is-bad">{claim.note}</p>}
-                  </div>
                 </div>
-              )}
-            </div>
 
-            <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
-              <input
-                ref={inputRef}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search the archive…"
-                aria-label="Search visual novels on VNDB"
-                className="vn-search-input"
-              />
-              {searchOpen && query && (
-                <button type="button" className="vn-search-clear" onClick={() => setQuery("")} aria-label="Clear search">
-                  <X size={12} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="vn-search-btn"
-                onClick={() => {
-                  if (searchOpen) {
-                    setSearchOpen(false);
-                    setQuery("");
-                  } else setSearchOpen(true);
-                }}
-                aria-label={searchOpen ? "Close search" : "Search visual novels"}
-                aria-expanded={searchOpen}
-              >
-                <Search size={15} />
-              </button>
-            </div>
+                {bell.full ? (
+                  <p className="vn-bell-note is-full">
+                    <b>Full</b>
+                    <span>Five this month · opens {bell.opensOn || "the 1st"}</span>
+                  </p>
+                ) : (
+                  <p className="vn-bell-note">
+                    <b>{bell.used ?? 0}</b>
+                    <span>of {bell.limit ?? 5} this month · {bell.left ?? 5} left</span>
+                  </p>
+                )}
 
-            <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous print">
-              <ChevronLeft size={18} />
-            </button>
-            <button type="button" className="vn-round" onClick={() => step(1)} aria-label="Next print">
-              <ChevronRight size={18} />
-            </button>
+                {bell.requests.length === 0 ? (
+                  <p className="vn-bell-empty">Nothing asked for yet.</p>
+                ) : (
+                  <ul className="vn-bell-list">
+                    {bell.requests.map((r) => (
+                      <li key={r.id}>
+                        <span className="vn-bell-title">{r.title}</span>
+                        <span className="vn-bell-meta">{r.vndbId}</span>
+                        {bell.owner && (
+                          <button type="button" onClick={() => clearOne(r.id)} aria-label={`Clear ${r.title}`}>
+                            <Check size={11} />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {canClaim && !bell.owner && (
+                  <form
+                    className="vn-bell-claim"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      submitClaim();
+                    }}
+                  >
+                    <input
+                      type="password"
+                      placeholder="Site password"
+                      aria-label="Site password"
+                      onChange={(e) => {
+                        claimPassword.current = e.target.value;
+                      }}
+                    />
+                    <button type="submit" disabled={claim.state === "sending"}>
+                      {claim.state === "sending" ? "…" : "Owner"}
+                    </button>
+                  </form>
+                )}
+                {claim.note && <p className="vn-bell-why-sub is-bad">{claim.note}</p>}
+              </div>
+            )}
           </div>
         </header>
+
+        {/* search, top right, the same size as every other control */}
+        <div className="vn-tools">
+          <div className={`vn-search${searchOpen ? " is-open" : ""}`}>
+            <input
+              ref={inputRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search the archive…"
+              aria-label="Search visual novels on VNDB"
+              className="vn-search-input"
+            />
+            {searchOpen && query && (
+              <button type="button" className="vn-search-clear" onClick={() => setQuery("")} aria-label="Clear search">
+                <X size={12} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="vn-round vn-search-btn"
+              onClick={() => {
+                if (searchOpen) {
+                  setSearchOpen(false);
+                  setQuery("");
+                } else setSearchOpen(true);
+              }}
+              aria-label={searchOpen ? "Close search" : "Search visual novels"}
+              aria-expanded={searchOpen}
+            >
+              <Search size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* the arrows live at the bottom right, out of the reading */}
+        <div className="vn-arrows">
+          <button type="button" className="vn-round" onClick={() => step(-1)} aria-label="Previous print">
+            <ChevronLeft size={18} />
+          </button>
+          <button type="button" className="vn-round" onClick={() => step(1)} aria-label="Next print">
+            <ChevronRight size={18} />
+          </button>
+        </div>
+        </>
       )}
 
       {/* ------------------------------------------------------------ the table */}
@@ -520,6 +580,22 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 <Play size={13} fill="currentColor" />
               </button>
             </div>
+
+            <nav className="vn-lenses" aria-label="Sections">
+              {LENSES.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`vn-lens${lens === id ? " is-on" : ""}`}
+                  onClick={() => setLens(id)}
+                  aria-pressed={lens === id}
+                >
+                  <Icon size={12} />
+                  <span>{label}</span>
+                  {id === "beloved" && beloved.length > 0 && <i>{beloved.length}</i>}
+                </button>
+              ))}
+            </nav>
           </div>
 
           <div className="vn-prints">
@@ -550,6 +626,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
             ))}
           </div>
 
+          {lens === "beloved" && prints.length === 0 && (
+            <p className="vn-empty">
+              Nothing on the beloved shelf yet. Open a novel and press the heart on its page.
+            </p>
+          )}
+
           {searchState === "failed" && (
             <p className="vn-empty">The archive isn’t answering. The six on the table still work.</p>
           )}
@@ -578,6 +660,9 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           onWatchTogether={onWatchTogether}
           onRequested={refreshRequests}
           queueFull={bell.full}
+          beloved={beloved}
+          onBeloved={(novel) => setBeloved(toggleBeloved(keyOf(novel)))}
+          similarPool={items}
         />
       )}
     </div>
