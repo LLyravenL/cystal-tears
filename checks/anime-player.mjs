@@ -1,10 +1,31 @@
 // Unit checks for the Ferrari server URL, episode mapping, and the player poster matchers.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { corvetteEmbedUrl } from "../src/corvette-url.js";
 import { ferrariEmbedUrl, tmdbEpisodePosition, FERRARI_COLOR } from "../src/ferrari-url.js";
 import { pickTmdbMatch } from "../src/tmdb-match.js";
 import { pickTvmazeShow, tvmazePoster } from "../server/tvmaze-poster.mjs";
 
 const cases = [
+  ["Corvette uses TMDB season numbering and preserves the requested options", () => {
+    assert.equal(corvetteEmbedUrl(100988, 1, 1), "https://ishowstream.cc/embed/tv/100988/1/1?branding=CrystalTears&loading=2&back=true&subtitle=English");
+    const position = tmdbEpisodePosition([{season_number:1,episode_count:12},{season_number:2,episode_count:12}], 15);
+    assert.ok(corvetteEmbedUrl(100988, position.season, position.episode).includes("/100988/2/3?"));
+    const catalogue = readFileSync(new URL("../src/catalogue.js", import.meta.url), "utf8");
+    assert.ok(catalogue.includes("return fetchTmdbPlayerUrl(title, number, corvetteEmbedUrl)"));
+    assert.ok(catalogue.includes("return embedUrl(show.id, position.season, position.episode)"));
+  }],
+  ["Maserati uses dynamic anime IDs, episode numbers and audio variant", () => {
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    const line = app.split("\n").find(line => line.trim().startsWith("maserati:"));
+    const provider = Function("return (" + line.trim().replace(/^maserati: /, "").replace(/,$/, "") + ")")();
+    assert.equal(provider.url(16498,1,"sub"), "https://vidnest.fun/animepahe/16498/1/sub");
+    assert.equal(provider.url(20,7,"dub"), "https://vidnest.fun/animepahe/20/7/dub");
+    assert.ok(app.includes('<FerrariFrame provider={provider} title={selection.title'));
+    assert.ok(app.includes('<FerrariFrame provider={provider} key={`${provider}-${anime.id}`}'));
+    const server = readFileSync(new URL("../server/index.mjs", import.meta.url), "utf8");
+    assert.match(server, /const allowedProviders = new Set\(\[[\s\S]*?"maserati", "corvette"/);
+  }],
   ["Ferrari URL uses the TMDB TV id, season, episode and the site accent colour", () => {
     assert.equal(FERRARI_COLOR, "00a8ce");
     assert.equal(ferrariEmbedUrl(1429, 1, 5), "https://viduki.net/1/tv/1429/1/5?color=00a8ce");

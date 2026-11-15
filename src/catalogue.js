@@ -1,6 +1,7 @@
 // src/catalogue.js
 import { xhrJson } from "./xhr.js";
 import { pickTmdbBackdrop, pickTmdbMatch } from "./tmdb-match.js";
+import { corvetteEmbedUrl } from "./corvette-url.js";
 import { ferrariEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
 
 const memory = new Map();
@@ -209,7 +210,15 @@ const tmdbSeasonsMemory = new Map();
  * Ferrari embed URL for an anime episode, or null when TMDB has no TV match for the title.
  * Only TV shows are used (the embed is keyed by TV id); movies never match.
  */
-export async function fetchFerrariUrl(title, number) {
+export function fetchFerrariUrl(title, number) {
+  return fetchTmdbPlayerUrl(title, number, ferrariEmbedUrl);
+}
+
+export function fetchCorvetteUrl(title, number) {
+  return fetchTmdbPlayerUrl(title, number, corvetteEmbedUrl);
+}
+
+async function fetchTmdbPlayerUrl(title, number, embedUrl) {
   const apiKey = import.meta.env.VITE_TMDB_API_KEY;
   if (!apiKey) return null;
   const found = await searchTMDb(title);
@@ -226,7 +235,7 @@ export async function fetchFerrariUrl(title, number) {
     tmdbSeasonsMemory.set(show.id, seasons);
   }
   const position = tmdbEpisodePosition(seasons, number);
-  return ferrariEmbedUrl(show.id, position.season, position.episode);
+  return embedUrl(show.id, position.season, position.episode);
 }
 
 // Per-session cache for fetchTMDbBannerCached (Continue Watching cards).
