@@ -1,7 +1,7 @@
 // Regression checks for individually selectable YouTube-backed episodes.
 import assert from "node:assert/strict";
 import {
-  SPECIAL,
+  SPECIAL, bilibiliUrls,
   isYouTubeSpecial,
   specialEpisodesSelectable,
   specialEpisodeTotal,
@@ -11,6 +11,16 @@ import {
 const mumako = SPECIAL[19533];
 const expected = ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"];
 const cases = [
+  ["Bilibili uses a manual-start embed and selected native multipart link", () => {
+    assert.deepEqual(bilibiliUrls(SPECIAL[9391], 3), {
+      embed:"https://player.bilibili.com/player.html?bvid=BV11kJH6XEwj&page=3&autoplay=0",
+      watch:"https://www.bilibili.com/video/BV11kJH6XEwj/?p=3"
+    });
+    assert.ok(bilibiliUrls(SPECIAL[9391], 99).watch.endsWith("?p=26"));
+    assert.ok(bilibiliUrls(SPECIAL[19899], 4).watch.endsWith("?p=4"));
+    assert.ok(bilibiliUrls(SPECIAL[19899], -1).watch.endsWith("?p=1"));
+    assert.equal(bilibiliUrls(SPECIAL[19533], 1), null);
+  }],
   ["Fujiko Fujio A no Mumako keeps the three supplied videos in episode order", () => {
     assert.equal(mumako.type, "list");
     assert.deepEqual(mumako.ids, expected);
