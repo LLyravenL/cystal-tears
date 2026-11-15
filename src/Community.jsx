@@ -5,14 +5,14 @@ import {
   ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
   Copy, ExternalLink, Heart, KeyRound, Leaf, Link, LoaderCircle, LogIn, LogOut,
   MessageCircle, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
-  ShieldCheck, Sparkles, Users, Video, X, User, Maximize
+  ShieldCheck, Sparkles, Users, Video, X, User, Maximize, Pencil
 } from "lucide-react";
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
 import { GIF_PROVIDER, gifEnabled, gifKey, gifNeedsKey, gifUrl, searchGifs, setGifKey } from "./gifs.js";
 import {
-  accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount,
+  accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount, saveDisplayName, withDisplayName,
 } from "./account-provider.js";
 
 // Who someone is in a room. A connected AniList/MyAnimeList profile gets its own picture
@@ -211,7 +211,7 @@ export function useAnimeAccount() {
       if (serial !== requestSerial.current) return;
       clearRetry();
       retryDelay.current = LOGIN_RETRY_FIRST;
-      setAuth({ user: result.user, loading: false, error: "" });
+      setAuth({ user: withDisplayName(localStorage, saved, result.user), loading: false, error: "" });
       setEntries(result.entries);
       setListError(result.listError);
       setListUpdated(result.listError ? null : Date.now());
@@ -274,8 +274,15 @@ export function useAnimeAccount() {
     setListLoading(false);
   };
 
+  const changeName = (value) => {
+    const saved = readSavedAccount(localStorage);
+    if (!saved || !auth.user) throw new Error("Connect a profile first.");
+    const name = saveDisplayName(localStorage, saved, value);
+    setAuth(prev => ({ ...prev, user: { ...prev.user, name } }));
+  };
+
   return {
-    auth, entries, listLoading, listError, listUpdated,
+    auth, entries, listLoading, listError, listUpdated, changeName,
     busy: false, imports: () => {}, logout, login, refresh, reloadList: () => refresh(true)
   };
 }
@@ -284,10 +291,13 @@ export function useAnimeAccount() {
 export function AccountPage({ account, onWatch }) {
   const {
     auth, entries, listLoading, listError, listUpdated,
-    logout, login, refresh, reloadList
+    logout, login, refresh, reloadList, changeName
   } = account;
   
   const [usernameInput, setUsernameInput] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState("");
   const [loginProvider, setLoginProvider] = useState("anilist");
   const [status, setStatus] = useState("CURRENT");
   const [filter, setFilter] = useState("");
@@ -474,8 +484,22 @@ export function AccountPage({ account, onWatch }) {
           {u.avatar?.large ? <img src={u.avatar.large} alt={`${u.name}'s avatar`} /> : <span className="profile-fallback"><Leaf /></span>}
           <div>
             <span className="eyebrow">YOUR OWN LITTLE WORLD</span>
-            <h1>{u.name}</h1>
-            <a href={u.siteUrl || (u.provider === "mal" ? `https://myanimelist.net/profile/${encodeURIComponent(u.name)}` : `https://anilist.co/user/${u.name}`)} target="_blank" rel="noreferrer">View {providerName} profile</a>
+            <div className="profile-name-row"><h1>{u.name}</h1><button type="button" className="profile-name-edit" aria-label="Change display name" title="Change display name" onClick={() => { setNameDraft(u.name); setNameError(""); setEditingName(true); }}><Pencil size={14} aria-hidden="true" /></button></div>
+            {editingName ? (
+              <form className="profile-name-form" onSubmit={e => {
+                e.preventDefault();
+                try { changeName(nameDraft); setEditingName(false); setNameError(""); }
+                catch (error) { setNameError(error.message); }
+              }}>
+                <label htmlFor="profile-display-name">Display name</label>
+                <input id="profile-display-name" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={32} required autoFocus aria-describedby="profile-name-help" />
+                <div><button type="submit" className="soft-button">Save name</button> <button type="button" className="soft-button" onClick={() => { setEditingName(false); setNameError(""); }}>Cancel</button></div>
+                <p id="profile-name-help" className="profile-name-help">Saved on this browser. Used for new room joins; your avatar stays the same. Public provider lists remain public.</p>
+                {nameError && <p role="alert">{nameError}</p>}
+              </form>
+            ) : null}
+
+            <a href={u.siteUrl || (u.provider === "mal" ? `https://myanimelist.net/profile/${encodeURIComponent(u.sourceName || u.name)}` : `https://anilist.co/user/${encodeURIComponent(u.sourceName || u.name)}`)} target="_blank" rel="noreferrer">View {providerName} profile</a>
           </div>
         </div>
         <button className="soft-button" onClick={logout}><LogOut size={15} /> Sign out</button>
