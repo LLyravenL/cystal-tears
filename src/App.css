@@ -3925,3 +3925,14 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   .bilibili-native-link { transition: none; }
 }
+
+.corvette-frame { position: relative; width: 100%; height: 100%; background: #0a1b24; color: #e5f6f8; }
+.corvette-frame > iframe { display: block; width: 100%; height: 100%; border: 0; }
+.corvette-empty { display: grid; align-content: center; height: 100%; padding: 24px; text-align: center; font-size: 13px; }
+.corvette-empty p { max-width: 420px; margin: 10px auto; }
+.corvette-edit { position: absolute; left: 10px; top: 10px; border: 1px solid #78aebd66; border-radius: 20px; padding: 7px 11px; background: #102b36ee; color: #e5f6f8; font-size: 11px; cursor: pointer; }
+.corvette-form { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px; background: #10252bf5; }
+.corvette-form input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #7ab2bf; }
+.corvette-form small { font-size: 11px; }
+.corvette-form button { padding: 8px 14px; margin-right: 8px; border-radius: 18px; border: 1px solid #7ab2bf; background: #234751; color: white; cursor: pointer; }
+.corvette-frame button:focus-visible { outline: 2px solid #bdeff7; outline-offset: 2px; }
