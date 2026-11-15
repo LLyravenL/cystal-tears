@@ -1314,7 +1314,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
-  return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
+  return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} sandbox={!special && provider === "bugatti" ? "allow-scripts allow-same-origin allow-presentation" : undefined} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
 
 function Spotlight({ heroes, saved, onWatch, onSave }) {
@@ -1799,7 +1799,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             ) : !special && p.ferrari ? (
               <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
-              <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} sandbox={!special && provider === "bugatti" ? "allow-scripts allow-same-origin allow-presentation" : undefined} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
             )}
           </div>
           <div className="playback-controls">
