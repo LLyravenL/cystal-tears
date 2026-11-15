@@ -78,12 +78,12 @@ export default function AccessGate({ children }) {
         <div className="entrance-brand">
           <img src="/site-icon.jpg" alt="" />
           <span>
-            crystal tears<small>anime, films & more</small>
+            crystal tears<small>your world of anime</small>
           </span>
         </div>
         <div className="entrance-question">
           <span className="entrance-step">
-            private access
+            a place for anime fans
           </span>
           <h1>
             Welcome to
@@ -91,7 +91,7 @@ export default function AccessGate({ children }) {
             Crystal Tears
           </h1>
           <p>
-            This is a personal project shared with friends.
+            Good stories are better when shared.
             <br />
             Enter the site password to continue.
           </p>
@@ -141,7 +141,7 @@ export default function AccessGate({ children }) {
           </div>
         )}
         <span className="entrance-note">
-          browse. pick something. press play.
+          Find your next favourite. Return to the stories you love.
         </span>
       </section>
     </main>
