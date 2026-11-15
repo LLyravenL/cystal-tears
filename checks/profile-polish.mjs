@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read = file => readFileSync(new URL(`../src/${file}`, import.meta.url),'utf8');
+const account = read('Community.jsx');
+assert.ok(account.includes('aria-label="Save display name"'));
+assert.ok(account.includes('aria-label="Cancel name edit"'));
+assert.ok(account.includes('className="profile-name-action"'));
+assert.ok(!account.includes('profile-name-help'));
+assert.ok(!account.includes('Saved on this browser.'));
+assert.ok(read('App.jsx').includes('const accountControl = view === "profile" ? null : ('));
+const gate = read('AccessGate.jsx');
+for (const old of ['Your invitation','Checking your invitation','secret password','leave the noisy internet outside']) assert.ok(!gate.includes(old));
+assert.ok(gate.includes('Site password'));
+assert.ok(gate.includes('Checking password…'));
+console.log('Profile editor icon actions, removed helper copy, duplicate shortcut suppression and neutral access copy passed');

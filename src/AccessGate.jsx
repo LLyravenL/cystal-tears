@@ -78,26 +78,26 @@ export default function AccessGate({ children }) {
         <div className="entrance-brand">
           <img src="/site-icon.jpg" alt="" />
           <span>
-            crystal tears<small>a little corner of the internet</small>
+            crystal tears<small>anime, films & more</small>
           </span>
         </div>
         <div className="entrance-question">
           <span className="entrance-step">
-            a small question before you wander in
+            private access
           </span>
           <h1>
-            Do you know
+            Welcome to
             <br />
-            the way in?
+            Crystal Tears
           </h1>
           <p>
-            This little world is shared with a few friends.
+            This is a personal project shared with friends.
             <br />
-            What’s the secret password?
+            Enter the site password to continue.
           </p>
         </div>
         <form onSubmit={enter}>
-          <label htmlFor="site-password">Your invitation</label>
+          <label htmlFor="site-password">Site password</label>
           <div className="entrance-field">
             <LockKeyhole size={18} />
             <input
@@ -105,7 +105,7 @@ export default function AccessGate({ children }) {
               type={show ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="The password, please…"
+              placeholder="Enter password"
               autoComplete="current-password"
               maxLength={256}
               required
@@ -124,10 +124,10 @@ export default function AccessGate({ children }) {
             disabled={!access || busy || !password.trim()}
           >
             {!access
-              ? "Opening the entrance…"
+              ? "Connecting…"
               : busy
-                ? "Checking your invitation…"
-                : "Let me in"}
+                ? "Checking password…"
+                : "Continue"}
             <ArrowRight size={19} />
           </button>
         </form>
@@ -141,7 +141,7 @@ export default function AccessGate({ children }) {
           </div>
         )}
         <span className="entrance-note">
-          take a breath. leave the noisy internet outside.
+          browse. pick something. press play.
         </span>
       </section>
     </main>
