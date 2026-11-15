@@ -6,12 +6,12 @@ import { pickTmdbMatch } from "../src/tmdb-match.js";
 import { pickTvmazeShow, tvmazePoster } from "../server/tvmaze-poster.mjs";
 
 const cases = [
-  ["Maserati remains removed and Corvette is an independent mapped provider", () => {
+  ["Removed servers are absent from solo/room options and backend validation", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const server = readFileSync(new URL("../server/index.mjs", import.meta.url), "utf8");
     const catalogue = readFileSync(new URL("../src/catalogue.js", import.meta.url), "utf8");
     for (const source of [app, server, catalogue]) {
-      assert.doesNotMatch(source, /maserati|ishowstream\.cc|animepahe\//i);
+      assert.doesNotMatch(source, /corvette|gotaku|maserati|ishowstream\.cc|animepahe\//i);
     }
     assert.ok(app.includes('ferrari: { label: "Ferrari"'));
     assert.ok(catalogue.includes('return ferrariEmbedUrl(show.id, position.season, position.episode)'));
