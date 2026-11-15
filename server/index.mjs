@@ -589,7 +589,7 @@ const io = new Server(http, {
 siteAccess.attach(io);
 const rooms = new Map();
 const allowedProviders = new Set([
-  "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
+  "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari", "maserati", "corvette",
 ]);
 const roomId = () => randomBytes(5).toString("hex").toUpperCase();
 // A profile picture is only accepted as a plain https address, so a pasted link can never
