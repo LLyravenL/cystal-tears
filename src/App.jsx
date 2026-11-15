@@ -1,3 +1,4 @@
+import BilibiliFrame from "./BilibiliFrame.jsx";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
@@ -1309,7 +1310,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
-  else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
+  else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
@@ -1743,7 +1744,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
-  else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
+
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
@@ -1790,6 +1791,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
+            ) : special?.type === "bilibili" ? (
+              <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
             ) : !special && p.sdk ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
 
