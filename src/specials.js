@@ -1,7 +1,7 @@
 // Handled playback sources for titles whose episodes are not available through the
 // ordinary anime servers. List entries are separate, selectable videos in episode order.
 export const SPECIAL = {
-  9391: { corvette: true, type: "bilibili", id: "BV11kJH6XEwj", count: 26, note: "Bilibili (fan sub)" },
+  9391: { type: "bilibili", id: "BV11kJH6XEwj", count: 26, note: "Bilibili (fan sub)" },
   19533: { type: "list", ids: ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"], note: "3 YouTube episodes" },
   2075: { type: "playlist", id: "PL5RvzGDGVr-tHCjje6DVG6u37Dnl6aVGe", note: "Full series on YouTube" },
   126891: { type: "youtube", id: "R_F0p6HTn_s" },
