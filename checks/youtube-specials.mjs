@@ -1,5 +1,6 @@
 // Regression checks for individually selectable YouTube-backed episodes.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   SPECIAL, bilibiliUrls,
   isYouTubeSpecial,
@@ -11,6 +12,16 @@ import {
 const mumako = SPECIAL[19533];
 const expected = ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"];
 const cases = [
+  ["Bilibili iframe cannot open popups or navigate the parent on player clicks", () => {
+    const component = readFileSync(new URL("../src/BilibiliFrame.jsx", import.meta.url), "utf8");
+    const sandbox = component.match(/sandbox="([^"]*)"/)[1].split(/\s+/).sort();
+    assert.deepEqual(sandbox, ["allow-presentation", "allow-same-origin", "allow-scripts"]);
+    assert.match(component, /<a className="bilibili-native-link"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
+    assert.ok(component.indexOf('</iframe>') === -1);
+    assert.match(component, /referrerPolicy="no-referrer" \/>\s*<a/);
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    assert.equal((app.match(/<BilibiliFrame /g) || []).length, 2, "Solo and room players share the restricted iframe");
+  }],
   ["Bilibili uses a manual-start embed and selected native multipart link", () => {
     assert.deepEqual(bilibiliUrls(SPECIAL[9391], 3), {
       embed:"https://player.bilibili.com/player.html?bvid=BV11kJH6XEwj&page=3&autoplay=0",
