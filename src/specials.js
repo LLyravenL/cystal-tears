@@ -33,3 +33,13 @@ export function specialYoutubeId(special, episode = 1) {
   const index = Math.min(Math.max(requested, 1), special.ids.length) - 1;
   return special.ids[index];
 }
+
+export function bilibiliUrls(special, number) {
+  if (special?.type !== "bilibili" || !/^BV[a-zA-Z0-9]+$/.test(special.id || "")) return null;
+  const total = specialEpisodeTotal(special, 1);
+  const page = Math.max(1, Math.min(total, Math.floor(Number(number) || 1)));
+  return {
+    embed: `https://player.bilibili.com/player.html?bvid=${special.id}&page=${page}&autoplay=0`,
+    watch: `https://www.bilibili.com/video/${special.id}/?p=${page}`,
+  };
+}
