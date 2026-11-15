@@ -13,3 +13,11 @@ for (const old of ['Your invitation','Checking your invitation','secret password
 assert.ok(gate.includes('Site password'));
 assert.ok(gate.includes('Checking password…'));
 console.log('Profile editor icon actions, removed helper copy, duplicate shortcut suppression and neutral access copy passed');
+
+assert.ok(!gate.includes('films'));
+assert.ok(!gate.includes('browse. pick something. press play.'));
+assert.ok(gate.includes('Good stories are better when shared.'));
+const css = read('community.css');
+assert.ok(css.includes('.view-profile > .profile-banner { margin-top: 0; }'));
+assert.match(css, /@media \(min-width: 761px\) \{\s*\.view-profile > \.topbar \{ display: none;/);
+assert.match(css, /@media \(max-width: 760px\) \{\s*\.view-profile > \.topbar \{ height: 40px;/);

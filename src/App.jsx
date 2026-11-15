@@ -37,7 +37,7 @@ import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl, fetchCorvetteUrl } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl } from "./catalogue.js";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
@@ -71,8 +71,6 @@ const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v}`, variant: true },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
-  maserati: { label: "Maserati", url: (id, ep, v) => `https://vidnest.fun/animepahe/${id}/${ep}/${v}`, variant: true },
-  corvette: { label: "Corvette", ferrari: true, variant: false },
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
@@ -1288,20 +1286,18 @@ const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
 // Ferrari server: the embed URL is found from the TMDB match and season numbering first.
-function FerrariFrame({ title, episode, iframeTitle, provider = "ferrari" }) {
+function FerrariFrame({ title, episode, iframeTitle }) {
   const [result, setResult] = useState({ key: "", url: "" });
-  const key = provider + "|" + title + "|" + episode;
-  const label = PROVIDERS[provider].label;
+  const key = title + "|" + episode;
   useEffect(() => {
     let cancel = false;
-    const resolveUrl = provider === "corvette" ? fetchCorvetteUrl : fetchFerrariUrl;
-    resolveUrl(title, episode)
+    fetchFerrariUrl(title, episode)
       .then((url) => { if (!cancel) setResult({ key, url: url || "" }); })
       .catch(() => { if (!cancel) setResult({ key, url: "" }); });
     return () => { cancel = true; };
   }, [key]);
-  if (result.key !== key) return <p className="player-error">Loading {label}…</p>;
-  if (!result.url) return <p className="player-error">{label} has no match for this anime. Try another server.</p>;
+  if (result.key !== key) return <p className="player-error">Loading Ferrari…</p>;
+  if (!result.url) return <p className="player-error">Ferrari has no match for this anime. Try another server.</p>;
   return <iframe key={key} title={iframeTitle} src={result.url} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
 
@@ -1315,7 +1311,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "bilibili") src = `https://player.bilibili.com/player.html?bvid=${special.id}&page=${episode}&autoplay=1`;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
-  else if (p.ferrari) return <FerrariFrame provider={provider} title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
+  else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
@@ -1798,7 +1794,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               <AniPM id={playerId} episode={episode} variant={variant} />
 
             ) : !special && p.ferrari ? (
-              <FerrariFrame provider={provider} key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+              <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
               <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
             )}
