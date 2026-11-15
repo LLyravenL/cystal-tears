@@ -1,3 +1,4 @@
+import CorvetteFrame from "./CorvetteFrame.jsx";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
@@ -71,6 +72,7 @@ const SIMILAR_LIMIT = 11;
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v}`, variant: true },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
+  corvette: { label: "Corvette", corvette: true, variant: false, note: "Experimental · mapped links" },
   bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
@@ -1305,6 +1307,7 @@ function FerrariFrame({ title, episode, iframeTitle }) {
 function RoomAnimePlayer({ selection, ...roomProps }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
+  if (special?.corvette || (!special && p.corvette)) return <CorvetteFrame key={`${id}-${episode}`} id={id} episode={episode} title={selection.title} fallback={special?.corvette ? special : null} />;
   if (!special && provider === "mclaren") return <AniLinkRoom selection={selection} {...roomProps} />;
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
@@ -1745,7 +1748,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
 
-  else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
+  else if (!p.sdk && !p.ferrari && !p.corvette) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
 
@@ -1791,6 +1794,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
+            ) : special?.corvette || (!special && p.corvette) ? (
+              <CorvetteFrame key={`${playerId}-${episode}`} id={playerId} episode={episode} title={titleOf(anime)} fallback={special?.corvette ? special : null} />
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
             ) : !special && p.sdk ? (
