@@ -38,3 +38,20 @@ export function clearSavedAccount(storage) {
   storage.removeItem(ACCOUNT_PROVIDER_KEY);
   for (const key of Object.values(ACCOUNT_USERNAME_KEYS)) storage.removeItem(key);
 }
+
+// Local display aliases never replace the provider username used for syncing.
+function displayNameKey(account) {
+  return `ct-display-name:${account.provider}:${encodeURIComponent(account.username.toLowerCase())}`;
+}
+export function saveDisplayName(storage, account, value) {
+  const name = String(value || "").trim();
+  if (!name || name.length > 32 || /[\u0000-\u001f\u007f]/.test(name)) {
+    throw new Error("Choose a name between 1 and 32 characters, without control characters.");
+  }
+  storage.setItem(displayNameKey(account), name);
+  return name;
+}
+export function withDisplayName(storage, account, user) {
+  const sourceName = user.sourceName || user.name;
+  return { ...user, sourceName, name: storage.getItem(displayNameKey(account)) || sourceName };
+}
