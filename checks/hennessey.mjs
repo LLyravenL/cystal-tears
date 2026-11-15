@@ -14,7 +14,7 @@ for (const audio of ['sub', 'dub']) {
   assert.equal(provider.url(1887, 24, audio), `https://novuscloud.buzz/embed/hd-1/ani/1887/24/${audio}?k=1`);
 }
 assert.ok(app.includes('else src = p.url(id, episode, variant);'), 'watch-together uses direct provider URL');
-assert.ok(app.includes('else if (!p.sdk && !p.ferrari && !p.corvette) src = p.url(playerId, episode, variant);'), 'solo uses direct provider URL');
+assert.ok(app.includes('else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);'), 'solo uses direct provider URL');
 assert.ok(app.includes('key={`${playerId}-${episode}-${provider}-${variant}`}'), 'solo iframe resets on episode/audio/provider changes');
 assert.ok(app.includes('key={`${id}-${episode}-${variant}-${provider}`}'), 'room iframe resets on selection changes');
 assert.ok(app.includes('!special && p.variant && <select aria-label="Audio language"'), 'standard audio selector is retained');
