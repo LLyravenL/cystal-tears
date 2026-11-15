@@ -492,9 +492,8 @@ export function AccountPage({ account, onWatch }) {
                 catch (error) { setNameError(error.message); }
               }}>
                 <label htmlFor="profile-display-name">Display name</label>
-                <input id="profile-display-name" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={32} required autoFocus aria-describedby="profile-name-help" />
-                <div><button type="submit" className="soft-button">Save name</button> <button type="button" className="soft-button" onClick={() => { setEditingName(false); setNameError(""); }}>Cancel</button></div>
-                <p id="profile-name-help" className="profile-name-help">Saved on this browser. Used for new room joins; your avatar stays the same. Public provider lists remain public.</p>
+                <input id="profile-display-name" value={nameDraft} onChange={e => setNameDraft(e.target.value)} maxLength={32} required autoFocus />
+                <div className="profile-name-actions"><button type="submit" className="profile-name-action" aria-label="Save display name" title="Save name"><Check size={17} aria-hidden="true" /></button><button type="button" className="profile-name-action" aria-label="Cancel name edit" title="Cancel" onClick={() => { setEditingName(false); setNameError(""); }}><X size={17} aria-hidden="true" /></button></div>
                 {nameError && <p role="alert">{nameError}</p>}
               </form>
             ) : null}
