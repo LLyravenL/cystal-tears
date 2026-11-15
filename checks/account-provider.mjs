@@ -6,7 +6,7 @@ import {
   accountProviderName,
   clearSavedAccount,
   readSavedAccount,
-  saveSavedAccount,
+  saveSavedAccount, saveDisplayName, withDisplayName,
 } from "../src/account-provider.js";
 
 function memoryStorage(initial = {}) {
@@ -20,6 +20,25 @@ function memoryStorage(initial = {}) {
 }
 
 const cases = [
+  ["display aliases preserve source identity, avatar and syncing username", () => {
+    const storage = memoryStorage();
+    const account = saveSavedAccount(storage, "anilist", "PrivateHandle");
+    const original = { name: "PrivateHandle", avatar: { medium: "provider-avatar" }, siteUrl: "https://anilist.co/user/PrivateHandle" };
+    assert.equal(saveDisplayName(storage, account, "  Moon Reader  "), "Moon Reader");
+    const user = withDisplayName(storage, account, original);
+    assert.equal(user.name, "Moon Reader");
+    assert.equal(user.sourceName, "PrivateHandle");
+    assert.deepEqual(user.avatar, original.avatar);
+    assert.equal(user.siteUrl, original.siteUrl);
+    assert.equal(readSavedAccount(storage).username, "PrivateHandle");
+    assert.equal(withDisplayName(storage, account, user).sourceName, "PrivateHandle");
+    clearSavedAccount(storage);
+    assert.equal(withDisplayName(storage, account, original).name, "Moon Reader", "Alias survives reconnect and refresh");
+    assert.equal(withDisplayName(storage, {provider:"mal",username:"PrivateHandle"}, original).name, "PrivateHandle");
+    assert.equal(withDisplayName(storage, {provider:"anilist",username:"SomeoneElse"}, original).name, "PrivateHandle");
+    for (const invalid of ["", "   ", "x".repeat(33), "bad\nname"]) assert.throws(() => saveDisplayName(storage, account, invalid));
+    assert.equal(withDisplayName(storage, account, original).name, "Moon Reader", "Invalid edits preserve the saved alias");
+  }],
   ["an empty browser has no saved account", () => {
     assert.equal(readSavedAccount(memoryStorage()), null);
   }],
