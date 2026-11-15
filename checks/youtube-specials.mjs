@@ -35,7 +35,9 @@ const cases = [
   }],
   ["ordinary anime and Bilibili specials retain episode controls", () => {
     assert.equal(specialEpisodesSelectable(null), true);
-    assert.equal(specialEpisodesSelectable(SPECIAL[9391]), true);
+    assert.equal(SPECIAL[9391], undefined, "Vifam 13 no longer overrides normal servers");
+    const bilibili = Object.values(SPECIAL).find(entry => entry.type === "bilibili");
+    assert.equal(specialEpisodesSelectable(bilibili), true);
   }],
 ];
 
