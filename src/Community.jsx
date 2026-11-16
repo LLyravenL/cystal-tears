@@ -1121,14 +1121,14 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                 {selection?.type === "youtube" ? (
                   <SyncedYouTube key={`${selection.videoId}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", data).catch(() => {}); }} />
                 ) : selection?.type === "anime" ? (
-                  renderAnime(selection, { isHost, telemetry: room.telemetry, onTelemetry: (data) => send("room:telemetry", data).catch(() => {}) })
+                  renderAnime(selection, { isHost, playback: room.playback, onPublish: (data) => send("room:playback", data).catch(() => {}), telemetry: room.telemetry, onTelemetry: (data) => send("room:telemetry", data).catch(() => {}) })
                 ) : (
                   <div className="party-player-overlay"><Users size={43} /><h2>{isHost ? "What are we watching?" : "Your host is choosing a story."}</h2><p>{isHost ? "Add a YouTube video or select an anime below." : "Stay here. The selection will appear for everyone."}</p></div>
                 )}
               </div>
               <div className="room-mode">
                 <span>
-                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] && !special[getAniListId(selection.animeId)] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
+                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" && selection.provider === "corvette" ? (<><span className="synced-badge">CORVETTE · DIRECT-STREAM SYNC</span>Host play, pause and seek are shared in Artplayer. Embed fallback is independent; each browser may require a click to start.</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] && !special[getAniListId(selection.animeId)] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
                   {roomFullscreenable && canFullscreen() && <button className="soft-button room-fullscreen" onClick={() => enterFullscreen(playerRef.current)}><Maximize size={14} />Full screen</button>}
                 </span>
                 {selection?.type === "anime" && <strong>{selection.title} · EP {selection.episode}</strong>}

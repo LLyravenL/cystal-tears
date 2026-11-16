@@ -1313,7 +1313,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
-  else if (p.corvette) return <CorvettePlayer key={`${id}-${episode}-${variant}`} id={id} episode={episode} variant={variant} title={selection.title} />;
+  else if (p.corvette) return <CorvettePlayer key={`${id}-${episode}-${variant}`} id={id} episode={episode} variant={variant} title={selection.title} isHost={roomProps.isHost} playback={roomProps.playback} onPublish={roomProps.onPublish} />;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
