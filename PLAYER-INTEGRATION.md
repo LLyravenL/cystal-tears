@@ -34,3 +34,17 @@ If AniLink later publishes real playback-control commands, add a versioned adapt
 ## Other anime providers
 
 Anime/episode/server/audio selection is shared; native iframe controls are independent. No supported, verified remote-control adapter has been implemented for those providers.
+
+## Corvette / WhoAPI (initial direct-stream integration)
+
+Corvette uses a first-party HTML video player with lazily loaded `hls.js` (native HLS on Safari), native playback/seek/volume/fullscreen controls, a source/stream selector, optional WebVTT captions, and explicit retry/error states. It is available in solo playback and watch rooms. Room anime/episode/audio selection is shared; playback and Corvette's internal source selection are **independent**, not synchronized.
+
+### Deployment
+
+1. Deploy https://github.com/fahadulalim93-cloud/whoapi separately using its own instructions. No upstream code is vendored here; its repository currently declares no license, so review permissions before redistributing it.
+2. Set `WHOAPI_BASE_URL=https://your-whoapi-host.example` on this application's Node backend and restart it. An internal address is also acceptable when both services share a private network. The browser only calls our existing `/api` origin for resolution; do not put a private address in frontend configuration.
+3. Select **Corvette**, then a source and Sub/Dub. Missing configuration produces an actionable message rather than a broken iframe. Existing servers/defaults remain unchanged.
+
+The backend calls `/watch/:provider/:anilistId/:episode?type=sub|dub`, with fixed provider and numeric identifier validation, a 25-second timeout and no redirects. The initial source list is animeparadise, anikoto, aniwaves and anizone. Streams must allow HTTPS browser access and CDN CORS. Only direct streams without a required Referer are offered; embed-only/fileId results, DASH, and header-protected streams are deliberately excluded. No open URL/media proxy is exposed. External SRT captions are not converted; only WebVTT tracks are offered. Provider availability is not guaranteed, and no browser Referer spoofing or challenge bypass is attempted.
+
+`npm run test:corvette` tests the adapter using a fake upstream, including bad inputs, missing configuration, audio filtering, unsupported sources and upstream failures. The production build also compiles the React player and lazy HLS chunks. Live streams have **not** been verified: this workspace's network access does not include provider/CDN hosts and no WhoAPI deployment is configured.
