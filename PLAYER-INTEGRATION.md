@@ -35,16 +35,26 @@ If AniLink later publishes real playback-control commands, add a versioned adapt
 
 Anime/episode/server/audio selection is shared; native iframe controls are independent. No supported, verified remote-control adapter has been implemented for those providers.
 
-## Corvette / WhoAPI (initial direct-stream integration)
+## Corvette / WhoAPI / Artplayer
 
-Corvette uses a first-party HTML video player with lazily loaded `hls.js` (native HLS on Safari), native playback/seek/volume/fullscreen controls, a source/stream selector, optional WebVTT captions, and explicit retry/error states. It is available in solo playback and watch rooms. Room anime/episode/audio selection is shared; playback and Corvette's internal source selection are **independent**, not synchronized.
+Corvette uses lazily loaded Artplayer and hls.js (native HLS on Safari), native media play/pause/seek events, a source/stream selector, optional WebVTT captions, and explicit retry/error states. Gotaku (`gotaku` in WhoAPI) is the default; anikoto, animeparadise, aniwaves and anizone are alternatives. Gotaku requires FlareSolverr configured on the WhoAPI deployment (`FLARESOLVERR_URL`); without it, selecting Gotaku may return no streams. The anime title is forwarded to WhoAPI to avoid an unnecessary mapping lookup. Frontend/backend resolution timeouts are 100/90 seconds to allow Render cold starts. No keepalive or wake-on-site-open loop is implemented.
 
-### Deployment
+### Deployment and protected media
 
-1. Deploy https://github.com/fahadulalim93-cloud/whoapi separately using its own instructions. No upstream code is vendored here; its repository currently declares no license, so review permissions before redistributing it.
-2. Set `WHOAPI_BASE_URL=https://your-whoapi-host.example` on this application's Node backend and restart it. An internal address is also acceptable when both services share a private network. The browser only calls our existing `/api` origin for resolution; do not put a private address in frontend configuration.
-3. Select **Corvette**, then a source and Sub/Dub. Missing configuration produces an actionable message rather than a broken iframe. Existing servers/defaults remain unchanged.
+- Deploy WhoAPI independently and set `WHOAPI_BASE_URL=https://whoapi-crystal-tears.onrender.com/` on the Crystal Tears backend. No scraper code is vendored.
+- The adapter calls `/watch/:provider/:anilistId/:episode?type=sub|dub&title=...` with validated identifiers and an allowlisted provider. A provider 404 now reports no streams, rather than an API outage.
+- Referer metadata no longer causes a returned stream to be silently discarded. Artplayer attempts direct playback; browsers cannot forge the Referer header. HTTPS CDN access and CORS still determine whether HLS can play.
+- A returned HTTPS `embed` is available via **Use embed fallback**, or used automatically for embed-only results. This is a sandboxed external iframe with independent controls, explicitly labeled **not synchronized**. FileId-only results and DASH are still unsupported.
+- For protected HLS, optionally deploy WhoAPI's Go media proxy and set `WHOAPI_MEDIA_PROXY_URL=https://your-public-media-proxy.example/proxy`. The adapter encodes only resolved stream URLs into its `url` query parameter. The proxy must be HTTPS and browser reachable, rewrite child playlists/segments and supply required headers/CORS itself. IP-bound tokens require a compatible deployment network. This is not the WhoAPI Node service URL; do not set it unless the proxy actually exists. Captions currently remain direct CDN URLs. Secure/restrict the proxy deployment itself; Crystal Tears does not provide an arbitrary-URL fetch endpoint.
 
-The backend calls `/watch/:provider/:anilistId/:episode?type=sub|dub`, with fixed provider and numeric identifier validation, a 25-second timeout and no redirects. The initial source list is animeparadise, anikoto, aniwaves and anizone. Streams must allow HTTPS browser access and CDN CORS. Only direct streams without a required Referer are offered; embed-only/fileId results, DASH, and header-protected streams are deliberately excluded. No open URL/media proxy is exposed. External SRT captions are not converted; only WebVTT tracks are offered. Provider availability is not guaranteed, and no browser Referer spoofing or challenge bypass is attempted.
+### Watch2Gether
 
-`npm run test:corvette` tests the adapter using a fake upstream, including bad inputs, missing configuration, audio filtering, unsupported sources and upstream failures. The production build also compiles the React player and lazy HLS chunks. Live streams have **not** been verified: this workspace's network access does not include provider/CDN hosts and no WhoAPI deployment is configured.
+Corvette direct streams publish host play/pause/seek and throttled progress through the existing `room:playback` event. The backend checks host ownership, supported provider and matching anime/episode/audio identity. Guests never publish; they apply host play/pause and correct drift greater than 1.5 seconds every two seconds. Late-ready players apply the most recent room state. Browser autoplay refusal exposes a join-playback button. Host migration recreates the adapter in the new role. Internal source choices remain local so viewers can pick a working source; episode/variant are authoritative room selections. Different stream edits may have different timelines, so matching source versions are recommended.
+
+Embed fallback cannot synchronize through Artplayer; guests must control it independently. Live cross-device synchronization is not certified.
+
+### Verification
+
+The deployed API was inspected: `/providers` returned the supported roster; `/watch/animeparadise/21/1?type=sub` returned `no streams found`; `/watch/anikoto/21/1?type=sub&title=One%20Piece` returned Megaplay HLS, Referer metadata, subtitles and an embed. The old adapter discarded that entire valid result. Fetching its CDN manifest did not succeed, so live CDN playback is not claimed.
+
+`npm run test:corvette` covers API routing/validation, protected metadata and fallback retention, optional proxy wrapping, provider misses, controlled-video host/guest play/pause/seek, drift correction, autoplay rejection and identity guards. These tests use fake upstream/video objects, not real media delivery.
