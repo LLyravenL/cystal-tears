@@ -20,8 +20,8 @@ export function normalizeStreams(data, variant) {
     return [{ name: String(s.name || 'Stream').slice(0, 100), url, embed, referer: publicMediaUrl(s.referer),
       subtitles: (Array.isArray(s.subtitles) ? s.subtitles : []).slice(0, 20).flatMap(t => {
         const src = publicMediaUrl(t?.url);
-        return src && /\.vtt(?:[?#]|$)/i.test(src) ? [{ url: src, lang: String(t.lang || 'en').slice(0, 20), label: String(t.label || t.lang || 'Subtitles').slice(0, 80) }] : [];
-      }) }];
+        return src && /\.vtt(?:[?#]|$)/i.test(src) && !/\/(?:preview|thumbnails?)(?:[/.?#]|$)/i.test(src) ? [{ url: src, lang: String(t.lang || 'en').slice(0, 20), label: String(t.label || t.lang || 'Subtitles').slice(0, 80) }] : [];
+      }).sort((a, b) => Number(b.lang === 'en') - Number(a.lang === 'en')) }];
   });
 }
 export function installCorvette(app, { baseUrl = process.env.WHOAPI_BASE_URL, fetchImpl = fetch, mediaProxyUrl = process.env.WHOAPI_MEDIA_PROXY_URL } = {}) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiJson } from './network.js';
+import { resolveCorvette } from './corvette-resolve.js';
 import { attachCorvetteSync } from './corvette-sync.js';
 import './corvette.css';
 
@@ -10,6 +11,7 @@ export default function CorvettePlayer({ id, episode, variant = 'sub', title, is
   const [result, setResult] = useState(null);
   const [index, setIndex] = useState(0);
   const [error, setError] = useState('');
+  const [loadingMessage, setLoadingMessage] = useState('');
   const [embedded, setEmbedded] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const mount = useRef(null), art = useRef(null), sync = useRef(null);
@@ -19,7 +21,10 @@ export default function CorvettePlayer({ id, episode, variant = 'sub', title, is
   useEffect(() => {
     let active = true;
     setResult(null); setIndex(0); setError(''); setEmbedded(false); setBlocked(false);
-    apiJson(`/api/corvette/${key}`, { timeout: 100000 }).then(data => {
+    setLoadingMessage('Loading Corvette… WhoAPI may be waking up.');
+    resolveCorvette({ provider, id, episode, variant, title, request: apiJson, onFallback: () => {
+      if (active) setLoadingMessage('Gotaku returned no streams. Trying AniKoto…');
+    } }).then(data => {
       if (active) setResult({ ...data, key });
     }).catch(e => { if (active) setResult({ key, servers: [], message: e.message }); });
     return () => { active = false; };
@@ -73,9 +78,10 @@ export default function CorvettePlayer({ id, episode, variant = 'sub', title, is
       </select>}
       <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button>
       {stream?.embed && stream.url && <button type="button" onClick={() => { setEmbedded(v => !v); setError(''); }}>{useEmbed ? 'Use Artplayer' : 'Use embed fallback'}</button>}
+      {result?.key === key && result.fallback && stream && <span role="status">Gotaku returned no streams · using AniKoto</span>}
       {isHost !== undefined && <span>{useEmbed ? 'Embed fallback · not synchronized' : isHost ? 'Host controls playback' : 'Following host · periodic sync'}</span>}
     </div>
-    {stream ? useEmbed ? <iframe className="corvette-embed" title={`${title || 'Anime'} — independent fallback`} src={stream.embed} sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" /> : <div className="corvette-art" ref={mount} /> : <p role="status">{result?.key === key ? result.message || 'No streams available.' : 'Loading Corvette… WhoAPI may be waking up.'}</p>}
+    {stream ? useEmbed ? <iframe className="corvette-embed" title={`${title || 'Anime'} — independent fallback`} src={stream.embed} sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" /> : <div className="corvette-art" ref={mount} /> : <p role="status">{result?.key === key ? result.message || 'No streams available.' : loadingMessage}</p>}
     {blocked && !useEmbed && <button type="button" onClick={() => { art.current?.video.play().then(() => { setBlocked(false); sync.current?.apply(); }).catch(() => setBlocked(true)); }}>Click to join playback</button>}
     {stream?.subtitles?.length > 1 && !useEmbed && <select aria-label="Corvette subtitles" onChange={e => { if (art.current) art.current.subtitle.switch(e.target.value); }}>
       {stream.subtitles.map((t, i) => <option key={i} value={t.url}>{t.label}</option>)}
