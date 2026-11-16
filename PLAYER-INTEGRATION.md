@@ -58,3 +58,9 @@ Embed fallback cannot synchronize through Artplayer; guests must control it inde
 The deployed API was inspected: `/providers` returned the supported roster; `/watch/animeparadise/21/1?type=sub` returned `no streams found`; `/watch/anikoto/21/1?type=sub&title=One%20Piece` returned Megaplay HLS, Referer metadata, subtitles and an embed. The old adapter discarded that entire valid result. Fetching its CDN manifest did not succeed, so live CDN playback is not claimed.
 
 `npm run test:corvette` covers API routing/validation, protected metadata and fallback retention, optional proxy wrapping, provider misses, controlled-video host/guest play/pause/seek, drift correction, autoplay rejection and identity guards. These tests use fake upstream/video objects, not real media delivery.
+
+### Empty Gotaku recovery
+
+Gotaku remains the preferred source. When its resolution succeeds with an empty server list (including WhoAPI's `no streams found` 404 normalized by the backend), Corvette tries AniKoto once for the same AniList ID, episode, audio and title. The toolbar explicitly reports **Gotaku returned no streams · using AniKoto**. Other manually selected sources and authentication/configuration/network failures do not trigger automatic source changes. If both are empty, the error explains that both were tried. Retry starts again from the selected preference. Each resolution has its own cold-start timeout; fallback can add another wait.
+
+Live inspection of Frieren episode 1 (`154587`) confirmed Gotaku returned `no streams found` while AniKoto returned an HLS URL, embed and captions. This confirms stream resolution, not successful CDN media delivery. Artplayer remains the direct-stream UI; no custom player is built. Thumbnail/preview VTT files are excluded from captions, and English captions are preferred when available. `checks/corvette-resolve.mjs` covers fallback, manual preference, request failures and subtitle normalization.
