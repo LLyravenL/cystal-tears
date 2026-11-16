@@ -1,3 +1,4 @@
+import { installCorvette } from "./corvette.mjs";
 import "dotenv/config";
 import express from "express";
 import session from "express-session";
@@ -248,6 +249,7 @@ installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
 // The music room: one live anime radio, its DJ artwork and the cover art for whatever is playing.
 installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(message) });
 
+installCorvette(app);
 // Visual Novels: the archive is read here so old phones never have to reach api.vndb.org.
 installVndbGateway(app, { log: (message) => console.warn(message) });
 installVnRequests(app, { log: (message) => console.warn(message), csrf });
@@ -589,7 +591,7 @@ const io = new Server(http, {
 siteAccess.attach(io);
 const rooms = new Map();
 const allowedProviders = new Set([
-  "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
+  "corvette", "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
 ]);
 const roomId = () => randomBytes(5).toString("hex").toUpperCase();
 // A profile picture is only accepted as a plain https address, so a pasted link can never

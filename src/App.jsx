@@ -1,3 +1,4 @@
+import CorvettePlayer from "./CorvettePlayer.jsx";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
@@ -79,6 +80,7 @@ const PROVIDERS = {
   porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
+  corvette: { label: "Corvette", corvette: true, variant: true },
 };
 
 const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
@@ -1311,6 +1313,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
+  else if (p.corvette) return <CorvettePlayer key={`${id}-${episode}-${variant}`} id={id} episode={episode} variant={variant} title={selection.title} />;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
@@ -1745,6 +1748,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
 
+  else if (p.corvette) src = "";
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
@@ -1794,6 +1798,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
+            ) : !special && p.corvette ? (
+              <CorvettePlayer key={`${playerId}-${episode}-${variant}`} id={playerId} episode={episode} variant={variant} title={titleOf(anime)} />
             ) : !special && p.sdk ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
 
