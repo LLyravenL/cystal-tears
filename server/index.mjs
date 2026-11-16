@@ -1,3 +1,4 @@
+import { canPublishPlayback } from "./corvette-playback.mjs";
 import { installCorvette } from "./corvette.mjs";
 import "dotenv/config";
 import express from "express";
@@ -732,8 +733,8 @@ io.on("connection", (socket) => {
   });
   event("room:playback", (data, ack) => {
     const room = rooms.get(socket.data.room);
-    if (!room || room.hostId !== socket.id || room.selection?.type !== "youtube")
-      throw new Error("Only the host can synchronize YouTube playback.");
+    if (!room || room.hostId !== socket.id || !canPublishPlayback(room.selection, data))
+      throw new Error("Only the host can synchronize supported playback for the current selection.");
     const time = Number(data.time);
     if (!Number.isFinite(time) || time < 0 || time > 86400)
       throw new Error("Invalid playback time.");
