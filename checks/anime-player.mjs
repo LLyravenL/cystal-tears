@@ -10,6 +10,13 @@ const cases = [
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
     const server = readFileSync(new URL("../server/index.mjs", import.meta.url), "utf8");
     const catalogue = readFileSync(new URL("../src/catalogue.js", import.meta.url), "utf8");
+    const community = readFileSync(new URL("../src/Community.jsx", import.meta.url), "utf8");
+    const manifest = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+    const integration = readFileSync(new URL("../PLAYER-INTEGRATION.md", import.meta.url), "utf8");
+    for (const source of [community, manifest, integration]) {
+      assert.doesNotMatch(source, /corvette|whoapi|artplayer|hls\.js/i);
+    }
+    assert.ok(server.includes('room.selection?.type !== "youtube"'), 'remote playback commands remain restricted to YouTube');
     for (const source of [app, server, catalogue]) {
       assert.doesNotMatch(source, /corvette|gotaku|maserati|ishowstream\.cc|animepahe\//i);
     }
