@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@kawaiioverflow/arm": "^0.248.0",
+    "@vercel/analytics": "^2.0.1",
     "abortcontroller-polyfill": "^1.7.8",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
