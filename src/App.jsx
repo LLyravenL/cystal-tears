@@ -1,5 +1,6 @@
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
+import { Analytics } from '@vercel/analytics/react';
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
@@ -165,6 +166,7 @@ export default function App() {
       <AccessGate>
         <AeroApp musicEnabled={musicEnabled} setMusicEnabled={setMusicEnabled} />
       </AccessGate>
+      <Analytics />
     </Boundary>
   );
 }
