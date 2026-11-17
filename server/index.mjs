@@ -618,6 +618,7 @@ function stateFor(room) {
     members: [...room.members.values()],
     selection: room.selection,
     playback: room.playback,
+    screenShare: room.screenShare || null,
     messages: room.messages,
     telemetry: room.telemetry || null,
     serverTime: Date.now(),
@@ -657,6 +658,9 @@ function depart(socket) {
   if (room.hostId === socket.id) {
     room.hostId = room.members.keys().next().value || null;
     room.telemetry = null;
+    room.screenShare = null;
+  } else if (room.screenShare?.hostId === socket.id) {
+    room.screenShare = null;
   }
   if (!room.members.size) {
     room.emptyAt = Date.now();
@@ -664,6 +668,7 @@ function depart(socket) {
 }
 io.on("connection", (socket) => {
   socket.data.events = [];
+  socket.data.rtcEvents = [];
   const event = (name, fn) =>
     socket.on(name, (data = {}, ack = () => {}) => {
       try {
@@ -724,9 +729,46 @@ io.on("connection", (socket) => {
       throw new Error("Only the room host can choose what to watch.");
     room.selection = normalizeSelection(data);
     room.telemetry = null;
+    if (room.selection.type !== "anime" || room.selection.provider !== "porsche")
+      room.screenShare = null;
     room.playback = { playing: false, time: 0, updatedAt: Date.now() };
     broadcast(room);
     ack({ ok: true });
+  });
+  event("room:screenshare", (data, ack) => {
+    const room = rooms.get(socket.data.room);
+    if (!room || room.hostId !== socket.id || room.selection?.type !== "anime" || room.selection.provider !== "porsche")
+      throw new Error("Screen sharing is only available to the room host on Porsche.");
+    room.screenShare = data?.active === true ? { active: true, hostId: socket.id } : null;
+    broadcast(room);
+    ack({ ok: true });
+  });
+  socket.on("rtc:signal", (data = {}, ack = () => {}) => {
+    try {
+      const now = Date.now();
+      if (now > socket.data.accessExpiry) {
+        socket.emit("access:expired");
+        socket.disconnect(true);
+        return;
+      }
+      socket.data.rtcEvents = socket.data.rtcEvents.filter((t) => t > now - 10000);
+      if (socket.data.rtcEvents.length >= 300) throw new Error("Too many WebRTC signals.");
+      socket.data.rtcEvents.push(now);
+      const room = rooms.get(socket.data.room);
+      const to = typeof data.to === "string" ? data.to : "";
+      if (!room || !to || to === socket.id || !room.members.has(to))
+        return typeof ack === "function" ? ack({ error: "Peer not in room." }) : undefined;
+      if (socket.id !== room.hostId && to !== room.hostId)
+        return typeof ack === "function" ? ack({ error: "Only host and guests may signal." }) : undefined;
+      if (!data.signal || typeof data.signal !== "object" || Array.isArray(data.signal))
+        return typeof ack === "function" ? ack({ error: "Invalid signal." }) : undefined;
+      if (JSON.stringify(data.signal).length > 16384)
+        return typeof ack === "function" ? ack({ error: "Signal too large." }) : undefined;
+      io.to(to).emit("rtc:signal", { from: socket.id, signal: data.signal });
+      if (typeof ack === "function") ack({ ok: true });
+    } catch (e) {
+      if (typeof ack === "function") ack({ error: e.message });
+    }
   });
   event("room:playback", (data, ack) => {
     const room = rooms.get(socket.data.room);
