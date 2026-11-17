@@ -16,7 +16,6 @@ import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { StatsView } from "./StatsPanel.jsx";
-import AniLinkRoom from "./AniLinkRoom.jsx";
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
 import VnDiag from "./VnDiag.jsx";
@@ -69,7 +68,7 @@ const WORLD = "/aero-world.jpg";
 const SIMILAR_LIMIT = 11;
 
 const PROVIDERS = {
-  mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v}`, variant: true },
+  mclaren: { label: "McLaren", url: (id, ep, v) => `https://nekowatch.xyz/watch/${id}?episode=${ep}&audio=${v}`, variant: true, desktopEmbed: true },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
@@ -1286,6 +1285,73 @@ function enterFullscreen(el) {
 const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
+// Force a 16:9 horizontal desktop viewport inside watch-page embeds (e.g. NekoWatch) so
+// narrow portrait screens keep the horizontal player layout instead of stacking mobile controls.
+const DESKTOP_EMBED_WIDTH = 1280;
+const DESKTOP_EMBED_HEIGHT = 720;
+
+function useDesktopEmbedScale(iframeRef, active) {
+  const [state, setState] = useState({ scale: 1, nativeFullscreen: false, topOffset: 0 });
+  useEffect(() => {
+    if (!active) {
+      setState({ scale: 1, nativeFullscreen: false, topOffset: 0 });
+      return undefined;
+    }
+    const iframe = iframeRef.current;
+    const host = iframe && iframe.parentElement;
+    if (!host) return undefined;
+    const update = () => {
+      const fs = document.fullscreenElement || document.webkitFullscreenElement;
+      const nativeFullscreen = fs === iframe;
+      if (nativeFullscreen) {
+        setState({ scale: 1, nativeFullscreen: true, topOffset: 0 });
+        return;
+      }
+      const rect = host.getBoundingClientRect();
+      const width = rect.width || host.clientWidth || DESKTOP_EMBED_WIDTH;
+      const height = rect.height || host.clientHeight || (width * 9) / 16;
+      const scale = Math.min(2, Math.max(0.15, width / DESKTOP_EMBED_WIDTH));
+      const hostFullscreen = !!fs && (fs === host || (host.contains && host.contains(fs)));
+      const scaledHeight = DESKTOP_EMBED_HEIGHT * scale;
+      const topOffset = hostFullscreen && height > scaledHeight ? Math.round((height - scaledHeight) / 2) : 0;
+      setState({ scale, nativeFullscreen: false, topOffset });
+    };
+    update();
+    let ro;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(update);
+      ro.observe(host);
+    }
+    window.addEventListener("resize", update);
+    document.addEventListener("fullscreenchange", update);
+    document.addEventListener("webkitfullscreenchange", update);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", update);
+      document.removeEventListener("fullscreenchange", update);
+      document.removeEventListener("webkitfullscreenchange", update);
+    };
+  }, [active, iframeRef]);
+  return state;
+}
+
+function desktopEmbedProps(active, state) {
+  if (!active) return {};
+  if (state.nativeFullscreen) return { className: "desktop-embed-frame" };
+  return {
+    className: "desktop-embed-frame",
+    style: {
+      width: DESKTOP_EMBED_WIDTH,
+      height: DESKTOP_EMBED_HEIGHT,
+      top: state.topOffset,
+      transform: `scale(${state.scale})`,
+      WebkitTransform: `scale(${state.scale})`,
+      transformOrigin: "0 0",
+      WebkitTransformOrigin: "0 0",
+    },
+  };
+}
+
 // Ferrari server: the embed URL is found from the TMDB match and season numbering first.
 function FerrariFrame({ title, episode, iframeTitle }) {
   const [result, setResult] = useState({ key: "", url: "" });
@@ -1302,10 +1368,12 @@ function FerrariFrame({ title, episode, iframeTitle }) {
   return <iframe key={key} title={iframeTitle} src={result.url} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
 
-function RoomAnimePlayer({ selection, ...roomProps }) {
+function RoomAnimePlayer({ selection }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
-  if (!special && provider === "mclaren") return <AniLinkRoom selection={selection} {...roomProps} />;
+  const iframeRef = useRef(null);
+  const desktopMode = !special && !p.sdk && !p.ferrari && !!p.desktopEmbed;
+  const embedScale = useDesktopEmbedScale(iframeRef, desktopMode);
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
@@ -1314,7 +1382,7 @@ function RoomAnimePlayer({ selection, ...roomProps }) {
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
-  return <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
+  return <iframe ref={iframeRef} key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />;
 }
 
 function Spotlight({ heroes, saved, onWatch, onSave }) {
@@ -1617,7 +1685,7 @@ function AniPM({ id, episode, variant }) {
       try {
         if (!window.AniPM?.Player) throw new Error();
         mount.id = `aero-anipm-${id}-${episode}`;
-        player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant });
+        player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant, hardsub: true });
         setError("");
       } catch { setError("This player could not start. Please try another server."); }
     };
@@ -1655,6 +1723,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "" };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
+  const soloIframeRef = useRef(null);
   // TMDB banner for episodes that have no picture of their own.
   const [tmdbBanner, setTmdbBanner] = useState("");
   useEffect(() => {
@@ -1746,6 +1815,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
 
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
+  const desktopMode = !special && !p.sdk && !p.ferrari && !!p.desktopEmbed && detail?.status !== "NOT_YET_RELEASED";
+  const embedScale = useDesktopEmbedScale(soloIframeRef, desktopMode);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
 
@@ -1800,7 +1871,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             ) : !special && p.ferrari ? (
               <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
-              <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              <iframe ref={soloIframeRef} key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
             )}
           </div>
           <div className="playback-controls">
@@ -1811,7 +1882,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
               </>
             )}
-            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
+            {((!special && (p.ferrari || p.desktopEmbed)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
             {!special && p.variant && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
