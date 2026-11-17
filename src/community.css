@@ -1024,8 +1024,29 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.room-mode .room-fullscreen {
+.room-mode-actions {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.room-mode .soft-button.active-share {
+  background: #d7f4e8;
+  color: #1f5f49;
+}
+.screen-share-player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+.screen-share-player video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #000;
 }
 .room-player:fullscreen,
 .room-player:-webkit-full-screen {

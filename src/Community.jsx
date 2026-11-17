@@ -4,8 +4,8 @@ import { apiFetch, apiJson, roomTicket } from "./network.js";
 import {
   ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
   Copy, ExternalLink, Heart, KeyRound, Leaf, Link, LoaderCircle, LogIn, LogOut,
-  MessageCircle, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
-  ShieldCheck, Sparkles, Users, Video, X, User, Maximize, Pencil
+  MessageCircle, Monitor, MonitorOff, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
+  ShieldCheck, Sparkles, Users, Video, Volume2, X, User, Maximize, Pencil
 } from "lucide-react";
 import "./community.css";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
@@ -925,18 +925,58 @@ const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 // YouTube-backed specials (single video, video list, playlist).
 const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
+const RTC_ICE_SERVERS = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+
+function ScreenSharePlayer({ stream, status }) {
+  const videoRef = useRef(null);
+  const [mutedPrompt, setMutedPrompt] = useState(false);
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return undefined;
+    el.srcObject = stream || null;
+    setMutedPrompt(false);
+    if (!stream) return undefined;
+    el.muted = false;
+    el.play().catch(() => {
+      el.muted = true;
+      setMutedPrompt(true);
+      el.play().catch(() => {});
+    });
+    return () => { el.srcObject = null; };
+  }, [stream]);
+  return (
+    <div className="screen-share-player">
+      <video ref={videoRef} autoPlay playsInline controls />
+      {!stream && (
+        <div className="party-player-overlay">
+          <Monitor size={34} />
+          <p>{status === "failed" ? "Could not connect to the host’s screen stream. Ask them to stop and share again." : "Connecting to the host’s Porsche screen…"}</p>
+        </div>
+      )}
+      {stream && mutedPrompt && (
+        <button className="join-playback primary" onClick={() => { if (videoRef.current) { videoRef.current.muted = false; videoRef.current.play().catch(() => {}); } setMutedPrompt(false); }}>
+          <Volume2 size={15} />Click to unmute host audio
+        </button>
+      )}
+    </div>
+  );
+}
 
 // 🟢 WATCH TOGETHER PAGE
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
   const [room, setRoom] = useState(null), [connected, setConnected] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [text, setText] = useState(""), [video, setVideo] = useState(""), [query, setQuery] = useState(""), [results, setResults] = useState([]), [searchBusy, setSearchBusy] = useState(false), [copied, setCopied] = useState(false);
+  const [sharingScreen, setSharingScreen] = useState(false), [remoteStream, setRemoteStream] = useState(null), [rtcStatus, setRtcStatus] = useState("");
   // KLIPY GIFs for the chat. The button is always offered; without a key the panel asks for one,
   // so the feature can be switched on without a redeploy.
   const [gifOpen, setGifOpen] = useState(false), [gifQuery, setGifQuery] = useState("");
   const [gifResults, setGifResults] = useState([]), [gifBusy, setGifBusy] = useState(false), [gifError, setGifError] = useState("");
   const [gifKeyDraft, setGifKeyDraft] = useState(""), [gifKeyVersion, setGifKeyVersion] = useState(0);
   const socket = useRef(null), roomCode = useRef(""), chatEnd = useRef(null), nameField = useRef(null);
+  const localStreamRef = useRef(null), peersRef = useRef(new Map()), guestPeerRef = useRef(null), roomRef = useRef(null), isHostRef = useRef(false);
+  roomRef.current = room;
+  isHostRef.current = room?.hostId === socket.current?.id;
   // The connected profile travels with the join so the room can show a face instead of a
   // letter. Without one, the typed name is the whole identity.
   const profile = useMemo(() => {
@@ -992,7 +1032,76 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     s.on("room:telemetry", (telemetry) => setRoom((r) => (r ? { ...r, telemetry } : r)));
     s.on("room:chat", (m) => setRoom((r) => r ? { ...r, messages: [...r.messages, m].slice(-80) } : r));
     s.on("room:expired", () => { setError("This room expired. Create a new room to keep watching."); setRoom(null); roomCode.current = ""; });
-    return () => s.disconnect();
+    s.on("rtc:signal", async ({ from, signal }) => {
+      if (!from || !signal) return;
+      if (isHostRef.current) {
+        const entry = peersRef.current.get(from);
+        if (!entry) return;
+        try {
+          if (signal.sdp) {
+            await entry.pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+            while (entry.pending.length) {
+              await entry.pc.addIceCandidate(new RTCIceCandidate(entry.pending.shift())).catch(() => {});
+            }
+          } else if (signal.candidate) {
+            if (entry.pc.remoteDescription) await entry.pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+            else entry.pending.push(signal.candidate);
+          }
+        } catch {}
+        return;
+      }
+      if (from !== roomRef.current?.hostId) return;
+      try {
+        if (signal.sdp?.type === "offer") {
+          guestPeerRef.current?.pc?.close();
+          const pc = new RTCPeerConnection({ iceServers: RTC_ICE_SERVERS });
+          const entry = { pc, hostId: from, pending: [] };
+          guestPeerRef.current = entry;
+          const fallbackStream = new MediaStream();
+          pc.ontrack = (e) => {
+            if (guestPeerRef.current !== entry) return;
+            if (e.streams?.[0]) {
+              setRemoteStream(e.streams[0]);
+            } else {
+              fallbackStream.addTrack(e.track);
+              setRemoteStream(new MediaStream(fallbackStream.getTracks()));
+            }
+            setRtcStatus("live");
+          };
+          pc.onicecandidate = (e) => {
+            if (e.candidate) s.emit("rtc:signal", { to: from, signal: { candidate: e.candidate } });
+          };
+          pc.onconnectionstatechange = () => {
+            if (guestPeerRef.current !== entry) return;
+            if (pc.connectionState === "connected") setRtcStatus("live");
+            else if (pc.connectionState === "failed") setRtcStatus("failed");
+          };
+          await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+          while (entry.pending.length) {
+            await pc.addIceCandidate(new RTCIceCandidate(entry.pending.shift())).catch(() => {});
+          }
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          s.emit("rtc:signal", { to: from, signal: { sdp: pc.localDescription } });
+        } else if (signal.candidate) {
+          const entry = guestPeerRef.current;
+          if (!entry || entry.hostId !== from) return;
+          if (entry.pc.remoteDescription) await entry.pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+          else entry.pending.push(signal.candidate);
+        }
+      } catch {
+        setRtcStatus("failed");
+      }
+    });
+    return () => {
+      for (const entry of peersRef.current.values()) entry.pc.close();
+      peersRef.current.clear();
+      localStreamRef.current?.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+      guestPeerRef.current?.pc?.close();
+      guestPeerRef.current = null;
+      s.disconnect();
+    };
   }, [user?.id]);
 
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [room?.messages?.length]);
@@ -1038,7 +1147,15 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
 
-  async function leave() { try { await send("room:leave", {}); } catch {} setRoom(null); roomCode.current = ""; history.replaceState(null, "", location.pathname); }
+  async function leave() {
+    stopScreenShare(false);
+    guestPeerRef.current?.pc?.close();
+    guestPeerRef.current = null;
+    setRemoteStream(null);
+    setRtcStatus("");
+    try { await send("room:leave", {}); } catch {}
+    setRoom(null); roomCode.current = ""; history.replaceState(null, "", location.pathname);
+  }
   async function choose(data) { try { await send("room:select", data); setError(""); setResults([]); } catch (e) { setError(e.message); } }
   function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || sp?.type === "list") { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: a.episodes || null, variant: "sub", provider: "mclaren" }); }
   async function find(e) { e.preventDefault(); if (!query.trim()) return; setSearchBusy(true); setError(""); try { setResults(await searchAnime(query.trim())); } catch (e) { setError(e.message); } finally { setSearchBusy(false); } }
@@ -1070,9 +1187,121 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const invite = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
   const selection = room?.selection;
   const playerRef = useRef(null);
-  // Full screen button for YouTube, Ferrari, and desktop-scaled embeds.
+  const canDisplayShare = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia && typeof RTCPeerConnection !== "undefined";
+  const isPorsche = selection?.type === "anime" && selection.provider === "porsche";
+  const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
+  // Full screen button for YouTube, Ferrari, desktop-scaled embeds, and live screen-share streams.
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
-  const roomFullscreenable = !!selection && (selection.type === "youtube" || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || providers?.[selection.provider]?.desktopEmbed || isYouTubeSpecial(roomSpecial))));
+  const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || providers?.[selection.provider]?.desktopEmbed || isYouTubeSpecial(roomSpecial))));
+
+  function stopScreenShare(notify = true) {
+    for (const entry of peersRef.current.values()) entry.pc.close();
+    peersRef.current.clear();
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    setSharingScreen(false);
+    if (notify && socket.current?.connected && roomRef.current?.hostId === socket.current?.id) {
+      send("room:screenshare", { active: false }).catch(() => {});
+    }
+  }
+
+  async function startScreenShare() {
+    if (!canDisplayShare) {
+      setError("Screen sharing requires a desktop browser that supports display capture.");
+      return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 30, max: 60 } },
+        audio: true,
+        selfBrowserSurface: "include",
+      });
+    } catch (e) {
+      if (e?.name === "AbortError" || e?.name === "NotAllowedError") return;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      } catch (e2) {
+        if (e2?.name !== "AbortError" && e2?.name !== "NotAllowedError") {
+          setError(e2?.message || "Could not start screen sharing.");
+        }
+        return;
+      }
+    }
+    const videoTrack = stream.getVideoTracks()[0];
+    if (!videoTrack) {
+      stream.getTracks().forEach((t) => t.stop());
+      setError("No video track was shared.");
+      return;
+    }
+    if ("contentHint" in videoTrack) videoTrack.contentHint = "motion";
+    if (window.CropTarget?.fromElement && playerRef.current && videoTrack.cropTo) {
+      try {
+        const target = await window.CropTarget.fromElement(playerRef.current);
+        await videoTrack.cropTo(target);
+      } catch {}
+    }
+    videoTrack.addEventListener("ended", () => stopScreenShare(true), { once: true });
+    stopScreenShare(false);
+    localStreamRef.current = stream;
+    setSharingScreen(true);
+    try {
+      await send("room:screenshare", { active: true });
+    } catch (e) {
+      stopScreenShare(false);
+      setError(e.message);
+    }
+  }
+
+  useEffect(() => {
+    if (!sharingScreen) return;
+    if (!isHost || !isPorsche || !localStreamRef.current) {
+      stopScreenShare(false);
+      return;
+    }
+    const memberIds = new Set((room?.members || []).map((m) => m.id));
+    for (const [peerId, entry] of peersRef.current.entries()) {
+      if (!memberIds.has(peerId)) {
+        entry.pc.close();
+        peersRef.current.delete(peerId);
+      }
+    }
+    const stream = localStreamRef.current;
+    const myId = socket.current?.id;
+    for (const m of room?.members || []) {
+      if (m.id === myId || peersRef.current.has(m.id)) continue;
+      const pc = new RTCPeerConnection({ iceServers: RTC_ICE_SERVERS });
+      const entry = { pc, pending: [] };
+      peersRef.current.set(m.id, entry);
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      pc.onicecandidate = (e) => {
+        if (e.candidate) socket.current?.emit("rtc:signal", { to: m.id, signal: { candidate: e.candidate } });
+      };
+      pc.onconnectionstatechange = () => {
+        if ((pc.connectionState === "failed" || pc.connectionState === "closed") && peersRef.current.get(m.id) === entry) {
+          pc.close();
+          peersRef.current.delete(m.id);
+        }
+      };
+      pc.createOffer()
+        .then((offer) => pc.setLocalDescription(offer))
+        .then(() => socket.current?.emit("rtc:signal", { to: m.id, signal: { sdp: pc.localDescription } }))
+        .catch(() => {});
+    }
+  }, [sharingScreen, isHost, isPorsche, room?.members]);
+
+  useEffect(() => {
+    if (!guestReceivingShare) {
+      guestPeerRef.current?.pc?.close();
+      guestPeerRef.current = null;
+      setRemoteStream(null);
+      setRtcStatus("");
+      return;
+    }
+    if (!guestPeerRef.current) setRtcStatus((s) => s || "connecting");
+  }, [guestReceivingShare, room?.hostId]);
 
   return (
     <>
@@ -1120,6 +1349,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               <div className="room-player" ref={playerRef}>
                 {selection?.type === "youtube" ? (
                   <SyncedYouTube key={`${selection.videoId}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", data).catch(() => {}); }} />
+                ) : guestReceivingShare ? (
+                  <ScreenSharePlayer stream={remoteStream} status={rtcStatus} />
                 ) : selection?.type === "anime" ? (
                   renderAnime(selection, { isHost, telemetry: room.telemetry, onTelemetry: (data) => send("room:telemetry", data).catch(() => {}) })
                 ) : (
@@ -1128,8 +1359,25 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               </div>
               <div className="room-mode">
                 <span>
-                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>) : (<>Waiting for a selection</>)}
-                  {roomFullscreenable && canFullscreen() && <button className="soft-button room-fullscreen" onClick={() => enterFullscreen(playerRef.current)}><Maximize size={14} />Full screen</button>}
+                  {selection?.type === "youtube" ? (
+                    <><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>
+                  ) : guestReceivingShare ? (
+                    <><span className="synced-badge">LIVE SCREEN SHARE</span>Following the host’s Porsche screen.</>
+                  ) : isHost && isPorsche && sharingScreen ? (
+                    <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
+                  ) : selection?.type === "anime" ? (
+                    <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
+                  ) : (
+                    <>Waiting for a selection</>
+                  )}
+                  <span className="room-mode-actions">
+                    {isHost && isPorsche && canDisplayShare && (
+                      <button className={`soft-button${sharingScreen ? " active-share" : ""}`} onClick={sharingScreen ? () => stopScreenShare(true) : startScreenShare}>
+                        {sharingScreen ? <><MonitorOff size={14} />Stop sharing screen</> : <><Monitor size={14} />Share screen</>}
+                      </button>
+                    )}
+                    {roomFullscreenable && canFullscreen() && <button className="soft-button room-fullscreen" onClick={() => enterFullscreen(playerRef.current)}><Maximize size={14} />Full screen</button>}
+                  </span>
                 </span>
                 {selection?.type === "anime" && <strong>{selection.title} · EP {selection.episode}</strong>}
               </div>
