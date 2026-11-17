@@ -68,14 +68,14 @@ const WORLD = "/aero-world.jpg";
 const SIMILAR_LIMIT = 11;
 
 const PROVIDERS = {
-  mclaren: { label: "McLaren", url: (id, ep, v) => `https://nekowatch.xyz/watch/${id}?episode=${ep}&audio=${v}`, variant: true, desktopEmbed: true },
+  mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
-  porsche: { label: "Porsche", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
+  porsche: { label: "Porsche", url: (id, ep, v) => `https://nekowatch.xyz/watch/${id}?episode=${ep}&audio=${v}`, variant: true, desktopEmbed: true },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
@@ -1289,16 +1289,16 @@ const canFullscreen = () =>
 // directly to the player box so the navbar/details header above and controls below are hidden.
 const DESKTOP_EMBED_WIDTH = 1280;
 const DESKTOP_EMBED_HEIGHT = 960;
-const DESKTOP_PLAYER_LEFT = 33;
-const DESKTOP_PLAYER_TOP = 209;
-const DESKTOP_PLAYER_WIDTH = 1214;
-const DESKTOP_PLAYER_HEIGHT = 683;
+const DESKTOP_PLAYER_LEFT = 34;
+const DESKTOP_PLAYER_TOP = 210;
+const DESKTOP_PLAYER_WIDTH = 1212;
+const DESKTOP_PLAYER_HEIGHT = 668;
 
 function useDesktopEmbedScale(iframeRef, active) {
-  const [state, setState] = useState({ scale: 1, nativeFullscreen: false, clipStyle: undefined });
+  const [state, setState] = useState({ scale: 1, left: -DESKTOP_PLAYER_LEFT, top: -DESKTOP_PLAYER_TOP, nativeFullscreen: false, clipStyle: undefined });
   useEffect(() => {
     if (!active) {
-      setState({ scale: 1, nativeFullscreen: false, clipStyle: undefined });
+      setState({ scale: 1, left: -DESKTOP_PLAYER_LEFT, top: -DESKTOP_PLAYER_TOP, nativeFullscreen: false, clipStyle: undefined });
       return undefined;
     }
     const iframe = iframeRef.current;
@@ -1309,7 +1309,7 @@ function useDesktopEmbedScale(iframeRef, active) {
       const fs = document.fullscreenElement || document.webkitFullscreenElement;
       const nativeFullscreen = fs === iframe;
       if (nativeFullscreen) {
-        setState({ scale: 1, nativeFullscreen: true, clipStyle: { width: "100%", height: "100%" } });
+        setState({ scale: 1, left: 0, top: 0, nativeFullscreen: true, clipStyle: { width: "100%", height: "100%" } });
         return;
       }
       const rect = host.getBoundingClientRect();
@@ -1318,7 +1318,11 @@ function useDesktopEmbedScale(iframeRef, active) {
       const hostFullscreen = !!fs && (fs === host || (host.contains && host.contains(fs)));
       const scale = hostFullscreen
         ? Math.min(2, Math.max(0.15, Math.min(width / DESKTOP_PLAYER_WIDTH, height / DESKTOP_PLAYER_HEIGHT)))
-        : Math.min(2, Math.max(0.15, width / DESKTOP_PLAYER_WIDTH));
+        : Math.min(2, Math.max(0.15, Math.max(width / DESKTOP_PLAYER_WIDTH, height / DESKTOP_PLAYER_HEIGHT)));
+      const left = hostFullscreen
+        ? -(DESKTOP_PLAYER_LEFT * scale)
+        : -((DESKTOP_PLAYER_LEFT + (DESKTOP_PLAYER_WIDTH - width / scale) / 2) * scale);
+      const top = -(DESKTOP_PLAYER_TOP * scale);
       const clipStyle = hostFullscreen
         ? {
             position: "absolute",
@@ -1328,7 +1332,7 @@ function useDesktopEmbedScale(iframeRef, active) {
             top: Math.round((height - DESKTOP_PLAYER_HEIGHT * scale) / 2),
           }
         : undefined;
-      setState({ scale, nativeFullscreen: false, clipStyle });
+      setState({ scale, left, top, nativeFullscreen: false, clipStyle });
     };
     update();
     let ro;
@@ -1357,8 +1361,8 @@ function desktopEmbedProps(active, state) {
     style: {
       width: DESKTOP_EMBED_WIDTH,
       height: DESKTOP_EMBED_HEIGHT,
-      left: -(DESKTOP_PLAYER_LEFT * state.scale),
-      top: -(DESKTOP_PLAYER_TOP * state.scale),
+      left: state.left,
+      top: state.top,
       transform: `scale(${state.scale})`,
       WebkitTransform: `scale(${state.scale})`,
       transformOrigin: "0 0",
