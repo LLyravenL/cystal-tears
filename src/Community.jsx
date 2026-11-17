@@ -1190,9 +1190,9 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const canDisplayShare = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia && typeof RTCPeerConnection !== "undefined";
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche";
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
-  // Full screen button for YouTube, Ferrari, desktop-scaled embeds, and live screen-share streams.
+  // Full screen button for YouTube, Ferrari, and live screen-share streams.
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
-  const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || providers?.[selection.provider]?.desktopEmbed || isYouTubeSpecial(roomSpecial))));
+  const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
 
   function stopScreenShare(notify = true) {
     for (const entry of peersRef.current.values()) entry.pc.close();
