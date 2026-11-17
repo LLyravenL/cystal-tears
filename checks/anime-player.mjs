@@ -1,7 +1,7 @@
 // Unit checks for the Ferrari server URL, episode mapping, and the player poster matchers.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ferrariEmbedUrl, tmdbEpisodePosition, FERRARI_COLOR } from "../src/ferrari-url.js";
+import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition, FERRARI_COLOR } from "../src/ferrari-url.js";
 import { pickTmdbMatch } from "../src/tmdb-match.js";
 import { pickTvmazeShow, tvmazePoster } from "../server/tvmaze-poster.mjs";
 
@@ -18,14 +18,20 @@ const cases = [
     }
     assert.ok(server.includes('room.selection?.type !== "youtube"'), 'remote playback commands remain restricted to YouTube');
     for (const source of [app, server, catalogue]) {
-      assert.doesNotMatch(source, /corvette|gotaku|maserati|ishowstream\.cc|animepahe\//i);
+      assert.doesNotMatch(source, /corvette|gotaku|maserati|vidnest\.fun|animepahe\//i);
     }
     assert.ok(app.includes('ferrari: { label: "Ferrari"'));
+    assert.ok(app.includes('bugatti: { label: "Bugatti", bugatti: true'));
     assert.ok(catalogue.includes('return ferrariEmbedUrl(show.id, position.season, position.episode)'));
+    assert.ok(catalogue.includes('return bugattiEmbedUrl(show.id, position.season, position.episode)'));
   }],
-  ["Ferrari URL uses the TMDB TV id, season, episode and the site accent colour", () => {
+  ["Ferrari and Bugatti URLs use the TMDB TV id, season, episode and configured params", () => {
     assert.equal(FERRARI_COLOR, "00a8ce");
     assert.equal(ferrariEmbedUrl(1429, 1, 5), "https://viduki.net/1/tv/1429/1/5?color=00a8ce");
+    assert.equal(
+      bugattiEmbedUrl(42671, 1, 1),
+      "https://ishowstream.cc/embed/tv/42671/1/1?branding=CrystalTears&loading=3&server=alpha&back=true&subtitle=English",
+    );
   }],
   ["maps absolute episode numbers onto TMDB seasons", () => {
     const seasons = [

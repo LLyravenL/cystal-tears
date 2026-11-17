@@ -37,7 +37,7 @@ import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
@@ -70,7 +70,7 @@ const SIMILAR_LIMIT = 11;
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
-  bugatti: { label: "Bugatti", url: (id, ep, v) => `https://vidnest.fun/anime/${id}/${ep}/${v}`, variant: true },
+  bugatti: { label: "Bugatti", bugatti: true, variant: false },
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://megavid.buzz/ani/${id}/${ep}/${v}`, variant: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
@@ -1371,27 +1371,44 @@ function desktopEmbedProps(active, state) {
   };
 }
 
-// Ferrari server: the embed URL is found from the TMDB match and season numbering first.
-function FerrariFrame({ title, episode, iframeTitle }) {
+// TMDB-keyed embed frames: resolve the TMDB TV match and season numbering first.
+function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowEncryptedMedia = false }) {
   const [result, setResult] = useState({ key: "", url: "" });
-  const key = title + "|" + episode;
+  const key = label + "|" + title + "|" + episode;
   useEffect(() => {
     let cancel = false;
-    fetchFerrariUrl(title, episode)
+    resolveUrl(title, episode)
       .then((url) => { if (!cancel) setResult({ key, url: url || "" }); })
       .catch(() => { if (!cancel) setResult({ key, url: "" }); });
     return () => { cancel = true; };
   }, [key]);
-  if (result.key !== key) return <p className="player-error">Loading Ferrari…</p>;
-  if (!result.url) return <p className="player-error">Ferrari has no match for this anime. Try another server.</p>;
-  return <iframe key={key} title={iframeTitle} src={result.url} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
+  if (result.key !== key) return <p className="player-error">Loading {label}…</p>;
+  if (!result.url) return <p className="player-error">{label} has no match for this anime. Try another server.</p>;
+  return (
+    <iframe
+      key={key}
+      title={iframeTitle}
+      src={result.url}
+      allow={allowEncryptedMedia ? "autoplay; fullscreen; encrypted-media; picture-in-picture" : "autoplay; fullscreen; picture-in-picture"}
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+    />
+  );
+}
+
+function FerrariFrame({ title, episode, iframeTitle }) {
+  return <TmdbEmbedFrame label="Ferrari" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} />;
+}
+
+function BugattiFrame({ title, episode, iframeTitle }) {
+  return <TmdbEmbedFrame label="Bugatti" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
 function RoomAnimePlayer({ selection }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
   const iframeRef = useRef(null);
-  const desktopMode = !special && !p.sdk && !p.ferrari && !!p.desktopEmbed;
+  const desktopMode = !special && !p.sdk && !p.ferrari && !p.bugatti && !!p.desktopEmbed;
   const embedScale = useDesktopEmbedScale(iframeRef, desktopMode);
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
@@ -1400,6 +1417,7 @@ function RoomAnimePlayer({ selection }) {
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
+  else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   return (
     <div className={desktopMode ? "desktop-embed-clip" : "player-frame-inner"} style={desktopMode ? embedScale.clipStyle : undefined}>
@@ -1837,8 +1855,9 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
 
+  else if (p.bugatti) src = "";
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
-  const desktopMode = !special && !p.sdk && !p.ferrari && !!p.desktopEmbed && detail?.status !== "NOT_YET_RELEASED";
+  const desktopMode = !special && !p.sdk && !p.ferrari && !p.bugatti && !!p.desktopEmbed && detail?.status !== "NOT_YET_RELEASED";
   const embedScale = useDesktopEmbedScale(soloIframeRef, desktopMode);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
@@ -1893,6 +1912,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
             ) : !special && p.ferrari ? (
               <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+            ) : !special && p.bugatti ? (
+              <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
               <div className={desktopMode ? "desktop-embed-clip" : "player-frame-inner"} style={desktopMode ? embedScale.clipStyle : undefined}>
                 <iframe ref={soloIframeRef} key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
