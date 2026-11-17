@@ -1,7 +1,7 @@
 // src/catalogue.js
 import { xhrJson } from "./xhr.js";
 import { pickTmdbBackdrop, pickTmdbMatch } from "./tmdb-match.js";
-import { ferrariEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
+import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
 
 const memory = new Map();
 const pending = new Map();
@@ -205,11 +205,7 @@ export async function fetchTMDbArtwork(title, limit = 5) {
 
 const tmdbSeasonsMemory = new Map();
 
-/**
- * Ferrari embed URL for an anime episode, or null when TMDB has no TV match for the title.
- * Only TV shows are used (the embed is keyed by TV id); movies never match.
- */
-export async function fetchFerrariUrl(title, number) {
+async function resolveTmdbShowPosition(title, number) {
   const apiKey = import.meta.env.VITE_TMDB_API_KEY;
   if (!apiKey) return null;
   const found = await searchTMDb(title);
@@ -225,8 +221,28 @@ export async function fetchFerrariUrl(title, number) {
     }
     tmdbSeasonsMemory.set(show.id, seasons);
   }
-  const position = tmdbEpisodePosition(seasons, number);
+  return { show, position: tmdbEpisodePosition(seasons, number) };
+}
+
+/**
+ * Ferrari embed URL for an anime episode, or null when TMDB has no TV match for the title.
+ * Only TV shows are used (the embed is keyed by TV id); movies never match.
+ */
+export async function fetchFerrariUrl(title, number) {
+  const resolved = await resolveTmdbShowPosition(title, number);
+  if (!resolved) return null;
+  const { show, position } = resolved;
   return ferrariEmbedUrl(show.id, position.season, position.episode);
+}
+
+/**
+ * Bugatti embed URL (iShowStream) for an anime episode, or null when TMDB has no TV match.
+ */
+export async function fetchBugattiUrl(title, number) {
+  const resolved = await resolveTmdbShowPosition(title, number);
+  if (!resolved) return null;
+  const { show, position } = resolved;
+  return bugattiEmbedUrl(show.id, position.season, position.episode);
 }
 
 // Per-session cache for fetchTMDbBannerCached (Continue Watching cards).
