@@ -1209,7 +1209,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
 
   async function startScreenShare() {
     if (!canDisplayShare) {
-      setError("Screen sharing requires a desktop browser that supports display capture.");
+      setError("Screen sharing requires a desktop browser (Chrome, Edge, or Firefox). Mobile browsers do not allow capturing tabs or screens, though phones and tablets can still watch as guests.");
       return;
     }
     let stream;
@@ -1371,8 +1371,12 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                     <>Waiting for a selection</>
                   )}
                   <span className="room-mode-actions">
-                    {isHost && isPorsche && canDisplayShare && (
-                      <button className={`soft-button${sharingScreen ? " active-share" : ""}`} onClick={sharingScreen ? () => stopScreenShare(true) : startScreenShare}>
+                    {isHost && isPorsche && (
+                      <button
+                        className={`soft-button${sharingScreen ? " active-share" : ""}`}
+                        onClick={sharingScreen ? () => stopScreenShare(true) : startScreenShare}
+                        title={!canDisplayShare ? "Requires a desktop browser to share" : undefined}
+                      >
                         {sharingScreen ? <><MonitorOff size={14} />Stop sharing screen</> : <><Monitor size={14} />Share screen</>}
                       </button>
                     )}
