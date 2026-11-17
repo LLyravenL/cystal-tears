@@ -9,6 +9,18 @@ export function ferrariEmbedUrl(tvId, season, episode, color) {
   return "https://viduki.net/1/tv/" + tvId + "/" + season + "/" + episode + "?color=" + (color || FERRARI_COLOR);
 }
 
+export function bugattiEmbedUrl(tvId, season, episode) {
+  return (
+    "https://ishowstream.cc/embed/tv/" +
+    tvId +
+    "/" +
+    season +
+    "/" +
+    episode +
+    "?branding=CrystalTears&loading=3&server=alpha&back=true&subtitle=English"
+  );
+}
+
 // seasons: the "seasons" array from TMDB /tv/{id} ({ season_number, episode_count }).
 // Specials (season 0) and empty seasons are skipped. If the number is past the last season,
 // season 1 with the same number is used.
