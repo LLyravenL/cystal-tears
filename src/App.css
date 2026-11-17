@@ -1249,6 +1249,22 @@ svg {
   border: 0;
   display: block;
 }
+.player-frame iframe.desktop-embed-frame,
+.room-player > iframe.desktop-embed-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none !important;
+  max-height: none !important;
+}
+.desktop-embed-frame:fullscreen,
+.desktop-embed-frame:-webkit-full-screen {
+  position: static;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
 .player-frame:fullscreen,
 .player-frame:-webkit-full-screen {
   aspect-ratio: auto;
