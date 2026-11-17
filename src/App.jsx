@@ -1285,36 +1285,50 @@ function enterFullscreen(el) {
 const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
-// Force a 16:9 horizontal desktop viewport inside watch-page embeds (e.g. NekoWatch) so
-// narrow portrait screens keep the horizontal player layout instead of stacking mobile controls.
+// Force a 16:9 horizontal desktop viewport inside watch-page embeds (e.g. NekoWatch) and crop
+// directly to the player box so the navbar/details header above and controls below are hidden.
 const DESKTOP_EMBED_WIDTH = 1280;
-const DESKTOP_EMBED_HEIGHT = 720;
+const DESKTOP_EMBED_HEIGHT = 960;
+const DESKTOP_PLAYER_LEFT = 33;
+const DESKTOP_PLAYER_TOP = 209;
+const DESKTOP_PLAYER_WIDTH = 1214;
+const DESKTOP_PLAYER_HEIGHT = 683;
 
 function useDesktopEmbedScale(iframeRef, active) {
-  const [state, setState] = useState({ scale: 1, nativeFullscreen: false, topOffset: 0 });
+  const [state, setState] = useState({ scale: 1, nativeFullscreen: false, clipStyle: undefined });
   useEffect(() => {
     if (!active) {
-      setState({ scale: 1, nativeFullscreen: false, topOffset: 0 });
+      setState({ scale: 1, nativeFullscreen: false, clipStyle: undefined });
       return undefined;
     }
     const iframe = iframeRef.current;
-    const host = iframe && iframe.parentElement;
+    const clip = iframe && iframe.parentElement;
+    const host = clip && clip.parentElement;
     if (!host) return undefined;
     const update = () => {
       const fs = document.fullscreenElement || document.webkitFullscreenElement;
       const nativeFullscreen = fs === iframe;
       if (nativeFullscreen) {
-        setState({ scale: 1, nativeFullscreen: true, topOffset: 0 });
+        setState({ scale: 1, nativeFullscreen: true, clipStyle: { width: "100%", height: "100%" } });
         return;
       }
       const rect = host.getBoundingClientRect();
-      const width = rect.width || host.clientWidth || DESKTOP_EMBED_WIDTH;
+      const width = rect.width || host.clientWidth || DESKTOP_PLAYER_WIDTH;
       const height = rect.height || host.clientHeight || (width * 9) / 16;
-      const scale = Math.min(2, Math.max(0.15, width / DESKTOP_EMBED_WIDTH));
       const hostFullscreen = !!fs && (fs === host || (host.contains && host.contains(fs)));
-      const scaledHeight = DESKTOP_EMBED_HEIGHT * scale;
-      const topOffset = hostFullscreen && height > scaledHeight ? Math.round((height - scaledHeight) / 2) : 0;
-      setState({ scale, nativeFullscreen: false, topOffset });
+      const scale = hostFullscreen
+        ? Math.min(2, Math.max(0.15, Math.min(width / DESKTOP_PLAYER_WIDTH, height / DESKTOP_PLAYER_HEIGHT)))
+        : Math.min(2, Math.max(0.15, width / DESKTOP_PLAYER_WIDTH));
+      const clipStyle = hostFullscreen
+        ? {
+            position: "absolute",
+            width: Math.round(DESKTOP_PLAYER_WIDTH * scale),
+            height: Math.round(DESKTOP_PLAYER_HEIGHT * scale),
+            left: Math.round((width - DESKTOP_PLAYER_WIDTH * scale) / 2),
+            top: Math.round((height - DESKTOP_PLAYER_HEIGHT * scale) / 2),
+          }
+        : undefined;
+      setState({ scale, nativeFullscreen: false, clipStyle });
     };
     update();
     let ro;
@@ -1343,7 +1357,8 @@ function desktopEmbedProps(active, state) {
     style: {
       width: DESKTOP_EMBED_WIDTH,
       height: DESKTOP_EMBED_HEIGHT,
-      top: state.topOffset,
+      left: -(DESKTOP_PLAYER_LEFT * state.scale),
+      top: -(DESKTOP_PLAYER_TOP * state.scale),
       transform: `scale(${state.scale})`,
       WebkitTransform: `scale(${state.scale})`,
       transformOrigin: "0 0",
@@ -1382,7 +1397,11 @@ function RoomAnimePlayer({ selection }) {
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
-  return <iframe ref={iframeRef} key={`${id}-${episode}-${variant}-${provider}`} src={src} title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />;
+  return (
+    <div className={desktopMode ? "desktop-embed-clip" : "player-frame-inner"} style={desktopMode ? embedScale.clipStyle : undefined}>
+      <iframe ref={iframeRef} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
+    </div>
+  );
 }
 
 function Spotlight({ heroes, saved, onWatch, onSave }) {
@@ -1871,7 +1890,9 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             ) : !special && p.ferrari ? (
               <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
-              <iframe ref={soloIframeRef} key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
+              <div className={desktopMode ? "desktop-embed-clip" : "player-frame-inner"} style={desktopMode ? embedScale.clipStyle : undefined}>
+                <iframe ref={soloIframeRef} key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
+              </div>
             )}
           </div>
           <div className="playback-controls">
