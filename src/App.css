@@ -1243,14 +1243,25 @@ svg {
   box-shadow: 0 0 0 1px #ffffff90;
 }
 .player-frame iframe,
-.sdk-player {
+.sdk-player,
+.player-frame-inner,
+.player-frame-inner > iframe,
+.room-player > .player-frame-inner,
+.room-player > .player-frame-inner > iframe {
   width: 100%;
   height: 100%;
   border: 0;
   display: block;
 }
-.player-frame iframe.desktop-embed-frame,
-.room-player > iframe.desktop-embed-frame {
+.desktop-embed-clip,
+.room-player > .desktop-embed-clip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 0;
+}
+.desktop-embed-clip > iframe.desktop-embed-frame {
   position: absolute;
   top: 0;
   left: 0;
@@ -1260,6 +1271,8 @@ svg {
 .desktop-embed-frame:fullscreen,
 .desktop-embed-frame:-webkit-full-screen {
   position: static;
+  left: 0 !important;
+  top: 0 !important;
   width: 100% !important;
   height: 100% !important;
   transform: none !important;
