@@ -1907,7 +1907,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
               </>
             )}
-            {((!special && (p.ferrari || p.desktopEmbed)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
+            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
             {!special && p.variant && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
