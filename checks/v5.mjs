@@ -3,7 +3,7 @@ const base='http://localhost:5173';const password=process.env.SITE_PASSWORD;if(!
 const b=await chromium.launch();const c=await b.newContext({viewport:{width:1440,height:1000}});const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
 const emit=(s,e,d)=>new Promise((res,rej)=>s.timeout(4000).emit(e,d,(err,data)=>err?rej(err):res(data)));
 try{
-await p.route('https://anilink.cc/watch/**',r=>r.fulfill({contentType:'text/html',body:'<body style="background:transparent;color:white">Player isolated for UI test</body>'}));
+await p.route('https://nekowatch.xyz/watch/**',r=>r.fulfill({contentType:'text/html',body:'<body style="background:transparent;color:white">Player isolated for UI test</body>'}));
 await p.route('https://static.tvmaze.com/**',r=>r.abort()); // Image delivery must work without browser CDN access.
 await p.goto(base);await p.locator('.entrance-card').waitFor();await p.screenshot({path:'checks/v5-entrance.png'});assert.equal(await p.locator('.aero-app').count(),0);assert.equal((await c.request.get(base+'/api/episodes/101')).status(),401);
 await p.getByLabel('Your invitation').fill('incorrect');await p.getByRole('button',{name:'Let me in'}).click();await p.getByRole('alert').waitFor();assert.equal(await p.locator('.aero-app').count(),0);

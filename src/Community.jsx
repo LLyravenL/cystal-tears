@@ -1070,9 +1070,9 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const invite = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
   const selection = room?.selection;
   const playerRef = useRef(null);
-  // Full screen button only for YouTube and Ferrari selections — other servers keep their own controls.
+  // Full screen button for YouTube, Ferrari, and desktop-scaled embeds.
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
-  const roomFullscreenable = !!selection && (selection.type === "youtube" || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
+  const roomFullscreenable = !!selection && (selection.type === "youtube" || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || providers?.[selection.provider]?.desktopEmbed || isYouTubeSpecial(roomSpecial))));
 
   return (
     <>
@@ -1128,7 +1128,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
               </div>
               <div className="room-mode">
                 <span>
-                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>{selection.provider === "mclaren" && !special[selection.animeId] && !special[getAniListId(selection.animeId)] ? "This server shares host progress with manual catch-up; guest play/pause remains manual." : "Only the anime, episode and server selection is shared."}</>) : (<>Waiting for a selection</>)}
+                  {selection?.type === "youtube" ? (<><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>) : selection?.type === "anime" ? (<><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>) : (<>Waiting for a selection</>)}
                   {roomFullscreenable && canFullscreen() && <button className="soft-button room-fullscreen" onClick={() => enterFullscreen(playerRef.current)}><Maximize size={14} />Full screen</button>}
                 </span>
                 {selection?.type === "anime" && <strong>{selection.title} · EP {selection.episode}</strong>}
