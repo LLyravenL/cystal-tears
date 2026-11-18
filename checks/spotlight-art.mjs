@@ -125,10 +125,13 @@ if (!process.env.CT_SKIP_BROWSER) {
             object: rect(prop.querySelector("img")), art: rect(stage.querySelector(".spotlight-image.active")),
             card: rect(el), buttons: actionRects(), controls: rect(el.querySelector(".spotlight-controls")),
           };
-          // Compare with the same slide without a keepsake or its clearance. Neither button may move.
+          // Compare with the same slide without decoration. Only stacked banners reserve
+          // an extra 36px row gap; phone and desktop action positions stay unchanged.
           stage.classList.remove("has-keepsake");
           prop.style.display = "none";
-          layout.undecoratedButtons = actionRects();
+          const scrollShift = layout.card.top - el.getBoundingClientRect().top;
+          layout.undecoratedButtons = actionRects().map(b => ({ ...b,
+            y: b.y + scrollShift, top: b.top + scrollShift, bottom: b.bottom + scrollShift }));
           prop.style.removeProperty("display");
           stage.classList.add("has-keepsake");
           return layout;
@@ -137,7 +140,7 @@ if (!process.env.CT_SKIP_BROWSER) {
           const phoneHeight = Math.min(intrinsic.height, 116, Math.min(144, art.width * 0.42) / intrinsicRatio);
           assert.ok(Math.abs(object.height - phoneHeight) < 1, `${slide}: the phone keepsake retains its size`);
         } else {
-          assert.ok(object.width <= 111 && object.height <= (width >= 1101 ? 75 : 41) && Math.max(object.width, object.height) >= 39, `${slide}: compact banner keepsake`);
+          assert.ok(object.width <= (width >= 1101 ? 111 : 161) && object.height <= (width >= 1101 ? 75 : 101) && Math.max(object.width, object.height) >= (width >= 1101 ? 50 : 95), `${slide}: readable, bounded banner keepsake`);
         }
         assert.ok(Math.abs(object.width - object.height * intrinsicRatio) < 1, `${slide}: the cutout isn't stretched`);
         assert.ok(Math.abs(object.top + object.height / 2 - art.bottom) < 1, `${slide}: half the keepsake hangs below the artwork`);
@@ -151,7 +154,15 @@ if (!process.env.CT_SKIP_BROWSER) {
           observer.observe(img);
         }));
         assert.ok(visibleFraction > 0.99, `${slide}: the overhanging half isn't clipped`);
-        assert.deepEqual(buttons, undecoratedButtons, `${slide}: Explore anime and My List keep their positions`);
+        if (width > 760 && width < 1101) {
+          for (let j = 0; j < buttons.length; j++) {
+            assert.equal(buttons[j].x, undecoratedButtons[j].x, `${slide}: action horizontal position unchanged`);
+            assert.equal(buttons[j].width, undecoratedButtons[j].width, `${slide}: action size unchanged`);
+            assert.ok(Math.abs(buttons[j].y - undecoratedButtons[j].y - 36) < 1, `${slide}: extra clearance, not a cropped banner`);
+          }
+        } else {
+          assert.deepEqual(buttons, undecoratedButtons, `${slide}: Explore anime and My List keep their positions`);
+        }
         for (const b of [...buttons, controls]) {
           assert.ok(object.right <= b.left || object.left >= b.right || object.bottom <= b.top || object.top >= b.bottom, `${slide}: actions and controls are clear`);
         }
