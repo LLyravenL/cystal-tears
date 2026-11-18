@@ -30,13 +30,9 @@ for (const anime of featured) {
     const file = new URL(`public${url}`, root);
     assert.ok(existsSync(file), `${url} exists in public/`);
     assert.ok(statSync(file).size > 1000, `${url} is not an empty placeholder`);
-    if (key === "keepsake" && anime.id === 101) {
-      assert.match(url, /\.svg$/, `${anime.id} uses the flat vector keepsake`);
-      assert.doesNotMatch(readFileSync(file, "utf8"), /<image\b/, "the vector doesn't embed the old raster render");
-    } else {
-      assert.match(url, /\.webp$/, `${url} is the optimised raster copy`);
-    }
+    assert.match(url, /\.webp$/, `${url} is the optimised raster copy`);
   }
+  if (anime.id === 101) assert.equal(s.keepsake, "/featured/keepsakes/air-sketch-sheet.webp", "AIR uses the complete user-supplied sheet instead of the dinosaur illustration");
   if (anime.id === 16742) assert.equal(s.keepsake, "/featured/keepsakes/tomoko-phone-anime.webp", "WataMote uses the original anime phone, not illustrated or photographed headphones");
   assert.ok(s.keepsakeName && s.keepsakeName.length < 40, `${anime.id} still names its keepsake in the data`);
 }
