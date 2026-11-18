@@ -27,7 +27,7 @@ assert.equal(sideOf(66), "right", "Azumanga keeps its object on the right");
 assert.equal(sideOf(180425), "left", "With You and the Rain puts its object on the left");
 assert.equal(sideOf(16742), "left", "WataMote puts its object on the left");
 assert.match(app, /className=\{`spotlight-ornament is-\$\{keepsakeSide\(hero\)\}`\}/, "the slide places the object by its side");
-assert.match(css, /\.spotlight-ornament\.is-left \{[\s\S]*?left:/, "the left side is a real placement");
+assert.match(css, /@media \(orientation: landscape\)\s*\{\s*\.spotlight-ornament\.is-left/, "only landscape uses the title-specific corner");
 
 // ── data and assets ───────────────────────────────────────────────────────────
 assert.equal(featured.length, 5, "the featured set still has five series");
@@ -56,10 +56,6 @@ assert.match(css, /h2\.logo-missing \.hero-logo-name\s*\{[\s\S]*?clip-path: none
 assert.match(css, /@media \(max-width: 760px\) \{[\s\S]*?\.spotlight \.spotlight-image picture img \{[\s\S]*?object-fit: cover !important/, "the phone poster covers its box");
 assert.match(css, /@media \(max-width: 760px\) \{[\s\S]*?width: 104% !important/, "and the fill is a slight overscan, not a heavy crop");
 
-// ── one ornament painted at a time ────────────────────────────────────────────
-assert.match(app, /const ornamentAt\b/, "the spotlight tracks which ornament may be painted");
-assert.match(app, /ornamentAt === current &&/, "only the active slide mounts its ornament image");
-
 // ── live page ─────────────────────────────────────────────────────────────────
 // The decorative pieces are aria-hidden, so the heading remains the accessible name of the slide.
 if (!process.env.CT_SKIP_BROWSER) {
@@ -69,7 +65,10 @@ if (!process.env.CT_SKIP_BROWSER) {
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
   });
   try {
-    for (const [label, width, height] of [["desktop", 1280, 1000], ["phone", 390, 844]]) {
+    for (const [label, width, height] of [
+      ["desktop", 1280, 1000], ["landscape tablet", 1000, 600], ["portrait tablet", 800, 1200],
+      ["landscape phone", 740, 390], ["portrait phone", 390, 844], ["small phone", 320, 568],
+    ]) {
       const page = await browser.newPage({ viewport: { width, height } });
       const requested = [];
       page.on("request", (r) => {
@@ -83,17 +82,14 @@ if (!process.env.CT_SKIP_BROWSER) {
         await page.locator('input[type="password"]').fill(process.env.SITE_PASSWORD);
         await page.getByRole("button", { name: /continue/i }).click();
       }
-      await page.waitForSelector(".spotlight .hero-copy", { timeout: 30000 });
-      await page.waitForTimeout(1200);
-
       const hero = page.locator(".hero.spotlight").first();
+      await hero.getByRole("button", { name: "Pause featured slideshow" }).click();
       const heading = await hero.locator("h2").first().innerText();
       assert.ok(heading.trim().length > 1, `${label}: the slide still has a readable heading (${heading})`);
 
       const logo = hero.locator("img.hero-logo");
       assert.equal(await logo.count(), 1, `${label}: the wordmark is on the slide`);
-      const logoLoaded = await logo.evaluate((img) => img.complete && img.naturalWidth > 0);
-      assert.ok(logoLoaded, `${label}: the wordmark image decoded`);
+      await logo.evaluate((img) => img.decode());
       const chrome = await hero.locator(".spotlight-ornament").evaluate((el) => {
         const before = getComputedStyle(el, "::before");
         const after = getComputedStyle(el, "::after");
@@ -109,44 +105,40 @@ if (!process.env.CT_SKIP_BROWSER) {
       assert.equal(chrome.casePainted + chrome.shelfPainted + Number(chrome.framed), 0, `${label}: the object has no case, shelf or card`);
       assert.equal(chrome.labels + chrome.caption.length, 0, `${label}: the object has no caption`);
 
-      // The object rests in empty space: never on the poster art and never on the copy or the buttons.
-      const box = await hero.evaluate(() => {
-        const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
-        return { object: r(".spotlight-ornament .ornament-object"), art: r(".spotlight-artwork"), copy: r(".spotlight .hero-copy"), primary: r(".spotlight .primary"), save: r(".spotlight .hero-save"), controls: r(".spotlight-controls"), hero: r(".hero.spotlight") };
-      });
-      const hit = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-      assert.ok(box.object.w > 8 && box.object.h > 8, `${label}: the object is drawn`);
-      for (const key of ["art", "copy", "primary", "save"]) {
-        assert.ok(!hit(box.object, box[key]), `${label}: the object clears the ${key}`);
-      }
-      assert.ok(box.object.x >= box.hero.x && box.object.y >= box.hero.y, `${label}: the object stays inside the slide`);
-      assert.ok(box.object.x + box.object.w <= box.hero.x + box.hero.w + 1 && box.object.y + box.object.h <= box.hero.y + box.hero.h + 1, `${label}: and does not spill out`);
+      const ornament = hero.locator(".spotlight-ornament .ornament-object");
+      for (const [i, anime] of featured.entries()) {
+        if (i) await hero.getByRole("button", { name: "Next featured anime" }).click();
+        const slide = `${label}, ${anime.title.english}`;
+        assert.equal(await ornament.count(), 1, `${slide}: exactly one ornament is mounted`);
+        assert.equal(await ornament.getAttribute("src"), anime.spotlight.keepsake, `${slide}: the ornament matches the slide`);
+        const intrinsicRatio = await ornament.evaluate(async (img) => {
+          await img.decode();
+          return img.naturalWidth / img.naturalHeight;
+        });
+        await hero.locator(".spotlight-image.active picture img").evaluate((img) => img.decode());
+        assert.ok(requested.length <= i + 1, `${slide}: only visited ornaments have been requested`);
 
-      if (label === "phone") {
+        const { object, art, copy, controls } = await hero.evaluate((el) => {
+          const rect = (s) => el.querySelector(s).getBoundingClientRect().toJSON();
+          return { object: rect(".ornament-object"), art: rect(".spotlight-artwork"), copy: rect(".hero-copy"), controls: rect(".spotlight-controls") };
+        });
+        // Tall cutouts can use the height of a poster, but must also fit a shallow tablet banner.
+        assert.ok(Math.max(object.width, object.height) >= Math.min(110, art.height * 0.8) - 1, `${slide}: the keepsake is large enough to see`);
+        assert.ok(Math.abs(object.width - object.height * intrinsicRatio) < 1, `${slide}: the cutout isn't stretched`);
+        const gaps = { left: object.left - art.left, right: art.right - object.right, top: object.top - art.top, bottom: art.bottom - object.bottom };
+        assert.ok(Object.values(gaps).every((gap) => gap >= -1), `${slide}: the entire object is on the artwork`);
+        const side = width > height ? anime.spotlight.keepsakeSide : "right";
+        assert.ok(gaps[side] <= 24 && gaps.bottom <= 24, `${slide}: the object hugs the bottom-${side} corner`);
+        for (const b of [copy, controls]) {
+          assert.ok(object.right <= b.left || object.left >= b.right || object.bottom <= b.top || object.top >= b.bottom, `${slide}: copy and controls are clear`);
+        }
+      }
+      if (width <= 760) {
         const fit = await hero.locator(".spotlight-image.active img").evaluate((img) => getComputedStyle(img).objectFit);
-        assert.equal(fit, "cover", "phone: the poster fills its box instead of leaving gaps");
+        assert.equal(fit, "cover", `${label}: the poster fills its box instead of leaving gaps`);
       }
-
-      const ornamentCount = await hero.locator(".spotlight-ornament img.ornament-object").count();
-      assert.equal(ornamentCount, 1, `${label}: exactly one ornament is mounted`);
-      assert.ok(requested.length <= 1, `${label}: one ornament was downloaded, got ${requested.length}`);
-
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `${label}: the ornament does not widen the page (${overflow}px)`);
-
-      // Moving to the next series swaps the ornament in place.
-      const dots = await hero.locator(".hero-dots button").count();
-      if (dots > 1) {
-        await hero.locator(".hero-dots button").nth(1).click();
-        await page.waitForTimeout(700);
-        await page.evaluate(async () => {
-          const img = document.querySelector(".spotlight-ornament .ornament-object");
-          if (img) await img.decode().catch(() => {});
-        });
-        const nextSrc = await hero.locator(".spotlight-ornament img.ornament-object").getAttribute("src");
-        assert.match(nextSrc, /\/featured\/keepsakes\//, `${label}: the next slide has its own ornament`);
-        assert.ok(requested.length <= 2, `${label}: stepping once only adds one more bitmap`);
-      }
 
       assert.deepEqual(errors, [], `${label}: no page errors`);
       await page.close();
