@@ -141,6 +141,10 @@ Rooms, sessions and caches are in memory, single-instance and lost on restart. P
 
 VN Story Notes and Similar use right-side overlay drawers at every supported viewport size. They do not resize or translate the desk; only background text is blurred, not the cover or screenshot prints. Escape, outside tap and close buttons dismiss the drawer, and keyboard focus stays inside while open.
 
-For You analyses all Beloved story profiles before publishing results, with stored story metadata as an offline fallback. Ranking combines specific shared themes, tag strengths, studio overlap and recurring interests across the collection, with explanations rather than popularity filler. Canonical IDs, saved keys and alternate titles exclude already-Beloved entries. If a saved profile cannot be analysed, Retry is shown instead of a partial profile’s results.
+For You analyses all Beloved story profiles before publishing results, reusing complete stored story metadata and fetching missing profiles. Ranking combines specific shared themes, tag strengths, studio overlap and recurring interests across the collection, with explanations rather than popularity filler. Canonical IDs, saved keys and alternate titles exclude already-Beloved entries. If a saved profile cannot be analysed, Retry is shown instead of a partial profile’s results.
 
 Optional real-browser VN overlay checks: `CHROMIUM_PATH=/path/to/chromium node checks/vn-drawers.mjs`.
+
+VN discovery reuses successful archive pools for five minutes in a bounded in-memory cache shared by For You and Similar. Overlapping tag/studio requests share in-flight work when they have the same cancellation owner; errors and aborted requests are not cached. Studio and tag searches run together with bounded concurrency. Similar can display already-matched local stories while archive results load. All-profile ranking and Beloved exclusions still apply to For You.
+
+The VN title-page Back button and Escape return immediately. The outgoing soundtrack stays alive independently for its five-second fade and is cleaned up afterward; GO retains its existing 2.5-second audio handoff.

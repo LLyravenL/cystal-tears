@@ -5,6 +5,11 @@ import { takeVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
 export const VN_AUDIO_FADE_MS = 5000;
 export const VN_GO_FADE_MS = 2500;
 let current = null;
+// Start the existing detached fade, but never make navigation wait for its promise.
+export function navigateWithAudioFade(stop, navigate) {
+  void stop();
+  navigate();
+}
 export function useNovelAudio(url, enabled) {
   const active = useRef(null);
   const stop = useCallback((duration) => active.current?.fadeOut(duration) || Promise.resolve(), []);
