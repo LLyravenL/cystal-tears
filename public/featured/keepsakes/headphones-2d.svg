@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 194" width="152" height="194">
+  <title>Tomoko's wired headphones</title>
+  <!-- Loose lead and stereo plug, continuous with the left earcup. -->
+  <path d="M24 112c3 15-16 21-18 36-2 16 16 21 36 15 24-7 41-24 66-24 21-1 35 7 35 19 0 10-9 15-19 14-11-1-15-9-9-17 5-7 18-9 24-3 11 11-7 23-27 28l-26 6" fill="none" stroke="#35364e" stroke-width="2.8" stroke-linecap="round"/>
+  <g transform="translate(89 184) rotate(-12)" stroke="#37364e" stroke-linejoin="round">
+    <path d="M-26-2h17v4h-17l-2-2z" fill="#bdc4d0" stroke-width="1.5"/>
+    <path d="M-22-2v4m4-4v4" fill="none" stroke-width="1.5"/>
+    <rect x="-12" y="-3.8" width="12" height="7.6" rx="2" fill="#53536a" stroke-width="2"/>
+    <path d="M0-2l6 1v2l-6 1z" fill="#43435b" stroke-width="1.5"/>
+  </g>
+  <g stroke="#303148" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Broad indigo band with a separate, dark padded lining. -->
+    <path d="M14 89C2 67 7 36 26 18 45 0 74 0 99 9c28 10 45 35 46 59 1 13-2 24-8 35l-10-6c10-19 10-38-1-56-11-17-30-27-50-29-23-2-44 8-54 27-7 14-8 30 1 46z" fill="#56648f" stroke-width="2.7"/>
+    <path d="M20 48c4-22 26-38 50-38 24-1 49 11 61 31l-4 4c-13-18-33-27-55-27-21 0-38 10-47 30-1 2-4 2-5 0z" fill="#35394f" stroke-width="2"/>
+    <!-- Far cushion seen from the inside. -->
+    <g transform="rotate(-13 24 92)">
+      <rect x="10" y="68" width="25" height="47" rx="12" fill="#58648e" stroke-width="2.5"/>
+      <ellipse cx="28" cy="92" rx="12" ry="22" fill="#444457" stroke-width="2.5"/>
+      <ellipse cx="29" cy="92" rx="6" ry="13" fill="#2c2d40" stroke="none"/>
+      <path d="M19 112v5l5 1 1-6" fill="#47475c" stroke-width="1.8"/>
+    </g>
+    <!-- The pale disc mark is the detail visible when Tomoko wears them. -->
+    <g transform="rotate(20 121 102)">
+      <ellipse cx="115" cy="103" rx="21" ry="26" fill="#414255" stroke-width="2.7"/>
+      <ellipse cx="122" cy="101" rx="21" ry="25" fill="#64709f" stroke-width="2.7"/>
+      <ellipse cx="123" cy="102" rx="14.5" ry="18" fill="#485783" stroke-width="1.7"/>
+      <ellipse cx="123" cy="102" rx="6.9" ry="8" fill="#d7dbe5" stroke="none"/>
+      <path d="M122.5 103l5-8" fill="none" stroke="#485783" stroke-width="2.5"/>
+      <circle cx="122.3" cy="103.2" r="2.5" fill="#485783" stroke="none"/>
+    </g>
+    <path d="M134 69l10 2-5 18c-1 4-6 6-9 4-2-1-3-3-2-6z" fill="#66729b" stroke-width="2.2"/>
+    <circle cx="133.5" cy="88.4" r="2" fill="#363a56" stroke="none"/>
+  </g>
+</svg>
