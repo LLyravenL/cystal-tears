@@ -23,6 +23,12 @@ The site password is separate from AniList login. News, Schedule and rooms do no
 
 Read **[NETLIFY-SETUP.md](NETLIFY-SETUP.md)**. The chosen architecture is Netlify frontend + Render backend. This version includes Netlify build/proxy configuration, Render port support and cookie-independent realtime tickets. It has not been deployed to your cloud accounts.
 
+## Skywater mobile Home experiment
+
+On Home at the drawer breakpoint (760 CSS pixels or narrower, excluding TV mode), the featured illustration fades into mist above a lagoon. The masthead, title, search, list button and slideshow controls are real UI. Popular leads into the other shelves; if no rankings arrive, the local selections are labeled **From the spotlight** instead. Other screens and the wider Home layout retain their existing design.
+
+AIR’s sky and the shared shoreline are decorative, AI-generated illustrations based on the selected Skywater concept, not episode stills. The other four portrait plates use the existing featured key art. All are served locally from `public/featured/skywater/`. With the dev app running and `SITE_PASSWORD` configured, run `npm run test:skywater` for the responsive browser check (requires Playwright Chromium).
+
 ## v5 changes
 
 - Simpler reference-led anime page: poster, synopsis/Read more, facts, compact controls and Overview / Related / Recommendations tabs. No character cards or episode-picture gallery.

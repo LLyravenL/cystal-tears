@@ -12,6 +12,7 @@
     "build:netlify": "node scripts/netlify-build.mjs",
     "check:tribute": "node scripts/check-tribute.mjs",
     "test:downloads": "node checks/tokyoinsider.mjs",
+    "test:skywater": "node checks/skywater-home.mjs",
     "test:account": "node checks/account-provider.mjs && node checks/mal-account.mjs",
     "test:filler": "node checks/filler-episodes.mjs",
     "test:visited": "node checks/visited-episodes.mjs",
