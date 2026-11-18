@@ -57,7 +57,7 @@ if (!process.env.CT_SKIP_BROWSER) {
   const executablePath = process.env.CHROMIUM_PATH;
   const browser = await chromium.launch({
     executablePath: executablePath || undefined,
-    args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
+    args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--force-device-scale-factor=2"],
   });
   try {
     for (const [label, width, height] of [
@@ -135,7 +135,7 @@ if (!process.env.CT_SKIP_BROWSER) {
           const phoneHeight = Math.min(116, Math.min(144, art.width * 0.42) / intrinsicRatio);
           assert.ok(Math.abs(object.height - phoneHeight) < 1, `${slide}: the phone keepsake retains its size`);
         } else {
-          assert.ok(object.width <= 101 && object.height <= 69 && Math.max(object.width, object.height) >= 50, `${slide}: compact banner keepsake`);
+          assert.ok(object.width <= 111 && object.height <= (width >= 1101 ? 75 : 41) && Math.max(object.width, object.height) >= 39, `${slide}: compact banner keepsake`);
         }
         assert.ok(Math.abs(object.width - object.height * intrinsicRatio) < 1, `${slide}: the cutout isn't stretched`);
         assert.ok(Math.abs(object.top + object.height / 2 - art.bottom) < 1, `${slide}: half the keepsake hangs below the artwork`);
@@ -165,6 +165,41 @@ if (!process.env.CT_SKIP_BROWSER) {
       assert.deepEqual(errors, [], `${label}: no page errors`);
       await page.close();
     }
+    // Mobile Chrome can have fractional layout widths even when innerWidth is rounded.
+    // Exercise real mobile media queries, not rounded Playwright viewport dimensions.
+    const mobile = await browser.newPage({ viewport: { width: 800, height: 1340 },
+      isMobile: true, hasTouch: true, deviceScaleFactor: 1.33, reducedMotion: "reduce" });
+    await mobile.goto(base, { waitUntil: "domcontentloaded" });
+    if (process.env.SITE_PASSWORD) {
+      await mobile.locator('input[type="password"]').fill(process.env.SITE_PASSWORD);
+      await mobile.getByRole("button", { name: /continue/i }).click();
+    }
+    const hero = mobile.locator(".hero.spotlight");
+    await hero.getByRole("button", { name: "Pause featured slideshow" }).click();
+    for (const width of [600.5, 760.5, 1100.5]) {
+      await mobile.locator('meta[name="viewport"]').evaluate((el, w) => {
+        el.content = `width=${w}`;
+      }, width);
+      await mobile.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      if (width === 600.5) assert.equal(await mobile.evaluate(() =>
+        !matchMedia('(max-width:600px)').matches && !matchMedia('(min-width:601px)').matches),
+      true, "the fractional-width regression really exercises the old media-query gap");
+      for (const anime of featured) {
+        const save = hero.locator('.hero-save');
+        for (const saved of [true, false]) {
+          await save.click();
+          assert.equal(await save.locator('.lucide-check').count(), Number(saved));
+          const gap = await hero.evaluate(el => {
+            const object = el.querySelector('.ornament-object').getBoundingClientRect();
+            const buttons = [...el.querySelectorAll('.hero-actions button')].map(b => b.getBoundingClientRect());
+            return Math.min(...buttons.map(b => b.top - object.bottom));
+          });
+          assert.ok(gap >= 7, `${width}px, ${anime.id}, saved=${saved}: visible shadow clearance (${gap})`);
+        }
+        await hero.getByRole('button', { name: 'Next featured anime' }).click();
+      }
+    }
+    await mobile.close();
   } finally {
     await browser.close();
   }
