@@ -1,0 +1,278 @@
+/* Skywater — the handset Home experiment. Its root class is never set on a TV,
+   on another page, or outside the drawer layout. No changes to the desktop skin. */
+.aero-app.skywater-home {
+  --sky-ink: #075672;
+  --sky-mist: #d6f4f6;
+  --sky-floor: #e2f5f1;
+  --sky-gutter: 3.6vw;
+  --sky-serif: Georgia, "Times New Roman", serif;
+  padding: 0;
+  background: var(--sky-floor);
+}
+.skywater-home .world-backdrop { display: none; }
+.skywater-home .view-home {
+  isolation: isolate;
+  background: linear-gradient(var(--sky-mist) 480px, var(--sky-floor) 920px);
+}
+
+/* The header, the painting and the title read as one scene. */
+.sky-mast {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px var(--sky-gutter);
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  color: var(--sky-ink);
+  background: radial-gradient(ellipse at 50% 22%, #f6ffffe8, #f0fcff70 41%, transparent 73%);
+}
+.sky-mast .mobile-menu, .sky-mast .account-button {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 1px solid #f6ffffe8;
+  color: #17546d;
+  background: linear-gradient(150deg, #ffffffb8, #c8f4fd88 50%, #b4edf0b8);
+  box-shadow: inset 0 1px 3px #fff, 0 2px 7px #13678129;
+}
+.sky-mast .account-button img { width: 100%; height: 100%; object-fit: cover; }
+.sky-wordmark {
+  display: flex;
+  align-items: center;
+  color: #104f68;
+  font: italic 26px/1.25 var(--sky-serif);
+  font-size: clamp(23px, 5.8vw, 31px);
+  letter-spacing: -.035em;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px white;
+}
+.sky-wordmark svg { flex: none; margin-right: 6px; }
+.sky-wordmark span { position: relative; }
+.sky-wordmark span::after {
+  content: "";
+  position: absolute;
+  left: 6%; right: -3%; bottom: -2px;
+  height: 6px;
+  border-bottom: 1.5px solid #49b9d2;
+  border-radius: 50%;
+  transform: rotate(-3deg);
+}
+.sky-feature { position: relative; color: var(--sky-ink); }
+.sky-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 91vw;
+  max-height: 470px;
+  height: min(91vw, 52svh, 470px);
+  overflow: hidden;
+  background: linear-gradient(#92d6f4, var(--sky-mist));
+}
+.sky-feature .sky-art .spotlight-image { flex: 0 0 100%; }
+.sky-feature .sky-art picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+.sky-art::after {
+  content: "";
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(241,255,255,.27), transparent 24%, transparent 65%, var(--sky-mist) 100%);
+}
+.sky-art::before, .sky-waterline::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 31px; height: 31px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 28% 21%, white, #fffc 5%, transparent 15%), radial-gradient(ellipse at 75% 83%, #b5faff80, transparent 44%);
+  border: 1px solid #e8ffffad;
+  box-shadow: inset 0 -2px 4px #f4ffff7a;
+}
+.sky-art::before { top: 19%; left: 9%; }
+.sky-copy {
+  position: relative;
+  max-width: 590px;
+  margin: -9.5vw auto 0;
+  margin-top: clamp(-54px, -9.5vw, -30px);
+  padding: 0 8.6%;
+}
+.sky-feature .sky-copy h2 {
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  min-height: 54px;
+  min-height: clamp(54px, 16.6vw, 84px);
+  font-family: var(--sky-serif);
+  font-weight: 400;
+  font-size: 54px !important;
+  font-size: clamp(48px, 15.2vw, 78px) !important;
+  line-height: 1.04;
+  letter-spacing: -.052em !important;
+  color: var(--sky-ink) !important;
+  overflow-wrap: break-word;
+}
+.sky-feature .sky-copy .sky-long-title { font-size: 28px !important; font-size: clamp(25px, 7.5vw, 40px) !important; }
+.sky-meta {
+  display: flex;
+  align-items: center;
+  margin: 5px 0 15px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: .045em;
+}
+.sky-meta > span + span::before { content: "·"; margin: 0 10px; }
+.sky-actions { display: flex; }
+.sky-feature .sky-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.sky-feature .sky-actions .primary {
+  flex: 1.45;
+  color: white;
+  background: linear-gradient(#60dfed, #138da4 24%, #00768f 59%, #05859e 83%, #18b5c5);
+  border: 1px solid #a0ecf3;
+  box-shadow: inset 0 1px 2px #caffff, 0 4px 12px #1688a331;
+  text-shadow: 0 1px 2px #005c78;
+}
+.sky-save {
+  flex: 1;
+  margin-left: 10px;
+  gap: 6px;
+  color: var(--sky-ink);
+  border: 1px solid #d8fbff;
+  background: linear-gradient(#f8ffffcf, #d1f1f2c9);
+  box-shadow: inset 0 1px 2px white, 0 3px 8px #146a8324;
+}
+.sky-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 280px;
+  padding-bottom: 25px;
+  margin: 12px auto 0;
+}
+.sky-feature .sky-controls .spotlight-count {
+  display: inline;
+  margin: 0 7px;
+  color: #195e74;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sky-controls .spotlight-count > span { margin: 0; opacity: .76; }
+.sky-step, .sky-pause {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px; height: 44px;
+  padding: 0;
+  color: var(--sky-ink);
+  background: transparent;
+  border-radius: 50%;
+  isolation: isolate;
+}
+.sky-step::before, .sky-pause::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 5px; right: 5px; bottom: 5px; left: 5px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff9, #c4ecf166);
+  box-shadow: inset 0 1px 1px white, 0 2px 5px #1967821a;
+}
+.sky-pause { position: absolute; right: 0; top: 0; }
+.sky-pause::before { top: 8px; right: 8px; bottom: 8px; left: 8px; }
+.sky-dots {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+}
+.sky-dots button { display: flex; align-items: center; justify-content: center; width: 25px; height: 25px; padding: 0; background: none; border-radius: 50%; }
+.sky-dots button::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #80abb8; }
+.sky-dots button.active::after { background: #029eb7; box-shadow: inset 0 1px 1px #22798e, 0 1px white; }
+
+/* The shore is anchored to Search, not a fixed wallpaper: the horizon follows
+   the controls even when a title wraps or text is enlarged. It fades out below the first shelf. */
+.sky-waterline { position: relative; padding: 8.6vw var(--sky-gutter) 13px; }
+.sky-waterline::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -20vw; left: 0;
+  width: 100%; height: 80.32vw;
+  background: linear-gradient(to bottom, var(--sky-mist), transparent 16%, transparent 62%, var(--sky-floor)), url("/featured/skywater/shore.webp") center top / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.sky-waterline::after { right: 5%; top: 2px; width: 23px; height: 23px; }
+.sky-waterline .search {
+  position: relative;
+  z-index: 1;
+  max-width: none;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: 1px solid #f4ffff;
+  background: linear-gradient(120deg, #f6ffffe8, #e9fcfbd4);
+  box-shadow: inset 0 1px white, 0 2px 7px #196d7c21;
+}
+.sky-waterline .search > svg { width: 18px; height: 18px; margin-right: 3px; color: #347989; }
+.sky-waterline .search input { font-size: 16px; color: #17566a; }
+.sky-waterline .search input::placeholder { color: #456e79; }
+.sky-waterline .search button { min-height: 44px; }
+.skywater-home .home-shelves, .skywater-home .footer { padding-left: var(--sky-gutter); padding-right: var(--sky-gutter); }
+.skywater-home .section-heading h2 { font: 400 26px/1.2 var(--sky-serif); letter-spacing: -.045em; color: var(--sky-ink); }
+.skywater-home .home-shelves > .shelf:first-child .section-heading { min-height: 42px; padding-bottom: 0 !important; }
+.skywater-home .home-shelves > .shelf:first-child .section-heading p,
+.skywater-home .home-shelves > .shelf:first-child .section-heading::after,
+.skywater-home .home-shelves > .shelf:first-child .shelf-actions > svg,
+.skywater-home .home-shelves > .shelf:first-child .heart-ribbon-controls > svg { display: none; }
+.skywater-home .home-shelves > .shelf:first-child .shelf-actions { margin-left: auto; }
+.skywater-home .home-shelves > .shelf:first-child .heart-ribbon-controls { width: auto; height: 44px; flex-basis: auto; padding: 0; align-items: center; }
+.skywater-home .home-shelves > .shelf:first-child .shelf-arrow { width: 36px !important; height: 44px !important; }
+.skywater-home .home-shelves > .shelf:first-child .shelf-actions > button { display: inline-flex; min-height: 44px; color: #205f70; }
+.skywater-home .home-shelves .shelf-row { gap: 10px; }
+.skywater-home .home-shelves .shelf-row > article,
+.skywater-home .home-shelves .shelf-row > .skeleton-card { flex: 0 0 34%; min-width: 100px; max-width: 180px; }
+.skywater-home .home-shelves .poster { border-radius: 14px; }
+.skywater-home .home-shelves .card-name { font-size: 12px; }
+.skywater-home .home-shelves .card-meta { font-size: 10px; }
+.skywater-home .footer { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+
+@media (max-width: 360px) {
+  .sky-copy { padding-left: 6%; padding-right: 6%; }
+  .sky-feature .sky-actions button { font-size: 14px; }
+}
+
+@media (orientation: landscape) {
+  .sky-mast { position: relative; padding-top: 6px; padding-bottom: 6px; }
+  .sky-art { height: 21vw; max-height: none; }
+  .sky-copy { margin-top: -2vw; }
+  .sky-feature .sky-copy h2 { min-height: 0; font-size: 38px !important; }
+  .sky-waterline { padding-top: 30px; }
+}
