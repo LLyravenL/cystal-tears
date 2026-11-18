@@ -14,8 +14,8 @@ No anime stills are generated, extracted from videos or replaced by repeated ser
 
 ## Featured spotlight wordmarks and keepsakes
 
-The Home spotlight can show a series' own logo and one small keepsake instead of a typed title.
+The Home spotlight can show a series' own logo and one small keepsake instead of a typed title. Each keepsake is shown bare — no case, frame or caption — and carries no text of its own. They are drawn after the shows' own props and are not frames or official merchandise.
 
 - The wordmarks (`public/featured/logos/`) are the published title logos for Air, K-ON!, Azumanga Daioh, With You and the Rain and WataMote, used to identify those series on this small fan project. They remain the property of their rights holders and are not offered for reuse here.
-- The keepsake objects (`public/featured/keepsakes/`) are original illustrations made for this project: a feather pendant, a small cherry-sunburst electric guitar, a Chiyo-chichi-style charm, a clear vinyl umbrella and a pair of violet wired headphones. They are not frames from the shows.
+- The keepsake objects (`public/featured/keepsakes/`) are original illustrations made for this project: a small cherry-sunburst electric guitar, a plush brontosaurus toy, the yellow Chiyo-chichi cat-spirit, a clear vinyl umbrella and a pair of violet wired headphones. They are not frames from the shows.
 - If a logo or keepsake cannot load, the slide falls back to the typed title, so nothing about the page depends on these files.
