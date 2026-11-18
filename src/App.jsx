@@ -82,6 +82,13 @@ const PROVIDERS = {
 
 const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
 const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url || WORLD;
+// The featured spotlight can carry the series' own wordmark and a small keepsake from the show.
+// Both are optional: without them the slide looks exactly as it did before.
+const logoOf = (a) => a?.spotlight?.logo || "";
+const keepsakeOf = (a) => a?.spotlight?.keepsake || "";
+const keepsakeName = (a) => a?.spotlight?.keepsakeName || "";
+// A stable, non-numeric class name for the logo/keepsake sizes (Air, K-ON! and the rest).
+const spotlightSizeClass = (a) => ({ 101: "air", 5680: "kon", 66: "azumanga", 180425: "rain", 16742: "watamote" })[a?.id] || "featured";
 const clean = (s) => (s || "").replace(/<br\s*\/?\s*>/gi, " ").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&mdash;/g, "—").replace(/&nbsp;/g, " ");
 
 function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(key)); return x ?? fallback; } catch { return fallback; } }
@@ -1008,7 +1015,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "home" && (
             <>
-              <Spotlight heroes={heroes} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} />
+              <Spotlight heroes={heroes} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} compact={compact} />
               <div className="home-tools">{pageHeader}</div>
               <div className="discovery-strip">
                 <span><Compass size={17} />Where will you wander?</span>
@@ -1426,7 +1433,7 @@ function RoomAnimePlayer({ selection }) {
   );
 }
 
-function Spotlight({ heroes, saved, onWatch, onSave }) {
+function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(() => !document.hidden);
@@ -1437,6 +1444,11 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
   const tv = isTv();
   const slides = tv && heroes.length ? [heroes[current]] : heroes;
   const activeSlide = tv ? 0 : current;
+  // One keepsake at a time: the others only become <img> when their slide is active, so a visit to
+  // Home still downloads a single ornament instead of five.
+  const shown = useRef(-1);
+  if (heroes.length) shown.current = current;
+  const ornamentAt = heroes.length ? shown.current : -1;
   
   useEffect(() => {
     const handleVisibility = () => setVisible(!document.hidden);
@@ -1451,7 +1463,7 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
   }, [index, heroes.length, paused, visible]);
 
   return (
-    <section className={`hero spotlight${paused || !visible ? " feature-paused" : ""}`} aria-label="Featured anime" aria-roledescription="carousel">
+    <section className={`hero spotlight${paused || !visible ? " feature-paused" : ""}${hero ? ` is-${spotlightSizeClass(hero)}` : ""}`} aria-label="Featured anime" aria-roledescription="carousel">
       <div className="spotlight-artwork" aria-hidden="true">
         {slides.length ? (
           slides.map((anime, i) => (
@@ -1468,7 +1480,14 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
       </div>
       <div className="spotlight-soften" aria-hidden="true" />
       <div className="hero-copy">
-        <h2>{hero ? titleOf(hero) : "A world worth getting lost in."}</h2>
+        {hero && logoOf(hero) ? (
+          <h2 className="hero-wordmark">
+            <span className="hero-logo-name">{titleOf(hero)}</span>
+            <img className="hero-logo" src={logoOf(hero)} alt="" decoding="async" onError={(e) => e.currentTarget.closest("h2")?.classList.add("logo-missing")} />
+          </h2>
+        ) : (
+          <h2>{hero ? titleOf(hero) : "A world worth getting lost in."}</h2>
+        )}
         <div className="hero-meta">
           <span>{hero?.format?.replaceAll("_", " ") || "ANIME"}</span>
           {hero?.seasonYear && <span>{hero.seasonYear}</span>}
@@ -1503,6 +1522,16 @@ function Spotlight({ heroes, saved, onWatch, onSave }) {
         <button className="spotlight-step" aria-label="Next featured anime" disabled={heroes.length < 2} onClick={() => setIndex((i) => (i + 1) % heroes.length)}><ChevronRight size={21} /></button>
         <button className="spotlight-pause" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play featured slideshow" : "Pause featured slideshow"}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>
       </div>
+      {hero && keepsakeOf(hero) && (
+        <div className="spotlight-ornament" aria-hidden="true">
+          {ornamentAt === current && (
+            <img className="ornament-object" src={keepsakeOf(hero)} alt="" width="600" height="1100" decoding="async" />
+          )}
+          <span className="ornament-caption">
+            <span className="ornament-label">Keepsake {String(current + 1).padStart(2, "0")}{keepsakeName(hero) ? ` · ${keepsakeName(hero)}` : ""}</span>
+          </span>
+        </div>
+      )}
     </section>
   );
 }
