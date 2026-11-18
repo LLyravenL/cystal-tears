@@ -19,6 +19,7 @@ import { StatsView } from "./StatsPanel.jsx";
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
 import VnDiag from "./VnDiag.jsx";
+import { readNavigation } from "./navigation-state.js";
 import { installHistoryTrace } from "./history-trace.js";
 import { installBuildCheck, reloadForFreshBuild } from "./build-check.js";
 import { startRequestWatch } from "./vn-requests.js";
@@ -176,11 +177,9 @@ export default function App() {
 }
 
 function AeroApp({ musicEnabled, setMusicEnabled }) {
-  const [view, setView] = useState(() => {
-    const params = new URLSearchParams(location.search);
-    return params.has("room") ? "together" : params.has("auth") ? "profile" : "home";
-  });
-  const [returnView, setReturnView] = useState("home");
+  const [initialNavigation] = useState(() => readNavigation(window.history.state, location.search));
+  const [view, setView] = useState(initialNavigation.view);
+  const [returnView, setReturnView] = useState(initialNavigation.returnView);
   
   useEffect(() => { announceScene(view); }, [view]);
   // The sound room is a full-screen page: the site behind it must not scroll under it.
@@ -230,9 +229,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const account = useAnimeAccount();
   const accountProviderKey = account.auth.user?.provider || "anilist";
   const accountProvider = accountProviderName(accountProviderKey);
-  const [section, setSection] = useState("Popular");
-  const [discoverSearch, setDiscoverSearch] = useState(true);
-  const [genre, setGenre] = useState("All");
+  const [section, setSection] = useState(initialNavigation.section);
+  const [discoverSearch, setDiscoverSearch] = useState(initialNavigation.discoverSearch);
+  const [genre, setGenre] = useState(initialNavigation.genre);
   const [menu, setMenu] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width:760px)").matches);
   const menuButton = useRef(null);
@@ -276,15 +275,15 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [recommendations, setRecommendations] = useState([]);
   const [recLoading, setRecLoading] = useState(false);
   const [recError, setRecError] = useState("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(initialNavigation.search);
+  const [query, setQuery] = useState(initialNavigation.query);
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
-  const [selected, setSelected] = useState(null);
-  const [episode, setEpisode] = useState(1);
-  const [variant, setVariant] = useState("sub");
-  const [provider, setProvider] = useState("mclaren");
+  const [selected, setSelected] = useState(initialNavigation.selected);
+  const [episode, setEpisode] = useState(initialNavigation.episode);
+  const [variant, setVariant] = useState(initialNavigation.variant);
+  const [provider, setProvider] = useState(PROVIDERS[initialNavigation.provider] ? initialNavigation.provider : "mclaren");
   const [tribute, setTribute] = useState(false);
   const [partySeed, setPartySeed] = useState(null);
   const [notice, setNotice] = useState("");
@@ -707,7 +706,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // already on, so it must be described, never pushed.
   const restoring = useRef(false);
   useEffect(() => {
-    const snap = { view, section, discoverSearch, genre, returnView, selected: selected || null };
+    const snap = { view, section, discoverSearch, genre, returnView, selected: selected || null, episode, variant, provider, search, query };
     // Visual Novels is one screen with its own two views (the sheet and a title page). Its
     // marker has to be written by whoever creates the entry, or it lands on the entry underneath
     // - which is why Back used to step out of the section instead of back to the sheet.
@@ -716,7 +715,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       // First run (page load): describe the current entry without adding one.
       if (!historyMounted.current) {
         historyMounted.current = true;
-        window.history.replaceState({ ctNav: snap, ...(vn ? { vn } : {}) }, "");
+        window.history.replaceState({ ...(window.history.state || {}), ctNav: snap, ...(vn ? { vn } : {}) }, "");
         return;
       }
       if (restoring.current) {
@@ -729,7 +728,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         cur.returnView === returnView &&
         String(cur.selected ? cur.selected.id : "") === (selected ? String(selected.id) : "");
       // The section's own entry must never be replaced while a title page is open over it.
-      if (same && (vn ? window.history.state?.vn === vn : true)) return;
+      if (same && (vn ? window.history.state?.vn === vn : true)) {
+        window.history.replaceState({ ...window.history.state, ctNav: snap }, "");
+        return;
+      }
       if (same) {
         window.history.replaceState({ ...window.history.state, ctNav: snap, ...(vn ? { vn } : {}) }, "");
         return;
@@ -742,12 +744,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     } catch {
       // History unavailable or state too large: the site still works, Back just leaves it.
     }
-  }, [navKey]);
+  }, [navKey, episode, variant, provider, search, query]);
 
   useEffect(() => {
     const onPop = (e) => {
-      const s = e.state && e.state.ctNav;
-      if (!s) return;
+      if (!e.state?.ctNav) return;
+      const s = readNavigation(e.state);
       restoring.current = true;
       window.setTimeout(() => {
         restoring.current = false;
@@ -758,6 +760,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       setGenre(s.genre);
       setReturnView(s.returnView);
       setSelected(s.selected || null);
+      setEpisode(s.episode);
+      setVariant(s.variant);
+      setProvider(PROVIDERS[s.provider] ? s.provider : "mclaren");
+      setSearch(s.search);
+      setQuery(s.query);
       setMenu(false);
       if (s.view !== "together") setPartySeed(null);
       window.scrollTo({ top: 0, behavior: "instant" });

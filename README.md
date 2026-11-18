@@ -148,3 +148,9 @@ Optional real-browser VN overlay checks: `CHROMIUM_PATH=/path/to/chromium node c
 VN discovery reuses successful archive pools for five minutes in a bounded in-memory cache shared by For You and Similar. Overlapping tag/studio requests share in-flight work when they have the same cancellation owner; errors and aborted requests are not cached. Studio and tag searches run together with bounded concurrency. Similar can display already-matched local stories while archive results load. All-profile ranking and Beloved exclusions still apply to For You.
 
 The VN title-page Back button and Escape return immediately. The outgoing soundtrack stays alive independently for its five-second fade and is cleaned up afterward; GO retains its existing 2.5-second audio handoff.
+
+### Refreshing an in-app page
+
+Browser history entries retain the active screen, selected anime, episode/audio/provider, discovery filters and search text. Refresh restores that entry instead of resetting to Home. VN entries also retain the current section and selected novel, so a refreshed title page is not an empty shell. This is per-entry browser history, not a global “last page” setting: a fresh visit still opens Home, and explicit room, sign-in and shared-anime links take priority. Back/Forward continues to use the same entries without adding a duplicate on reload.
+
+Checks: `node checks/navigation-state.mjs`; with a dev server running, `CHROMIUM_PATH=/path/to/chromium node checks/navigation-refresh.mjs` exercises actual browser reload and Back/Forward with offline API fixtures.
