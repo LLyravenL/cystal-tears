@@ -43,8 +43,9 @@
   .workspace .simple-title .title-toolbar .title-back-button { display: none; }
 }
 
-/* Featured spotlight — the show's wordmark in the caption and a keepsake on the artwork. */
-.spotlight .spotlight-artwork { overflow: hidden; }
+/* Clip the poster, not the keepsake that hangs over its edge. */
+.spotlight .spotlight-artwork { overflow: visible; }
+.spotlight .spotlight-image { overflow: hidden; border-radius: inherit; }
 .spotlight .hero-wordmark { display: flex; align-items: flex-end; }
 /* The logo replaces the typed <h2>; make sure no earlier layer can hide or re-grid its stand-in. */
 .spotlight h2.hero-wordmark {
@@ -81,28 +82,21 @@
 .spotlight.is-rain .hero-logo { max-height: 44px; }
 .spotlight.is-watamote .hero-logo { max-height: 50px; }
 
-/* Size the corner against the artwork, not the viewport: even a wide tablet can have a
-   very shallow banner. The cutout keeps its own proportions and rests on the outer edge. */
+/* One out-of-flow anchor for all shows. Translate the actual cutout, not its sizing box,
+   so the poster edge bisects both tall keepsakes and wide ones. */
 .spotlight-ornament {
   position: absolute;
-  bottom: 8px;
+  bottom: 0;
   right: 12px;
   z-index: 1;
   width: 42%;
-  max-width: 168px;
+  max-width: 100px;
   height: 82%;
-  max-height: 140px;
+  max-height: 68px;
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
   pointer-events: none;
-}
-@media (orientation: landscape) {
-  .spotlight-ornament.is-left {
-    left: 12px;
-    right: auto;
-    justify-content: flex-start;
-  }
 }
 .spotlight-ornament .ornament-object {
   display: block;
@@ -110,11 +104,12 @@
   height: auto;
   max-width: 100%;
   max-height: 100%;
-  filter: drop-shadow(0 14px 18px #0b556638);
+  transform: translateY(50%);
+  filter: drop-shadow(0 2px 3px #173e4e24);
 }
-/* Leave Sakaki's eyes clear of Chiyo-chichi's outstretched arm on the wide banner. */
-@media (min-width: 761px) {
-  .spotlight.is-azumanga .spotlight-ornament { width: 17.5%; }
+/* On stacked wide banners the buttons start just below the artwork. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .spotlight-ornament { max-height: 52px; }
 }
 
 /* Phone poster: the cover art now fills the art box edge to edge. It used to stop at the
@@ -130,14 +125,20 @@
   }
   .spotlight .spotlight-image picture img {
     width: 104% !important;
-    height: 100% !important;
+    height: calc(100% - var(--edge-clearance, 0px)) !important;
     max-width: none !important;
     max-height: none !important;
     aspect-ratio: auto !important;
-    margin: -2% !important;
+    margin: 0 -2% !important;
     object-fit: cover !important;
     object-position: 50% 42%;
   }
+}
+/* A phone poster with side-by-side title and actions has less than half a keepsake's
+   height above My List. Take that clearance from the existing poster slot, not the CTA row. */
+@media (min-width: 601px) and (max-width: 760px) {
+  .spotlight-artwork.has-keepsake { --edge-clearance: 32px; margin-bottom: var(--edge-clearance); }
+  .spotlight-artwork.has-keepsake .spotlight-image picture { margin-bottom: calc(0px - var(--edge-clearance)); }
 }
 
 /* If a wordmark file ever fails to load, the typed title comes back instead of a broken image. */

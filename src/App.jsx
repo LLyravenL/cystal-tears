@@ -86,8 +86,6 @@ const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url |
 // Both are optional: without them the slide looks exactly as it did before.
 const logoOf = (a) => a?.spotlight?.logo || "";
 const keepsakeOf = (a) => a?.spotlight?.keepsake || "";
-// The landscape corner is title-specific; every portrait slide uses the bottom right.
-const keepsakeSide = (a) => (a?.spotlight?.keepsakeSide === "left" ? "left" : "right");
 // A stable class name for each series' artwork styles.
 const spotlightSizeClass = (a) => ({ 101: "air", 5680: "kon", 66: "azumanga", 180425: "rain", 16742: "watamote" })[a?.id] || "featured";
 const clean = (s) => (s || "").replace(/<br\s*\/?\s*>/gi, " ").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&mdash;/g, "—").replace(/&nbsp;/g, " ");
@@ -1462,7 +1460,7 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
 
   return (
     <section className={`hero spotlight${paused || !visible ? " feature-paused" : ""}${hero ? ` is-${spotlightSizeClass(hero)}` : ""}`} aria-label="Featured anime" aria-roledescription="carousel">
-      <div className="spotlight-artwork" aria-hidden="true">
+      <div className={`spotlight-artwork${keepsake ? " has-keepsake" : ""}`} aria-hidden="true">
         {slides.length ? (
           slides.map((anime, i) => (
             <div key={anime.id} className={`spotlight-image${i === activeSlide ? " active" : ""}`} style={{ backgroundImage: `url(${anime.bannerImage || coverOf(anime)})`, "--feature-backdrop": `url(${anime.bannerImage || coverOf(anime)})`, "--cover-native-width": `${anime.coverNativeWidth || 460}px`, "--banner-native-width": `${anime.bannerNativeWidth || anime.coverNativeWidth || 460}px` }}>
@@ -1476,7 +1474,7 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
           <div className="spotlight-image active" style={{ backgroundImage: `url(${WORLD})` }} />
         )}
         {keepsake && (
-          <div className={`spotlight-ornament is-${keepsakeSide(hero)}`}>
+          <div className="spotlight-ornament">
             <img key={hero.id} className="ornament-object" src={keepsake} alt="" decoding="async" />
           </div>
         )}

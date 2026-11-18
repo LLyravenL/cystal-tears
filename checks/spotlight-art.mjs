@@ -19,16 +19,6 @@ assert.doesNotMatch(css, /\.spotlight-ornament::before|\.spotlight-ornament::aft
 assert.doesNotMatch(app, /ornament-caption|ornament-label/, "and no caption is rendered");
 assert.match(css, /\.spotlight-ornament \.ornament-object \{[\s\S]*?drop-shadow/, "the object stands on its own shadow");
 
-// ── each keepsake knows its side ─────────────────────────────────────────────
-const sideOf = (id) => featured.find((a) => a.id === id)?.spotlight?.keepsakeSide;
-assert.equal(sideOf(101), "right", "Air keeps its object on the right");
-assert.equal(sideOf(5680), "right", "K-ON! keeps its object on the right");
-assert.equal(sideOf(66), "right", "Azumanga keeps its object on the right");
-assert.equal(sideOf(180425), "left", "With You and the Rain puts its object on the left");
-assert.equal(sideOf(16742), "left", "WataMote puts its object on the left");
-assert.match(app, /className=\{`spotlight-ornament is-\$\{keepsakeSide\(hero\)\}`\}/, "the slide places the object by its side");
-assert.match(css, /@media \(orientation: landscape\)\s*\{\s*\.spotlight-ornament\.is-left/, "only landscape uses the title-specific corner");
-
 // ── data and assets ───────────────────────────────────────────────────────────
 assert.equal(featured.length, 5, "the featured set still has five series");
 for (const anime of featured) {
@@ -40,7 +30,12 @@ for (const anime of featured) {
     const file = new URL(`public${url}`, root);
     assert.ok(existsSync(file), `${url} exists in public/`);
     assert.ok(statSync(file).size > 1000, `${url} is not an empty placeholder`);
-    assert.ok(/\.webp$/.test(url), `${url} is the optimised copy`);
+    if (key === "keepsake" && [101, 16742].includes(anime.id)) {
+      assert.match(url, /\.svg$/, `${anime.id} uses the flat vector keepsake`);
+      assert.doesNotMatch(readFileSync(file, "utf8"), /<image\b/, "the vector doesn't embed the old raster render");
+    } else {
+      assert.match(url, /\.webp$/, `${url} is the optimised raster copy`);
+    }
   }
   assert.ok(s.keepsakeName && s.keepsakeName.length < 40, `${anime.id} still names its keepsake in the data`);
 }
@@ -66,8 +61,9 @@ if (!process.env.CT_SKIP_BROWSER) {
   });
   try {
     for (const [label, width, height] of [
-      ["desktop", 1280, 1000], ["landscape tablet", 1000, 600], ["portrait tablet", 800, 1200],
-      ["landscape phone", 740, 390], ["portrait phone", 390, 844], ["small phone", 320, 568],
+      ["wide desktop", 1920, 1080], ["desktop", 1280, 1000], ["landscape tablet", 1000, 600],
+      ["portrait tablet", 800, 1200], ["landscape phone", 740, 390], ["poster with inline actions", 601, 990],
+      ["portrait phone", 390, 844], ["small phone", 320, 568],
     ]) {
       const page = await browser.newPage({ viewport: { width, height } });
       const requested = [];
@@ -118,20 +114,46 @@ if (!process.env.CT_SKIP_BROWSER) {
         await hero.locator(".spotlight-image.active picture img").evaluate((img) => img.decode());
         assert.ok(requested.length <= i + 1, `${slide}: only visited ornaments have been requested`);
 
-        const { object, art, copy, controls } = await hero.evaluate((el) => {
-          const rect = (s) => el.querySelector(s).getBoundingClientRect().toJSON();
-          return { object: rect(".ornament-object"), art: rect(".spotlight-artwork"), copy: rect(".hero-copy"), controls: rect(".spotlight-controls") };
+        const { object, art, card, buttons, undecoratedButtons, controls } = await hero.evaluate((el) => {
+          const rect = (node) => node.getBoundingClientRect().toJSON();
+          const actionRects = () => Array.from(el.querySelectorAll(".hero-actions button"), rect);
+          const stage = el.querySelector(".spotlight-artwork");
+          const prop = stage.querySelector(".spotlight-ornament");
+          const layout = {
+            object: rect(prop.querySelector("img")), art: rect(stage.querySelector(".spotlight-image.active")),
+            card: rect(el), buttons: actionRects(), controls: rect(el.querySelector(".spotlight-controls")),
+          };
+          // Compare with the same slide without a keepsake or its clearance. Neither button may move.
+          stage.classList.remove("has-keepsake");
+          prop.style.display = "none";
+          layout.undecoratedButtons = actionRects();
+          prop.style.removeProperty("display");
+          stage.classList.add("has-keepsake");
+          return layout;
         });
-        // Tall cutouts can use the height of a poster, but must also fit a shallow tablet banner.
-        assert.ok(Math.max(object.width, object.height) >= Math.min(110, art.height * 0.8) - 1, `${slide}: the keepsake is large enough to see`);
-        assert.ok(Math.abs(object.width - object.height * intrinsicRatio) < 1, `${slide}: the cutout isn't stretched`);
-        const gaps = { left: object.left - art.left, right: art.right - object.right, top: object.top - art.top, bottom: art.bottom - object.bottom };
-        assert.ok(Object.values(gaps).every((gap) => gap >= -1), `${slide}: the entire object is on the artwork`);
-        const side = width > height ? anime.spotlight.keepsakeSide : "right";
-        assert.ok(gaps[side] <= 24 && gaps.bottom <= 24, `${slide}: the object hugs the bottom-${side} corner`);
-        for (const b of [copy, controls]) {
-          assert.ok(object.right <= b.left || object.left >= b.right || object.bottom <= b.top || object.top >= b.bottom, `${slide}: copy and controls are clear`);
+        if (width <= 760) {
+          const phoneHeight = Math.min(116, Math.min(144, art.width * 0.42) / intrinsicRatio);
+          assert.ok(Math.abs(object.height - phoneHeight) < 1, `${slide}: the phone keepsake retains its size`);
+        } else {
+          assert.ok(object.width <= 101 && object.height <= 69 && Math.max(object.width, object.height) >= 50, `${slide}: compact banner keepsake`);
         }
+        assert.ok(Math.abs(object.width - object.height * intrinsicRatio) < 1, `${slide}: the cutout isn't stretched`);
+        assert.ok(Math.abs(object.top + object.height / 2 - art.bottom) < 1, `${slide}: half the keepsake hangs below the artwork`);
+        assert.ok(art.right - object.right >= 0 && art.right - object.right <= 24, `${slide}: the keepsake is on the right`);
+        assert.ok(object.bottom <= card.bottom, `${slide}: the keepsake fits in the slide`);
+        const visibleFraction = await ornament.evaluate((img) => new Promise((resolve) => {
+          const observer = new IntersectionObserver(([entry]) => {
+            observer.disconnect();
+            resolve(entry.intersectionRatio);
+          }, { root: img.closest(".hero.spotlight") });
+          observer.observe(img);
+        }));
+        assert.ok(visibleFraction > 0.99, `${slide}: the overhanging half isn't clipped`);
+        assert.deepEqual(buttons, undecoratedButtons, `${slide}: Explore anime and My List keep their positions`);
+        for (const b of [...buttons, controls]) {
+          assert.ok(object.right <= b.left || object.left >= b.right || object.bottom <= b.top || object.top >= b.bottom, `${slide}: actions and controls are clear`);
+        }
+        for (const button of await hero.locator(".hero-actions button").all()) await button.click({ trial: true });
       }
       if (width <= 760) {
         const fit = await hero.locator(".spotlight-image.active img").evaluate((img) => getComputedStyle(img).objectFit);
