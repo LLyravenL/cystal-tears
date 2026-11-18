@@ -37,7 +37,7 @@ for (const anime of featured) {
       assert.match(url, /\.webp$/, `${url} is the optimised raster copy`);
     }
   }
-  if (anime.id === 16742) assert.equal(s.keepsake, "/featured/keepsakes/headphones-photo.webp", "WataMote uses the photographed accessory, not the custom illustration");
+  if (anime.id === 16742) assert.equal(s.keepsake, "/featured/keepsakes/tomoko-phone-anime.webp", "WataMote uses the original anime phone, not illustrated or photographed headphones");
   assert.ok(s.keepsakeName && s.keepsakeName.length < 40, `${anime.id} still names its keepsake in the data`);
 }
 
