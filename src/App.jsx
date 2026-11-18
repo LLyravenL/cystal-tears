@@ -36,7 +36,6 @@ import "./batch-one.css";
 import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
-import { SkywaterArtwork, SkywaterMasthead } from "./SkywaterHome.jsx";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
@@ -236,12 +235,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => {
     const media = matchMedia("(max-width:760px)");
     const update = () => { setCompact(media.matches); if (!media.matches) setMenu(false); };
-    if (media.addEventListener) {
-      media.addEventListener("change", update);
-      return () => media.removeEventListener("change", update);
-    }
-    media.addListener(update);
-    return () => media.removeListener(update);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
   }, []);
   
   useEffect(() => {
@@ -844,59 +839,36 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["visual-novels", "Visual Novels", BookOpen], ["together", "Watch2Gether", Users]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
-  // The Skywater experiment lives only on Home at the existing drawer breakpoint.
-  const skywater = view === "home" && compact && !isTv();
   const accountControl = view === "profile" ? null : (
     <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? `Open ${accountProvider} profile` : "Sign in with AniList or MyAnimeList"}>
-      {account.auth.user ? (
-        <><img src={account.auth.user.avatar?.medium || WORLD} alt="" /><span>{account.auth.user.name}</span></>
-      ) : skywater ? (
-        <img src="/site-icon.jpg" alt="" />
-      ) : (
-        <><span className="account-button-icon"><LogIn size={17} /></span><span>Sign in</span></>
-      )}
+      {account.auth.user ? (<><img src={account.auth.user.avatar?.medium || WORLD} alt="" /><span>{account.auth.user.name}</span></>) : (<><span className="account-button-icon"><LogIn size={17} /></span><span>Sign in</span></>)}
     </button>
   );
   
-  const menuControl = (
-    <button className="icon-button mobile-menu" ref={menuButton} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="site-navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
-  );
-  const homeSearch = (
-    <form role="search" className="search" onSubmit={searchSubmit}>
-      <Search size={19} />
-      <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={skywater ? "Search anime…" : "Find your next favourite anime…"} aria-label="Search anime" />
-      {search && (<button type="button" aria-label="Clear search" onClick={() => { setSearch(""); setQuery(""); if (view === "search") nav("home"); }}><X size={16} /></button>)}
-      <button type="submit" className="search-go">Search</button>
-    </form>
-  );
-  const genreShortcuts = (
-    <div className="discovery-strip">
-      <span><Compass size={17} />Where will you wander?</span>
-      {["All", "Action", "Romance", "Fantasy", "Slice of Life"].map((g) => (
-        <button key={g} onClick={() => { setGenre(g); nav("discover"); }}>{g === "All" ? "Explore all" : g}<ChevronRight size={12} /></button>
-      ))}
-    </div>
-  );
-  const popularShelf = shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for");
-  const catalogueWarning = catalogError && <ErrorNotice text={catalogError} retry={() => setReload((x) => x + 1)} />;
-
   const pageHeader = (
     <header className="topbar glass">
-      {menuControl}
+      <button className="icon-button mobile-menu" ref={menuButton} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="site-navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
       {view === "watch" ? (
         <>
           <button className="back-link watch-back-link" onClick={() => nav("title")}><ChevronLeft size={17} />Back to anime details</button>
           <button className="watch-brand watch-portrait-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
         </>
-      ) : view !== "home" ? (
+      ) : !(view === "home") ? (
         <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
-      ) : homeSearch}
+      ) : (
+        <form className="search" onSubmit={searchSubmit}>
+          <Search size={19} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find your next favourite anime…" aria-label="Search anime" />
+          {search && (<button type="button" aria-label="Clear search" onClick={() => { setSearch(""); setQuery(""); if (view === "search") nav("home"); }}><X size={16} /></button>)}
+          <button type="submit" className="search-go">Search</button>
+        </form>
+      )}
       <div className="header-tools">{accountControl}</div>
     </header>
   );
 
   return (
-    <div className={`aero-app theme-light${skywater ? " skywater-home" : ""}`}>
+    <div className="aero-app theme-light">
       {/* 🟢 CSS OVERRIDES FOR SPOTLIGHT BANNER & REMOVE BUTTON */}
       <style>{`
         .spotlight-soften { 
@@ -952,7 +924,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {/* The wrapper keeps its place in React; the YouTube API owns everything inside it. */}
       <div className="mr-host" aria-hidden="true"><div id={TAPE_HOST_ID} /></div>
       <CreatorMusic active={view === "creator"} />
-      {!skywater && view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
+      {view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
       <div className="app-frame">
@@ -1036,19 +1008,16 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "home" && (
             <>
-              {skywater && <SkywaterMasthead menu={menuControl} account={accountControl} />}
-              <Spotlight skywater={skywater} heroes={heroes} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} />
-              {skywater ? <div className="sky-waterline">{homeSearch}</div> : <div className="home-tools">{pageHeader}</div>}
-              {!skywater && genreShortcuts}
-              {!skywater && catalogueWarning}
+              <Spotlight heroes={heroes} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} />
+              <div className="home-tools">{pageHeader}</div>
+              <div className="discovery-strip">
+                <span><Compass size={17} />Where will you wander?</span>
+                {["All", "Action", "Romance", "Fantasy", "Slice of Life"].map((g) => (
+                  <button key={g} onClick={() => { setGenre(g); nav("discover"); }}>{g === "All" ? "Explore all" : g}<ChevronRight size={12} /></button>
+                ))}
+              </div>
+              {catalogError && <ErrorNotice text={catalogError} retry={() => setReload((x) => x + 1)} />}
               <div className="home-shelves">
-                {skywater && <>
-                  {busy || catalog.popular.length ? popularShelf : (
-                    <Shelf title="From the spotlight" items={heroes} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
-                  )}
-                  {catalogueWarning}
-                  {genreShortcuts}
-                </>}
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
@@ -1065,7 +1034,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                   )}
                 </section>
                 {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
-                {!skywater && popularShelf}
+                {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
               </div>
@@ -1457,9 +1426,9 @@ function RoomAnimePlayer({ selection }) {
   );
 }
 
-function Spotlight({ heroes, saved, onWatch, onSave, skywater }) {
+function Spotlight({ heroes, saved, onWatch, onSave }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(() => skywater && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(() => !document.hidden);
   const current = index % Math.max(1, heroes.length);
   const hero = heroes[current];
@@ -1468,8 +1437,6 @@ function Spotlight({ heroes, saved, onWatch, onSave, skywater }) {
   const tv = isTv();
   const slides = tv && heroes.length ? [heroes[current]] : heroes;
   const activeSlide = tv ? 0 : current;
-  const fullTitle = hero ? titleOf(hero) : "A world worth getting lost in.";
-  const heading = (skywater && hero?.shortTitle) || fullTitle;
   
   useEffect(() => {
     const handleVisibility = () => setVisible(!document.hidden);
@@ -1484,10 +1451,8 @@ function Spotlight({ heroes, saved, onWatch, onSave, skywater }) {
   }, [index, heroes.length, paused, visible]);
 
   return (
-    <section className={`${skywater ? "sky-feature" : "hero"} spotlight${paused || !visible ? " feature-paused" : ""}`} aria-label="Featured anime" aria-roledescription="carousel">
-      {skywater ? (
-        <SkywaterArtwork anime={hero} fallback={hero?.bannerImage || coverOf(hero)} />
-      ) : <div className="spotlight-artwork" aria-hidden="true">
+    <section className={`hero spotlight${paused || !visible ? " feature-paused" : ""}`} aria-label="Featured anime" aria-roledescription="carousel">
+      <div className="spotlight-artwork" aria-hidden="true">
         {slides.length ? (
           slides.map((anime, i) => (
             <div key={anime.id} className={`spotlight-image${i === activeSlide ? " active" : ""}`} style={{ backgroundImage: `url(${anime.bannerImage || coverOf(anime)})`, "--feature-backdrop": `url(${anime.bannerImage || coverOf(anime)})`, "--cover-native-width": `${anime.coverNativeWidth || 460}px`, "--banner-native-width": `${anime.bannerNativeWidth || anime.coverNativeWidth || 460}px` }}>
@@ -1500,29 +1465,29 @@ function Spotlight({ heroes, saved, onWatch, onSave, skywater }) {
         ) : (
           <div className="spotlight-image active" style={{ backgroundImage: `url(${WORLD})` }} />
         )}
-      </div>}
-      {!skywater && <div className="spotlight-soften" aria-hidden="true" />}
-      <div className={skywater ? "sky-copy" : "hero-copy"}>
-        <h2 className={skywater && heading.length > 12 ? "sky-long-title" : undefined} aria-label={heading === fullTitle ? undefined : fullTitle}>{heading}</h2>
-        <div className={skywater ? "sky-meta" : "hero-meta"}>
+      </div>
+      <div className="spotlight-soften" aria-hidden="true" />
+      <div className="hero-copy">
+        <h2>{hero ? titleOf(hero) : "A world worth getting lost in."}</h2>
+        <div className="hero-meta">
           <span>{hero?.format?.replaceAll("_", " ") || "ANIME"}</span>
           {hero?.seasonYear && <span>{hero.seasonYear}</span>}
           {hero?.averageScore > 0 && <span>★ {(hero.averageScore / 10).toFixed(1)}</span>}
         </div>
-        {!skywater && <p>{hero ? clean(hero.description).slice(0, 195) + (clean(hero.description).length > 195 ? "…" : "") : "Find a story that makes you feel everything. Your own little corner of the anime universe."}</p>}
-        <div className={skywater ? "sky-actions" : "hero-actions"}>
+        <p>{hero ? clean(hero.description).slice(0, 195) + (clean(hero.description).length > 195 ? "…" : "") : "Find a story that makes you feel everything. Your own little corner of the anime universe."}</p>
+        <div className="hero-actions">
           <button className="primary" disabled={!hero} onClick={() => onWatch(hero)}>
-            <Play size={17} fill="currentColor" />Explore anime
+            <Play size={17} fill="currentColor" />{hero?.status === "NOT_YET_RELEASED" ? "Explore anime" : "Explore anime"}
           </button>
-          <button className={skywater ? "sky-save" : "hero-save"} aria-pressed={!!saved[hero?.id]} disabled={!hero} onClick={() => onSave(hero)}>
+          <button className="hero-save" disabled={!hero} onClick={() => onSave(hero)}>
             {saved[hero?.id] ? <Check size={18} /> : <Heart size={18} />}My List
           </button>
         </div>
       </div>
-      <div className={skywater ? "sky-controls" : "spotlight-controls"}>
-        <button className={skywater ? "sky-step" : "spotlight-step"} aria-label="Previous featured anime" disabled={heroes.length < 2} onClick={() => setIndex((i) => (i - 1 + heroes.length) % heroes.length)}><ChevronLeft size={21} /></button>
+      <div className="spotlight-controls">
+        <button className="spotlight-step" aria-label="Previous featured anime" disabled={heroes.length < 2} onClick={() => setIndex((i) => (i - 1 + heroes.length) % heroes.length)}><ChevronLeft size={21} /></button>
         <span className="spotlight-count">{String(current + 1).padStart(2, "0")}<span> / {String(Math.max(1, heroes.length)).padStart(2, "0")}</span></span>
-        <div className={skywater ? "sky-dots" : "hero-dots"}>
+        <div className="hero-dots">
           {heroes.map((anime, i) => (
             <button 
               key={anime.id} 
@@ -1531,12 +1496,12 @@ function Spotlight({ heroes, saved, onWatch, onSave, skywater }) {
               onClick={() => setIndex(i)} 
               className={i === current ? "active" : ""}
             >
-              {!skywater && <span key={i === current ? `progress-${index}` : `dot-${i}`} className="feature-dot-progress" />}
+              <span key={i === current ? `progress-${index}` : `dot-${i}`} className="feature-dot-progress" />
             </button>
           ))}
         </div>
-        <button className={skywater ? "sky-step" : "spotlight-step"} aria-label="Next featured anime" disabled={heroes.length < 2} onClick={() => setIndex((i) => (i + 1) % heroes.length)}><ChevronRight size={21} /></button>
-        <button className={skywater ? "sky-pause" : "spotlight-pause"} onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play featured slideshow" : "Pause featured slideshow"}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>
+        <button className="spotlight-step" aria-label="Next featured anime" disabled={heroes.length < 2} onClick={() => setIndex((i) => (i + 1) % heroes.length)}><ChevronRight size={21} /></button>
+        <button className="spotlight-pause" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play featured slideshow" : "Pause featured slideshow"}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>
       </div>
     </section>
   );
