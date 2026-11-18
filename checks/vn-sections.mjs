@@ -30,11 +30,13 @@ const record = (id, extra = {}) => ({ id, title: `Novel ${id}`, description: ful
 });
 let archiveOffline = false;
 let holdProfile = false, releaseProfile;
+const profileRequests = [];
 let clearedRequests = 0;
 globalThis.fetch = async (url, options) => {
   if ((String(url).includes('/vndb/vn') || String(url).includes('/kana/vn'))) {
     if (archiveOffline) throw new Error('archive offline');
     const body = JSON.parse(options.body);
+    if (holdProfile && body.fields.startsWith('id,title,alttitle,titles.title,tags.id')) profileRequests.push(body.filters[2]);
     if (holdProfile && body.filters[0] === 'id' && body.filters[2] === 'v17') {
       await new Promise(resolve => { releaseProfile = resolve; });
     }
@@ -167,11 +169,21 @@ try {
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);
 
+  // Complete saved metadata is reusable; one missing profile must still finish first.
+  const savedProfiles = JSON.parse(localStorage.getItem('ct-vn-beloved-details') || '{}');
+  for (let i = 10; i < 17; i++) savedProfiles[`v${i}`] = {
+    id: `v${i}`, source: 'vndb', title: `Novel v${i}`, developerId: 'p1',
+    tags: ['Time Travel', 'Psychological Horror'], tagIds: ['g1','g2'],
+    tagSignals: [{name:'Time Travel',rating:2.5},{name:'Psychological Horror',rating:2.5}],
+  };
+  delete savedProfiles.v17;
+  localStorage.setItem('ct-vn-beloved-details', JSON.stringify(savedProfiles));
   holdProfile = true;
   await click(button('For you'));
   assert.equal(document.querySelectorAll('.vn-print').length, 0, 'No partial results before all Beloved profiles are analysed');
   assert.match(document.querySelector('.vn-empty').textContent, /Analysing/);
   assert.equal(typeof releaseProfile, 'function', 'Every saved title contributes to the profile');
+  assert.deepEqual(profileRequests, ['v17'], 'Complete stored profiles avoid seven redundant metadata requests');
   await act(async () => { holdProfile = false; releaseProfile(); await flush(); await flush(); });
   assert.equal(document.querySelector('.vn-own-copy'),null,'Own-copy link is home-only');
   assert.equal(document.querySelectorAll('.vn-lens').length, 0, 'Focused section hides other sections');

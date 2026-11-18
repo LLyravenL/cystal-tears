@@ -143,9 +143,16 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         try {
           if (lens === "foryou") {
             const snapshot = readBelovedNovel(key);
-            // Refresh every favourite before ranking, with stored story metadata as an offline fallback.
+            // Analyse every favourite, but reuse complete saved story metadata instead of
+            // refetching it before every visit. Missing profiles are still resolved first.
+            if (snapshot?.tags?.length && snapshot.tagSignals?.length
+              && (snapshot.tagIds?.length || snapshot.developerId)) return snapshot;
             const resolved = await resolveRecommendationSeed(snapshot?.vndbId || snapshot?.id?.match(/^v\d+$/)?.[0] || local?.title || key, { signal });
-            if (resolved) return { ...resolved, _savedKey: key };
+            if (resolved) {
+              const seed = { ...local, ...snapshot, ...resolved, _savedKey: key };
+              rememberBelovedNovel(seed);
+              return seed;
+            }
             if (snapshot?.tags?.length) return snapshot;
             failures++;
             return null;
