@@ -13,9 +13,8 @@ const css = readFileSync(new URL("src/watch-performance.css", root), "utf8");
 const featured = JSON.parse(readFileSync(new URL("src/featured.json", root), "utf8"));
 const base = process.env.CT_BASE_URL || "http://localhost:5173";
 
-// ── the picture still fits its frame ─────────────────────────────────────────
-// The home slide draws the banner with object-fit rather than contain, so it is worth asserting.
-assert.match(css, /@media \(max-width: 760px\) \{[\s\S]*?\.spotlight-ornament \{[\s\S]*?position: relative/, "the phone keeps its own stacked slide for the shelf");
+// ── the case becomes a card once the slide stacks ────────────────────────────
+assert.match(css, /@media \(max-width: 1100px\) \{[\s\S]*?\.spotlight-ornament \{[\s\S]*?position: relative/, "a stacked slide turns the case into its own card");
 
 // ── data and assets ───────────────────────────────────────────────────────────
 assert.equal(featured.length, 5, "the featured set still has five series");
@@ -40,9 +39,10 @@ assert.match(app, /className="hero-logo"/, "the logo sits inside the heading");
 assert.match(app, /logo-missing/, "a broken logo falls back to the typed title");
 assert.match(css, /\.hero-logo-name\s*\{[\s\S]*?clip-path: inset\(50%\)/, "the typed title is visually hidden, not removed");
 assert.match(css, /h2\.logo-missing \.hero-logo-name\s*\{[\s\S]*?clip-path: none/, "the fallback makes it visible again");
-assert.match(css, /\.spotlight-ornament\.is-case::before/, "desktop draws the glass case");
-assert.match(css, /\.spotlight-ornament\.is-case::after/, "and its shelf");
-assert.match(css, /@media \(max-width: 760px\)[\s\S]*?\.spotlight-ornament \{[\s\S]*?border-radius: 12px/, "the phone draws the shelf card");
+assert.match(css, /\.spotlight-ornament::before/, "desktop draws the glass case");
+assert.match(css, /\.spotlight-ornament::after/, "and its shelf");
+assert.match(css, /\.spotlight-ornament::before,\n  \.spotlight-ornament::after \{ content: none; \}/, "and the stacked card switches both off");
+assert.match(css, /@media \(max-width: 1100px\)[\s\S]*?\.spotlight-ornament \{[\s\S]*?border-radius: 12px/, "the stacked card has its own glass edge");
 
 // ── one ornament painted at a time ────────────────────────────────────────────
 assert.match(app, /const ornamentAt\b/, "the spotlight tracks which ornament may be painted");
@@ -82,11 +82,13 @@ if (!process.env.CT_SKIP_BROWSER) {
       assert.equal(await logo.count(), 1, `${label}: the wordmark is on the slide`);
       const logoLoaded = await logo.evaluate((img) => img.complete && img.naturalWidth > 0);
       assert.ok(logoLoaded, `${label}: the wordmark image decoded`);
-      const caseShown = await hero.locator(".spotlight-ornament").evaluate((el) => {
-        const s = getComputedStyle(el, "::before");
-        return s.content !== "none" && s.content !== "normal";
-      });
-      assert.equal(caseShown, label === "desktop", `${label}: the display case is drawn only above phone width`);
+      if (label === "desktop") {
+        const caseShown = await hero.locator(".spotlight-ornament").evaluate((el) => {
+          const s = getComputedStyle(el, "::before");
+          return s.content !== "none" && s.content !== "normal";
+        });
+        assert.ok(caseShown, "desktop: the display case is drawn");
+      }
 
       const ornamentCount = await hero.locator(".spotlight-ornament img.ornament-object").count();
       assert.equal(ornamentCount, 1, `${label}: exactly one ornament is mounted`);

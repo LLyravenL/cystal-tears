@@ -1478,16 +1478,6 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
           <div className="spotlight-image active" style={{ backgroundImage: `url(${WORLD})` }} />
         )}
       </div>
-      {hero && keepsakeOf(hero) && !compact && (
-        <div className="spotlight-ornament is-case" aria-hidden="true">
-          {ornamentAt === current && (
-            <img className="ornament-object" src={keepsakeOf(hero)} alt="" width="600" height="1100" decoding="async" />
-          )}
-          <span className="ornament-caption">
-            <span className="ornament-label">Keepsake {String(current + 1).padStart(2, "0")}{keepsakeName(hero) ? ` · ${keepsakeName(hero)}` : ""}</span>
-          </span>
-        </div>
-      )}
       <div className="spotlight-soften" aria-hidden="true" />
       <div className="hero-copy">
         {hero && logoOf(hero) ? (
@@ -1532,8 +1522,8 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
         <button className="spotlight-step" aria-label="Next featured anime" disabled={heroes.length < 2} onClick={() => setIndex((i) => (i + 1) % heroes.length)}><ChevronRight size={21} /></button>
         <button className="spotlight-pause" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play featured slideshow" : "Pause featured slideshow"}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>
       </div>
-      {hero && compact && keepsakeOf(hero) && (
-        <div className="spotlight-ornament is-shelf" aria-hidden="true">
+      {hero && keepsakeOf(hero) && (
+        <div className="spotlight-ornament" aria-hidden="true">
           {ornamentAt === current && (
             <img className="ornament-object" src={keepsakeOf(hero)} alt="" width="600" height="1100" decoding="async" />
           )}
