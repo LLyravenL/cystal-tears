@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { readNavigation, readVnNavigation } from '../src/navigation-state.js';
+assert.equal(readNavigation(null).view,'home');
+assert.equal(readNavigation({ctNav:{view:'unknown'}}).view,'home');
+for (const view of ['title','watch']) assert.equal(readNavigation({ctNav:{view}}).view,'home','Missing title data cannot restore an empty screen');
+const state={ctNav:{view:'watch',selected:{id:101},episode:12,variant:'dub',provider:'porsche',returnView:'list',search:'AIR',query:'AIR',discoverSearch:false,genre:'Drama'}};
+assert.equal(readNavigation(state).episode,12);
+assert.equal(readNavigation(state).view,'watch');
+assert.equal(readNavigation(state).returnView,'list');
+assert.equal(readNavigation(state,'?room=abc').view,'together');
+assert.equal(readNavigation(state,'?auth=ok').view,'profile');
+assert.equal(readNavigation(state,'?anime=101').view,'home','Explicit shared title loads instead of restoring the previous screen');
+assert.equal(readNavigation({ctNav:{episode:-3,variant:'garbage',returnView:'invalid'}}).episode,1);
+assert.equal(readVnNavigation({vn:'title'}).screen,'sheet','Legacy title marker without a novel falls back safely');
+assert.equal(readVnNavigation({vn:'title',vnLens:'beloved',vnState:{novel:{id:'clannad',title:'CLANNAD'},page:2,hot:4}}).screen,'title');
+assert.equal(readVnNavigation({vn:'sheet',vnLens:'popular'}).lens,'popular');
+console.log('Navigation state: refresh snapshots, missing/invalid data, explicit-link precedence and VN title recovery passed');
