@@ -5,7 +5,7 @@ import {
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor, soundtrackFor } from "./visual-novels.js";
-import { useNovelAudio, VN_GO_FADE_MS } from "./vn-audio.js";
+import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
@@ -159,11 +159,11 @@ export default function NovelTitle({
       if (playing) setPlaying(false);
       else if (similarOpen) setSimilarOpen(false);
       else if (synopsisOpen) setSynopsisOpen(false);
-      else afterSoundtrack(onBack);
+      else navigateWithAudioFade(stopSoundtrack, onBack);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [playing, similarOpen, synopsisOpen, onBack]);
+  }, [playing, similarOpen, synopsisOpen, onBack, stopSoundtrack]);
 
   useEffect(() => {
     if (!similarOpen && !synopsisOpen) return undefined;
@@ -193,6 +193,7 @@ export default function NovelTitle({
     setSimilarOpen(true);
     if (similarState === "reading" || similarState === "ready") return;
     const shelf = localSimilar();
+    setSimilar(shelf.slice(0, 6));
     setSimilarState("reading");
     similarNovels({ ...novel, id: data.vndbId || novel.id, tags: data.tags, tagSignals: data.tagSignals, tagIds: data.tagIds, developer: data.developer, developerId: data.developerId }, { limit: 6 })
       .then((list) => {
@@ -279,7 +280,7 @@ export default function NovelTitle({
       </div>
 
       <header className="tp-bar" aria-hidden={(similarOpen || synopsisOpen) ? true : undefined}>
-        <button type="button" className="tp-back" onClick={() => afterSoundtrack(onBack)} aria-label="Back to the story gallery">
+        <button type="button" className="tp-back" onClick={() => navigateWithAudioFade(stopSoundtrack, onBack)} aria-label="Back to the story gallery">
           <ChevronLeft size={18} />
         </button>
         <span className="tp-crumb">
@@ -494,7 +495,7 @@ export default function NovelTitle({
               <p className="tp-modal-note">The archive isn’t answering, and nothing on the shelf shares this one’s tags or studio.</p>
             )}
 
-            {similarState === "ready" && (
+            {(similarState === "ready" || (similarState === "reading" && similar.length > 0)) && (
               <div className="tp-similar-grid">
                 {similar.map((n, i) => (
                   <button
