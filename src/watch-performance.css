@@ -110,7 +110,7 @@
 }
 .spotlight.is-air .spotlight-ornament .ornament-object { max-width: 94px; }
 .spotlight.is-kon .spotlight-ornament .ornament-object { max-width: 92px; }
-.spotlight.is-azumanga .spotlight-ornament .ornament-object { max-width: 52px; }
+.spotlight.is-azumanga .spotlight-ornament .ornament-object { max-width: 46px; }
 .spotlight.is-rain .spotlight-ornament .ornament-object { max-width: 92px; }
 .spotlight.is-watamote .spotlight-ornament .ornament-object { max-width: 92px; }
 /* Wide slide: the poster is centred in the row, so the slide keeps a band of clear sky under
@@ -142,7 +142,7 @@
     max-height: 76px;
   }
   .spotlight.is-air .spotlight-ornament .ornament-object { max-width: 86px; }
-  .spotlight.is-azumanga .spotlight-ornament .ornament-object { max-width: 48px; }
+  .spotlight.is-azumanga .spotlight-ornament .ornament-object { max-width: 40px; }
 }
 
 /* Phone poster: the cover art now fills the art box edge to edge. It used to stop at the
