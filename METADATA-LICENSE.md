@@ -10,12 +10,13 @@ TVmaze API data use is under **Creative Commons Attribution-ShareAlike 4.0 (CC B
 
 TVmaze-derived metadata is attributed via source links in the episode panel and title gallery. Any redistribution/adaptation of TVmaze-derived metadata must retain attribution and comply with ShareAlike. The app normalizes episode-number fields, filters results and combines metadata with separately attributed sources. These licensing notes are not a claim to ownership of underlying anime or a grant of video-streaming rights; artwork remains subject to its respective rights holders.
 
-No anime stills are generated, extracted from videos or replaced by repeated series covers. Numbered placeholders explicitly mean no usable episode-specific image is available. Generated Aero background art is separate from anime/episode artwork.
+No episode thumbnails are generated, extracted from videos or replaced by repeated series covers. Numbered placeholders explicitly mean no usable episode-specific image is available. Generated Aero background art is separate from anime/episode artwork.
 
 ## Featured spotlight wordmarks and keepsakes
 
-The Home spotlight can show a series' own logo and one small keepsake instead of a typed title. Each keepsake is shown bare — no case, frame or caption — and carries no text of its own. They are drawn after the shows' own props and are not frames or official merchandise.
+The Home spotlight can show a series' own wordmark and one decorative keepsake. Each keepsake is shown without a case, frame or caption.
 
 - The wordmarks (`public/featured/logos/`) are the published title logos for Air, K-ON!, Azumanga Daioh, With You and the Rain and WataMote, used to identify those series on this small fan project. They remain the property of their rights holders and are not offered for reuse here.
-- The keepsake objects (`public/featured/keepsakes/`) are original illustrations made for this project: a small cherry-sunburst electric guitar, a plush brontosaurus toy, the yellow Chiyo-chichi cat-spirit, a clear vinyl umbrella and a pair of violet wired headphones. They are not frames from the shows.
-- If a logo or keepsake cannot load, the slide falls back to the typed title, so nothing about the page depends on these files.
+- Four of the keepsakes (`public/featured/keepsakes/`) are illustrations made for this project: the cherry-sunburst guitar, plush brontosaurus, clear umbrella and violet wired headphones.
+- **Chiyo-chichi** (`chiyo-chichi-anime.webp`) is a cutout from [this still of Chiyo's father running](https://i.pinimg.com/originals/f8/cd/3c/f8cd3c07ee3f3e841918e01d9f350fd7.jpg) in the *Azumanga Daioh* anime. The background was masked and the transparent edges trimmed; the character was not redrawn. [Series credits](https://king-cr.jp/special/azuma/): © Kiyohiko Azuma / ASCII Media Works / Azumanga Daioh Production Committee. Rights in the character and the original frame remain with their respective holders; this attribution does not grant a reuse license.
+- The heading retains the series title even without the decorative image, and a failed wordmark falls back to text.
