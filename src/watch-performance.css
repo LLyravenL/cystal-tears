@@ -107,9 +107,11 @@
   transform: translateY(50%);
   filter: drop-shadow(0 2px 3px #173e4e24);
 }
-/* On stacked wide banners the buttons start just below the artwork. */
+/* Stacked banners need readable keepsakes too. Reserve space below the complete
+   banner so the larger overhang clears My List without cropping character faces. */
 @media not all and (min-width: 1101px) {
-  .spotlight-ornament { max-width: 100px; max-height: 40px; }
+  .spotlight-ornament { max-width: 160px; height: 100px; max-height: 100px; }
+  .spotlight-artwork.has-keepsake { --edge-clearance: 36px; margin-bottom: var(--edge-clearance); }
 }
 
 /* Phone poster: the cover art now fills the art box edge to edge. It used to stop at the
@@ -117,7 +119,7 @@
    overscan (4%) is cropped away so the fill never shows a seam, and it is far too slight to
    notice — no faces or titles are lost. */
 @media (max-width: 760px) {
-  .spotlight-ornament { max-width: 144px; max-height: 116px; }
+  .spotlight-ornament { max-width: 144px; height: 82%; max-height: 116px; }
   .spotlight-artwork.has-keepsake { --edge-clearance: 44px; margin-bottom: var(--edge-clearance); }
   .spotlight-artwork.has-keepsake .spotlight-image picture { margin-bottom: calc(0px - var(--edge-clearance)); }
   .spotlight .spotlight-image picture {
