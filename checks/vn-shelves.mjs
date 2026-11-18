@@ -45,7 +45,7 @@ assert.deepEqual(await similarNovels({...normalise(safe)}),[],'Never recommend t
 calls.length=0;
 assert.deepEqual((await similarNovels({id:'v3',source:'vndb',title:'Seed'})).map(n=>n.id),['v1']);
 assert.deepEqual(calls[0].filters,['id','=','v3'],'Thin metadata is hydrated');
-assert.deepEqual(calls[1].filters,['and',['tag','=','g1'],['tag','=','g2']]);
+assert.equal(calls.length,1,'Previously fetched tag pools are shared with thin-metadata discovery');
 calls.length=0;
 await similarNovels({id:'v3',title:'Seed',tags:tags.map(t=>t.name),developerId:'p1'});
 assert.deepEqual(calls[0].filters,['developer','=', ['id','=','p1']]);
@@ -64,7 +64,7 @@ assert.deepEqual(rankRecommendations([...candidates].reverse(),seeds),rankRecomm
 assert.match(rankRecommendations(candidates,seeds)[0].recommendationReason,/Beloved story.*time travel/);
 assert.deepEqual(rankRecommendations(candidates,[]),[],'No beloved means no made-up recommendations');
 globalThis.fetch=async()=>{throw new Error('offline');};
-await assert.rejects(similarNovels({id:'v3',tags:['Time Travel'],tagIds:['g1']}),/offline/);
+await assert.rejects(similarNovels({id:'v3',tags:['Time Travel'],tagIds:['g999999']}),/offline/);
 const mature=record('v3',{title:'Saya no Uta',tags:[...tags,tag('g3','Sexual Intercourse',{category:'ero'}),tag('g4','Full Nudity')],image:art({sexual:2})});
 assert.equal(isPresentable(mature),true,'Story-led mature horror must remain in the catalogue');
 assert.equal(normalise(mature).cover,null,'Explicit art is hidden, not the mature story itself');
