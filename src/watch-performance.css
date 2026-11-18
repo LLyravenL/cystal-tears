@@ -144,6 +144,25 @@
   .spotlight-artwork.has-keepsake { --edge-clearance: 0px; margin-bottom: 0; }
 }
 
+/* Only the stacked wide-banner layout moves these two keepsakes to the left.
+   Use complementary breakpoints so fractional viewport widths are covered too. */
+@media not all and (min-width: 1101px) {
+  .spotlight.is-watamote .spotlight-ornament,
+  .spotlight.is-rain .spotlight-ornament {
+    left: 12px;
+    right: auto;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 760px) {
+  .spotlight.is-watamote .spotlight-ornament,
+  .spotlight.is-rain .spotlight-ornament {
+    left: auto;
+    right: 12px;
+    justify-content: flex-end;
+  }
+}
+
 /* If a wordmark file ever fails to load, the typed title comes back instead of a broken image. */
 .spotlight h2.logo-missing .hero-logo { display: none; }
 .spotlight h2.logo-missing .hero-logo-name {
