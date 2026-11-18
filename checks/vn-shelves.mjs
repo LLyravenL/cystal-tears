@@ -160,7 +160,8 @@ assert.equal(maxTasks,2);
 console.log('Bounded shelf concurrency and stable result ordering passed');
 
 
-assert.match(css,/\.tp\.is-pocket \.tp-drawer \{[^}]*transform: none; transition: none; display: none;/s,'Phone sheets do not slide');
+assert.match(css,/\.tp \.tp-drawer, \.tp\.is-pocket \.tp-drawer \{[^}]*translateX/s,'All devices slide notes from the right');
+assert.doesNotMatch(css,/\.tp\.has-similar \.tp-stage/, 'No drawer-driven stage shift');
 assert.match(css,/\.vn-own-copy \{ bottom: 5px; font-size: 8px;/,'Compact mobile link sizing retained');
 
 const {VN_SOUNDTRACK_REFERENCES}=await import('../src/visual-novels.js');
@@ -172,3 +173,22 @@ assert.equal(VN_SOUNDTRACK_REFERENCES.clannad,'https://youtu.be/uSp52w0y3Xg');
 assert.equal(VN_SOUNDTRACK_REFERENCES['hourglass-of-summer'],'https://youtu.be/OBmgdSLI0JY');
 assert.equal(VN_SOUNDTRACK_REFERENCES.higurashi,'https://youtu.be/xtVg3QlNZuE');
 assert.equal(VN_SOUNDTRACK_REFERENCES['corpse-party'],'https://youtu.be/XOzJ56yihVQ');
+
+const {excludeNovels} = await import('../src/vn-recommendations.js');
+const savedAliases = [{id:'legacy-key',vndbId:'v700',title:'Original Name',alttitle:'別の名前',aliases:['Localized Name']}];
+assert.deepEqual(excludeNovels([
+  {id:'v700',title:'Different Translation'},
+  {id:'v701',title:'Localized Name'},
+  {id:'v702',title:'別の名前'},
+  {id:'v703',title:'Unrelated'},
+], savedAliases).map(n=>n.id), ['v703'], 'Beloved exclusion uses canonical IDs and alternate titles');
+const recurring = {id:'v900',title:'Recurring themes',tags:['Time Travel','Mystery','Psychological Horror']};
+const tasteSeeds = [
+  {id:'v901',title:'First love',tags:['Time Travel','Mystery']},
+  {id:'v902',title:'Second love',tags:['Time Travel','Psychological Horror']},
+];
+assert.match(rankRecommendations([recurring],tasteSeeds)[0].recommendationReason,/First love.*Second love|Second love.*First love/, 'Whole-collection matches explain more than one beloved');
+assert.deepEqual(rankRecommendations([recurring],tasteSeeds,{excluded:[{vndbId:'v900'}]}),[], 'Explicit Beloved exclusion also applies during ranking');
+assert.match(css,/\.tp-title-name[\s\S]*clip-path/,'Logo keeps accessible heading text');
+assert.match(readFileSync(new URL('../src/NovelTitle.jsx',import.meta.url),'utf8'),/className="tp-underline"/,'Original red underline is retained with wordmarks');
+console.log('Beloved identity exclusion, collection-wide affinity and logo underline checks passed');

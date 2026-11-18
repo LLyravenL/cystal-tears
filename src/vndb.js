@@ -291,7 +291,7 @@ export async function resolveRecommendationSeed(key, { signal, includeDetails = 
   if (!raw) return null;
   const storyTags = (raw.tags || []).filter((t) => t.category === "cont" && (t.spoiler ?? 0) < 1 && t.rating >= 1.6)
     .sort((a, b) => b.rating - a.rating);
-  return { id: raw.id, title: raw.title, source: "vndb", developer: raw.developers?.[0]?.name || "",
+  return { id: raw.id, title: raw.title, alttitle: raw.alttitle || "", titles: raw.titles || [], source: "vndb", developer: raw.developers?.[0]?.name || "",
     developerId: raw.developers?.[0]?.id || null,
     tags: storyTags.slice(0, 24).map((t) => t.name),
     tagSignals: storyTags.slice(0, 24).map(({ id, name, rating }) => ({ id, name, rating })),
