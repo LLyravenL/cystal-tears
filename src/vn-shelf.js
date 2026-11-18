@@ -48,7 +48,7 @@ export function rememberBelovedNovel(novel) {
   try {
     const current = JSON.parse(window.localStorage.getItem(SNAPSHOTS) || "{}");
     const snapshot = {};
-    for (const field of ["_savedKey", "id", "source", "title", "alttitle", "cover", "year", "released", "developer", "developerId",
+    for (const field of ["_savedKey", "id", "vndbId", "source", "title", "alttitle", "aliases", "titles", "archiveTitle", "cover", "year", "released", "developer", "developerId",
       "rating", "votecount", "length", "description", "tags", "tagIds", "tagSignals", "content", "playlistId", "firstVideoId"])
       if (novel[field] !== undefined) snapshot[field] = novel[field];
     write(SNAPSHOTS, { ...current, [key]: snapshot });
