@@ -11,6 +11,20 @@ import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
 
+// Keep the real text heading available to assistive technology and on image failure.
+function NovelWordmark({ title, logo }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [logo]);
+  const showLogo = logo && !failed;
+  return <h1 className={`tp-title${showLogo ? " has-wordmark" : ""}`}>
+    <span className={showLogo ? "tp-title-name" : undefined}>{title}</span>
+    {showLogo && <img className="tp-wordmark" src={logo} alt="" onError={() => setFailed(true)} />}
+    <svg className="tp-underline" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M2 7.5C58 3.2 118 2.4 176 4.1c42 1.2 82 3.1 122 5.4" pathLength="1" />
+    </svg>
+  </h1>;
+}
+
 // titlevnpage — the desk the print landed on.
 //
 // The sheet is a table of prints; opening one drops you at the desk where that print has been
@@ -152,7 +166,7 @@ export default function NovelTitle({
   }, [playing, similarOpen, synopsisOpen, onBack]);
 
   useEffect(() => {
-    if (!phoneNotes || (!similarOpen && !synopsisOpen)) return undefined;
+    if (!similarOpen && !synopsisOpen) return undefined;
     const opener = document.activeElement;
     const sheet = page.current?.querySelector(similarOpen ? '#vn-similar-drawer' : '#vn-synopsis-drawer');
     const focusable = () => [...(sheet?.querySelectorAll('button:not([disabled]), a[href], [tabindex="0"]') || [])];
@@ -256,7 +270,7 @@ export default function NovelTitle({
       if (!event.target.closest('.tp-drawer, .tp-id, .tp-synopsis-open, [aria-controls="vn-similar-drawer"]')) {
         setSynopsisOpen(false); setSimilarOpen(false);
       }
-    }} aria-hidden={entering || undefined} className={`tp${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || synopsisOpen) ? (phoneNotes ? " has-pocket-notes" : " has-similar") : ""}`} role="region" aria-label={`${data.title} — title page`}>
+    }} aria-hidden={entering || undefined} className={`tp${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || synopsisOpen) ? " has-notes" : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -264,7 +278,7 @@ export default function NovelTitle({
         <span className="tp-grid" />
       </div>
 
-      <header className="tp-bar" aria-hidden={phoneNotes && (similarOpen || synopsisOpen) ? true : undefined}>
+      <header className="tp-bar" aria-hidden={(similarOpen || synopsisOpen) ? true : undefined}>
         <button type="button" className="tp-back" onClick={() => afterSoundtrack(onBack)} aria-label="Back to the story gallery">
           <ChevronLeft size={18} />
         </button>
@@ -294,7 +308,7 @@ export default function NovelTitle({
         </div>
       </header>
 
-      <div className="tp-stage" aria-hidden={phoneNotes && (similarOpen || synopsisOpen) ? true : undefined}>
+      <div className="tp-stage" aria-hidden={(similarOpen || synopsisOpen) ? true : undefined}>
         {/* ---------------- the desk: prints, tape, pencil, card, stamp ---------------- */}
         <div className="tp-desk">
           <div className="tp-printstack">
@@ -358,12 +372,7 @@ export default function NovelTitle({
             {data.vndbId && <span title="VNDB catalogue ID">{data.vndbId}</span>}
           </span>
 
-          <h1 className="tp-title">
-            <span>{data.title}</span>
-            <svg className="tp-underline" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M2 7.5C58 3.2 118 2.4 176 4.1c42 1.2 82 3.1 122 5.4" pathLength="1" />
-            </svg>
-          </h1>
+          <NovelWordmark title={data.title} logo={walkthroughFor(novel)?.logo} />
 
           <div className="tp-meta-row">
             <span className={`tp-status${hasWalkthrough ? " is-on" : ""}`}>{status}</span>
@@ -441,7 +450,9 @@ export default function NovelTitle({
         <span className="tp-spine" aria-hidden="true">{data.alttitle}</span>
       )}
 
-      <aside id="vn-synopsis-drawer" className={`tp-drawer${synopsisOpen ? " is-open" : ""}`} role={phoneNotes ? "dialog" : undefined} aria-modal={phoneNotes && synopsisOpen ? true : undefined} aria-hidden={!synopsisOpen} aria-label={`Synopsis of ${data.title}`}>
+      {(similarOpen || synopsisOpen) && <button className="tp-notes-dismiss" type="button" tabIndex={-1}
+        aria-label="Close story notes" onClick={() => { setSynopsisOpen(false); setSimilarOpen(false); }} />}
+      <aside id="vn-synopsis-drawer" className={`tp-drawer${synopsisOpen ? " is-open" : ""}`} role="dialog" aria-modal={synopsisOpen ? true : undefined} aria-hidden={!synopsisOpen} aria-label={`Synopsis of ${data.title}`}>
         <div className="tp-modal-inner">
           <div className="tp-modal-head">
             <span><small className="tp-wing-label">THE STORY</small>Synopsis</span>
@@ -458,7 +469,7 @@ export default function NovelTitle({
       </aside>
 
       {/* ------------------------------------------------------------ similar */}
-      <aside id="vn-similar-drawer" className={`tp-drawer${similarOpen ? " is-open" : ""}`} role={phoneNotes ? "dialog" : undefined} aria-modal={phoneNotes && similarOpen ? true : undefined} aria-hidden={!similarOpen} aria-label={`Similar to ${data.title}`}>
+      <aside id="vn-similar-drawer" className={`tp-drawer${similarOpen ? " is-open" : ""}`} role="dialog" aria-modal={similarOpen ? true : undefined} aria-hidden={!similarOpen} aria-label={`Similar to ${data.title}`}>
           <div className="tp-modal-inner">
             <div className="tp-modal-head">
               <span><small className="tp-wing-label">CONTINUE EXPLORING</small>Similar stories</span>

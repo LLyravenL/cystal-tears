@@ -94,6 +94,10 @@ This writes `data/tokyoinsider-catalog.json` with `complete: true`; the backend 
 ## "Request to add"
 
 The Visual Novels sheet keeps a public wish list of archive titles people want a walkthrough for.
+
+The six curated VN title pages display the original series wordmarks, with accessible text and a text fallback if an image fails. Gallery names remain text.
+
+VN photos use two activations: tap once to select and circle a print, then tap the same print again to open its title page. Selecting another print starts over; hover or keyboard focus alone does not count as the first activation.
 **Everyone can open it** — the bell in the sheet bar shows the queue and how many of the month's
 five are used — and the only limit is time, not people: **five new titles per calendar month for
 the whole site**, five per person, five altogether. Asking for something already on the list is
@@ -134,3 +138,9 @@ blank cards with a red number on each.
 Set `PUBLIC_ORIGIN`, `SITE_PASSWORD`, `SESSION_SECRET`, then run `npm run build` and `npm start`. Unless `SERVE_FRONTEND=false`, the Node process serves the built frontend too. For Netlify, use the separate instructions; a normal Vite build alone does not generate its required API rewrite.
 
 Rooms, sessions and caches are in memory, single-instance and lost on restart. Persistent deployment/scaling needs further infrastructure. No complete security, accessibility or physical-device performance audit is claimed.
+
+VN Story Notes and Similar use right-side overlay drawers at every supported viewport size. They do not resize or translate the desk; only background text is blurred, not the cover or screenshot prints. Escape, outside tap and close buttons dismiss the drawer, and keyboard focus stays inside while open.
+
+For You analyses all Beloved story profiles before publishing results, with stored story metadata as an offline fallback. Ranking combines specific shared themes, tag strengths, studio overlap and recurring interests across the collection, with explanations rather than popularity filler. Canonical IDs, saved keys and alternate titles exclude already-Beloved entries. If a saved profile cannot be analysed, Retry is shown instead of a partial profile’s results.
+
+Optional real-browser VN overlay checks: `CHROMIUM_PATH=/path/to/chromium node checks/vn-drawers.mjs`.
