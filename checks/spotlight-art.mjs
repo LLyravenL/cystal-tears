@@ -144,7 +144,14 @@ if (!process.env.CT_SKIP_BROWSER) {
         }
         assert.ok(Math.abs(object.width - object.height * intrinsicRatio) < 1, `${slide}: the cutout isn't stretched`);
         assert.ok(Math.abs(object.top + object.height / 2 - art.bottom) < 1, `${slide}: half the keepsake hangs below the artwork`);
-        assert.ok(art.right - object.right >= 0 && art.right - object.right <= 24, `${slide}: the keepsake is on the right`);
+        const onLeft = width > 760 && width < 1101 && [16742, 180425].includes(anime.id);
+        const inset = onLeft ? object.left - art.left : art.right - object.right;
+        assert.ok(inset >= 0 && inset <= 24, `${slide}: keepsake is on the ${onLeft ? "left" : "right"}`);
+        if (onLeft) {
+          const wordmark = await hero.locator('.hero-logo').boundingBox();
+          assert.ok(object.bottom <= wordmark.y || object.right <= wordmark.x || object.left >= wordmark.x + wordmark.width,
+            `${slide}: left keepsake does not cover the wordmark`);
+        }
         assert.ok(object.bottom <= card.bottom, `${slide}: the keepsake fits in the slide`);
         const visibleFraction = await ornament.evaluate((img) => new Promise((resolve) => {
           const observer = new IntersectionObserver(([entry]) => {
@@ -198,6 +205,15 @@ if (!process.env.CT_SKIP_BROWSER) {
         !matchMedia('(max-width:600px)').matches && !matchMedia('(min-width:601px)').matches),
       true, "the fractional-width regression really exercises the old media-query gap");
       for (const anime of featured) {
+        await hero.locator('.ornament-object').evaluate(img => img.decode());
+        const position = await hero.evaluate(el => {
+          const art = el.querySelector('.spotlight-artwork').getBoundingClientRect();
+          const object = el.querySelector('.ornament-object').getBoundingClientRect();
+          return { left: object.left - art.left, right: art.right - object.right };
+        });
+        const onLeft = width > 760 && [16742, 180425].includes(anime.id);
+        assert.ok(Math.abs(position[onLeft ? 'left' : 'right'] - 12) < 1,
+          `${width}px, ${anime.id}: correct side at fractional banner boundaries`);
         const save = hero.locator('.hero-save');
         for (const saved of [true, false]) {
           await save.click();
