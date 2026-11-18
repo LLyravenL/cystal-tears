@@ -86,7 +86,8 @@ const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url |
 // Both are optional: without them the slide looks exactly as it did before.
 const logoOf = (a) => a?.spotlight?.logo || "";
 const keepsakeOf = (a) => a?.spotlight?.keepsake || "";
-const keepsakeName = (a) => a?.spotlight?.keepsakeName || "";
+// Air, K-ON! and Azumanga sit the object to the right of the art; WataMote and the rain one to the left.
+const keepsakeSide = (a) => (a?.spotlight?.keepsakeSide === "left" ? "left" : "right");
 // A stable, non-numeric class name for the logo/keepsake sizes (Air, K-ON! and the rest).
 const spotlightSizeClass = (a) => ({ 101: "air", 5680: "kon", 66: "azumanga", 180425: "rain", 16742: "watamote" })[a?.id] || "featured";
 const clean = (s) => (s || "").replace(/<br\s*\/?\s*>/gi, " ").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&mdash;/g, "—").replace(/&nbsp;/g, " ");
@@ -1523,13 +1524,10 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
         <button className="spotlight-pause" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play featured slideshow" : "Pause featured slideshow"}>{paused ? <Play size={13} /> : <Pause size={13} />}</button>
       </div>
       {hero && keepsakeOf(hero) && (
-        <div className="spotlight-ornament" aria-hidden="true">
+        <div className={`spotlight-ornament is-${keepsakeSide(hero)}`} aria-hidden="true">
           {ornamentAt === current && (
             <img className="ornament-object" src={keepsakeOf(hero)} alt="" width="600" height="1100" decoding="async" />
           )}
-          <span className="ornament-caption">
-            <span className="ornament-label">Keepsake {String(current + 1).padStart(2, "0")}{keepsakeName(hero) ? ` · ${keepsakeName(hero)}` : ""}</span>
-          </span>
         </div>
       )}
     </section>
