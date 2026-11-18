@@ -17,6 +17,7 @@ import { mapConcurrent } from "./vn-loading.js";
 import { rankRecommendations, excludeNovels } from "./vn-recommendations.js";
 import { prepareVnAudio, discardPreparedVnAudio } from "./vn-youtube-audio.js";
 import NovelTitle from "./NovelTitle.jsx";
+import { readVnNavigation } from "./navigation-state.js";
 import Cover from "./Cover.jsx";
 import { keyOf, noteSeen, readBeloved, readBelovedNovel, rememberBelovedNovel, unavailableBeloved, toggleBeloved } from "./vn-shelf.js";
 import "./visual-novels.css";
@@ -57,23 +58,24 @@ const SLOTS = PRINTS.length;
 const PULL_MS = 700;
 
 export default function VisualNovels({ onClose, onWatchTogether }) {
-  const [screen, setScreen] = useState("sheet"); // sheet | pulling | title
+  const [initialNavigation] = useState(() => readVnNavigation(window.history.state));
+  const [screen, setScreen] = useState(initialNavigation.screen); // sheet | pulling | title
   const [items, setItems] = useState(VISUAL_NOVELS);
   const [homeNovels, setHomeNovels] = useState(VISUAL_NOVELS);
   const homeNovelsRef = useRef(homeNovels);
   homeNovelsRef.current = homeNovels;
   const shelfCache = useRef(new Map());
   const [origin, setOrigin] = useState("library"); // library | archive
-  const [hot, setHot] = useState(0);
+  const [hot, setHot] = useState(initialNavigation.hot);
   const [selectedPrint, setSelectedPrint] = useState(null);
-  const [heldNovel, setHeldNovel] = useState(null);
-  const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [heldNovel, setHeldNovel] = useState(initialNavigation.novel);
+  const [query, setQuery] = useState(initialNavigation.query);
+  const [searchOpen, setSearchOpen] = useState(initialNavigation.searchOpen);
   const [searchState, setSearchState] = useState("idle"); // idle | reading | found | empty | failed
   const [found, setFound] = useState(0);
   const bell = useRequestQueue();
   const [bellOpen, setBellOpen] = useState(false);
-  const [lens, setLens] = useState("home"); // home | foryou | popular | beloved
+  const [lens, setLens] = useState(initialNavigation.lens); // home | foryou | popular | beloved
   const [beloved, setBeloved] = useState(() => readBeloved());
   const [arrival, setArrival] = useState(null);
   const [alerts, setAlerts] = useState(() =>
@@ -93,7 +95,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const timer = useRef(null);
   const inputRef = useRef(null);
 
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(initialNavigation.page);
   const [remoteShelf, setRemoteShelf] = useState([]);
   const [shelfState, setShelfState] = useState("idle");
   const [shelfAttempt, setShelfAttempt] = useState(0);
@@ -113,10 +115,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     return () => controller.abort();
   }, []);
 
+  const firstShelf = useRef(true);
   useEffect(() => {
+    if (firstShelf.current) { firstShelf.current = false; return; }
     setPage(0);
     setHot(0);
-  }, [lens, items, beloved]);
+  }, [lens, beloved]);
 
   useEffect(() => {
     if (lens === "home") return;
@@ -298,10 +302,10 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
      low, and Back then walked out of the section instead of back to the sheet - the exact
      complaint. So: read the marker, never invent one, and only ever push a marker for a title
      page on top of an entry that is already the sheet. */
-  const remember = (vn, replace = false) => {
+  const remember = (vn, replace = false, novel = heldNovel) => {
     try {
       const base = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
-      const next = { ...base, vn, vnLens: lens };
+      const next = { ...base, vn, vnLens: lens, vnState: { novel, query, searchOpen, page, hot } };
       if (!next.ctNav) next.ctNav = { view: "visual-novels" };
       const already = window.history.state?.vn === vn;
       if (replace || already) window.history.replaceState(next, "");
@@ -310,6 +314,15 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       /* a WebView that refuses history still navigates: the screen state below carries it */
     }
   };
+
+  useEffect(() => {
+    const base = window.history.state;
+    if (base?.ctNav?.view !== "visual-novels" || base.vn !== (screen === "sheet" ? "sheet" : "title")) return;
+    try {
+      window.history.replaceState({ ...base, vnLens: lens,
+        vnState: { novel: heldNovel, query, searchOpen, page, hot } }, "");
+    } catch { /* In-memory navigation still works when history storage is unavailable. */ }
+  }, [screen, lens, heldNovel, query, searchOpen, page, hot]);
 
   const stepBack = (fallback) => {
     try {
@@ -332,7 +345,10 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
   useEffect(() => {
     /* the entry App created already says "sheet"; read it, do not restamp it */
-    if (window.history.state?.vn === "title") setScreen("title");
+    // Older entries may have a title marker but no novel to restore.
+    if (window.history.state?.vn === "title" && !initialNavigation.novel) {
+      try { window.history.replaceState({ ...window.history.state, vn: "sheet" }, ""); } catch { /* no history */ }
+    }
 
     const onPop = (e) => {
       window.clearTimeout(timer.current);
@@ -341,7 +357,11 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
         setScreen("sheet");
         setLens(e.state?.vnLens || "home");
       }
-      else if (next === "title") setScreen("title");
+      else if (next === "title") {
+        const restored = readVnNavigation(e.state);
+        setHeldNovel(restored.novel);
+        setScreen(restored.screen);
+      }
       else closeRef.current();
     };
     window.addEventListener("popstate", onPop);
@@ -396,7 +416,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     rememberBelovedNovel(novel);
     setHeldNovel(novel);
     setScreen("pulling");
-    remember("title");
+    remember("title", false, novel);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setScreen("title"), PULL_MS);
   }, [screen]);
@@ -491,7 +511,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     rememberBelovedNovel(novel);
     setHeldNovel(novel);
     setScreen("title");
-    remember("title");
+    remember("title", false, novel);
   }, []);
 
   /* ---------------------------------------------------------------- keys */
