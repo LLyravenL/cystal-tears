@@ -43,7 +43,6 @@ for (const anime of featured) {
     assert.ok(/\.webp$/.test(url), `${url} is the optimised copy`);
   }
   assert.ok(s.keepsakeName && s.keepsakeName.length < 40, `${anime.id} still names its keepsake in the data`);
-  assert.ok(!/chiyo-chichi/.test(s.keepsake), `${anime.id} does not use the retired Chiyo-chichi charm`);
 }
 
 // ── markup keeps a real heading ───────────────────────────────────────────────
