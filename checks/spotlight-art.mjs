@@ -30,13 +30,14 @@ for (const anime of featured) {
     const file = new URL(`public${url}`, root);
     assert.ok(existsSync(file), `${url} exists in public/`);
     assert.ok(statSync(file).size > 1000, `${url} is not an empty placeholder`);
-    if (key === "keepsake" && [101, 16742].includes(anime.id)) {
+    if (key === "keepsake" && anime.id === 101) {
       assert.match(url, /\.svg$/, `${anime.id} uses the flat vector keepsake`);
       assert.doesNotMatch(readFileSync(file, "utf8"), /<image\b/, "the vector doesn't embed the old raster render");
     } else {
       assert.match(url, /\.webp$/, `${url} is the optimised raster copy`);
     }
   }
+  if (anime.id === 16742) assert.equal(s.keepsake, "/featured/keepsakes/headphones-photo.webp", "WataMote uses the photographed accessory, not the custom illustration");
   assert.ok(s.keepsakeName && s.keepsakeName.length < 40, `${anime.id} still names its keepsake in the data`);
 }
 
@@ -107,10 +108,11 @@ if (!process.env.CT_SKIP_BROWSER) {
         const slide = `${label}, ${anime.title.english}`;
         assert.equal(await ornament.count(), 1, `${slide}: exactly one ornament is mounted`);
         assert.equal(await ornament.getAttribute("src"), anime.spotlight.keepsake, `${slide}: the ornament matches the slide`);
-        const intrinsicRatio = await ornament.evaluate(async (img) => {
+        const intrinsic = await ornament.evaluate(async (img) => {
           await img.decode();
-          return img.naturalWidth / img.naturalHeight;
+          return { width: img.naturalWidth, height: img.naturalHeight };
         });
+        const intrinsicRatio = intrinsic.width / intrinsic.height;
         await hero.locator(".spotlight-image.active picture img").evaluate((img) => img.decode());
         assert.ok(requested.length <= i + 1, `${slide}: only visited ornaments have been requested`);
 
@@ -132,7 +134,7 @@ if (!process.env.CT_SKIP_BROWSER) {
           return layout;
         });
         if (width <= 760) {
-          const phoneHeight = Math.min(116, Math.min(144, art.width * 0.42) / intrinsicRatio);
+          const phoneHeight = Math.min(intrinsic.height, 116, Math.min(144, art.width * 0.42) / intrinsicRatio);
           assert.ok(Math.abs(object.height - phoneHeight) < 1, `${slide}: the phone keepsake retains its size`);
         } else {
           assert.ok(object.width <= 111 && object.height <= (width >= 1101 ? 75 : 41) && Math.max(object.width, object.height) >= 39, `${slide}: compact banner keepsake`);
