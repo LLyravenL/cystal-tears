@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 // Narrow phones, including wide landscape phones with a short touch viewport.
-// Normal tablet and desktop layouts retain their side wings.
+// Used for compact note typography; overlay motion is identical at every size.
 export const PHONE_NOTES_QUERY = "(max-width: 767px), (max-height: 520px) and (pointer: coarse)";
 export function usePhoneNotes() {
   const [phone, setPhone] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(PHONE_NOTES_QUERY).matches);

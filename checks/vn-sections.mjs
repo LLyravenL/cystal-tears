@@ -3,6 +3,11 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
+import { existsSync } from 'node:fs';
+import { VISUAL_NOVELS } from '../src/visual-novels.js';
+for (const novel of VISUAL_NOVELS) {
+  assert.ok(novel.logo && existsSync(`public${novel.logo}`), `${novel.title} has local wordmark artwork`);
+}
 
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
 for (const name of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'localStorage', 'history']) globalThis[name] = dom.window[name];
@@ -24,11 +29,15 @@ const record = (id, extra = {}) => ({ id, title: `Novel ${id}`, description: ful
   developers: [{id:'p1', name:'Studio'}], ...extra,
 });
 let archiveOffline = false;
+let holdProfile = false, releaseProfile;
 let clearedRequests = 0;
 globalThis.fetch = async (url, options) => {
   if ((String(url).includes('/vndb/vn') || String(url).includes('/kana/vn'))) {
     if (archiveOffline) throw new Error('archive offline');
     const body = JSON.parse(options.body);
+    if (holdProfile && body.filters[0] === 'id' && body.filters[2] === 'v17') {
+      await new Promise(resolve => { releaseProfile = resolve; });
+    }
     assert.ok(!JSON.stringify(body).includes('content_rating'));
     if (body.fields.startsWith('id,screenshots.')) return {ok:true,json:async()=>({results:[{id:body.filters[2],screenshots:[
       ...[1,2,3].map(i=>({url:`https://t.vndb.org/sf/${i}.jpg`,dims:[1280,720],sexual:0,violence:0})),
@@ -88,9 +97,25 @@ try {
   const covers = [...document.querySelectorAll('.vn-print-img')];
   assert.equal(covers.length, 6);
   for (const cover of covers) assert.match(cover.getAttribute('src'), /^\/api\/vndb\/img\?u=/, 'Home prefers the same moderated VNDB art as search');
+  assert.equal(document.querySelector('.tp-wordmark'), null, 'Gallery stays text-only');
+  const historyBeforeSelect = history.length;
+  await click(document.querySelectorAll('.vn-print')[0]);
+  assert.equal(document.querySelector('.vn-pull-art'), null, 'Even the initially highlighted print needs a selection tap');
+  await act(async () => { document.querySelectorAll('.vn-print')[3].focus(); await flush(); });
+  assert.equal(document.querySelectorAll('.vn-print.is-selected').length, 0, 'Focus previews but does not arm a second activation');
+  await click(document.querySelectorAll('.vn-print')[3]);
+  assert.equal(document.querySelector('.vn-pull-art'), null, 'First tap selects instead of navigating');
+  assert.equal(history.length, historyBeforeSelect, 'Selection does not add a history entry');
+  assert.equal(document.querySelectorAll('.vn-print.is-selected').length, 1, 'Only one print is circled');
+  assert.equal(document.querySelectorAll('.vn-print')[3].getAttribute('aria-pressed'), 'true');
   await click(document.querySelectorAll('.vn-print')[3]);
   assert.match(document.querySelector('.vn-pull-art').getAttribute('src'),/cv%2F1/,'Opening uses the selected cover, never a screenshot');
   assert.ok(document.querySelector('.tp.is-entering'),'Title and automatic OST mount during the cover transition');
+  assert.equal(document.querySelector('.tp-wordmark').getAttribute('src'), '/vn/logos/hourglass-of-summer.webp');
+  assert.equal(document.querySelector('h1 .tp-title-name').textContent, 'Hourglass of Summer', 'Wordmark keeps a real accessible heading');
+  await act(async () => { document.querySelector('.tp-wordmark').dispatchEvent(new window.Event('error')); await flush(); });
+  assert.equal(document.querySelector('.tp-wordmark'), null, 'Broken wordmark falls back to text');
+  assert.equal(document.querySelector('h1.tp-title').classList.contains('has-wordmark'), false, 'Fallback text is visible');
   assert.equal(document.querySelector('.tp.is-entering').getAttribute('aria-hidden'),'true');
   assert.ok(document.querySelector('[data-vn-soundtrack="OBmgdSLI0JY"]'),'Selected OST is prepared before the title appears');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
@@ -107,7 +132,7 @@ try {
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'false');
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
   assert.equal(document.querySelector('.tp-full-synopsis').textContent, fullSynopsis, 'Drawer contains the full synopsis, not the 330-character preview');
-  assert.ok(document.querySelector('.tp.has-similar'), 'Synopsis shifts the story aside like Similar');
+  assert.ok(document.querySelector('.tp.has-notes'), 'Synopsis overlays the unchanged story');
   await click(document.querySelector('.tp-title'));
   assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-hidden'), 'true', 'Clicking outside the drawer restores the title');
   await click(document.querySelector('.tp-synopsis-open'));
@@ -142,7 +167,12 @@ try {
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);
 
+  holdProfile = true;
   await click(button('For you'));
+  assert.equal(document.querySelectorAll('.vn-print').length, 0, 'No partial results before all Beloved profiles are analysed');
+  assert.match(document.querySelector('.vn-empty').textContent, /Analysing/);
+  assert.equal(typeof releaseProfile, 'function', 'Every saved title contributes to the profile');
+  await act(async () => { holdProfile = false; releaseProfile(); await flush(); await flush(); });
   assert.equal(document.querySelector('.vn-own-copy'),null,'Own-copy link is home-only');
   assert.equal(document.querySelectorAll('.vn-lens').length, 0, 'Focused section hides other sections');
   assert.equal(document.querySelector('h1').textContent, 'For you');
@@ -172,12 +202,14 @@ try {
   assert.equal(document.querySelector('h1').textContent, 'Most popular');
   assert.equal(document.querySelectorAll('.vn-print').length, 6);
   await click(document.querySelector('.vn-print'));
+  assert.equal(document.querySelector('.vn-pull-art'), null, 'Archive also needs a selection tap');
+  await click(document.querySelector('.vn-print'));
   assert.ok(document.querySelector('.vn-pull-art[src]'),'Archive entries also render transition artwork');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   const similarButton = [...document.querySelectorAll('button')].find(el => /similar/i.test(el.textContent));
   await click(similarButton);
   assert.ok(document.querySelectorAll('.tp-mini').length > 0, 'Similar panel displays neighbours');
-  assert.ok(document.querySelector('.tp.has-similar'));
+  assert.ok(document.querySelector('.tp.has-notes'));
   assert.ok(document.querySelector('.tp-extras'),'Extra details remain in the title column when the drawer opens');
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'false');
   await click(document.querySelector('.tp-synopsis-open'));
@@ -190,7 +222,7 @@ try {
   assert.equal(document.querySelector('.tp-modal'), null, 'Similar is a side wing, not a blocking modal');
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v50'), 'Keep the VNDB catalogue ID visible');
   await click(document.querySelector('[aria-label="Close similar"]'));
-  assert.equal(document.querySelector('.tp.has-similar'), null);
+  assert.equal(document.querySelector('.tp.has-notes'), null);
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
   await act(async()=>{setPhone(true);await flush();});
   assert.ok(document.querySelector('.tp.is-pocket'),'Phone uses the reading folio');
@@ -199,18 +231,18 @@ try {
   const phoneSynopsis=document.querySelector('#vn-synopsis-drawer');
   assert.equal(phoneSynopsis.getAttribute('role'),'dialog');
   assert.equal(phoneSynopsis.getAttribute('aria-modal'),'true');
-  assert.equal(document.querySelector('.tp.has-similar'),null,'Mobile never squeezes or translates the title stage');
+  assert.ok(document.querySelector('.tp.has-notes'),'Mobile uses the same overlay state');
   assert.equal(document.querySelector('.tp-stage').getAttribute('aria-hidden'),'true');
   assert.equal(document.activeElement.getAttribute('aria-label'),'Close synopsis');
   await click(phoneSynopsis.querySelector('.tp-pocket-nav button:nth-child(2)'));
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'),'false');
   assert.equal(phoneSynopsis.getAttribute('aria-hidden'),'true');
   await act(async()=>{window.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape'}));await flush();});
-  assert.equal(document.querySelector('.tp.has-pocket-notes'),null,'Escape returns to the unchanged title');
+  assert.equal(document.querySelector('.tp.has-notes'),null,'Escape returns to the unchanged title');
   await click(document.querySelector('.tp-synopsis-open'));
   await act(async()=>{setPhone(false);await flush();});
-  assert.ok(document.querySelector('.tp.has-similar'),'Tablet/desktop restores the existing side-wing layout');
-  assert.equal(document.querySelector('#vn-synopsis-drawer').hasAttribute('aria-modal'),false);
+  assert.ok(document.querySelector('.tp.has-notes'),'Tablet/desktop keeps the same overlay layout');
+  assert.equal(document.querySelector('#vn-synopsis-drawer').getAttribute('aria-modal'),'true');
   await click(document.querySelector('[aria-label="Close synopsis"]'));
 
   for (const title of ['AIR','CLANNAD','Kanon','Natsuiro no Sunadokei','Higurashi no Naku Koro ni','Corpse Party','Little Busters!']) {
