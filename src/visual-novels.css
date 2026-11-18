@@ -577,8 +577,8 @@
   z-index: 6;
 }
 .vn-print.is-hot .vn-print-name { opacity: 1; transform: none; }
-.vn-print.is-hot .vn-pencil { opacity: 1; }
-.vn-print.is-hot .vn-pencil ellipse {
+.vn-print.is-selected .vn-pencil { opacity: 1; }
+.vn-print.is-selected .vn-pencil ellipse {
   animation: vn-draw 0.6s cubic-bezier(0.4, 0.1, 0.2, 1) forwards;
 }
 .vn-print:focus-visible { box-shadow: 0 0 0 2px var(--vn-accent), 0 26px 44px -16px rgba(16, 58, 78, 0.5); }
@@ -823,7 +823,7 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .vn-print.is-hot .vn-pencil ellipse { stroke-dashoffset: 0; }
+  .vn-print.is-selected .vn-pencil ellipse { stroke-dashoffset: 0; }
 }
 
 /* ================================================================ search
@@ -2534,9 +2534,6 @@
 /* A non-modal recommendation wing: the story stays visible and usable beside it. */
 .tp { --drawer-width: min(360px, 34vw); }
 .tp-stage { width: 100%; transition: width .35s ease, transform .35s ease; }
-.tp.has-similar .tp-stage { width: calc(100% - var(--drawer-width)); transform: translateX(-1vw); gap: 1.5vw; }
-.tp.has-similar .tp-title { font-size: clamp(22px, 3.8vw, 56px); }
-.tp.has-similar .tp-print { width: min(25vh, 17vw); }
 .tp-drawer {
   position: fixed; top: 65px; right: 0; bottom: 16px;
   width: var(--drawer-width); z-index: 40;
@@ -2614,7 +2611,6 @@
 }
 .tp-scene-2 { transform: translateX(8%) rotate(-4deg); }
 .tp-scene-3 { transform: translateX(-3%) rotate(3deg); }
-.tp.has-similar .tp-scenes { width: min(9vw, 17vh); }
 @media (max-height: 520px) and (orientation: landscape) {
   .tp-scenes { width: 13vw; left: 65%; gap: 5px; }
   .tp-scene { height: 11vh; border-width: 3px; }
@@ -2635,7 +2631,6 @@
 .tp-extras span { min-width: 0; }
 .tp-extras b { display: block; color: #305c69; font-size: 12px; margin-bottom: 3px; }
 .tp-story-notes { margin: 10px 0 0; font-size: 11px; color: #64818a; line-height: 1.5; }
-.tp.has-similar .tp-extras { gap: 8px; }
 @media (max-height: 520px) and (orientation: landscape) {
   .tp-extras { margin-top: 8px; font-size: 8px; gap: 5px 10px; }
   .tp-extras b { font-size: 10px; }
@@ -2645,7 +2640,7 @@
 
 /* A quieter editorial finish: open pencil strokes, paper wings, screening room. */
 @media (max-height: 520px) and (orientation: landscape) {
-  .vn-print.is-hot .vn-pencil ellipse { animation-name: vn-open-pencil; stroke-dashoffset: .13; }
+  .vn-print.is-selected .vn-pencil ellipse { animation-name: vn-open-pencil; stroke-dashoffset: .13; }
   @keyframes vn-open-pencil { from { stroke-dashoffset: 1; } to { stroke-dashoffset: .13; } }
 }
 .vn-lede-pick { background: rgba(255,255,255,.4); border-radius: 4px 18px 18px 4px; border-left: 2px solid #df7480; box-shadow: 0 8px 22px #224f5910; }
@@ -2713,19 +2708,8 @@
   .tp-watch-tools .tp-btn { min-height: 28px; padding: 5px 9px; font-size: 9px; }
 }
 
-/* On phones the notes are a separate paper folio, never a squeezed side panel.
-   All overrides are scoped to the phone class; desktop/tablet wings stay intact. */
+/* Compact typography and drawer navigation for phones. Overlay motion is shared below. */
 .tp-pocket-nav, .tp-pocket-context { display: none; }
-.tp.is-pocket.has-pocket-notes > .tp-bar,
-.tp.is-pocket.has-pocket-notes > .tp-stage,
-.tp.is-pocket.has-pocket-notes > .tp-spine { visibility: hidden; pointer-events: none; }
-.tp.is-pocket .tp-drawer {
-  top: 10px; right: 10px; bottom: 10px; left: 10px; width: auto;
-  z-index: 60; transform: none; transition: none; display: none;
-  border-radius: 5px 18px 18px 5px; border: 1px solid #c5d5ca;
-  background: #f8faf2; box-shadow: 0 12px 38px #21473b29;
-}
-.tp.is-pocket .tp-drawer.is-open { display: block; animation: tp-folio-open .16s ease-out; }
 .tp.is-pocket .tp-drawer .tp-modal-inner {
   padding: 0 18px 18px; overflow-y: auto; overflow-x: hidden;
   -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
@@ -2782,3 +2766,56 @@
    hidden and its decorative animations paused until that transition finishes. */
 .tp.is-entering { visibility: hidden; pointer-events: none; }
 .tp.is-entering *, .tp.is-entering *::before, .tp.is-entering *::after { animation-play-state: paused !important; }
+
+/* Original series wordmarks belong to the title-page heading only. */
+.tp-title.has-wordmark { max-width: 100%; width: 300px; }
+.tp-title .tp-wordmark {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100px;
+  object-fit: contain;
+  object-position: left center;
+}
+.tp-title.has-wordmark > .tp-title-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .tp-title.has-wordmark { width: 240px; }
+  .tp-title .tp-wordmark { max-height: 80px; }
+}
+
+/* Notes overlay the unchanged desk on every device. Blur text, never the artwork. */
+.tp { --drawer-width: min(390px, calc(100vw - 32px)); }
+.tp.has-notes .tp-column,
+.tp.has-notes .tp-card,
+.tp.has-notes .tp-bar,
+.tp.has-notes .tp-spine { filter: blur(4px); }
+.tp-notes-dismiss {
+  position: fixed; inset: 0; z-index: 35; width: 100%; height: 100%;
+  padding: 0; border: 0; background: transparent; cursor: default;
+}
+.tp .tp-drawer, .tp.is-pocket .tp-drawer {
+  display: block; top: 12px; right: 12px; bottom: 12px; left: auto;
+  width: var(--drawer-width); max-width: calc(100vw - 24px); z-index: 60;
+  transform: translateX(calc(100% + 24px)); visibility: hidden; pointer-events: none;
+  transition: transform .35s ease, visibility 0s .35s;
+}
+.tp .tp-drawer.is-open, .tp.is-pocket .tp-drawer.is-open {
+  transform: translateX(0); visibility: visible; pointer-events: auto;
+  transition-delay: 0s; animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp .tp-drawer, .tp.is-pocket .tp-drawer { transition: none; }
+}
+
+.vn-room .tp-id { display: inline-flex; }

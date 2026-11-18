@@ -6,6 +6,7 @@
 export const VISUAL_NOVELS = [
   {
     id: "air",
+    logo: "/featured/logos/101.webp",
     aliases: ["エアー"],
     title: "AIR",
     developer: "Key",
@@ -18,6 +19,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "clannad",
+    logo: "/vn/logos/clannad.webp",
     aliases: ["クラナド"],
     title: "CLANNAD",
     developer: "Key",
@@ -30,6 +32,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "kanon",
+    logo: "/vn/logos/kanon.webp",
     aliases: ["カノン"],
     title: "Kanon",
     developer: "Key",
@@ -42,6 +45,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "hourglass-of-summer",
+    logo: "/vn/logos/hourglass-of-summer.webp",
     aliases: ["Natsu-iro no Sunadokei", "夏色の砂時計"],
     title: "Hourglass of Summer",
     archiveTitle: "Natsuiro no Sunadokei",
@@ -55,6 +59,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "higurashi",
+    logo: "/vn/logos/higurashi.webp",
     aliases: ["When They Cry - Higurashi", "ひぐらしのなく頃に"],
     title: "Higurashi When They Cry",
     archiveTitle: "Higurashi no Naku Koro ni",
@@ -68,6 +73,7 @@ export const VISUAL_NOVELS = [
   },
   {
     id: "corpse-party",
+    logo: "/vn/logos/corpse-party.webp",
     aliases: ["Corpse Party Blood covered", "Corpse Party BloodCovered: ...Repeated Fear", "コープスパーティー ブラッドカバー"],
     title: "Corpse Party",
     developer: "Team GrisGris",
