@@ -1,5 +1,6 @@
 import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS, walkthroughFor } from "./visual-novels.js";
 import { mapConcurrent } from "./vn-loading.js";
+import { cachedDiscovery } from "./vn-discovery-cache.js";
 import { isStoryTag, rankRecommendations } from "./vn-recommendations.js";
 import "abortcontroller-polyfill/dist/abortcontroller-polyfill-only.js";
 
@@ -114,6 +115,11 @@ async function query(attempts, signal) {
     }
   }
   throw last || new Error("vndb: no response");
+}
+
+// Cache raw successful discovery pools; moderation and ranking still run for every caller.
+function discoveryQuery(attempts, signal) {
+  return cachedDiscovery(JSON.stringify(attempts), () => query(attempts, signal), signal);
 }
 
 /* ------------------------------------------------------------------ shaping */
@@ -280,7 +286,7 @@ export async function resolveRecommendationSeed(key, { signal, includeDetails = 
   const curated = [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find((n) => n.title.toLowerCase() === String(key).toLowerCase());
   key = curated?.archiveTitle || key;
   const byId = /^v\d+$/.test(key || "");
-  const results = await query([{
+  const results = await discoveryQuery([{
     filters: [byId ? "id" : "search", "=", key],
     fields: "id,title,alttitle,titles.title,tags.id,tags.name,tags.rating,tags.category,tags.spoiler,developers.id,developers.name"
       + (includeDetails ? ",description,released,rating,votecount,length,length_minutes" : ""),
@@ -338,7 +344,7 @@ export async function searchByDeveloper(developerId, { limit = 24, signal } = {}
     { filters: ["developer", "=", ["id", "=", developerId]], fields: FIELDS.mid, sort: "rating", reverse: true, results: limit },
   ];
 
-  const results = await query(attempts, signal);
+  const results = await discoveryQuery(attempts, signal);
   return results.filter(isPresentable).map(normalise).filter(Boolean);
 }
 
@@ -362,29 +368,27 @@ export async function similarNovels(novel, { limit = 6, signal } = {}) {
   if (tags.length >= 3) filters.push(["and", ["tag", "=", tags[0]], ["tag", "=", tags[2]]]);
   // Single-tag pools supplement intersections, but still must pass affinity scoring.
   filters.push(...tags.slice(0, 2).map((tag) => ["tag", "=", tag]));
-  await mapConcurrent(filters, 2, async filter => {
-    try {
-      const results = await query([
-        { filters: filter, fields: FIELDS.full, sort: "rating", reverse: true, results: 24 },
-        { filters: filter, fields: FIELDS.mid, sort: "rating", reverse: true, results: 24 },
-      ], signal);
-      for (const raw of results) {
-        const candidate = normalise(raw);
-        if (candidate) pool.set(candidate.id, candidate);
-      }
-    } catch (error) {
+  // Run studio and tag pools together, not a studio waterfall after every tag.
+  const jobs = filters.map(filter => async () => {
+    const results = await discoveryQuery([
+      { filters: filter, fields: FIELDS.full, sort: "rating", reverse: true, results: 24 },
+      { filters: filter, fields: FIELDS.mid, sort: "rating", reverse: true, results: 24 },
+    ], signal);
+    for (const raw of results) {
+      const candidate = normalise(raw);
+      if (candidate) pool.set(candidate.id, candidate);
+    }
+  });
+  if (novel.developerId) jobs.unshift(async () => {
+    for (const candidate of await searchByDeveloper(novel.developerId, { limit: 24, signal })) pool.set(candidate.id, candidate);
+  });
+  await mapConcurrent(jobs, 3, async job => {
+    try { await job(); }
+    catch (error) {
       if (error?.name === "AbortError") throw error;
       failure = error;
     }
   });
-  if (novel.developerId) {
-    try {
-      for (const candidate of await searchByDeveloper(novel.developerId, { limit: 24, signal })) pool.set(candidate.id, candidate);
-    } catch (error) {
-      if (error?.name === "AbortError") throw error;
-      failure = error;
-    }
-  }
   const ranked = rankRecommendations([...pool.values()], [novel], { limit });
   if (!ranked.length && failure) throw failure;
   return ranked;
