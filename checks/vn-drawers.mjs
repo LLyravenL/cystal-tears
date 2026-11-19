@@ -108,6 +108,18 @@ try {
       assert.deepEqual(await page.evaluate(()=>[window.scrollX,window.scrollY,document.querySelector('.tp').scrollTop]),scrollBefore,'Scrolling stays inside information, not the page');
       assert.deepEqual(await actions.boundingBox(),before,'Scrolling information never moves the actions');
       assert.equal(await page.locator('.tp-card').isVisible(),true,'Short phones retain the overlapping synopsis card');
+      const paper=await page.locator('.tp-card').evaluate(el=>{
+        const style=getComputedStyle(el), text=el.querySelector('.tp-card-text');
+        const textStyle=getComputedStyle(text);
+        return {position:style.position,bottom:style.bottom,margin:parseFloat(style.marginTop),
+          stamp:el.querySelector('.tp-stamp').getBoundingClientRect().width,
+          textHeight:text.clientHeight,lineHeight:parseFloat(textStyle.lineHeight)};
+      });
+      assert.equal(paper.position,'relative','Original synopsis card stays in the print stack flow');
+      assert.ok(['auto','0px'].includes(paper.bottom),'No custom bottom offset replaces the original card flow');
+      assert.ok(paper.margin<0,'Original negative-margin overlap is preserved');
+      assert.ok(paper.stamp>=50,'Keep the original stamp, not the miniature replacement');
+      assert.ok(paper.textHeight<=paper.lineHeight*2+1,'Only the preview is shortened to two lines');
       const card=await page.locator('.tp-card').boundingBox();
       assert.ok(card.x>=0 && card.y>=48 && card.x+card.width<=width && card.y+card.height<=height,
         'Synopsis card fits the phone viewport');
