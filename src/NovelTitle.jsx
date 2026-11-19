@@ -367,6 +367,7 @@ export default function NovelTitle({
 
         {/* ---------------- the name and the action ---------------- */}
         <div className="tp-column">
+          <div className="tp-info" role="region" tabIndex={0} aria-label="Novel information">
           <span className="tp-eyebrow">
             {data.content || "Visual novel"}
             {data.vndbId && <i aria-hidden="true" />}
@@ -395,6 +396,7 @@ export default function NovelTitle({
           </div>
           {data.tags.length > 0 && <p className="tp-story-notes">{data.tags.slice(0, 3).join(" · ")}</p>}
 
+          </div>
           <div className="tp-actions">
             {hasWalkthrough ? (
               <button type="button" className="tp-go" onClick={() => afterSoundtrack(() => setPlaying(true), VN_GO_FADE_MS)}>
@@ -431,13 +433,13 @@ export default function NovelTitle({
             )}
 
             {data.firstVideoId && (
-              <button type="button" className="tp-btn" onClick={() => afterSoundtrack(() => { setPlaying(false); onWatchTogether?.(data.firstVideoId); })}>
+              <button type="button" className="tp-btn" aria-label="Watch2Gether" onClick={() => afterSoundtrack(() => { setPlaying(false); onWatchTogether?.(data.firstVideoId); })}>
                 <Users size={14} />
                 <span>Watch2Gether</span>
               </button>
             )}
 
-            <button type="button" className="tp-btn" onClick={openSimilar} aria-expanded={similarOpen} aria-controls="vn-similar-drawer">
+            <button type="button" className="tp-btn" aria-label="Similar stories" onClick={openSimilar} aria-expanded={similarOpen} aria-controls="vn-similar-drawer">
               <Layers size={14} />
               <span>Similar</span>
             </button>
