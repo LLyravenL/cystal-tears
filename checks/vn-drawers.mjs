@@ -65,7 +65,7 @@ try {
     await page.close();
   }
   let scrolledPanels = 0;
-  for (const [width,height] of [[480,240],[568,280],[640,320],[640,360],[740,390],[915,412]]) {
+  for (const [width,height] of [[480,240],[568,280],[640,320],[640,360],[740,390],[915,412],[1024,500],[1340,480],[1920,500]]) {
     const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.locator('.tp-actions').waitFor();
@@ -82,8 +82,16 @@ try {
         assert.ok(r.height>=44, 'Actions keep finger-sized targets');
         if(await button.isEnabled()) await button.click({trial:true});
       }
+      const information=await page.locator('.tp-info').boundingBox();
+      assert.ok(bounds.y - (information.y + information.height) <= 16,
+        'Actions follow information without a stretched empty gap, including wide screens');
+      const content=await page.locator('.tp-info').evaluate(el=>({client:el.clientHeight,scroll:el.scrollHeight}));
+      if(content.scroll <= content.client + 1) {
+        const last=await page.locator('.tp-info').evaluate(el=>el.lastElementChild.getBoundingClientRect().bottom);
+        assert.ok(bounds.y-last <= 24,'When content fits, actions sit immediately below the last detail');
+      }
       const before=await actions.boundingBox();
-      const artworkGeometry=()=>page.evaluate(()=>[...document.querySelectorAll('.tp-print,.tp-scenes,.tp-scene')].map(el=>{
+      const artworkGeometry=()=>page.evaluate(()=>[...document.querySelectorAll('.tp-print,.tp-scenes,.tp-scene,.tp-card')].map(el=>{
         const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
       }));
       const artworkBefore=await artworkGeometry();
@@ -99,7 +107,14 @@ try {
       assert.deepEqual(await artworkGeometry(),artworkBefore,'Information scrolling never moves the cover or any screenshot');
       assert.deepEqual(await page.evaluate(()=>[window.scrollX,window.scrollY,document.querySelector('.tp').scrollTop]),scrollBefore,'Scrolling stays inside information, not the page');
       assert.deepEqual(await actions.boundingBox(),before,'Scrolling information never moves the actions');
-      assert.equal(await page.locator('.tp-card').isVisible(),false,'Full synopsis lives in Story Notes on short phones');
+      assert.equal(await page.locator('.tp-card').isVisible(),true,'Short phones retain the overlapping synopsis card');
+      const card=await page.locator('.tp-card').boundingBox();
+      assert.ok(card.x>=0 && card.y>=48 && card.x+card.width<=width && card.y+card.height<=height,
+        'Synopsis card fits the phone viewport');
+      await page.locator('.tp-synopsis-open').click();
+      await page.locator('#vn-synopsis-drawer.is-open').waitFor();
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(360);
       if (width===640 && height===360 && index===4 && process.env.CT_SCREENSHOT) {
         await mkdir('.cache/vn',{recursive:true});
         await page.locator('.tp-info').evaluate(el=>el.scrollTop=0);
@@ -109,6 +124,6 @@ try {
     await page.close();
   }
   assert.ok(scrolledPanels>0,'The regression must exercise actual overflowing content, not just a no-op scroll');
-  console.log('Compact VN pages: six curated titles and long archive title at six short phone sizes keep actions visible while information scrolls');
+  console.log('Compact VN pages: six curated titles and long archive title at nine short-height phone/wide-screen sizes keep actions close to details and visible while information scrolls');
   console.log('VN overlay geometry, selective blur and red wordmark underlines passed at five viewport sizes');
 } finally {await browser?.close();await new Promise(r=>server.close(r));}
