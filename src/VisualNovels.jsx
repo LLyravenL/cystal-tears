@@ -446,9 +446,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   };
 
   const step = useCallback((d) => {
-    setSelectedPrint(null);
-    if (prints.length) setHot((i) => (i + d + prints.length) % prints.length);
-  }, [prints.length]);
+    if (!prints.length) return;
+    const next = (hot + d + prints.length) % prints.length;
+    setHot(next);
+    // Arrows select, not merely preview: move the pencil ring with the title.
+    setSelectedPrint(keyOf(prints[next]));
+  }, [hot, prints]);
 
   /* ---------------------------------------------------------------- the archive */
 
