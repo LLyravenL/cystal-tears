@@ -154,3 +154,7 @@ The VN title-page Back button and Escape return immediately. The outgoing soundt
 Browser history entries retain the active screen, selected anime, episode/audio/provider, discovery filters and search text. Refresh restores that entry instead of resetting to Home. VN entries also retain the current section and selected novel, so a refreshed title page is not an empty shell. This is per-entry browser history, not a global “last page” setting: a fresh visit still opens Home, and explicit room, sign-in and shared-anime links take priority. Back/Forward continues to use the same entries without adding a duplicate on reload.
 
 Checks: `node checks/navigation-state.mjs`; with a dev server running, `CHROMIUM_PATH=/path/to/chromium node checks/navigation-refresh.mjs` exercises actual browser reload and Back/Forward with offline API fixtures.
+
+### Compact VN title pages
+
+Short landscape viewports (520px high or less) use a quieter title-page layout: a smaller series logo with its red underline, cover and screenshot prints, and no overlapping synopsis card. The full synopsis remains in Story Notes. The information column scrolls independently while GO/Request, Watch2Gether and Similar stay in a separate visible row with 44px-high touch targets. Taller tablet/desktop layouts retain their existing presentation, and the notes drawers still slide over the unchanged artwork. `checks/vn-drawers.mjs` verifies all six curated titles plus a long archive entry at six short-phone sizes, as well as the existing drawer checks.
