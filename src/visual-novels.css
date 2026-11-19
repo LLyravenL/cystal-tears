@@ -2819,3 +2819,47 @@
 }
 
 .vn-room .tp-id { display: inline-flex; }
+
+/* Keep phone actions outside the information scroller. A short viewport must
+   never cut GO/Watch2Gether/Similar in half or require tiny desktop typography. */
+.tp-info { display: grid; min-width: 0; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp { grid-template-rows: 48px minmax(0, 1fr); padding: 0 18px; }
+  .tp-bar { padding-top: 0; gap: 8px; min-width: 0; }
+  .tp-back { width: 36px; height: 36px; flex-shrink: 0; }
+  .tp-crumb { min-width: 0; }
+  .tp-crumb em { font-size: 10px; }
+  .tp-crumb > i, .tp-crumb > span { display: none; }
+  .tp-stage { height: 100%; padding: 10px 0 12px; gap: 4%; grid-template-columns: minmax(0, 43%) minmax(0, 53%); }
+  .tp-desk { min-height: 0; height: 100%; padding-left: 4%; }
+  .tp .tp-card, .tp-strips { display: none; }
+  .tp-print { width: 21vw; max-width: 40vh; }
+  .tp-scenes { left: 66%; width: 14vw; gap: 6px; }
+  .tp-scene { height: 13vh; }
+  .tp-column { display: flex; flex-direction: column; height: 100%; min-height: 0; padding-right: 0; overflow: hidden; }
+  .tp-info { display: block; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
+    padding: 4px 6px 6px 2px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .tp-info:focus-visible { outline: 1px solid #df7480; outline-offset: -1px; }
+  .tp-title.has-wordmark { width: 220px; margin-top: 8px; }
+  .tp-title .tp-wordmark { max-height: 52px; max-width: 100%; }
+  .tp-title { font-size: 26px; line-height: 1.1; }
+  .tp-underline { bottom: -7px; }
+  .tp-eyebrow { font-size: 8px; letter-spacing: 1.2px; }
+  .tp-meta-row { margin-top: 15px; flex-wrap: wrap; gap: 5px; }
+  .tp-status { font-size: 8px; letter-spacing: .6px; }
+  .tp-alt { display: none; }
+  .tp-facts { margin-top: 10px; padding: 7px 8px; max-width: 100%; }
+  .tp-facts > div { min-width: 0; padding-right: 8px; margin-right: 8px; }
+  .tp-facts span { font-size: 7px; letter-spacing: .6px; }
+  .tp-facts strong { font-size: 11px; overflow-wrap: break-word; }
+  .tp-extras { font-size: 9px; margin-top: 9px; gap: 5px 12px; }
+  .tp-extras span:last-child { display: none; }
+  .tp-story-notes { font-size: 10px; margin-top: 7px; }
+  .tp-actions { flex: 0 0 auto; margin-top: 8px; padding: 4px 0 0; gap: 8px; flex-wrap: nowrap; }
+  .tp-go { width: 48px; height: 44px; min-height: 44px; flex-shrink: 0; }
+  .tp-btn { min-width: 44px; height: 44px; flex-shrink: 0; justify-content: center; padding: 0 10px; }
+  .tp-btn svg { width: 18px; height: 18px; }
+  .tp-request { min-width: 0; max-width: 155px; height: 44px; min-height: 44px; flex: 1 1 auto; }
+  .tp-request small { font-size: 7px; }
+  .vn-room .tp-id { min-height: 36px; padding: 6px 9px; font-size: 9px; letter-spacing: .6px; }
+}
