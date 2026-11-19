@@ -110,6 +110,28 @@ try {
   assert.equal(history.length, historyBeforeSelect, 'Selection does not add a history entry');
   assert.equal(document.querySelectorAll('.vn-print.is-selected').length, 1, 'Only one print is circled');
   assert.equal(document.querySelectorAll('.vn-print')[3].getAttribute('aria-pressed'), 'true');
+  const assertGallerySelection = index => {
+    const prints = [...document.querySelectorAll('.vn-print')];
+    assert.equal(document.querySelectorAll('.vn-print.is-selected').length, 1, 'Exactly one pencil ring follows navigation');
+    assert.ok(prints[index].classList.contains('is-selected'));
+    assert.ok(prints[index].classList.contains('is-hot'));
+    assert.equal(prints[index].getAttribute('aria-pressed'), 'true');
+    assert.equal(document.querySelector('.vn-lede-num').textContent, String(index + 1).padStart(2, '0'));
+    assert.equal(document.querySelector('.vn-pull-art'), null, 'Arrow selection never opens a title');
+  };
+  for (const index of [4, 5, 0]) {
+    await click(document.querySelector('[aria-label="Next novel"]'));
+    assertGallerySelection(index);
+  }
+  for (const index of [5, 4, 3]) {
+    await click(document.querySelector('[aria-label="Previous novel"]'));
+    assertGallerySelection(index);
+  }
+  await act(async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', {key:'ArrowRight'})); await flush(); });
+  assertGallerySelection(4);
+  await act(async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', {key:'ArrowLeft'})); await flush(); });
+  assertGallerySelection(3);
+  assert.equal(history.length, historyBeforeSelect, 'Cycling selection adds no history entries');
   await click(document.querySelectorAll('.vn-print')[3]);
   assert.match(document.querySelector('.vn-pull-art').getAttribute('src'),/cv%2F1/,'Opening uses the selected cover, never a screenshot');
   assert.ok(document.querySelector('.tp.is-entering'),'Title and automatic OST mount during the cover transition');
