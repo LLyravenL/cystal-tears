@@ -2,15 +2,18 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 const { outputFiles } = await build({
   stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client';
     import NovelTitle from './src/NovelTitle.jsx'; import {VISUAL_NOVELS} from './src/visual-novels.js';
     import './src/visual-novels.css';
     window.fetch=async()=>({ok:true,json:async()=>({results:[]})});
-    createRoot(document.getElementById('root')).render(<div className="vn-room"><NovelTitle
-      novel={{...VISUAL_NOVELS[1],screens:['/vn-air-2k.jpg','/vn-kanon-2k.jpg']}} onBack={()=>{}} /></div>);`,
+    const root=createRoot(document.getElementById('root'));
+    window.showNovel=(index,extra={})=>root.render(<div className="vn-room"><NovelTitle key={index+JSON.stringify(extra)}
+      novel={{...VISUAL_NOVELS[index],screens:['/vn-air-2k.jpg','/vn-kanon-2k.jpg','/vn-air-2k.jpg'],
+        description:'A story with a full synopsis. '.repeat(30),tags:['Mystery','Friendship','Time Travel'],rating:86,votecount:11505,...extra}} onBack={()=>{}} /></div>);
+    window.showNovel(1);`,
     resolveDir: process.cwd(), loader:'jsx' },
   bundle:true,write:false,outfile:'fixture.js',format:'esm',platform:'browser',
   define:{'process.env.NODE_ENV':'"production"','import.meta.env':'{}'},
@@ -61,5 +64,51 @@ try {
     }
     await page.close();
   }
+  let scrolledPanels = 0;
+  for (const [width,height] of [[480,240],[568,280],[640,320],[640,360],[740,390],[915,412]]) {
+    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.locator('.tp-actions').waitFor();
+    for (let index=0;index<7;index++) {
+      const extra=index===6 ? {id:'v999999',title:'A very long archive novel title that should scroll without hiding any actions',source:'vndb',developer:'A very long studio name',playlistId:'',firstVideoId:''} : {};
+      await page.evaluate(({index,extra})=>window.showNovel(index%6,extra),{index,extra});
+      await page.waitForTimeout(100);
+      const actions=page.locator('.tp-actions');
+      const bounds=await actions.boundingBox();
+      assert.ok(bounds.y>=48 && bounds.y+bounds.height<=height-4,`${width}x${height}, novel ${index}: complete action row is visible`);
+      for (const button of await actions.locator('button').all()) {
+        const r=await button.boundingBox();
+        assert.ok(r.x>=0 && r.x+r.width<=width && r.y>=48 && r.y+r.height<=height-4,`${width}x${height}: button fits viewport`);
+        assert.ok(r.height>=44, 'Actions keep finger-sized targets');
+        if(await button.isEnabled()) await button.click({trial:true});
+      }
+      const before=await actions.boundingBox();
+      const artworkGeometry=()=>page.evaluate(()=>[...document.querySelectorAll('.tp-print,.tp-scenes,.tp-scene')].map(el=>{
+        const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+      }));
+      const artworkBefore=await artworkGeometry();
+      const scrollBefore=await page.evaluate(()=>[window.scrollX,window.scrollY,document.querySelector('.tp').scrollTop]);
+      const scroll=await page.locator('.tp-info').evaluate(el=>{
+        el.scrollTop=el.scrollHeight;
+        return {top:el.scrollTop,overflow:el.scrollHeight>el.clientHeight};
+      });
+      if(scroll.overflow) {
+        assert.ok(scroll.top>0,'An overflowing information panel actually scrolls');
+        scrolledPanels++;
+      }
+      assert.deepEqual(await artworkGeometry(),artworkBefore,'Information scrolling never moves the cover or any screenshot');
+      assert.deepEqual(await page.evaluate(()=>[window.scrollX,window.scrollY,document.querySelector('.tp').scrollTop]),scrollBefore,'Scrolling stays inside information, not the page');
+      assert.deepEqual(await actions.boundingBox(),before,'Scrolling information never moves the actions');
+      assert.equal(await page.locator('.tp-card').isVisible(),false,'Full synopsis lives in Story Notes on short phones');
+      if (width===640 && height===360 && index===4 && process.env.CT_SCREENSHOT) {
+        await mkdir('.cache/vn',{recursive:true});
+        await page.locator('.tp-info').evaluate(el=>el.scrollTop=0);
+        await page.screenshot({path:'.cache/vn/small-higurashi.png'});
+      }
+    }
+    await page.close();
+  }
+  assert.ok(scrolledPanels>0,'The regression must exercise actual overflowing content, not just a no-op scroll');
+  console.log('Compact VN pages: six curated titles and long archive title at six short phone sizes keep actions visible while information scrolls');
   console.log('VN overlay geometry, selective blur and red wordmark underlines passed at five viewport sizes');
 } finally {await browser?.close();await new Promise(r=>server.close(r));}
