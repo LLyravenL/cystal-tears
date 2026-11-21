@@ -553,7 +553,7 @@ export default function NovelTitle({
               />
             </div>
             {activePart && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
-              <header><h3>Parts <span>{data.walkthroughParts.length}</span></h3><a href={`https://www.youtube.com/playlist?list=${data.playlistId}`} target="_blank" rel="noopener noreferrer">{data.walkthroughChannel} · YouTube</a></header>
+              <header><h3>Parts <span>{data.walkthroughParts.length}</span></h3><small className="tp-parts-credit">Walkthrough by {data.walkthroughChannel}</small></header>
               <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
                   <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
@@ -562,7 +562,7 @@ export default function NovelTitle({
               </li>)}</ol>
             </aside>}
             </div>
-            {isHourglass && activePart && <p className="tp-summer-caption" aria-live="polite"><span>NOW SHOWING</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{data.walkthroughChannel}</span></p>}
+            {isHourglass && activePart && <p className="tp-summer-caption" aria-live="polite"><span>NOW SHOWING</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
             {activeVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
               <button type="button" className="tp-btn" onClick={() => {
                 const seconds = Math.floor(watchPosition.current);

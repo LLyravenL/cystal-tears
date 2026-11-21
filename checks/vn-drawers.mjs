@@ -16,6 +16,7 @@ const { outputFiles } = await build({
     window.showNovel(1);`,
     resolveDir: process.cwd(), loader:'jsx' },
   bundle:true,write:false,outfile:'fixture.js',format:'esm',platform:'browser',
+  external:['/vn-hourglass.jpg'], // Public artwork is served by the fixture HTTP server.
   define:{'process.env.NODE_ENV':'"production"','import.meta.env':'{}'},
 });
 const server = createServer(async(req,res)=>{
