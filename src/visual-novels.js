@@ -95,6 +95,8 @@ export const VISUAL_NOVELS = [
     tint: "#a9a3d1",
     playlistId: "",
     firstVideoId: "xpG2VhgTYpg",
+    // Verified from https://www.youtube.com/watch?v=xpG2VhgTYpg on 2026-11-18.
+    walkthroughSeconds: 10 * 3600 + 21 * 60 + 39,
   },
 ];
 
@@ -110,6 +112,21 @@ export const SHORT_TITLES = {
 // Retained for saved entries, but no longer one of the six home prints.
 export const EXTRA_WALKTHROUGHS = [{ id: "little-busters", title: "Little Busters!", developer: "Key", year: 2007,
   cover: "/vn-little-busters-2k.jpg", playlistId: "PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm", firstVideoId: "" }];
+
+// Total the actual uploaded parts, not the VN's estimated gameplay length.
+// Incomplete/malformed part metadata must not produce a misleading partial total.
+export function walkthroughDuration(novel) {
+  if (!novel) return null;
+  if (novel.walkthroughParts?.length) {
+    let total = 0;
+    for (const part of novel.walkthroughParts) {
+      if (!/^\d+:([0-5]\d):([0-5]\d)$/.test(part.duration || "")) return null;
+      total += part.duration.split(":").reduce((seconds, value) => seconds * 60 + Number(value), 0);
+    }
+    return total > 0 ? total : null;
+  }
+  return Number.isSafeInteger(novel.walkthroughSeconds) && novel.walkthroughSeconds > 0 ? novel.walkthroughSeconds : null;
+}
 
 export function walkthroughEmbed(novel) {
   const path = novel.firstVideoId || "videoseries";
