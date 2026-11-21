@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, Paperclip, Heart,
+  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, Hourglass, Paperclip, Heart,
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
@@ -569,6 +569,7 @@ export default function NovelTitle({
                 <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>
               </div>
               {hasThemedPlayer && <span className="tp-watch-art" aria-hidden="true" />}
+              {isCorpseParty && <span className="tp-blood-mark" aria-hidden="true" />}
             </header>
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
             {hasThemedPlayer && watchTools}
@@ -591,9 +592,11 @@ export default function NovelTitle({
               </li>)}</ol>
             </aside>}
             </div>
-            {isHourglass && activePart && <p className="tp-summer-caption" aria-live="polite"><span>NOW SHOWING</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
+            <div className={hasThemedPlayer ? "tp-screening-footer" : undefined}>
+            {isHourglass && activePart && <p className="tp-summer-caption" aria-live="polite"><Hourglass size={16} aria-hidden="true" /><span>NOW SHOWING</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
             {!hasThemedPlayer && watchTools}
-            {placeNote && <p className="tp-watch-place" role="status">{placeNote}</p>}
+            {(hasThemedPlayer || placeNote) && <p className="tp-watch-place" role="status">{placeNote}</p>}
+            </div>
           </div>
         </div>
       )}
