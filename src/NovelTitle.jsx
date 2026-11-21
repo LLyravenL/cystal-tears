@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, Paperclip, Heart,
+  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, RotateCcw, Paperclip, Heart,
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
@@ -282,6 +282,25 @@ export default function NovelTitle({
     return () => window.removeEventListener("message", receive);
   }, [playing, activeVideoId]);
 
+  const watchTools = (activeVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
+    <button type="button" className="tp-btn" aria-label="Save my place" title="Save my place" onClick={() => {
+      const seconds = Math.floor(watchPosition.current);
+      if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
+      try {
+        window.localStorage.setItem(placeKey, JSON.stringify({ seconds, videoId: activeVideoId }));
+        setPlaceNote("Place saved on this device.");
+      } catch { setPlaceNote("This browser could not save your place."); }
+    }}><BookOpen size={14} /><span>Save my place</span></button>
+    <button type="button" className="tp-btn" aria-label="Resume saved place" title="Resume saved place" onClick={() => {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(placeKey) || "null");
+        if (!saved || saved.videoId !== activeVideoId || !Number.isFinite(saved.seconds)) { setPlaceNote("No saved place for this video yet."); return; }
+        playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [saved.seconds, true] }), "https://www.youtube-nocookie.com");
+        setPlaceNote("Returned to your saved place.");
+      } catch { setPlaceNote("No saved place available."); }
+    }}>{isHourglass && <RotateCcw size={14} />}<span>Resume saved place</span></button>
+  </div>);
+
   return (
     <div ref={page} onClick={(event) => {
       if (!event.target.closest('.tp-drawer, .tp-id, .tp-synopsis-open, [aria-controls="vn-similar-drawer"]')) {
@@ -543,6 +562,7 @@ export default function NovelTitle({
           <div className="tp-player">
             <header className="tp-watch-head"><button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button><div><small>CRYSTAL TEARS / SCREENING ROOM</small><h2>{isHourglass ? <img className="tp-summer-wordmark" src="/vn/logos/hourglass-of-summer.webp" alt={data.title} /> : data.title}</h2></div><span>{isHourglass && <small className="tp-summer-edition">Princess Soft · 2002</small>}{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span></header>
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
+            {isHourglass && watchTools}
             <div className="tp-player-frame">
               <iframe key={activeVideoId} ref={playerFrame}
                 onLoad={() => playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "vn-player" }), "https://www.youtube-nocookie.com")}
@@ -563,24 +583,7 @@ export default function NovelTitle({
             </aside>}
             </div>
             {isHourglass && activePart && <p className="tp-summer-caption" aria-live="polite"><span>NOW SHOWING</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
-            {activeVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
-              <button type="button" className="tp-btn" onClick={() => {
-                const seconds = Math.floor(watchPosition.current);
-                if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
-                try {
-                  window.localStorage.setItem(placeKey, JSON.stringify({ seconds, videoId: activeVideoId }));
-                  setPlaceNote("Place saved on this device.");
-                } catch { setPlaceNote("This browser could not save your place."); }
-              }}><BookOpen size={14} /><span>Save my place</span></button>
-              <button type="button" className="tp-btn" onClick={() => {
-                try {
-                  const saved = JSON.parse(window.localStorage.getItem(placeKey) || "null");
-                  if (!saved || saved.videoId !== activeVideoId || !Number.isFinite(saved.seconds)) { setPlaceNote("No saved place for this video yet."); return; }
-                  playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [saved.seconds, true] }), "https://www.youtube-nocookie.com");
-                  setPlaceNote("Returned to your saved place.");
-                } catch { setPlaceNote("No saved place available."); }
-              }}>Resume saved place</button>
-            </div>}
+            {!isHourglass && watchTools}
             {placeNote && <p className="tp-watch-place" role="status">{placeNote}</p>}
           </div>
         </div>
