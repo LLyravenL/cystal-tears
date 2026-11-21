@@ -1,8 +1,9 @@
 // Offline checks for the optional TokyoInsider title-page link. No live requests.
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {
   parseTokyoInsiderIndex, parseTokyoInsiderAutocomplete, matchTokyoInsider, animeTitleCandidates,
-  createTokyoInsiderResolver, TOKYOINSIDER_INDEX_URL, TOKYOINSIDER_AUTOCOMPLETE_URL,
+  createTokyoInsiderResolver, TOKYOINSIDER_INDEX_URL, TOKYOINSIDER_AUTOCOMPLETE_URL, BUNDLED_TOKYOINSIDER_ENTRIES, BUNDLED_TOKYOINSIDER_COMPLETE,
 } from "../server/tokyoinsider.mjs";
 import { createTokyoInsiderLoader, validTokyoInsiderUrl } from "../src/tokyoinsider.js";
 import { getMalId, getAniListId } from "../src/id-mapper.js";
@@ -44,6 +45,29 @@ const response = (body, status = 200) => ({
 const noCatalog = { bundledEntries: [], bundledComplete: false };
 
 const cases = [
+  ["all 84 individually reviewed mappings resolve by identity without a live TokyoInsider request", async () => {
+    const audit = JSON.parse(readFileSync(new URL('../data/tokyoinsider-verified-audit.json', import.meta.url),'utf8'));
+    assert.equal(audit.entries.length,84);
+    assert.equal(BUNDLED_TOKYOINSIDER_COMPLETE,false,'A reviewed batch is not the full catalogue');
+    assert.equal(new Set(audit.entries.map(e=>e.malId)).size,84,'One explicit destination per reviewed MAL identity');
+    const resolver = createTokyoInsiderResolver({cache:{get:async ({url}) => {
+      assert.ok(url.startsWith('https://api.tenrai.org/'),'Reviewed titles must not require TokyoInsider to be reachable');
+      throw Error('Metadata offline: use title-page hints');
+    }}});
+    for (const entry of audit.entries) {
+      assert.ok(validTokyoInsiderUrl(entry.url),entry.title);
+      assert.equal(BUNDLED_TOKYOINSIDER_ENTRIES.find(e=>e.malId===entry.malId)?.url,entry.url);
+      assert.deepEqual(await resolver(entry.malId,{title:entry.malTitle,format:entry.malFormat,year:entry.year}),
+        {title:entry.title,url:entry.url},`${entry.malId}: ${entry.malTitle} must use the reviewed page`);
+    }
+    const id = value=>BUNDLED_TOKYOINSIDER_ENTRIES.find(e=>e.malId===value)?.url;
+    assert.notEqual(id(18689),id(30230),'Diamond no Ace seasons stay separate');
+    assert.notEqual(id(53),id(394),'Ai Yori Aoshi / Enishi stay separate');
+    assert.notEqual(id(50),id(880),'Ah My Goddess seasons stay separate');
+    assert.equal(id(35113),undefined,'Do not send Africa no Salaryman 2017 ONA to the 2019 TV page');
+    assert.equal(id(713),undefined,'The Air movie is not mapped to the TV page');
+    assert.equal(id(27655),undefined,'Aldnoah Zero Part 2 is not mapped to Part 1');
+  }],
   ["a valid but incomplete autocomplete falls through to the full list", async () => {
     const calls = [];
     const resolver = createTokyoInsiderResolver({...noCatalog,
