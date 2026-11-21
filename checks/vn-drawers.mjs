@@ -16,7 +16,7 @@ const { outputFiles } = await build({
     window.showNovel(1);`,
     resolveDir: process.cwd(), loader:'jsx' },
   bundle:true,write:false,outfile:'fixture.js',format:'esm',platform:'browser',
-  external:['/vn-hourglass.jpg'], // Public artwork is served by the fixture HTTP server.
+  external:['/vn-hourglass.jpg','/vn-corpse-party-2k.jpg'], // Public artwork is served by the fixture HTTP server.
   define:{'process.env.NODE_ENV':'"production"','import.meta.env':'{}'},
 });
 const server = createServer(async(req,res)=>{
@@ -146,7 +146,7 @@ try {
     const shelf = page.locator('.tp-watch-parts');
     await shelf.waitFor();
     assert.equal(await page.locator('.tp-player-summer').count(), 1);
-    assert.ok(await page.locator('.tp-summer-wordmark').evaluate(img => img.complete && img.naturalWidth > 0), 'Original wordmark loads');
+    assert.ok(await page.locator('.tp-themed-wordmark').evaluate(img => img.complete && img.naturalWidth > 0), 'Original wordmark loads');
     const frame = await page.locator('.tp-player-frame').boundingBox();
     const panel = await shelf.boundingBox();
     const tools = page.locator('.tp-player-summer .tp-watch-tools');
@@ -184,6 +184,38 @@ try {
     }
     await page.close();
   }
+  for (const [width,height] of [[480,240],[640,360],[915,412],[1340,640],[1920,1080]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    await page.route('https://www.youtube-nocookie.com/**', route => route.abort());
+    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.evaluate(() => window.showNovel(5));
+    await page.locator('.tp-go').click();
+    await page.locator('.tp-player-corpse').waitFor();
+    assert.equal(await page.locator('.tp-player-summer').count(), 0, 'Themes never leak between novels');
+    assert.equal(await page.locator('.tp-themed-wordmark').getAttribute('src'), '/vn/logos/corpse-party.webp');
+    assert.ok(await page.locator('.tp-themed-wordmark').evaluate(img => img.complete && img.naturalWidth > 0));
+    assert.ok((await page.locator('.tp-player-frame iframe').getAttribute('src')).includes('xpG2VhgTYpg'), 'Preserve the existing walkthrough');
+    assert.equal(await page.locator('.tp-watch-parts').count(), 0, 'Do not invent parts for the single video');
+    assert.equal(await page.locator('.tp-player-corpse a').count(), 0);
+    const frame = await page.locator('.tp-player-frame').boundingBox();
+    const tools = page.locator('.tp-watch-tools');
+    const save = await tools.getByRole('button',{name:'Save my place',exact:true}).boundingBox();
+    const resume = await tools.getByRole('button',{name:'Resume saved place',exact:true}).boundingBox();
+    assert.ok(save.x >= 0 && save.x + save.width <= frame.x);
+    assert.ok(resume.x >= 0 && resume.x + resume.width <= frame.x && resume.y >= save.y + save.height);
+    await tools.evaluate(el => el.style.display = 'none');
+    const without = await page.locator('.tp-player-frame').boundingBox();
+    for (const key of ['x','y','width','height']) assert.ok(Math.abs(frame[key]-without[key])<.1, 'Corpse Party toolbar must not move the video');
+    await tools.evaluate(el => el.style.removeProperty('display'));
+    await tools.getByRole('button',{name:'Save my place',exact:true}).click();
+    await page.getByRole('status').filter({hasText:'Start the video'}).waitFor();
+    if (width===1340 && process.env.CT_SCREENSHOT) {
+      await mkdir('.cache/vn',{recursive:true});
+      await page.screenshot({path:'.cache/vn/corpse-party-player.png'});
+    }
+    await page.close();
+  }
+  console.log('Corpse Party: original art, isolated dark theme and stationary video with left-side tools at five sizes');
   console.log('Hourglass: seven clickable parts in a right-side shelf at five landscape sizes');
   assert.ok(scrolledPanels>0,'The regression must exercise actual overflowing content, not just a no-op scroll');
   console.log('Compact VN pages: six curated titles and long archive title at nine short-height phone/wide-screen sizes keep actions close to details and visible while information scrolls');
