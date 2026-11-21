@@ -192,3 +192,11 @@ assert.deepEqual(rankRecommendations([recurring],tasteSeeds,{excluded:[{vndbId:'
 assert.match(css,/\.tp-title-name[\s\S]*clip-path/,'Logo keeps accessible heading text');
 assert.match(readFileSync(new URL('../src/NovelTitle.jsx',import.meta.url),'utf8'),/className="tp-underline"/,'Original red underline is retained with wordmarks');
 console.log('Beloved identity exclusion, collection-wide affinity and logo underline checks passed');
+
+const {walkthroughDuration} = await import('../src/visual-novels.js');
+assert.equal(walkthroughDuration(curated.find(n => n.id === 'hourglass-of-summer')), 81633, 'Seven parts total 22:40:33');
+assert.equal(walkthroughDuration(curated.find(n => n.id === 'corpse-party')), 37299, 'Verified Corpse Party video is 10:21:39');
+assert.equal(walkthroughDuration(curated.find(n => n.id === 'clannad')), null, 'Unknown playlists remain unknown');
+assert.equal(walkthroughDuration({walkthroughParts:[{duration:'1:00:00'},{}]}), null, 'Never show a partial playlist total');
+assert.equal(walkthroughDuration({walkthroughParts:[{duration:'1:99:00'}]}), null);
+console.log('Verified walkthrough durations and complete playlist summation passed');
