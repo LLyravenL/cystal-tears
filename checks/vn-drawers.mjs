@@ -137,7 +137,7 @@ try {
     await page.close();
   }
   // No remote playback dependency: verify switching and geometry with embeds blocked.
-  for (const [width,height] of [[480,240],[640,360],[915,412],[1340,640],[1920,1080]]) {
+  for (const [width,height] of [[480,240],[640,360],[915,412],[1024,488],[1340,640],[1920,1080]]) {
     const page = await browser.newPage({viewport:{width,height}});
     await page.route('https://www.youtube-nocookie.com/**', route => route.abort());
     await page.goto(`http://127.0.0.1:${server.address().port}`);
@@ -150,10 +150,18 @@ try {
     const frame = await page.locator('.tp-player-frame').boundingBox();
     const panel = await shelf.boundingBox();
     const tools = page.locator('.tp-player-summer .tp-watch-tools');
+    const heading = await page.locator('.tp-watch-heading').boundingBox();
+    const art = await page.locator('.tp-watch-art').boundingBox();
+    assert.ok(heading.x + heading.width <= art.x, 'Header text never overlaps artwork');
+    assert.equal(await tools.locator('.lucide-rotate-ccw').count(), 0, 'No misleading reset-style icon');
+    assert.ok(await tools.getByText('Resume saved place', {exact:true}).isVisible(), 'Resume text stays visible');
     const save = await tools.getByRole('button', {name:'Save my place', exact:true}).boundingBox();
     const resume = await tools.getByRole('button', {name:'Resume saved place', exact:true}).boundingBox();
     assert.ok(save.x >= 0 && resume.x >= 0, 'Left toolbar stays inside the viewport');
-    assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x, 'Both controls sit entirely to the left of the video');
+    if (width >= 1320) assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x && Math.abs(save.y-frame.y)<.1, 'Wide-screen toolbar aligns with video top');
+    else assert.ok(save.y >= frame.y + frame.height - .1, 'Full-size controls go below the video when the gutter is narrow');
+    assert.ok(save.width >= 100 && resume.width >= 100, 'No icon-only slivers');
+    assert.ok(Math.abs(panel.y-frame.y)<.1 && Math.abs(panel.height-frame.height)<1, 'Video and parts share top and bottom edges');
     assert.ok(resume.y >= save.y + save.height, 'Save and resume are stacked vertically');
     await tools.evaluate(el => el.style.display = 'none');
     const withoutTools = await page.locator('.tp-player-frame').boundingBox();
@@ -163,8 +171,10 @@ try {
       assert.ok(Math.abs(panel[key] - panelWithoutTools[key]) < .1, 'Toolbar must not move the parts shelf');
     }
     await tools.evaluate(el => el.style.removeProperty('display'));
+    const beforeToolScroll = await page.locator('.tp-player-wrap').evaluate(el => el.scrollTop);
     await tools.getByRole('button', {name:'Save my place', exact:true}).click();
     await page.getByRole('status').filter({hasText:'Start the video'}).waitFor();
+    await page.locator('.tp-player-wrap').evaluate((el, top) => el.scrollTop = top, beforeToolScroll);
     const afterToolAction = await page.locator('.tp-player-frame').boundingBox();
     for (const key of ['x','y','width','height']) assert.ok(Math.abs(frame[key] - afterToolAction[key]) < .1, 'Bookmark feedback must not shift the video');
 
@@ -184,7 +194,7 @@ try {
     }
     await page.close();
   }
-  for (const [width,height] of [[480,240],[640,360],[915,412],[1340,640],[1920,1080]]) {
+  for (const [width,height] of [[480,240],[640,360],[915,412],[1024,488],[1340,640],[1920,1080]]) {
     const page = await browser.newPage({viewport:{width,height}});
     await page.route('https://www.youtube-nocookie.com/**', route => route.abort());
     await page.goto(`http://127.0.0.1:${server.address().port}`);
@@ -201,8 +211,10 @@ try {
     const tools = page.locator('.tp-watch-tools');
     const save = await tools.getByRole('button',{name:'Save my place',exact:true}).boundingBox();
     const resume = await tools.getByRole('button',{name:'Resume saved place',exact:true}).boundingBox();
-    assert.ok(save.x >= 0 && save.x + save.width <= frame.x);
-    assert.ok(resume.x >= 0 && resume.x + resume.width <= frame.x && resume.y >= save.y + save.height);
+    assert.ok(save.x >= 0 && resume.x >= 0 && save.width >= 100 && resume.width >= 100);
+    if (width >= 1320) assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x && Math.abs(save.y-frame.y)<.1, 'Wide-screen toolbar aligns with video top');
+    else assert.ok(save.y >= frame.y + frame.height - .1);
+    assert.ok(resume.y >= save.y + save.height);
     await tools.evaluate(el => el.style.display = 'none');
     const without = await page.locator('.tp-player-frame').boundingBox();
     for (const key of ['x','y','width','height']) assert.ok(Math.abs(frame[key]-without[key])<.1, 'Corpse Party toolbar must not move the video');
@@ -215,8 +227,8 @@ try {
     }
     await page.close();
   }
-  console.log('Corpse Party: original art, isolated dark theme and stationary video with left-side tools at five sizes');
-  console.log('Hourglass: seven clickable parts in a right-side shelf at five landscape sizes');
+  console.log('Corpse Party: original art, isolated dark theme and expanded bookmark controls at six sizes');
+  console.log('Hourglass: aligned video/parts edges and expanded bookmark controls at six landscape sizes');
   assert.ok(scrolledPanels>0,'The regression must exercise actual overflowing content, not just a no-op scroll');
   console.log('Compact VN pages: six curated titles and long archive title at nine short-height phone/wide-screen sizes keep actions close to details and visible while information scrolls');
   console.log('VN overlay geometry, selective blur and red wordmark underlines passed at five viewport sizes');
