@@ -149,6 +149,25 @@ try {
     assert.ok(await page.locator('.tp-summer-wordmark').evaluate(img => img.complete && img.naturalWidth > 0), 'Original wordmark loads');
     const frame = await page.locator('.tp-player-frame').boundingBox();
     const panel = await shelf.boundingBox();
+    const tools = page.locator('.tp-player-summer .tp-watch-tools');
+    const save = await tools.getByRole('button', {name:'Save my place', exact:true}).boundingBox();
+    const resume = await tools.getByRole('button', {name:'Resume saved place', exact:true}).boundingBox();
+    assert.ok(save.x >= 0 && resume.x >= 0, 'Left toolbar stays inside the viewport');
+    assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x, 'Both controls sit entirely to the left of the video');
+    assert.ok(resume.y >= save.y + save.height, 'Save and resume are stacked vertically');
+    await tools.evaluate(el => el.style.display = 'none');
+    const withoutTools = await page.locator('.tp-player-frame').boundingBox();
+    const panelWithoutTools = await shelf.boundingBox();
+    for (const key of ['x','y','width','height']) {
+      assert.ok(Math.abs(frame[key] - withoutTools[key]) < .1, 'Toolbar must not move or resize the player');
+      assert.ok(Math.abs(panel[key] - panelWithoutTools[key]) < .1, 'Toolbar must not move the parts shelf');
+    }
+    await tools.evaluate(el => el.style.removeProperty('display'));
+    await tools.getByRole('button', {name:'Save my place', exact:true}).click();
+    await page.getByRole('status').filter({hasText:'Start the video'}).waitFor();
+    const afterToolAction = await page.locator('.tp-player-frame').boundingBox();
+    for (const key of ['x','y','width','height']) assert.ok(Math.abs(frame[key] - afterToolAction[key]) < .1, 'Bookmark feedback must not shift the video');
+
     assert.ok(frame.width > 100 && frame.height > 60, 'Video remains usable on short phones');
     assert.ok(panel.x >= frame.x + frame.width, 'Parts remain to the right in landscape');
     assert.ok(panel.x + panel.width <= width, 'Parts do not overflow the viewport');
