@@ -168,7 +168,9 @@ try {
   assert.equal(button('Listen to soundtrack'),undefined,'No YouTube soundtrack control');
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
-  assert.ok(document.querySelector('.tp-player-summer'), 'Hourglass receives its scoped booklet theme');
+  assert.ok(document.querySelector('.tp-player-summer'), 'Hourglass receives its scoped summer-blue theme');
+  assert.equal(document.querySelectorAll('.tp-player-wrap a').length, 0, 'Player controls never redirect to the creator playlist');
+  assert.equal((document.querySelector('.tp-player-wrap').textContent.match(/Alice eyes/g) || []).length, 1, 'One quiet creator attribution, not repeated branding');
   assert.equal(document.querySelector('.tp-summer-wordmark').alt, 'Hourglass of Summer');
   assert.equal(document.querySelector('.tp-summer-wordmark').getAttribute('src'), '/vn/logos/hourglass-of-summer.webp', 'Use original artwork, not a generated reinterpretation');
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
@@ -199,7 +201,7 @@ try {
     assert.equal(document.querySelector('.tp-player-frame iframe').title, parts[i].title);
     assert.equal(document.querySelectorAll('.tp-watch-parts [aria-current="true"]').length, 1);
     assert.equal(document.querySelectorAll('.tp-watch-parts button')[i].getAttribute('aria-current'), 'true');
-    assert.match(document.querySelector('.tp-summer-caption').textContent, new RegExp(`Part 0${i + 1}`), 'Booklet caption follows the selected part');
+    assert.match(document.querySelector('.tp-summer-caption').textContent, new RegExp(`Part 0${i + 1}`), 'Part caption follows the selected part');
     if (i > 0) {
       await act(async () => {
         window.dispatchEvent(new window.MessageEvent('message', {origin:'https://www.youtube-nocookie.com', source:oldFrame.contentWindow, data:JSON.stringify({info:{currentTime:999}})}));
