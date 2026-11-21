@@ -144,7 +144,6 @@ export default function NovelTitle({
       firstVideoId: novel.firstVideoId || walkthrough?.firstVideoId || null,
       playlistId: novel.playlistId || walkthrough?.playlistId || null,
       walkthroughParts: walkthrough?.walkthroughParts || [],
-      walkthroughChannel: walkthrough?.walkthroughChannel || "",
     };
   }, [novel, detail]);
 
@@ -583,7 +582,7 @@ export default function NovelTitle({
               />
             </div>
             {activePart && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
-              <header><h3>Parts <span>{data.walkthroughParts.length}</span></h3><small className="tp-parts-credit">Walkthrough by {data.walkthroughChannel}</small></header>
+              <header><h3>Parts <span>{data.walkthroughParts.length}</span></h3></header>
               <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
                   <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>

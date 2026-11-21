@@ -2921,7 +2921,6 @@
 .tp-player-summer .tp-watch-parts { border-color: #b2cde0; border-radius: 3px; background: #f8fcff; color: #244e78; }
 .tp-player-summer .tp-watch-parts header { border-color: #bfd6e5; background: #edf7fd; }
 .tp-player-summer .tp-watch-parts h3 { font-size: 19px; }
-.tp-parts-credit { display: block; font-size: 10px; line-height: 1.5; color: #527089; }
 .tp-player-summer .tp-watch-parts button { border-radius: 2px; }
 .tp-player-summer .tp-watch-parts button:hover { background: #eaf4fa; }
 .tp-player-summer .tp-watch-parts button[aria-current="true"] { background: #dbeff8; border-color: transparent; border-left: 2px solid #387ab3; }
@@ -3154,5 +3153,4 @@
   :is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn { font-size: 10px; padding: 8px 5px; }
   .tp-player-summer .tp-watch-parts strong { font-size: 10px; }
   .tp-player-summer .tp-watch-parts button { gap: 6px; padding: 8px 5px; }
-  .tp-player-summer .tp-parts-credit { font-size: 9px; }
 }
