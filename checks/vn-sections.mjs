@@ -170,7 +170,7 @@ try {
   assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
   assert.ok(document.querySelector('.tp-player-summer'), 'Hourglass receives its scoped summer-blue theme');
   assert.equal(document.querySelectorAll('.tp-player-wrap a').length, 0, 'Player controls never redirect to the creator playlist');
-  assert.equal((document.querySelector('.tp-player-wrap').textContent.match(/Alice eyes/g) || []).length, 1, 'One quiet creator attribution, not repeated branding');
+  assert.equal((document.querySelector('.tp-player-wrap').textContent.match(/Alice eyes/gi) || []).length, 0, 'Creator attribution stays inside the YouTube embed, not the surrounding UI');
   assert.equal(document.querySelector('.tp-themed-wordmark').alt, 'Hourglass of Summer');
   assert.equal(document.querySelector('.tp-themed-wordmark').getAttribute('src'), '/vn/logos/hourglass-of-summer.webp', 'Use original artwork, not a generated reinterpretation');
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
@@ -178,7 +178,7 @@ try {
   assert.ok(document.querySelector('.tp-watch-tools'),'Useful controls stay in a compact row');
   assert.equal(document.querySelector('.tp-player-wrap .lucide-heart'),null,'No Beloved icon in the player');
   assert.equal(document.querySelector('.tp-player-bar'),null,'No redundant timer or close bar');
-  assert.equal(document.querySelector('.tp-watch-place'),null,'Status text stays hidden until an action needs it');
+  assert.equal(document.querySelector('.tp-watch-place').textContent,'','Reserve feedback space without showing placeholder text');
   await act(async () => {
     window.dispatchEvent(new window.MessageEvent('message', {
       origin:'https://www.youtube-nocookie.com',
