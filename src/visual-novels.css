@@ -3044,3 +3044,44 @@
   .tp-player-summer .tp-watch-parts { height: auto; min-height: 0; contain: none; width: 100%; order: 2; }
   .tp-player-summer .tp-watch-parts ol { max-height: 220px; }
 }
+
+/* Finishing details only: paint, not layout. Keep gameplay and controls unobscured. */
+.tp-player-summer {
+  --screening-accent: #6aaccb;
+  --screening-rule: #bdd9e8;
+}
+.tp-player-corpse {
+  --screening-accent: #ad6574;
+  --screening-rule: #54414c;
+}
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-head {
+  box-shadow: inset 0 1px var(--screening-rule), 0 3px 0 -1px var(--screening-rule);
+}
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-heading { position: relative; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-heading::after {
+  content: ""; position: absolute; width: 32px; height: 2px;
+  right: 18px; bottom: 14px; background: var(--screening-accent);
+  pointer-events: none;
+}
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-head > .tp-watch-art {
+  box-shadow: inset 1px 0 var(--screening-rule), inset 0 0 0 5px #ffffff0c;
+}
+.tp-player-summer .tp-watch-head {
+  background-image: repeating-linear-gradient(0deg, transparent 0 23px, #6aaccb09 23px 24px);
+}
+.tp-player-corpse .tp-watch-head {
+  background-image: repeating-linear-gradient(90deg, transparent 0 39px, #c7b4bb06 39px 40px);
+}
+.tp-player-summer .tp-player-frame { box-shadow: 0 0 0 1px #b1cddd, 0 6px 18px #214e7b12; }
+.tp-player-corpse .tp-player-frame { box-shadow: 0 0 0 1px #18151b, 0 7px 22px #0004; }
+.tp-player-summer .tp-watch-parts header { box-shadow: inset 0 2px #ffffffb3; }
+.tp-player-summer .tp-watch-parts li + li { border-top: 1px solid #bdd9e852; }
+.tp-player-summer .tp-part-number { font-variant-numeric: tabular-nums; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn {
+  box-shadow: inset 3px 0 var(--screening-rule);
+}
+.tp-player-corpse .tp-watch-meta { color: #d5b7bd; letter-spacing: .6px; }
+.tp-player-summer .tp-watch-meta { color: #426f8b; letter-spacing: .6px; }
+@media (max-width: 760px) {
+  :is(.tp-player-summer, .tp-player-corpse) .tp-watch-heading::after { display: none; }
+}
