@@ -178,7 +178,7 @@ try {
   assert.ok(document.querySelector('.tp-watch-tools'),'Useful controls stay in a compact row');
   assert.equal(document.querySelector('.tp-player-wrap .lucide-heart'),null,'No Beloved icon in the player');
   assert.equal(document.querySelector('.tp-player-bar'),null,'No redundant timer or close bar');
-  assert.equal(document.querySelector('.tp-watch-place'),null,'Status text stays hidden until an action needs it');
+  assert.equal(document.querySelector('.tp-watch-place').textContent,'','Reserve feedback space without showing placeholder text');
   await act(async () => {
     window.dispatchEvent(new window.MessageEvent('message', {
       origin:'https://www.youtube-nocookie.com',
