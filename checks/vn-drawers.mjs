@@ -46,7 +46,7 @@ try {
       await page.waitForTimeout(420);
       const after = await geometry();
       for (const key of Object.keys(before)) for (let i=0;i<4;i++) {
-        assert.ok(Math.abs(after[key][i]-before[key][i])<0.1,`${width}: drawer must not shift/reflow ${key}`);
+        assert.ok(Math.abs(after[key][i]-before[key][i])<0.1,`${width}: drawer must not shift/reflow ${key}: ${before[key]} -> ${after[key]}`);
       }
       const style=await page.evaluate(()=>{
         const drawer=document.querySelector('.tp-drawer.is-open'),r=drawer.getBoundingClientRect();
@@ -135,6 +135,36 @@ try {
     }
     await page.close();
   }
+  // No remote playback dependency: verify switching and geometry with embeds blocked.
+  for (const [width,height] of [[480,240],[640,360],[915,412],[1340,640],[1920,1080]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    await page.route('https://www.youtube-nocookie.com/**', route => route.abort());
+    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.evaluate(() => window.showNovel(3));
+    await page.locator('.tp-go').click();
+    const shelf = page.locator('.tp-watch-parts');
+    await shelf.waitFor();
+    assert.equal(await page.locator('.tp-player-summer').count(), 1);
+    assert.ok(await page.locator('.tp-summer-wordmark').evaluate(img => img.complete && img.naturalWidth > 0), 'Original wordmark loads');
+    const frame = await page.locator('.tp-player-frame').boundingBox();
+    const panel = await shelf.boundingBox();
+    assert.ok(frame.width > 100 && frame.height > 60, 'Video remains usable on short phones');
+    assert.ok(panel.x >= frame.x + frame.width, 'Parts remain to the right in landscape');
+    assert.ok(panel.x + panel.width <= width, 'Parts do not overflow the viewport');
+    assert.ok(await shelf.locator('ol').evaluate(el => el.scrollHeight >= el.clientHeight));
+    for (let i=0;i<7;i++) {
+      await shelf.locator('button').nth(i).click();
+      assert.equal(await shelf.locator('[aria-current="true"]').count(),1);
+      assert.equal(await shelf.locator('button').nth(i).getAttribute('aria-current'),'true');
+    }
+    assert.ok((await page.locator('.tp-player-frame iframe').getAttribute('src')).includes('tNkM1sQh9RE'));
+    if (width===1340 && process.env.CT_SCREENSHOT) {
+      await mkdir('.cache/vn',{recursive:true});
+      await page.screenshot({path:'.cache/vn/hourglass-parts.png'});
+    }
+    await page.close();
+  }
+  console.log('Hourglass: seven clickable parts in a right-side shelf at five landscape sizes');
   assert.ok(scrolledPanels>0,'The regression must exercise actual overflowing content, not just a no-op scroll');
   console.log('Compact VN pages: six curated titles and long archive title at nine short-height phone/wide-screen sizes keep actions close to details and visible while information scrolls');
   console.log('VN overlay geometry, selective blur and red wordmark underlines passed at five viewport sizes');

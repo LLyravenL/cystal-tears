@@ -55,7 +55,19 @@ export const VISUAL_NOVELS = [
     card: "/vn-hourglass.jpg",
     tint: "#e5c88f",
     firstVideoId: "sa-bNRlXH1M",
-    playlistId: "",
+    playlistId: "PL7qRFNN9zl_68LTnD-GOmF8DFrK7EQjS2",
+    walkthroughChannel: "Alice eyes",
+    // Verified against the creator's complete seven-video playlist, 2026-11-18.
+    // https://www.youtube.com/playlist?list=PL7qRFNN9zl_68LTnD-GOmF8DFrK7EQjS2
+    walkthroughParts: [
+      { videoId: "sa-bNRlXH1M", title: "Hourglass of Summer (1)", duration: "4:26:46" },
+      { videoId: "ERjBPcOOu64", title: "Hourglass of Summer (2)", duration: "4:22:03" },
+      { videoId: "cagcrusJ4zU", title: "Hourglass of Summer (3)", duration: "3:00:35" },
+      { videoId: "nU0Kyt_YOSE", title: "Hourglass of Summer (4)", duration: "3:15:05" },
+      { videoId: "omKjc9q6l5M", title: "Hourglass of Summer (5)", duration: "2:00:18" },
+      { videoId: "8Mu84sr4PYs", title: "Hourglass of Summer (6)", duration: "2:31:47" },
+      { videoId: "tNkM1sQh9RE", title: "Hourglass of Summer (7)", duration: "3:03:59" },
+    ],
   },
   {
     id: "higurashi",

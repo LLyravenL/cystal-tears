@@ -168,6 +168,9 @@ try {
   assert.equal(button('Listen to soundtrack'),undefined,'No YouTube soundtrack control');
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
+  assert.ok(document.querySelector('.tp-player-summer'), 'Hourglass receives its scoped booklet theme');
+  assert.equal(document.querySelector('.tp-summer-wordmark').alt, 'Hourglass of Summer');
+  assert.equal(document.querySelector('.tp-summer-wordmark').getAttribute('src'), '/vn/logos/hourglass-of-summer.webp', 'Use original artwork, not a generated reinterpretation');
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
   assert.equal(document.querySelector('.tp-watch-notebook'),null,'Player has no bulky story sidebar');
   assert.ok(document.querySelector('.tp-watch-tools'),'Useful controls stay in a compact row');
@@ -185,8 +188,39 @@ try {
   assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer')).seconds,125);
   await click(button('Resume saved place'));
   assert.match(document.querySelector('.tp-watch-place').textContent,/Returned/);
+  const parts = VISUAL_NOVELS.find(n => n.id === 'hourglass-of-summer').walkthroughParts;
+  assert.equal(parts.length, 7);
+  assert.equal(new Set(parts.map(p => p.videoId)).size, 7);
+  assert.equal(document.querySelectorAll('.tp-watch-parts button').length, 7);
+  for (let i = 0; i < parts.length; i++) {
+    const oldFrame = document.querySelector('.tp-player-frame iframe');
+    await click(document.querySelectorAll('.tp-watch-parts button')[i]);
+    assert.match(document.querySelector('.tp-player-frame iframe').src, new RegExp(parts[i].videoId));
+    assert.equal(document.querySelector('.tp-player-frame iframe').title, parts[i].title);
+    assert.equal(document.querySelectorAll('.tp-watch-parts [aria-current="true"]').length, 1);
+    assert.equal(document.querySelectorAll('.tp-watch-parts button')[i].getAttribute('aria-current'), 'true');
+    assert.match(document.querySelector('.tp-summer-caption').textContent, new RegExp(`Part 0${i + 1}`), 'Booklet caption follows the selected part');
+    if (i > 0) {
+      await act(async () => {
+        window.dispatchEvent(new window.MessageEvent('message', {origin:'https://www.youtube-nocookie.com', source:oldFrame.contentWindow, data:JSON.stringify({info:{currentTime:999}})}));
+        await flush();
+      });
+      await click(button('Save my place'));
+      assert.match(document.querySelector('.tp-watch-place').textContent, /Start the video/, 'Switch resets time and rejects stale iframe messages');
+    }
+  }
+  await act(async () => {
+    window.dispatchEvent(new window.MessageEvent('message', {origin:'https://www.youtube-nocookie.com', source:document.querySelector('.tp-player-frame iframe').contentWindow, data:JSON.stringify({info:{currentTime:67}})}));
+    await flush();
+  });
+  await click(button('Save my place'));
+  assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer:tNkM1sQh9RE')).seconds, 67);
+  await click(document.querySelectorAll('.tp-watch-parts button')[0]);
+  await click(button('Resume saved place'));
+  assert.match(document.querySelector('.tp-watch-place').textContent, /Returned/);
+  assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer')).seconds,125, 'Other parts do not overwrite the original bookmark');
   await click(document.querySelector('[aria-label="Back to title"]'));
-  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'2h 0m','Single-video runtime comes from the trusted player message');
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'N/A','A single part duration is not presented as the whole series runtime');
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v500'), 'Only a real VNDB-shaped ID appears, never little-busters');
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);
