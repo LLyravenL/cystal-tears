@@ -148,7 +148,7 @@ try {
   assert.equal(document.querySelectorAll('.tp-scene').length,3,'Three safe additional photos appear beside the cover');
   assert.match(document.querySelector('.tp-print-img').getAttribute('src'),/vndb\/img/,'Title and home share the archive cover');
   assert.ok(document.querySelector('.tp-card-text').textContent.length<=181,'Synopsis stays short until opened');
-  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'22h 40m','Show all seven parts total before starting playback');
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈23 hours','Show all seven parts total before starting playback');
   assert.equal(document.querySelector('.tp-ring path').getAttribute('pathLength'),'1000','Pencil draw animation is normalized on the explicit arc');
   assert.equal(document.querySelector('.tp-ring path').getAttribute('d'),'M80.21 115.03 A47 64 0 1 1 97 66','The longer arc retains an open gap');
 
@@ -222,7 +222,7 @@ try {
   assert.match(document.querySelector('.tp-watch-place').textContent, /Returned/);
   assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer')).seconds,125, 'Other parts do not overwrite the original bookmark');
   await click(document.querySelector('[aria-label="Back to title"]'));
-  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'22h 40m','A single part duration must not replace the verified series total');
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈23 hours','A single part duration must not replace the verified series total');
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v500'), 'Only a real VNDB-shaped ID appears, never little-busters');
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);
@@ -322,7 +322,7 @@ try {
     assert.equal(document.querySelector('.tp-request'),null,`${title} must not ask to add it again`);
   }
   await act(async () => { await mountArchive('Corpse Party'); await flush(); });
-  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'10h 21m','Archive title resolves the verified Corpse Party runtime before playback');
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈10 hours','Archive title resolves the verified Corpse Party runtime before playback');
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').title,'10h 21m 39s');
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });
   await click(document.querySelector('.tp-go'));
