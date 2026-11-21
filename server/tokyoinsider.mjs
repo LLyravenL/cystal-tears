@@ -267,19 +267,24 @@ export function createTokyoInsiderResolver({
     return Buffer.from(result.body).toString("utf8");
   }
 
+  async function fullIndexEntries() {
+    const html = await read("tokyoinsider-index", indexUrl, 86400, 604800, "text/html");
+    const entries = parseTokyoInsiderIndex(html || "");
+    if (!entries.length) throw Object.assign(new Error("TokyoInsider returned no usable full index."), {status:503});
+    return entries;
+  }
+
   async function remoteEntries() {
     let firstError = null;
     if (autocompleteUrl) {
       try {
         const script = await read("tokyoinsider-autocomplete", autocompleteUrl, 86400, 604800, "application/javascript");
         const entries = parseTokyoInsiderAutocomplete(script || "");
-        if (entries.length) return entries;
+        if (entries.length) return {entries, fromAutocomplete:true};
       } catch (error) { firstError = error; }
     }
     try {
-      const html = await read("tokyoinsider-index", indexUrl, 86400, 604800, "text/html");
-      const entries = parseTokyoInsiderIndex(html || "");
-      if (entries.length) return entries;
+      return {entries:await fullIndexEntries(), fromAutocomplete:false};
     } catch (error) { firstError ??= error; }
     throw firstError || Object.assign(new Error("TokyoInsider returned no usable series catalogue."), { status: 503 });
   }
@@ -294,7 +299,14 @@ export function createTokyoInsiderResolver({
       if (!fallback) throw error;
     }
     if (metadata?.mal_id && Number(metadata.mal_id) !== malId) return null;
-    const anime = metadata ? { ...fallback, ...metadata } : fallback;
+    const anime = metadata ? {
+      ...fallback, ...metadata,
+      // A sparse metadata response must not erase names already on the title page.
+      title_synonyms: [...new Set([
+        ...(fallback?.title_synonyms || []), ...(metadata.title_synonyms || []),
+        fallback?.title, fallback?.title_english, fallback?.title_japanese,
+      ].filter(v => typeof v === "string" && v.trim()))],
+    } : fallback;
     return anime && animeTitleCandidates(anime).length ? anime : null;
   }
 
@@ -312,7 +324,11 @@ export function createTokyoInsiderResolver({
     // without needing a live scrape. An incomplete seed catalogue still refreshes.
     if (bundledComplete) return null;
 
-    const entries = await remoteEntries();
-    return matchTokyoInsider(anime, entries);
+    const catalogue = await remoteEntries();
+    const match = matchTokyoInsider(anime, catalogue.entries);
+    if (match || !catalogue.fromAutocomplete) return match;
+    // Autocomplete can be valid but incomplete/stale. A missing suggestion is
+    // not evidence that the anime is absent from the authoritative full list.
+    return matchTokyoInsider(anime, await fullIndexEntries());
   };
 }
