@@ -238,6 +238,7 @@ export default function NovelTitle({
   const year = String(data.released || "").slice(0, 4);
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
   const hasWalkthrough = Boolean(data.firstVideoId || data.playlistId);
+  const isHourglass = walkthroughFor(novel)?.id === "hourglass-of-summer";
   const activePart = data.walkthroughParts[partIndex];
   const activeVideoId = activePart?.videoId || data.firstVideoId;
   // Explicit part embeds avoid YouTube silently advancing without updating our list.
@@ -538,9 +539,9 @@ export default function NovelTitle({
 
       {/* ------------------------------------------------------------ the walkthrough */}
       {playing && hasWalkthrough && (
-        <div className="tp-player-wrap" role="dialog" aria-label="Walkthrough player">
+        <div className={`tp-player-wrap${isHourglass ? " tp-player-summer" : ""}`} role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
-            <header className="tp-watch-head"><button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button><div><small>CRYSTAL TEARS / SCREENING ROOM</small><h2>{data.title}</h2></div><span>{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span></header>
+            <header className="tp-watch-head"><button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button><div><small>CRYSTAL TEARS / SCREENING ROOM</small><h2>{isHourglass ? <img className="tp-summer-wordmark" src="/vn/logos/hourglass-of-summer.webp" alt={data.title} /> : data.title}</h2></div><span>{isHourglass && <small className="tp-summer-edition">Princess Soft · 2002</small>}{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span></header>
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
             <div className="tp-player-frame">
               <iframe key={activeVideoId} ref={playerFrame}
@@ -561,6 +562,7 @@ export default function NovelTitle({
               </li>)}</ol>
             </aside>}
             </div>
+            {isHourglass && activePart && <p className="tp-summer-caption" aria-live="polite"><span>NOW SHOWING</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{data.walkthroughChannel}</span></p>}
             {activeVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
               <button type="button" className="tp-btn" onClick={() => {
                 const seconds = Math.floor(watchPosition.current);

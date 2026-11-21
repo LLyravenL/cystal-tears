@@ -46,7 +46,7 @@ try {
       await page.waitForTimeout(420);
       const after = await geometry();
       for (const key of Object.keys(before)) for (let i=0;i<4;i++) {
-        assert.ok(Math.abs(after[key][i]-before[key][i])<0.1,`${width}: drawer must not shift/reflow ${key}`);
+        assert.ok(Math.abs(after[key][i]-before[key][i])<0.1,`${width}: drawer must not shift/reflow ${key}: ${before[key]} -> ${after[key]}`);
       }
       const style=await page.evaluate(()=>{
         const drawer=document.querySelector('.tp-drawer.is-open'),r=drawer.getBoundingClientRect();
@@ -144,6 +144,8 @@ try {
     await page.locator('.tp-go').click();
     const shelf = page.locator('.tp-watch-parts');
     await shelf.waitFor();
+    assert.equal(await page.locator('.tp-player-summer').count(), 1);
+    assert.ok(await page.locator('.tp-summer-wordmark').evaluate(img => img.complete && img.naturalWidth > 0), 'Original wordmark loads');
     const frame = await page.locator('.tp-player-frame').boundingBox();
     const panel = await shelf.boundingBox();
     assert.ok(frame.width > 100 && frame.height > 60, 'Video remains usable on short phones');
