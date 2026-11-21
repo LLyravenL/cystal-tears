@@ -58,6 +58,7 @@ export default function NovelTitle({
   const [detail, setDetail] = useState(null);
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
   const [playing, setPlaying] = useState(false);
+  const [partIndex, setPartIndex] = useState(0);
   const [similarOpen, setSimilarOpen] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [similar, setSimilar] = useState([]);
@@ -71,6 +72,7 @@ export default function NovelTitle({
 
   useEffect(() => {
     setPlaying(false);
+    setPartIndex(0);
     setRuntime(null);
     watchPosition.current = 0;
     setPlaceNote("");
@@ -141,6 +143,8 @@ export default function NovelTitle({
       vndbId: found?.vndbId || novel.vndbId || (/^v\d+$/.test(found?.id || "") ? found.id : ""),
       firstVideoId: novel.firstVideoId || walkthrough?.firstVideoId || null,
       playlistId: novel.playlistId || walkthrough?.playlistId || null,
+      walkthroughParts: walkthrough?.walkthroughParts || [],
+      walkthroughChannel: walkthrough?.walkthroughChannel || "",
     };
   }, [novel, detail]);
 
@@ -234,6 +238,17 @@ export default function NovelTitle({
   const year = String(data.released || "").slice(0, 4);
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
   const hasWalkthrough = Boolean(data.firstVideoId || data.playlistId);
+  const activePart = data.walkthroughParts[partIndex];
+  const activeVideoId = activePart?.videoId || data.firstVideoId;
+  // Explicit part embeds avoid YouTube silently advancing without updating our list.
+  const playerData = activePart ? { firstVideoId: activeVideoId } : data;
+  const placeKey = `ct-vn-place:${keyOf(novel)}${activePart && partIndex > 0 ? `:${activeVideoId}` : ""}`;
+  const selectPart = (next) => {
+    setPartIndex(next);
+    watchPosition.current = 0;
+    setRuntime(null);
+    setPlaceNote("");
+  };
   const number = index ? String(index).padStart(2, "0") : "";
 
   const status =
@@ -264,7 +279,7 @@ export default function NovelTitle({
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [playing]);
+  }, [playing, activeVideoId]);
 
   return (
     <div ref={page} onClick={(event) => {
@@ -526,28 +541,39 @@ export default function NovelTitle({
         <div className="tp-player-wrap" role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
             <header className="tp-watch-head"><button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button><div><small>CRYSTAL TEARS / SCREENING ROOM</small><h2>{data.title}</h2></div><span>{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span></header>
+            <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
             <div className="tp-player-frame">
-              <iframe ref={playerFrame}
+              <iframe key={activeVideoId} ref={playerFrame}
                 onLoad={() => playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "vn-player" }), "https://www.youtube-nocookie.com")}
-                src={walkthroughEmbed(data)}
-                title={`${data.title} — full walkthrough`}
+                src={walkthroughEmbed(playerData)}
+                title={activePart?.title || `${data.title} — full walkthrough`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
             </div>
-            {data.firstVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
+            {activePart && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
+              <header><h3>Parts <span>{data.walkthroughParts.length}</span></h3><a href={`https://www.youtube.com/playlist?list=${data.playlistId}`} target="_blank" rel="noopener noreferrer">{data.walkthroughChannel} · YouTube</a></header>
+              <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId}>
+                <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
+                  <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
+                  <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small></span>
+                </button>
+              </li>)}</ol>
+            </aside>}
+            </div>
+            {activeVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
               <button type="button" className="tp-btn" onClick={() => {
                 const seconds = Math.floor(watchPosition.current);
                 if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
                 try {
-                  window.localStorage.setItem(`ct-vn-place:${keyOf(novel)}`, JSON.stringify({ seconds, videoId: data.firstVideoId }));
+                  window.localStorage.setItem(placeKey, JSON.stringify({ seconds, videoId: activeVideoId }));
                   setPlaceNote("Place saved on this device.");
                 } catch { setPlaceNote("This browser could not save your place."); }
               }}><BookOpen size={14} /><span>Save my place</span></button>
               <button type="button" className="tp-btn" onClick={() => {
                 try {
-                  const saved = JSON.parse(window.localStorage.getItem(`ct-vn-place:${keyOf(novel)}`) || "null");
-                  if (!saved || saved.videoId !== data.firstVideoId || !Number.isFinite(saved.seconds)) { setPlaceNote("No saved place for this video yet."); return; }
+                  const saved = JSON.parse(window.localStorage.getItem(placeKey) || "null");
+                  if (!saved || saved.videoId !== activeVideoId || !Number.isFinite(saved.seconds)) { setPlaceNote("No saved place for this video yet."); return; }
                   playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [saved.seconds, true] }), "https://www.youtube-nocookie.com");
                   setPlaceNote("Returned to your saved place.");
                 } catch { setPlaceNote("No saved place available."); }
