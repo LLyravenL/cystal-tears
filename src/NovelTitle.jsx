@@ -239,8 +239,8 @@ export default function NovelTitle({
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
   const hasWalkthrough = Boolean(data.firstVideoId || data.playlistId);
   const watchSeconds = data.walkthroughSeconds || (!data.playlistId ? runtime : null);
-  const watchTime = watchSeconds ? `${Math.floor(watchSeconds / 3600)}h ${Math.floor(watchSeconds % 3600 / 60)}m` : "N/A";
-  const exactWatchTime = watchSeconds ? `${watchTime} ${watchSeconds % 60}s${data.walkthroughParts.length ? ` · All ${data.walkthroughParts.length} parts` : ""}` : undefined;
+  const watchTime = watchSeconds ? (watchSeconds < 3600 ? `≈${Math.max(1, Math.round(watchSeconds / 60))} min` : `≈${Math.round(watchSeconds / 3600)} hours`) : "N/A";
+  const exactWatchTime = watchSeconds ? `${Math.floor(watchSeconds / 3600)}h ${Math.floor(watchSeconds % 3600 / 60)}m ${watchSeconds % 60}s${data.walkthroughParts.length ? ` · All ${data.walkthroughParts.length} parts` : ""}` : undefined;
   const isHourglass = walkthroughFor(novel)?.id === "hourglass-of-summer";
   const isCorpseParty = walkthroughFor(novel)?.id === "corpse-party";
   const hasThemedPlayer = isHourglass || isCorpseParty;
