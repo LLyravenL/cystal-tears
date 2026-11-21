@@ -44,6 +44,49 @@ const response = (body, status = 200) => ({
 const noCatalog = { bundledEntries: [], bundledComplete: false };
 
 const cases = [
+  ["matches bilingual catalogue labels and split romanisation without losing season identity", () => {
+    const entries = parseTokyoInsiderIndex(page([
+      ["Earl and Fairy (Hakushaku to Yousei) (TV)", "/anime/E/Earl_and_Fairy_(Hakushaku_to_Yousei)_(TV)"],
+      ["Natsume Yuujin-chou (TV)", "/anime/N/Natsume_Yuujin-chou_(TV)"],
+      ["Show (Part 2) (TV)", "/anime/S/Show_Part_2_(TV)"],
+      ["Show (English Sub) (TV)", "/anime/S/Show_English_Sub_(TV)"],
+    ]));
+    assert.equal(matchTokyoInsider(tv("Hakushaku to Yousei"), entries)?.title, "Earl and Fairy (Hakushaku to Yousei) (TV)");
+    assert.equal(matchTokyoInsider(tv("Earl and Fairy"), entries)?.title, "Earl and Fairy (Hakushaku to Yousei) (TV)");
+    assert.equal(matchTokyoInsider(tv("Natsume Yuujinchou"), entries)?.title, "Natsume Yuujin-chou (TV)");
+    assert.equal(matchTokyoInsider(tv("Natsume Yuujinchou Season 2"), entries), null);
+    assert.equal(matchTokyoInsider(tv("Show"), entries), null, 'Do not strip editions/parts');
+    assert.equal(matchTokyoInsider({title:"Earl and Fairy", type:"Movie"}, entries), null);
+  }],
+  ["recognises First Stage under the catalogue's bare Initial D label, never a later stage", () => {
+    const entries = parseTokyoInsiderIndex(page([["Initial D (TV)", "/anime/I/Initial_D_(TV)"]]));
+    assert.equal(matchTokyoInsider(tv("Initial D First Stage", {mal_id:185,year:1998}), entries)?.title, "Initial D (TV)");
+    assert.equal(matchTokyoInsider(tv("Initial D Second Stage", {mal_id:186,year:1999}), entries), null);
+    assert.equal(matchTokyoInsider(tv("Initial D Third Stage", {type:"Movie"}), entries), null);
+  }],
+  ["browser rechecks richer title metadata rather than caching the first miss forever", async () => {
+    let calls = 0;
+    const load = createTokyoInsiderLoader({request: async u => {
+      calls++;
+      const query = new URL(u, 'https://example.test').searchParams;
+      const synonyms = JSON.parse(query.get('synonyms') || '[]');
+      return {download:synonyms.includes('Hakushaku to Yousei') ? {title:'Earl and Fairy',url:url('Earl_and_Fairy_(Hakushaku_to_Yousei)_(TV)','E')} : null};
+    }});
+    assert.equal(await load(4551, {english:'Unknown'}), null);
+    const hints = {english:'Unknown',synonyms:['Hakushaku to Yousei'],format:'TV'};
+    assert.ok(await load(4551, hints));
+    assert.ok(await load(4551, hints));
+    assert.equal(calls, 2, 'Each distinct metadata set is cached and deduplicated');
+  }],
+  ["title-page synonyms survive a metadata outage through the resolver", async () => {
+    const resolver = createTokyoInsiderResolver({
+      bundledEntries: parseTokyoInsiderIndex(page([["Earl and Fairy (Hakushaku to Yousei) (TV)", "/anime/E/Earl_and_Fairy_(Hakushaku_to_Yousei)_(TV)"]])),
+      bundledComplete: true,
+      cache: createUpstreamCache({fetchImpl:async () => {throw Error('metadata unavailable');}}),
+    });
+    assert.ok(await resolver(4551,{english:'Unrecognised',synonyms:['Hakushaku to Yousei'],format:'TV'}));
+    assert.equal(await resolver(4551,{english:'Unrecognised',synonyms:['Hakushaku to Yousei'],format:'MOVIE'}),null);
+  }],
   ["parses the full-index rows and preserves the supplied example URL", () => {
     assert.equal(match(tv("Yuusei Shounen Papii")).url, url("Yuusei_Shounen_Papii_(TV)", "Y"));
     assert.ok(index.some((e) => e.title === "Little Busters! (TV)"));
