@@ -2914,7 +2914,7 @@
 .tp-player-summer .tp-watch-head small { color: #456a86; letter-spacing: 1.6px; }
 .tp-player-summer .tp-watch-head h2 { margin-top: 8px; }
 .tp-player-summer .tp-back { background: #fff; color: #315d82; box-shadow: none; border: 1px solid #a8c8df; }
-.tp-summer-wordmark { display: block; width: 160px; height: 58px; object-fit: contain; object-position: left center; }
+.tp-themed-wordmark { display: block; width: 160px; height: 58px; object-fit: contain; object-position: left center; }
 .tp-player-summer .tp-watch-head > span { margin-right: min(28vw, 330px); text-align: right; color: #345b7a; }
 .tp-player-summer .tp-watch-head .tp-summer-edition { display: block; margin-bottom: 7px; font-size: 9px; letter-spacing: .6px; }
 .tp-player-summer .tp-player-frame { border: 3px solid #fff; border-radius: 3px; box-shadow: 0 5px 18px #214e7b16; }
@@ -2939,7 +2939,56 @@
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .tp-player-summer .tp-watch-head { min-height: 0; padding: 8px 12px; margin-bottom: 10px; }
-  .tp-summer-wordmark { width: 115px; height: 32px; }
+  .tp-themed-wordmark { width: 115px; height: 32px; }
   .tp-player-summer .tp-watch-head .tp-summer-edition { display: none; }
   .tp-summer-caption { margin-top: 8px; padding-bottom: 8px; }
+}
+
+/* Use the existing left gutter, never a new column that shifts the video. */
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-layout { position: relative; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools {
+  position: absolute; top: 0; right: calc(100% + 4px);
+  width: min(28px, calc(5vw - 4px)); padding: 0; margin: 0;
+  display: flex; flex-direction: column; flex-wrap: nowrap; gap: 8px;
+}
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn {
+  width: 100%; min-width: 0; min-height: 44px; height: auto;
+  padding: 8px 2px; justify-content: center; gap: 6px;
+}
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn span { display: none; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn:focus-visible { outline: 2px solid #387ab3; outline-offset: 1px; }
+@media (min-width: 1320px) {
+  :is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools { width: 112px; right: calc(100% + 8px); }
+  :is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn { padding: 10px 8px; justify-content: flex-start; text-align: left; }
+  :is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn span { display: inline; line-height: 1.4; }
+}
+
+
+/* Corpse Party: the PSP cover's ink-black, faded navy and blood-red palette.
+   Original artwork is confined to the header; no effects over the gameplay. */
+.tp-player-wrap.tp-player-corpse { background: #17171c; color: #e8e0d7; }
+.tp-player-corpse .tp-watch-head {
+  padding: 14px 18px; border-bottom: 2px solid #80404b; color: #e8e0d7;
+  background-color: #202027;
+  background-image: linear-gradient(90deg, #202027 42%, #202027ed 65%, #20202730), url('/vn-corpse-party-2k.jpg');
+  background-size: 100% 100%, 330px auto; background-repeat: no-repeat;
+  background-position: center, right 30%;
+}
+.tp-player-corpse .tp-watch-head small { color: #c1b6b6; }
+.tp-player-corpse .tp-watch-head > span { color: #c1b6b6; margin-right: min(28vw, 330px); }
+.tp-player-corpse .tp-back { background: #29272e; border: 1px solid #61515c; color: #e8e0d7; box-shadow: none; }
+.tp-player-corpse .tp-themed-wordmark { width: 180px; }
+.tp-player-corpse .tp-player-frame { border: 3px solid #45404b; border-radius: 3px; background: #09090d; box-shadow: 0 6px 20px #0003; }
+.tp-player-corpse .tp-watch-tools .tp-btn { background: #26242c; color: #e8e0d7; border: 1px solid #66515d; border-radius: 3px; }
+.tp-player-corpse .tp-watch-tools .tp-btn:hover { background: #382a33; border-color: #b36d7b; }
+.tp-player-corpse .tp-watch-tools .tp-btn:focus-visible { outline-color: #e29aa9; }
+.tp-player-corpse .tp-watch-place { color: #d2c6c9; }
+@media (max-width: 760px) {
+  .tp-player-corpse .tp-watch-head > span { margin-right: 0; }
+  .tp-player-corpse .tp-watch-head { background-image: linear-gradient(90deg, #202027 40%, #202027eb), url('/vn-corpse-party-2k.jpg'); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp-player-corpse .tp-watch-head { padding: 8px 12px; }
+  .tp-player-corpse .tp-themed-wordmark { width: 135px; }
 }

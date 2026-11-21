@@ -171,8 +171,8 @@ try {
   assert.ok(document.querySelector('.tp-player-summer'), 'Hourglass receives its scoped summer-blue theme');
   assert.equal(document.querySelectorAll('.tp-player-wrap a').length, 0, 'Player controls never redirect to the creator playlist');
   assert.equal((document.querySelector('.tp-player-wrap').textContent.match(/Alice eyes/g) || []).length, 1, 'One quiet creator attribution, not repeated branding');
-  assert.equal(document.querySelector('.tp-summer-wordmark').alt, 'Hourglass of Summer');
-  assert.equal(document.querySelector('.tp-summer-wordmark').getAttribute('src'), '/vn/logos/hourglass-of-summer.webp', 'Use original artwork, not a generated reinterpretation');
+  assert.equal(document.querySelector('.tp-themed-wordmark').alt, 'Hourglass of Summer');
+  assert.equal(document.querySelector('.tp-themed-wordmark').getAttribute('src'), '/vn/logos/hourglass-of-summer.webp', 'Use original artwork, not a generated reinterpretation');
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);
   assert.equal(document.querySelector('.tp-watch-notebook'),null,'Player has no bulky story sidebar');
   assert.ok(document.querySelector('.tp-watch-tools'),'Useful controls stay in a compact row');
