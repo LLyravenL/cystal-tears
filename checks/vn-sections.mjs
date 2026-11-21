@@ -170,7 +170,7 @@ try {
   assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
   assert.ok(document.querySelector('.tp-player-summer'), 'Hourglass receives its scoped summer-blue theme');
   assert.equal(document.querySelectorAll('.tp-player-wrap a').length, 0, 'Player controls never redirect to the creator playlist');
-  assert.equal((document.querySelector('.tp-player-wrap').textContent.match(/Alice eyes/g) || []).length, 1, 'One quiet creator attribution, not repeated branding');
+  assert.equal((document.querySelector('.tp-player-wrap').textContent.match(/Alice eyes/gi) || []).length, 0, 'Creator attribution stays inside the YouTube embed, not the surrounding UI');
   assert.equal(document.querySelector('.tp-themed-wordmark').alt, 'Hourglass of Summer');
   assert.equal(document.querySelector('.tp-themed-wordmark').getAttribute('src'), '/vn/logos/hourglass-of-summer.webp', 'Use original artwork, not a generated reinterpretation');
   assert.match(document.querySelector('.tp-player-frame iframe').src, /sa-bNRlXH1M/);

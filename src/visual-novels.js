@@ -56,7 +56,6 @@ export const VISUAL_NOVELS = [
     tint: "#e5c88f",
     firstVideoId: "sa-bNRlXH1M",
     playlistId: "PL7qRFNN9zl_68LTnD-GOmF8DFrK7EQjS2",
-    walkthroughChannel: "Alice eyes",
     // Verified against the creator's complete seven-video playlist, 2026-11-18.
     // https://www.youtube.com/playlist?list=PL7qRFNN9zl_68LTnD-GOmF8DFrK7EQjS2
     walkthroughParts: [
