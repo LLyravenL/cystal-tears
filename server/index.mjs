@@ -868,6 +868,10 @@ app.get("/api/downloads/tokyoinsider/:malId", asyncRoute(async (req, res) => {
     english: req.query.english,
     romaji: req.query.romaji,
     native: req.query.native,
+    synonyms: (() => {
+      try { return typeof req.query.synonyms === "string" && req.query.synonyms.length <= 5000 ? JSON.parse(req.query.synonyms) : []; }
+      catch { return []; }
+    })(),
     format: req.query.format,
     year: req.query.year,
   };

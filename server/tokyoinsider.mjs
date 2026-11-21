@@ -150,6 +150,21 @@ function canonical(value) {
   return name;
 }
 
+// Some catalogue rows contain both the English and Japanese name in one label,
+// e.g. "Earl and Fairy (Hakushaku to Yousei)". Never strip edition/season labels.
+function catalogueNames(name) {
+  const names = [name];
+  const bilingual = /^(.+?)\s+\(([^()]+)\)$/.exec(name);
+  if (bilingual && !/\d|\b(season|part|stage|sub|dub|english|japanese|version|edition|uncut|remaster|special|movie|ova|ona|tv)\b/i.test(bilingual[2])) {
+    names.push(bilingual[1].trim(), bilingual[2].trim());
+  }
+  return names;
+}
+
+function matchKeys(name) {
+  return { strict: name.toLowerCase().replace(/\s+/g, " "), exact: words(name), canonical: canonical(name), compact: canonical(name).replace(/\s+/g, "") };
+}
+
 function normalizedFormat(value) {
   const format = String(value || "").toUpperCase().replace(/[\s_-]/g, "");
   if (format === "OAV") return "OVA";
@@ -174,7 +189,7 @@ export function animeTitleCandidates(anime) {
     return true;
   }).map((name) => {
     const info = titleInfo(name);
-    return { name, year: info.year, strict: info.title.toLowerCase().replace(/\s+/g, " "), exact: words(info.title), canonical: canonical(info.title) };
+    return { name, year: info.year, ...matchKeys(info.title) };
   });
 }
 
@@ -191,10 +206,14 @@ export function matchTokyoInsider(anime, entries) {
   if (anime.rating === "Rx" || anime.genres?.some((g) => /^(hentai|erotica)$/i.test(g.name || g))) return null;
   const candidates = animeTitleCandidates(anime);
   const year = Number(anime.year || anime.aired?.prop?.from?.year) || null;
-  const indexed = entries.map((entry) => ({ ...entry, strict: entry.name.toLowerCase().replace(/\s+/g, " "), exact: words(entry.name), canonical: canonical(entry.name) }));
+  // Pin exceptional identities to a MAL id, but always use a real catalogue URL.
+  // The bare "Initial D (TV)" row is First Stage, never a later stage.
+  const knownNames = Number(anime.mal_id) === 185 ? ["Initial D"] : [];
+  for (const name of knownNames) candidates.push({name, ...matchKeys(name)});
+  const indexed = entries.flatMap(entry => catalogueNames(entry.name).map(name => ({...entry, ...matchKeys(name)})));
   // Prefer the catalogue's exact spelling, then equivalent punctuation/accents,
   // then equivalent season notation. Try English before romaji and synonyms.
-  for (const field of ["strict", "exact", "canonical"]) {
+  for (const field of ["strict", "exact", "canonical", "compact"]) {
     for (const candidate of candidates) {
       const expectedYear = year || candidate.year;
       const sameName = indexed.filter((entry) => entry[field] && entry[field] === candidate[field] && compatibleFormat(anime, entry));
@@ -221,6 +240,7 @@ function hintToAnime(hint) {
     title: clean(hint.title || hint.romaji),
     title_english: clean(hint.english || hint.title_english),
     title_japanese: clean(hint.native || hint.title_japanese),
+    title_synonyms: Array.isArray(hint.synonyms) ? hint.synonyms.filter(v => typeof v === "string").slice(0, 12).map(v => clean(v)) : [],
     type: clean(hint.format || hint.type, 30),
     year: Number(hint.year) || null,
     rating: clean(hint.rating, 20),

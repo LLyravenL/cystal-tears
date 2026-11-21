@@ -26,6 +26,8 @@ function lookupUrl(malId, hints) {
   add("native", hints?.native);
   add("format", hints?.format);
   add("year", hints?.year);
+  const synonyms = (Array.isArray(hints?.synonyms) ? hints.synonyms : []).filter(v => typeof v === "string").slice(0, 12).map(v => v.slice(0, 100));
+  if (synonyms.length) params.push(`synonyms=${encodeURIComponent(JSON.stringify(synonyms))}`);
   return params.length ? `${base}?${params.join("&")}` : base;
 }
 
@@ -35,22 +37,25 @@ export function createTokyoInsiderLoader({ request = apiJson, now = () => Date.n
   const pending = new Map();
   return function loadTokyoInsider(malId, hints = null) {
     if (!Number.isSafeInteger(malId) || malId < 1) return Promise.resolve(null);
-    const hit = cache.get(malId);
+    // Metadata hydrates after opening a title. A cached early miss must not mask
+    // a later match with English/Japanese aliases or a corrected format/year.
+    const key = lookupUrl(malId, hints);
+    const hit = cache.get(key);
     if (hit && now() - hit.at < TTL) return Promise.resolve(hit.download);
-    if (pending.has(malId)) return pending.get(malId);
-    const work = request(lookupUrl(malId, hints), { timeout: 25000 })
+    if (pending.has(key)) return pending.get(key);
+    const work = request(key, { timeout: 25000 })
       .then((response) => {
         const match = response?.download;
         const download = match && typeof match.title === "string" && validTokyoInsiderUrl(match.url)
           ? { title: match.title, url: match.url } : null;
-        cache.delete(malId);
-        cache.set(malId, { download, at: now() });
+        cache.delete(key);
+        cache.set(key, { download, at: now() });
         while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
         return download;
       })
       .catch(() => null)
-      .finally(() => pending.delete(malId));
-    pending.set(malId, work);
+      .finally(() => pending.delete(key));
+    pending.set(key, work);
     return work;
   };
 }
