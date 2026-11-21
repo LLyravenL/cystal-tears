@@ -2992,3 +2992,55 @@
   .tp-player-corpse .tp-watch-head { padding: 8px 12px; }
   .tp-player-corpse .tp-themed-wordmark { width: 135px; }
 }
+
+/* Keep artwork, metadata and playback on explicit, non-overlapping tracks. */
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) clamp(100px, 25vw, 300px);
+  align-items: center; gap: 16px; padding: 0 0 0 16px; min-height: 0;
+  background-image: none; overflow: hidden;
+}
+.tp-watch-heading { min-width: 0; padding: 12px 0; }
+.tp-watch-meta { display: block; margin-top: 6px; font-size: 10px; line-height: 1.4; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-head > .tp-watch-art {
+  display: block; align-self: stretch; margin: 0; min-width: 0;
+  background: url('/vn-hourglass.jpg') center 29% / cover no-repeat;
+}
+.tp-player-corpse .tp-watch-head > .tp-watch-art { background-image: url('/vn-corpse-party-2k.jpg'); background-position: center 30%; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-player-frame { margin: 0; width: 100%; height: auto; padding-bottom: 0; }
+.tp-player-summer .tp-watch-layout.has-parts { grid-template-rows: auto auto; align-items: start; row-gap: 12px; }
+.tp-player-summer .tp-player-frame { grid-column: 1; grid-row: 1; }
+.tp-player-summer .tp-watch-parts {
+  /* The video alone determines this row's height. The episode content cannot
+     contribute an intrinsic height, even with larger device fonts. */
+  grid-column: 2; grid-row: 1; align-self: stretch;
+  height: auto; min-height: 0; contain: size; box-sizing: border-box;
+  display: flex; flex-direction: column;
+}
+.tp-player-summer .tp-watch-parts header { flex: 0 0 auto; }
+.tp-player-summer .tp-watch-parts ol { flex: 1 1 auto; min-height: 0; max-height: none; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools {
+  position: static; grid-column: 1; grid-row: 2;
+  width: 180px; max-width: 100%; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.tp-player-corpse .tp-watch-tools { margin-top: 12px; }
+/* Corpse Party has one video rather than a parts grid. Put it first visually. */
+.tp-player-corpse .tp-watch-layout { display: flex; flex-direction: column; }
+.tp-player-corpse .tp-player-frame { order: -1; }
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn {
+  width: 100%; min-height: 44px; height: auto; padding: 10px 12px;
+  justify-content: flex-start; text-align: left; white-space: normal;
+}
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools .tp-btn span { display: inline; line-height: 1.4; }
+@media (min-width: 1320px) {
+  :is(.tp-player-summer, .tp-player-corpse) .tp-watch-tools { position: absolute; grid-area: auto; top: 0; right: calc(100% + 8px); width: 112px; margin-top: 0; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  :is(.tp-player-summer, .tp-player-corpse) .tp-watch-head { padding: 0 0 0 12px; gap: 10px; }
+  .tp-watch-heading { padding: 8px 0; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .tp-player-summer .tp-watch-layout.has-parts { display: flex; flex-direction: column; }
+  .tp-player-summer .tp-watch-parts { height: auto; min-height: 0; contain: none; width: 100%; order: 2; }
+  .tp-player-summer .tp-watch-parts ol { max-height: 220px; }
+}
