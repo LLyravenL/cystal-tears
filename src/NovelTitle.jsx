@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
-import { walkthroughEmbed, walkthroughFor, soundtrackFor } from "./visual-novels.js";
+import { walkthroughEmbed, walkthroughFor, walkthroughDuration, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import Cover from "./Cover.jsx";
@@ -144,6 +144,7 @@ export default function NovelTitle({
       firstVideoId: novel.firstVideoId || walkthrough?.firstVideoId || null,
       playlistId: novel.playlistId || walkthrough?.playlistId || null,
       walkthroughParts: walkthrough?.walkthroughParts || [],
+      walkthroughSeconds: walkthroughDuration(walkthrough),
     };
   }, [novel, detail]);
 
@@ -237,6 +238,9 @@ export default function NovelTitle({
   const year = String(data.released || "").slice(0, 4);
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
   const hasWalkthrough = Boolean(data.firstVideoId || data.playlistId);
+  const watchSeconds = data.walkthroughSeconds || (!data.playlistId ? runtime : null);
+  const watchTime = watchSeconds ? (watchSeconds < 3600 ? `≈${Math.max(1, Math.round(watchSeconds / 60))} min` : `≈${Math.round(watchSeconds / 3600)} hours`) : "N/A";
+  const exactWatchTime = watchSeconds ? `${Math.floor(watchSeconds / 3600)}h ${Math.floor(watchSeconds % 3600 / 60)}m ${watchSeconds % 60}s${data.walkthroughParts.length ? ` · All ${data.walkthroughParts.length} parts` : ""}` : undefined;
   const isHourglass = walkthroughFor(novel)?.id === "hourglass-of-summer";
   const isCorpseParty = walkthroughFor(novel)?.id === "corpse-party";
   const hasThemedPlayer = isHourglass || isCorpseParty;
@@ -421,7 +425,7 @@ export default function NovelTitle({
 
           <div className="tp-facts">
             <div><span>Released</span><strong>{year || "—"}{novel.edition && <small className="tp-edition">{novel.edition}</small>}</strong></div>
-            <div><span>Watch time</span><strong>{runtime && !data.playlistId ? `${Math.floor(runtime / 3600)}h ${Math.floor(runtime % 3600 / 60)}m` : "N/A"}</strong></div>
+            <div><span>Watch time</span><strong title={exactWatchTime} aria-label={exactWatchTime}>{watchTime}</strong></div>
             <div><span>Developer</span><strong>{data.developer || "—"}</strong></div>
           </div>
 
