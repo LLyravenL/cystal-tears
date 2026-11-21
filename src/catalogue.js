@@ -300,6 +300,7 @@ export const mapJikanAnime = (a) => {
     id: id,
     idMal: id,
     title: { english: titleEnglish, romaji: titleRomaji, native: titleNative },
+    synonyms: [...new Set([...(a.title_synonyms || []), ...(a.titles || []).map(t => t.title)].filter(v => typeof v === "string" && v.trim()))],
     // `sharp` is tried first by every card, `large` is the fallback the moment it is missing.
     coverImage: { sharp: sharpMalCover(largeImg), large: largeImg, medium: a.images?.jpg?.image_url || fallbackImg },
     bannerImage: bannerImg, 
@@ -345,6 +346,7 @@ export const mapAniListAnime = (al) => {
     idMal: al.idMal,
     idAniList: al.id,
     title: al.title || { english: "Unknown Title" },
+    synonyms: Array.isArray(al.synonyms) ? al.synonyms : [],
     coverImage: {
       // extraLarge is up to 1000px; every For You query asks for it now, so a card is never
       // upscaled from the 460px thumbnail it used to get.
