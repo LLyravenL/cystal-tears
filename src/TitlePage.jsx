@@ -321,20 +321,22 @@ export default function TitlePage({
   // id explicitly rather than sending that number to the MAL-keyed catalogue.
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
   const [download, setDownload] = useState(null);
+  const downloadHints = JSON.stringify({
+    english: d.title?.english || anime.title?.english,
+    romaji: d.title?.romaji || anime.title?.romaji,
+    native: d.title?.native || anime.title?.native,
+    synonyms: d.synonyms || anime.synonyms || [],
+    format: d.format || anime.format,
+    year: d.seasonYear || anime.seasonYear,
+  });
   useEffect(() => {
     let cancel = false;
     setDownload(null);
-    if (malId) loadTokyoInsider(Number(malId), {
-      english: d.title?.english || anime.title?.english,
-      romaji: d.title?.romaji || anime.title?.romaji,
-      native: d.title?.native || anime.title?.native,
-      format: d.format || anime.format,
-      year: d.seasonYear || anime.seasonYear,
-    }).then((match) => {
+    if (malId) loadTokyoInsider(Number(malId), JSON.parse(downloadHints)).then((match) => {
       if (!cancel) setDownload(match);
     });
     return () => { cancel = true; };
-  }, [malId]);
+  }, [malId, downloadHints]);
 
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
