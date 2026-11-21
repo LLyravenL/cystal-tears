@@ -2872,3 +2872,61 @@
   .tp-request small { font-size: 7px; }
   .vn-room .tp-id { min-height: 36px; padding: 6px 9px; font-size: 9px; letter-spacing: .6px; }
 }
+
+/* Screening-room chapter shelf: video and independently scrolling parts side by side. */
+.tp-watch-layout.has-parts { display: grid; grid-template-columns: minmax(0, 1fr) clamp(190px, 25vw, 280px); gap: 18px; align-items: start; }
+.tp-watch-layout.has-parts .tp-player-frame { width: 100%; height: auto; padding-bottom: 0; }
+.tp-watch-parts { min-width: 0; border: 1px solid #b6cbc6; border-radius: 6px; background: #ffffff85; color: #335b62; overflow: hidden; }
+.tp-watch-parts header { padding: 14px; border-bottom: 1px solid #b6cbc6; }
+.tp-watch-parts h3 { margin: 0 0 6px; font: 20px Georgia, serif; }
+.tp-watch-parts h3 span { font: 11px sans-serif; margin-left: 5px; }
+.tp-watch-parts a { font-size: 11px; color: inherit; }
+.tp-watch-parts ol { list-style: none; padding: 5px; margin: 0; max-height: min(48vh, 400px); overflow-y: auto; overscroll-behavior: contain; }
+.tp-watch-parts button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 10px; text-align: left; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.tp-watch-parts button:hover { background: #e2eeea; }
+.tp-watch-parts button[aria-current="true"] { background: #f8e6d8; border-color: #df9f94; }
+.tp-watch-parts button:focus-visible { outline: 2px solid #c94e5e; outline-offset: -2px; }
+.tp-part-number { color: #c94e5e; font: 18px Georgia, serif; }
+.tp-watch-parts strong { display: block; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.tp-watch-parts small { display: block; margin-top: 4px; font-size: 10px; opacity: .8; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp-watch-layout.has-parts { gap: 10px; grid-template-columns: minmax(0, 1fr) clamp(180px, 28vw, 240px); }
+  .tp-watch-parts header { padding: 9px 12px; }
+  .tp-watch-parts ol { max-height: 45vh; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .tp-watch-layout.has-parts { grid-template-columns: minmax(0, 1fr); }
+  .tp-watch-parts ol { max-height: 220px; }
+}
+
+/* Hourglass only: a quiet DVD-booklet treatment, using the original wordmark. */
+.tp-player-wrap.tp-player-summer { background: #f5f1e7; color: #384f5b; }
+.tp-player-summer .tp-watch-head { border-bottom: 1px solid #cecbbb; padding-bottom: 16px; margin-bottom: 16px; color: #384f5b; }
+.tp-player-summer .tp-watch-head small { color: #687b82; letter-spacing: 1.6px; }
+.tp-player-summer .tp-watch-head h2 { font-size: 26px; }
+.tp-player-summer .tp-back { background: #faf8f1; color: #384f5b; box-shadow: none; border: 1px solid #cecbbb; }
+.tp-summer-wordmark { display: block; width: 160px; height: 58px; object-fit: contain; object-position: left center; }
+.tp-player-summer .tp-watch-head > span { text-align: right; }
+.tp-player-summer .tp-watch-head .tp-summer-edition { display: block; margin-bottom: 7px; font-size: 9px; letter-spacing: .6px; color: #77776c; }
+.tp-player-summer .tp-player-frame { border: 4px solid #fffdf7; border-radius: 2px; box-shadow: 0 6px 18px #3f463014; }
+.tp-player-summer .tp-watch-parts { border-color: #d1cebf; border-radius: 2px; background: #faf8f1; color: #384f5b; }
+.tp-player-summer .tp-watch-parts header { border-color: #d1cebf; }
+.tp-player-summer .tp-watch-parts h3 { font-size: 19px; }
+.tp-player-summer .tp-watch-parts button { border-radius: 0; }
+.tp-player-summer .tp-watch-parts button:hover { background: #eeeade; }
+.tp-player-summer .tp-watch-parts button[aria-current="true"] { background: #e5ebec; border-color: transparent; border-left: 2px solid #607e90; }
+.tp-player-summer .tp-part-number { color: #8c6255; }
+.tp-summer-caption { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 0; padding-bottom: 12px; border-bottom: 1px solid #d1cebf; color: #384f5b; font: 15px Georgia, serif; }
+.tp-summer-caption span { font: 9px sans-serif; letter-spacing: 1px; color: #706f64; }
+.tp-summer-caption span:first-child { margin-right: 8px; }
+.tp-summer-caption span:last-child { margin-left: auto; letter-spacing: .4px; }
+.tp-summer-caption i { font-size: 12px; font-style: normal; color: #706f64; }
+.tp-player-summer .tp-watch-tools .tp-btn { border: 1px solid #d1cebf; border-radius: 3px; background: #faf8f1; color: #384f5b; }
+.tp-player-summer .tp-watch-tools .tp-btn span { display: inline; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tp-player-summer .tp-watch-head { padding-bottom: 8px; margin-bottom: 8px; }
+  .tp-player-summer .tp-watch-head h2 { font-size: 20px; }
+  .tp-summer-wordmark { width: 115px; height: 32px; }
+  .tp-player-summer .tp-watch-head .tp-summer-edition { display: none; }
+  .tp-summer-caption { margin-top: 8px; padding-bottom: 8px; }
+}
