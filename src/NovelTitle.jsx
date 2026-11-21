@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, RotateCcw, Paperclip, Heart,
+  ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, Paperclip, Heart,
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
@@ -300,7 +300,7 @@ export default function NovelTitle({
         playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [saved.seconds, true] }), "https://www.youtube-nocookie.com");
         setPlaceNote("Returned to your saved place.");
       } catch { setPlaceNote("No saved place available."); }
-    }}>{hasThemedPlayer && <RotateCcw size={14} />}<span>Resume saved place</span></button>
+    }}><span>Resume saved place</span></button>
   </div>);
 
   return (
@@ -562,7 +562,14 @@ export default function NovelTitle({
       {playing && hasWalkthrough && (
         <div className={`tp-player-wrap${isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
-            <header className="tp-watch-head"><button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button><div><small>CRYSTAL TEARS / SCREENING ROOM</small><h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2></div><span>{isHourglass && <small className="tp-summer-edition">Princess Soft · 2002</small>}{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span></header>
+            <header className="tp-watch-head">
+              <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
+              <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
+                <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
+                <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>
+              </div>
+              {hasThemedPlayer && <span className="tp-watch-art" aria-hidden="true" />}
+            </header>
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
             {hasThemedPlayer && watchTools}
             <div className="tp-player-frame">
