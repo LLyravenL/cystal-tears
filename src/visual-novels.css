@@ -3010,7 +3010,10 @@
 .tp-player-summer .tp-watch-layout.has-parts { grid-template-rows: auto auto; align-items: start; row-gap: 12px; }
 .tp-player-summer .tp-player-frame { grid-column: 1; grid-row: 1; }
 .tp-player-summer .tp-watch-parts {
-  grid-column: 2; grid-row: 1; height: 0; min-height: 100%; box-sizing: border-box;
+  /* The video alone determines this row's height. The episode content cannot
+     contribute an intrinsic height, even with larger device fonts. */
+  grid-column: 2; grid-row: 1; align-self: stretch;
+  height: auto; min-height: 0; contain: size; box-sizing: border-box;
   display: flex; flex-direction: column;
 }
 .tp-player-summer .tp-watch-parts header { flex: 0 0 auto; }
@@ -3038,6 +3041,6 @@
 }
 @media (max-width: 560px) and (orientation: portrait) {
   .tp-player-summer .tp-watch-layout.has-parts { display: flex; flex-direction: column; }
-  .tp-player-summer .tp-watch-parts { height: auto; min-height: 0; width: 100%; order: 2; }
+  .tp-player-summer .tp-watch-parts { height: auto; min-height: 0; contain: none; width: 100%; order: 2; }
   .tp-player-summer .tp-watch-parts ol { max-height: 220px; }
 }
