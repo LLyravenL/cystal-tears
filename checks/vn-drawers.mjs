@@ -162,6 +162,22 @@ try {
     else assert.ok(save.y >= frame.y + frame.height - .1, 'Full-size controls go below the video when the gutter is narrow');
     assert.ok(save.width >= 100 && resume.width >= 100, 'No icon-only slivers');
     assert.ok(Math.abs(panel.y-frame.y)<.1 && Math.abs(panel.height-frame.height)<1, 'Video and parts share top and bottom edges');
+    // Device text scaling / long lists must never set the playback row height.
+    await shelf.evaluate(el => {
+      el.querySelectorAll('strong, small').forEach(node => node.style.fontSize = '20px');
+      const list = el.querySelector('ol');
+      list.append(...Array.from(list.children, node => node.cloneNode(true)));
+    });
+    const oversizedPanel = await shelf.boundingBox();
+    const stableFrame = await page.locator('.tp-player-frame').boundingBox();
+    assert.ok(Math.abs(oversizedPanel.height-stableFrame.height)<1, 'Large episode text and extra rows cannot enlarge the sidebar');
+    assert.ok(Math.abs(frame.height-stableFrame.height)<.1, 'Episode content cannot enlarge the video');
+    assert.ok(await shelf.locator('ol').evaluate(el => el.scrollHeight > el.clientHeight), 'Overflow stays inside the episode list');
+    await shelf.evaluate(el => {
+      el.querySelectorAll('strong, small').forEach(node => node.style.removeProperty('font-size'));
+      const list = el.querySelector('ol');
+      while (list.children.length > 7) list.lastElementChild.remove();
+    });
     assert.ok(resume.y >= save.y + save.height, 'Save and resume are stacked vertically');
     await tools.evaluate(el => el.style.display = 'none');
     const withoutTools = await page.locator('.tp-player-frame').boundingBox();
