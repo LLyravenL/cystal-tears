@@ -146,7 +146,10 @@ try {
     const shelf = page.locator('.tp-watch-parts');
     await shelf.waitFor();
     assert.equal(await page.locator('.tp-player-summer').count(), 1);
+    assert.equal(await page.locator('.tp-screening-footer .lucide-hourglass').count(), 1);
     assert.ok(await page.locator('.tp-themed-wordmark').evaluate(img => img.complete && img.naturalWidth > 0), 'Original wordmark loads');
+    assert.ok(await page.locator('.tp-player-wrap').evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1), 'Screening room fits on one page');
+    assert.ok(await page.locator('.tp-watch-art').evaluate(el => getComputedStyle(el).clipPath.includes('polygon')), 'Artwork has a diagonal edge');
     const frame = await page.locator('.tp-player-frame').boundingBox();
     const panel = await shelf.boundingBox();
     const tools = page.locator('.tp-player-summer .tp-watch-tools');
@@ -158,9 +161,8 @@ try {
     const save = await tools.getByRole('button', {name:'Save my place', exact:true}).boundingBox();
     const resume = await tools.getByRole('button', {name:'Resume saved place', exact:true}).boundingBox();
     assert.ok(save.x >= 0 && resume.x >= 0, 'Left toolbar stays inside the viewport');
-    if (width >= 1320) assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x && Math.abs(save.y-frame.y)<.1, 'Wide-screen toolbar aligns with video top');
-    else assert.ok(save.y >= frame.y + frame.height - .1, 'Full-size controls go below the video when the gutter is narrow');
-    assert.ok(save.width >= 100 && resume.width >= 100, 'No icon-only slivers');
+    assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x && Math.abs(save.y-frame.y)<.1, 'Labelled toolbar stays left and top-aligned at every size');
+    assert.ok(save.width >= 90 && resume.width >= 90, 'No icon-only slivers');
     assert.ok(Math.abs(panel.y-frame.y)<.1 && Math.abs(panel.height-frame.height)<1, 'Video and parts share top and bottom edges');
     // Device text scaling / long lists must never set the playback row height.
     await shelf.evaluate(el => {
@@ -218,18 +220,20 @@ try {
     await page.locator('.tp-go').click();
     await page.locator('.tp-player-corpse').waitFor();
     assert.equal(await page.locator('.tp-player-summer').count(), 0, 'Themes never leak between novels');
+    assert.equal(await page.locator('.tp-watch-head > .tp-blood-mark').count(), 1);
     assert.equal(await page.locator('.tp-themed-wordmark').getAttribute('src'), '/vn/logos/corpse-party.webp');
     assert.ok(await page.locator('.tp-themed-wordmark').evaluate(img => img.complete && img.naturalWidth > 0));
     assert.ok((await page.locator('.tp-player-frame iframe').getAttribute('src')).includes('xpG2VhgTYpg'), 'Preserve the existing walkthrough');
     assert.equal(await page.locator('.tp-watch-parts').count(), 0, 'Do not invent parts for the single video');
     assert.equal(await page.locator('.tp-player-corpse a').count(), 0);
+    assert.ok(await page.locator('.tp-player-wrap').evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1), 'Screening room fits on one page');
+    assert.ok(await page.locator('.tp-watch-art').evaluate(el => getComputedStyle(el).clipPath.includes('polygon')), 'Artwork has a diagonal edge');
     const frame = await page.locator('.tp-player-frame').boundingBox();
     const tools = page.locator('.tp-watch-tools');
     const save = await tools.getByRole('button',{name:'Save my place',exact:true}).boundingBox();
     const resume = await tools.getByRole('button',{name:'Resume saved place',exact:true}).boundingBox();
-    assert.ok(save.x >= 0 && resume.x >= 0 && save.width >= 100 && resume.width >= 100);
-    if (width >= 1320) assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x && Math.abs(save.y-frame.y)<.1, 'Wide-screen toolbar aligns with video top');
-    else assert.ok(save.y >= frame.y + frame.height - .1);
+    assert.ok(save.x >= 0 && resume.x >= 0 && save.width >= 90 && resume.width >= 90);
+    assert.ok(save.x + save.width <= frame.x && resume.x + resume.width <= frame.x && Math.abs(save.y-frame.y)<.1, 'Corpse Party toolbar stays left at every size');
     assert.ok(resume.y >= save.y + save.height);
     await tools.evaluate(el => el.style.display = 'none');
     const without = await page.locator('.tp-player-frame').boundingBox();
