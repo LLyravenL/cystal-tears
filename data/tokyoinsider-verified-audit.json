@@ -1,0 +1,694 @@
+{
+  "checkedOn": "2026-11-18",
+  "scope": "First reviewed A-title batch. Not a complete catalogue.",
+  "catalogueSource": "https://www.tokyoinsider.com/anime/list",
+  "metadataSource": "https://github.com/manami-project/anime-offline-database/blob/2025-18/anime-offline-database-minified.json",
+  "metadataRevision": "57f473788a46ecf2c662e09371217e0ae6c78ee4",
+  "notes": [
+    "Rows were reviewed individually against original title, format and year. Ambiguous duplicate Aggretsuko (TV) was deferred; Aggressive Retsuko (TV) is the 2016 short series.",
+    "Flights of Fancy duplicates Sorezore no Tsubasa; keep one destination per MAL id.",
+    "TokyoInsider labels A Spirit of The Sun as OVA and Aggretsuko seasons 2/3 as TV; MAL identifies SPECIAL and ONA respectively. Explicit identity mapping deliberately handles these catalogue labels.",
+    "Direct series-page metadata additionally checked for Africa no Salaryman (2019 vintage), Aggretsuko season 2 (ONA alias, 2019 vintage) and A Spirit of The Sun (Taiyou no Mokushiroku, 2006 vintage)."
+  ],
+  "entries": [
+    {
+      "malId": 831,
+      "title": "A Little Snow Fairy Sugar (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/A_Little_Snow_Fairy_Sugar_(TV)",
+      "malTitle": "Chicchana Yukitsukai Sugar",
+      "malFormat": "TV",
+      "year": 2001
+    },
+    {
+      "malId": 1857,
+      "title": "A Spirit of The Sun (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/A_Spirit_of_The_Sun_(OVA)",
+      "malTitle": "Taiyou no Mokushiroku: A Spirit of the Sun",
+      "malFormat": "SPECIAL",
+      "year": 2006
+    },
+    {
+      "malId": 1793,
+      "title": "A Wind Named Amnesia (Movie)",
+      "url": "https://www.tokyoinsider.com/anime/A/A_Wind_Named_Amnesia_(Movie)",
+      "malTitle": "Kaze no Na wa Amnesia",
+      "malFormat": "MOVIE",
+      "year": 1990
+    },
+    {
+      "malId": 5447,
+      "title": "A-Girl (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/A-Girl_(OVA)",
+      "malTitle": "A-Girl",
+      "malFormat": "OVA",
+      "year": 1993
+    },
+    {
+      "malId": 1349,
+      "title": "A.D. Police: To Protect and Serve (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/A.D._Police:_To_Protect_and_Serve_(TV)",
+      "malTitle": "A.D. Police (TV)",
+      "malFormat": "TV",
+      "year": 1999
+    },
+    {
+      "malId": 40272,
+      "title": "A3! Season Autumn & Winter (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/A3!_Season_Autumn___Winter_(TV)",
+      "malTitle": "A3! Season Autumn & Winter",
+      "malFormat": "TV",
+      "year": 2020
+    },
+    {
+      "malId": 39184,
+      "title": "A3! Season Spring & Summer (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/A3!_Season_Spring___Summer_(TV)",
+      "malTitle": "A3! Season Spring & Summer",
+      "malFormat": "TV",
+      "year": 2020
+    },
+    {
+      "malId": 22831,
+      "title": "Abarenbou Kishi!! Matsutarou (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Abarenbou_Kishi!!_Matsutarou_(TV)",
+      "malTitle": "Abarenbou Rikishi!! Matsutarou",
+      "malFormat": "TV",
+      "year": 2014
+    },
+    {
+      "malId": 25397,
+      "title": "Absolute Duo (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Absolute_Duo_(TV)",
+      "malTitle": "Absolute Duo",
+      "malFormat": "TV",
+      "year": 2015
+    },
+    {
+      "malId": 33337,
+      "title": "ACCA: 13-ku Kansatsu-ka (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/ACCA:_13-ku_Kansatsu-ka_(TV)",
+      "malTitle": "ACCA: 13-ku Kansatsu-ka",
+      "malFormat": "TV",
+      "year": 2017
+    },
+    {
+      "malId": 11759,
+      "title": "Accel World (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Accel_World_(TV)",
+      "malTitle": "Accel World",
+      "malFormat": "TV",
+      "year": 2012
+    },
+    {
+      "malId": 31763,
+      "title": "Accel World: Infinite∞Burst (Movie)",
+      "url": "https://www.tokyoinsider.com/anime/A/Accel_World:_Infinite___Burst_(Movie)",
+      "malTitle": "Accel World: Infinite∞Burst",
+      "malFormat": "MOVIE",
+      "year": 2016
+    },
+    {
+      "malId": 12291,
+      "title": "Acchi Kocchi (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Acchi_Kocchi_(TV)",
+      "malTitle": "Acchi Kocchi",
+      "malFormat": "TV",
+      "year": 2012
+    },
+    {
+      "malId": 18689,
+      "title": "Ace of Diamond (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ace_of_Diamond_(TV)",
+      "malTitle": "Diamond no Ace",
+      "malFormat": "TV",
+      "year": 2013
+    },
+    {
+      "malId": 38731,
+      "title": "Ace of Diamond Act II (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ace_of_Diamond_Act_II_(TV)",
+      "malTitle": "Diamond no Ace: Act II",
+      "malFormat": "TV",
+      "year": 2019
+    },
+    {
+      "malId": 30230,
+      "title": "Ace of Diamond Season 2 (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ace_of_Diamond_Season_2_(TV)",
+      "malTitle": "Diamond no Ace: Second Season",
+      "malFormat": "TV",
+      "year": 2015
+    },
+    {
+      "malId": 311,
+      "title": "Ace wo Nerae! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ace_wo_Nerae!_(TV)",
+      "malTitle": "Ace wo Nerae!",
+      "malFormat": "TV",
+      "year": 1973
+    },
+    {
+      "malId": 314,
+      "title": "Ace wo Nerae! 2 (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ace_wo_Nerae!_2_(OVA)",
+      "malTitle": "Ace wo Nerae! 2",
+      "malFormat": "OVA",
+      "year": 1988
+    },
+    {
+      "malId": 312,
+      "title": "Ace wo Nerae!: Final Stage (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ace_wo_Nerae!:_Final_Stage_(OVA)",
+      "malTitle": "Ace wo Nerae! Final Stage",
+      "malFormat": "OVA",
+      "year": 1989
+    },
+    {
+      "malId": 34800,
+      "title": "Action Heroine Cheer Fruits (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Action_Heroine_Cheer_Fruits_(TV)",
+      "malTitle": "Action Heroine Cheer Fruits",
+      "malFormat": "TV",
+      "year": 2017
+    },
+    {
+      "malId": 32301,
+      "title": "Active Raid: Kidou Kyoushuushitsu Dai Hachi Gakari 2nd (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Active_Raid:_Kidou_Kyoushuushitsu_Dai_Hachi_Gakari_2nd_(TV)",
+      "malTitle": "Active Raid: Kidou Kyoushuushitsu Dai Hachi Gakari 2nd",
+      "malFormat": "TV",
+      "year": 2016
+    },
+    {
+      "malId": 31790,
+      "title": "Active Raid: Kidou Kyoushuushitsu Dai Hakkei (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Active_Raid:_Kidou_Kyoushuushitsu_Dai_Hakkei_(TV)",
+      "malTitle": "Active Raid: Kidou Kyoushuushitsu Dai Hachi Gakari",
+      "malFormat": "TV",
+      "year": 2016
+    },
+    {
+      "malId": 38670,
+      "title": "ACTORS: Songs Connection (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/ACTORS:_Songs_Connection_(TV)",
+      "malTitle": "Actors: Songs Connection",
+      "malFormat": "TV",
+      "year": 2019
+    },
+    {
+      "malId": 39790,
+      "title": "Adachi to Shimamura (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Adachi_to_Shimamura_(TV)",
+      "malTitle": "Adachi to Shimamura",
+      "malFormat": "TV",
+      "year": 2020
+    },
+    {
+      "malId": 39590,
+      "title": "Africa no Salaryman (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Africa_no_Salaryman_(TV)",
+      "malTitle": "Africa no Salaryman (TV)",
+      "malFormat": "TV",
+      "year": 2019
+    },
+    {
+      "malId": 1292,
+      "title": "Afro Samurai (TV) (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Afro_Samurai_(TV)_(TV)",
+      "malTitle": "Afro Samurai",
+      "malFormat": "TV",
+      "year": 2007
+    },
+    {
+      "malId": 92,
+      "title": "After War Gundam X (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/After_War_Gundam_X_(TV)",
+      "malTitle": "Kidou Shinseiki Gundam X",
+      "malFormat": "TV",
+      "year": 1996
+    },
+    {
+      "malId": 244,
+      "title": "Agatha Christie no Meitantei Poirot to Marple (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Agatha_Christie_no_Meitantei_Poirot_to_Marple_(TV)",
+      "malTitle": "Agatha Christie no Meitantei Poirot to Marple",
+      "malFormat": "TV",
+      "year": 2004
+    },
+    {
+      "malId": 366,
+      "title": "Agent Aika (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Agent_Aika_(OVA)",
+      "malTitle": "AIKa",
+      "malFormat": "OVA",
+      "year": 1997
+    },
+    {
+      "malId": 32977,
+      "title": "Aggressive Retsuko (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aggressive_Retsuko_(TV)",
+      "malTitle": "Aggressive Retsuko",
+      "malFormat": "TV",
+      "year": 2016
+    },
+    {
+      "malId": 37985,
+      "title": "Aggretsuko 2nd Season (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aggretsuko_2nd_Season_(TV)",
+      "malTitle": "Aggressive Retsuko (ONA) 2nd Season",
+      "malFormat": "ONA",
+      "year": 2019
+    },
+    {
+      "malId": 40215,
+      "title": "Aggretsuko 3rd Season (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aggretsuko_3rd_Season_(TV)",
+      "malTitle": "Aggressive Retsuko (ONA) 3rd Season",
+      "malFormat": "ONA",
+      "year": 2020
+    },
+    {
+      "malId": 50,
+      "title": "Ah! My Goddess (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ah!_My_Goddess_(TV)",
+      "malTitle": "Aa! Megami-sama! (TV)",
+      "malFormat": "TV",
+      "year": 2005
+    },
+    {
+      "malId": 880,
+      "title": "Ah! My Goddess - Sorezore no Tsubasa (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ah!_My_Goddess_-_Sorezore_no_Tsubasa_(TV)",
+      "malTitle": "Aa! Megami-sama! Sorezore no Tsubasa",
+      "malFormat": "TV",
+      "year": 2006
+    },
+    {
+      "malId": 304,
+      "title": "Ah! my goddess the movie (Movie)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ah!_my_goddess_the_movie_(Movie)",
+      "malTitle": "Aa! Megami-sama! Movie",
+      "malFormat": "MOVIE",
+      "year": 2000
+    },
+    {
+      "malId": 3090,
+      "title": "Ah! My Goddess: Tatakau Tsubasa (Special)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ah!_My_Goddess:_Tatakau_Tsubasa_(Special)",
+      "malTitle": "Aa! Megami-sama! Tatakau Tsubasa",
+      "malFormat": "SPECIAL",
+      "year": 2007
+    },
+    {
+      "malId": 49520,
+      "title": "Aharen-san wa Hakarenai (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aharen-san_wa_Hakarenai_(TV)",
+      "malTitle": "Aharen-san wa Hakarenai",
+      "malFormat": "TV",
+      "year": 2022
+    },
+    {
+      "malId": 37403,
+      "title": "Ahiru no Sora (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ahiru_no_Sora_(TV)",
+      "malTitle": "Ahiru no Sora",
+      "malFormat": "TV",
+      "year": 2019
+    },
+    {
+      "malId": 34881,
+      "title": "Aho Girl (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aho_Girl_(TV)",
+      "malTitle": "Aho Girl",
+      "malFormat": "TV",
+      "year": 2017
+    },
+    {
+      "malId": 16169,
+      "title": "Ai Mai Mi (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ai_Mai_Mi_(TV)",
+      "malTitle": "Choboraunyopomi Gekijou Ai Mai Mii",
+      "malFormat": "TV",
+      "year": 2013
+    },
+    {
+      "malId": 23551,
+      "title": "Ai Mai Mi: Mousou Catastrophe (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ai_Mai_Mi:_Mousou_Catastrophe_(TV)",
+      "malTitle": "Choboraunyopomi Gekijou Dai Ni Maku Ai Mai Mii: Mousou Catastrophe",
+      "malFormat": "TV",
+      "year": 2014
+    },
+    {
+      "malId": 34295,
+      "title": "Ai Mai Mi: Surgical Friends (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ai_Mai_Mi:_Surgical_Friends_(TV)",
+      "malTitle": "Choboraunyopomi Gekijou Dai San Maku Ai Mai Mii: Surgical Friends",
+      "malFormat": "TV",
+      "year": 2017
+    },
+    {
+      "malId": 2548,
+      "title": "Ai no Wakakusa Monogatari (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ai_no_Wakakusa_Monogatari_(TV)",
+      "malTitle": "Ai no Wakakusa Monogatari",
+      "malFormat": "TV",
+      "year": 1987
+    },
+    {
+      "malId": 53,
+      "title": "Ai Yori Aoshi (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ai_Yori_Aoshi_(TV)",
+      "malTitle": "Ai Yori Aoshi",
+      "malFormat": "TV",
+      "year": 2002
+    },
+    {
+      "malId": 394,
+      "title": "Ai Yori Aoshi ~Enishi~ (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ai_Yori_Aoshi_~Enishi~_(TV)",
+      "malTitle": "Ai Yori Aoshi: Enishi",
+      "malFormat": "TV",
+      "year": 2003
+    },
+    {
+      "malId": 2163,
+      "title": "Aika R-16: Virgin Mission (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aika_R-16:_Virgin_Mission_(OVA)",
+      "malTitle": "AIKa R-16: Virgin Mission",
+      "malFormat": "OVA",
+      "year": 2007
+    },
+    {
+      "malId": 6443,
+      "title": "AIKa ZERO (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/AIKa_ZERO_(OVA)",
+      "malTitle": "AIKa Zero",
+      "malFormat": "OVA",
+      "year": 2009
+    },
+    {
+      "malId": 15061,
+      "title": "Aikatsu! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aikatsu!_(TV)",
+      "malTitle": "Aikatsu!",
+      "malFormat": "TV",
+      "year": 2012
+    },
+    {
+      "malId": 32717,
+      "title": "Aikatsu Stars! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aikatsu_Stars!_(TV)",
+      "malTitle": "Aikatsu Stars!",
+      "malFormat": "TV",
+      "year": 2016
+    },
+    {
+      "malId": 37204,
+      "title": "Aikatsu Friends! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aikatsu_Friends!_(TV)",
+      "malTitle": "Aikatsu Friends!",
+      "malFormat": "TV",
+      "year": 2018
+    },
+    {
+      "malId": 101,
+      "title": "Air (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Air_(TV)",
+      "malTitle": "Air",
+      "malFormat": "TV",
+      "year": 2005
+    },
+    {
+      "malId": 857,
+      "title": "Air Gear (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Air_Gear_(TV)",
+      "malTitle": "Air Gear",
+      "malFormat": "TV",
+      "year": 2006
+    },
+    {
+      "malId": 9201,
+      "title": "Air Gear: break on the sky (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Air_Gear:_break_on_the_sky_(OVA)",
+      "malTitle": "Air Gear: Kuro no Hane to Nemuri no Mori - Break on the Sky",
+      "malFormat": "OVA",
+      "year": 2010
+    },
+    {
+      "malId": 230,
+      "title": "Airmaster (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Airmaster_(TV)",
+      "malTitle": "Air Master",
+      "malFormat": "TV",
+      "year": 2003
+    },
+    {
+      "malId": 2221,
+      "title": "Aishite Knight (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aishite_Knight_(TV)",
+      "malTitle": "Aishite Knight",
+      "malFormat": "TV",
+      "year": 1983
+    },
+    {
+      "malId": 102,
+      "title": "Aishiteruze Baby (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aishiteruze_Baby_(TV)",
+      "malTitle": "Aishiteruze Baby★★",
+      "malFormat": "TV",
+      "year": 2004
+    },
+    {
+      "malId": 17082,
+      "title": "Aiura (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aiura_(TV)",
+      "malTitle": "Aiura",
+      "malFormat": "TV",
+      "year": 2013
+    },
+    {
+      "malId": 1734,
+      "title": "Ajimu - Kaigan Monogatari (ONA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ajimu_-_Kaigan_Monogatari_(ONA)",
+      "malTitle": "Ajimu: Kaigan Monogatari",
+      "malFormat": "ONA",
+      "year": 2001
+    },
+    {
+      "malId": 31580,
+      "title": "Ajin (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ajin_(TV)",
+      "malTitle": "Ajin",
+      "malFormat": "TV",
+      "year": 2016
+    },
+    {
+      "malId": 33253,
+      "title": "Ajin 2nd Season (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ajin_2nd_Season_(TV)",
+      "malTitle": "Ajin Part 2",
+      "malFormat": "TV",
+      "year": 2016
+    },
+    {
+      "malId": 1485,
+      "title": "Aka-chan to boku (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aka-chan_to_boku_(TV)",
+      "malTitle": "Akachan to Boku",
+      "malFormat": "TV",
+      "year": 1996
+    },
+    {
+      "malId": 30123,
+      "title": "Akagami no Shirayukihime (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akagami_no_Shirayukihime_(TV)",
+      "malTitle": "Akagami no Shirayuki-hime",
+      "malFormat": "TV",
+      "year": 2015
+    },
+    {
+      "malId": 31173,
+      "title": "Akagami no Shirayukihime 2nd Season (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akagami_no_Shirayukihime_2nd_Season_(TV)",
+      "malTitle": "Akagami no Shirayuki-hime 2nd Season",
+      "malFormat": "TV",
+      "year": 2016
+    },
+    {
+      "malId": 283,
+      "title": "Akage No Anne (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akage_No_Anne_(TV)",
+      "malTitle": "Akage no Anne",
+      "malFormat": "TV",
+      "year": 1979
+    },
+    {
+      "malId": 658,
+      "title": "Akagi! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akagi!_(TV)",
+      "malTitle": "Touhai Densetsu Akagi: Yami ni Maiorita Tensai",
+      "malFormat": "TV",
+      "year": 2005
+    },
+    {
+      "malId": 22199,
+      "title": "Akame ga KILL! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akame_ga_KILL!_(TV)",
+      "malTitle": "Akame ga Kill!",
+      "malFormat": "TV",
+      "year": 2014
+    },
+    {
+      "malId": 281,
+      "title": "Akane Maniax (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akane_Maniax_(OVA)",
+      "malTitle": "Akane Maniax",
+      "malFormat": "OVA",
+      "year": 2004
+    },
+    {
+      "malId": 4744,
+      "title": "Akane-Iro ni Somaru Saka (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akane-Iro_ni_Somaru_Saka_(TV)",
+      "malTitle": "Akaneiro ni Somaru Saka",
+      "malFormat": "TV",
+      "year": 2008
+    },
+    {
+      "malId": 37561,
+      "title": "Akanesasu Shoujo (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akanesasu_Shoujo_(TV)",
+      "malTitle": "Akanesasu Shoujo",
+      "malFormat": "TV",
+      "year": 2018
+    },
+    {
+      "malId": 25013,
+      "title": "Akatsuki no Yona (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akatsuki_no_Yona_(TV)",
+      "malTitle": "Akatsuki no Yona",
+      "malFormat": "TV",
+      "year": 2014
+    },
+    {
+      "malId": 12149,
+      "title": "AKB0048 (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/AKB0048_(TV)",
+      "malTitle": "AKB0048",
+      "malFormat": "TV",
+      "year": 2012
+    },
+    {
+      "malId": 14941,
+      "title": "AKB0048 Next Stage (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/AKB0048_Next_Stage_(TV)",
+      "malTitle": "AKB0048: Next Stage",
+      "malFormat": "TV",
+      "year": 2013
+    },
+    {
+      "malId": 48553,
+      "title": "Akebi-chan no Sailor-fuku (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akebi-chan_no_Sailor-fuku_(TV)",
+      "malTitle": "Akebi-chan no Sailor-fuku",
+      "malFormat": "TV",
+      "year": 2022
+    },
+    {
+      "malId": 52193,
+      "title": "Akiba Maid Sensou (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akiba_Maid_Sensou_(TV)",
+      "malTitle": "Akiba Meido Sensou",
+      "malFormat": "TV",
+      "year": 2022
+    },
+    {
+      "malId": 34051,
+      "title": "Akiba's Trip The Animation (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akibas_Trip_The_Animation_(TV)",
+      "malTitle": "Akiba's Trip The Animation",
+      "malFormat": "TV",
+      "year": 2017
+    },
+    {
+      "malId": 5112,
+      "title": "Akikan! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akikan!_(TV)",
+      "malTitle": "Akikan!",
+      "malFormat": "TV",
+      "year": 2009
+    },
+    {
+      "malId": 47,
+      "title": "Akira (Movie)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akira_(Movie)",
+      "malTitle": "Akira",
+      "malFormat": "MOVIE",
+      "year": 1988
+    },
+    {
+      "malId": 36864,
+      "title": "Akkun to Kanojo (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akkun_to_Kanojo_(TV)",
+      "malTitle": "Akkun to Kanojo",
+      "malFormat": "TV",
+      "year": 2018
+    },
+    {
+      "malId": 16201,
+      "title": "Aku no Hana (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aku_no_Hana_(TV)",
+      "malTitle": "Aku no Hana",
+      "malFormat": "TV",
+      "year": 2013
+    },
+    {
+      "malId": 41433,
+      "title": "Akudama Drive (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akudama_Drive_(TV)",
+      "malTitle": "Akudama Drive",
+      "malFormat": "TV",
+      "year": 2020
+    },
+    {
+      "malId": 19429,
+      "title": "Akuma no Riddle (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Akuma_no_Riddle_(TV)",
+      "malTitle": "Akuma no Riddle",
+      "malFormat": "TV",
+      "year": 2014
+    },
+    {
+      "malId": 22729,
+      "title": "Aldnoah.Zero (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Aldnoah.Zero_(TV)",
+      "malTitle": "Aldnoah.Zero",
+      "malFormat": "TV",
+      "year": 2014
+    },
+    {
+      "malId": 34350,
+      "title": "Alice to Zouroku (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/Alice_to_Zouroku_(TV)",
+      "malTitle": "Alice to Zouroku",
+      "malFormat": "TV",
+      "year": 2017
+    },
+    {
+      "malId": 31588,
+      "title": "All Out!! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/A/All_Out!!_(TV)",
+      "malTitle": "All Out!!",
+      "malFormat": "TV",
+      "year": 2016
+    }
+  ],
+  "metadataAttribution": "Anime Offline Database by manami-project and contributors",
+  "metadataLicense": {
+    "name": "ODbL 1.0 + DbCL 1.0",
+    "url": "https://github.com/manami-project/anime-offline-database/blob/2025-18/LICENSE",
+    "localCopy": "tokyoinsider-audit-LICENSE.txt",
+    "scope": "Metadata fields (malTitle, malFormat, year and MAL identity cross-reference) in this audit; not the application source code."
+  }
+}
