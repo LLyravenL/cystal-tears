@@ -44,6 +44,34 @@ const response = (body, status = 200) => ({
 const noCatalog = { bundledEntries: [], bundledComplete: false };
 
 const cases = [
+  ["a valid but incomplete autocomplete falls through to the full list", async () => {
+    const calls = [];
+    const resolver = createTokyoInsiderResolver({...noCatalog,
+      cache:createUpstreamCache({fetchImpl:async u => {
+        calls.push(u);
+        if (u.includes('tenrai.org')) return response({data:{mal_id:101,title:'Air',type:'TV'}});
+        if (u === TOKYOINSIDER_AUTOCOMPLETE_URL) return response('var allseries = [["Bleach (TV)","/anime/B/Bleach_(TV)"]];');
+        if (u === TOKYOINSIDER_INDEX_URL) return response(page([["Air (TV)","/anime/A/Air_(TV)"]]));
+        throw Error(`Unexpected URL ${u}`);
+      }}),
+    });
+    assert.equal((await resolver(101)).url,url('Air_(TV)','A'));
+    assert.ok(calls.includes(TOKYOINSIDER_INDEX_URL),'Use full list even though autocomplete parsed successfully');
+  }],
+  ["catalogue mappers preserve synonyms for download matching", async () => {
+    const {mapJikanAnime,mapAniListAnime} = await import('../src/catalogue.js');
+    const mapped = mapJikanAnime({mal_id:1,title:'Primary',title_synonyms:['Alias'],titles:[{title:'Another name'}]});
+    assert.ok(mapped.synonyms.includes('Alias'));
+    assert.ok(mapped.synonyms.includes('Another name'));
+    assert.deepEqual(mapAniListAnime({id:1,synonyms:['Alternate']}).synonyms,['Alternate']);
+  }],
+  ["sparse upstream metadata does not overwrite title-page aliases", async () => {
+    const resolver = createTokyoInsiderResolver({
+      bundledEntries:parseTokyoInsiderIndex(page([["Hakushaku to Yousei (TV)","/anime/H/Hakushaku_to_Yousei_(TV)"]])),bundledComplete:true,
+      cache:createUpstreamCache({fetchImpl:async()=>response({data:{mal_id:4551,title:'Different title',title_synonyms:[],type:'TV'}})}),
+    });
+    assert.ok(await resolver(4551,{english:'Unknown',synonyms:['Hakushaku to Yousei'],format:'TV'}));
+  }],
   ["matches bilingual catalogue labels and split romanisation without losing season identity", () => {
     const entries = parseTokyoInsiderIndex(page([
       ["Earl and Fairy (Hakushaku to Yousei) (TV)", "/anime/E/Earl_and_Fairy_(Hakushaku_to_Yousei)_(TV)"],
