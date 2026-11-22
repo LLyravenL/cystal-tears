@@ -391,7 +391,8 @@ try {
   assert.equal(document.querySelector('[aria-label="Choose AIR route"]'), null);
   assert.equal(document.querySelector('.tp-player-air').classList.contains('tp-player-summer'), false);
   assert.match(document.querySelector('.tp-air-collection').textContent, /The 1000th Summer/);
-  assert.equal(document.querySelector('.tp-air-banner img').getAttribute('src'), '/vn/art/air-seaside.webp');
+  assert.ok(document.querySelector('.tp-player-air .tp-watch-head > .tp-air-header-art'));
+  assert.equal(document.querySelector('.tp-air-banner'), null, 'AIR art is integrated into the header, not a thumbnail');
   assert.equal(document.querySelector('.tp-air-cover'), null);
   assert.equal(document.querySelector('.tp-player-air select'), null);
   assert.equal(document.querySelectorAll('.tp-air-routes li').length, 6);
