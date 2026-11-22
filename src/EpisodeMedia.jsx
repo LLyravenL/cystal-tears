@@ -90,7 +90,7 @@ export function EpisodeSources({ art }) {
           <>
             {withPictures
               ? `${withPictures} episode pictures from `
-              : "No episode pictures on TVmaze for this title. "}
+              : "No episode pictures available for this title. "}
             {art.sources?.map((s, i) => (
               <React.Fragment key={s.name}>
                 {i > 0 ? " · " : ""}
