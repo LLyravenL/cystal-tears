@@ -1,0 +1,206 @@
+{
+  "checkedOn": "2026-11-18",
+  "complete": false,
+  "scope": "Alphabet is based on TokyoInsider listing title, not MAL romaji title. Counts are explicit destinations, not claims of full letter coverage.",
+  "letters": {
+    "A": {
+      "status": "partial",
+      "mapped": 258
+    },
+    "B": {
+      "status": "partial",
+      "mapped": 18
+    },
+    "C": {
+      "status": "partial",
+      "mapped": 13
+    },
+    "D": {
+      "status": "partial",
+      "mapped": 12
+    },
+    "E": {
+      "status": "partial",
+      "mapped": 5
+    },
+    "F": {
+      "status": "partial",
+      "mapped": 6
+    },
+    "G": {
+      "status": "partial",
+      "mapped": 10
+    },
+    "H": {
+      "status": "partial",
+      "mapped": 20
+    },
+    "I": {
+      "status": "partial",
+      "mapped": 9
+    },
+    "J": {
+      "status": "partial",
+      "mapped": 3
+    },
+    "K": {
+      "status": "partial",
+      "mapped": 36
+    },
+    "L": {
+      "status": "partial",
+      "mapped": 4
+    },
+    "M": {
+      "status": "partial",
+      "mapped": 24
+    },
+    "N": {
+      "status": "partial",
+      "mapped": 16
+    },
+    "O": {
+      "status": "partial",
+      "mapped": 5
+    },
+    "P": {
+      "status": "partial",
+      "mapped": 6
+    },
+    "Q": {
+      "status": "partial",
+      "mapped": 2
+    },
+    "R": {
+      "status": "partial",
+      "mapped": 6
+    },
+    "S": {
+      "status": "partial",
+      "mapped": 32
+    },
+    "T": {
+      "status": "partial",
+      "mapped": 28
+    },
+    "U": {
+      "status": "partial",
+      "mapped": 3
+    },
+    "V": {
+      "status": "partial",
+      "mapped": 4
+    },
+    "W": {
+      "status": "partial",
+      "mapped": 6
+    },
+    "X": {
+      "status": "partial",
+      "mapped": 1
+    },
+    "Y": {
+      "status": "partial",
+      "mapped": 191
+    },
+    "Z": {
+      "status": "partial",
+      "mapped": 7
+    }
+  },
+  "next": "Continue remaining titles within A through Z in alphabetical order. Every letter now has explicit destinations, but none is claimed complete.",
+  "deferred": [
+    {
+      "letter": "A",
+      "title": "Ariel (OVA)",
+      "url": "https://www.tokyoinsider.com/anime/A/Ariel_(OVA)",
+      "reason": "Page combines ARIEL Visual (1989) and Deluxe (1991); mixed four-episode collection."
+    },
+    {
+      "letter": "Y",
+      "title": "Yani Neko (TV)",
+      "url": "https://www.tokyoinsider.com/anime/Y/Yani_Neko_(TV)",
+      "reason": "No MAL identity in pinned metadata; needs current identity verification."
+    },
+    {
+      "letter": "Y",
+      "title": "Yomi no Tsugai (TV)",
+      "url": "https://www.tokyoinsider.com/anime/Y/Yomi_no_Tsugai_(TV)",
+      "reason": "No MAL identity in pinned metadata; needs current identity verification."
+    },
+    {
+      "letter": "Y",
+      "title": "Yu-Gi-Oh! (TV)",
+      "url": "https://www.tokyoinsider.com/anime/Y/Yu-Gi-Oh!_(TV)",
+      "reason": "Page metadata identifies 1998 Season 0, but uploads include Duel Monsters episodes above 27; mixed identity."
+    },
+    {
+      "letter": "Y",
+      "title": "Yu-Gi-Oh! Capsule Monsters (TV)",
+      "url": "https://www.tokyoinsider.com/anime/Y/Yu-Gi-Oh!_Capsule_Monsters_(TV)",
+      "reason": "No MAL ID in pinned metadata (non-Japanese production); do not invent one."
+    },
+    {
+      "letter": "M",
+      "title": "Meguriau Sekai (Special)",
+      "url": "https://www.tokyoinsider.com/anime/M/Meguriau_Sekai_(Special)",
+      "reason": "Pinned metadata lists Meguriau Sekai without a MAL ID; no ID invented."
+    },
+    {
+      "letter": "M",
+      "title": "Major (TV)",
+      "url": "https://www.tokyoinsider.com/anime/M/Major_(TV)",
+      "reason": "Major page combines seasons (154 uploads, 2004 vintage); season-specific mapping needs a reviewed collection policy."
+    }
+  ],
+  "duplicatesRetained": [
+    {
+      "title": "Anohana (TV)",
+      "malId": 9989,
+      "reason": "Existing canonical destination retained."
+    },
+    {
+      "title": "Yuusei Shounen Papii (TV)",
+      "malId": 6448,
+      "reason": "Existing canonical destination retained."
+    }
+  ],
+  "batches": [
+    {
+      "source": "https://www.tokyoinsider.com/upload/autocomplete.js",
+      "chunks": [
+        0,
+        1,
+        2
+      ],
+      "addedByLetter": {
+        "B": 18,
+        "C": 13,
+        "D": 12,
+        "E": 5,
+        "F": 6,
+        "G": 10,
+        "H": 20,
+        "I": 8,
+        "J": 3,
+        "K": 36,
+        "L": 4,
+        "M": 24,
+        "N": 16,
+        "O": 5,
+        "P": 6,
+        "Q": 2,
+        "R": 6,
+        "S": 32,
+        "T": 28,
+        "U": 3,
+        "V": 4,
+        "W": 6,
+        "X": 1,
+        "Z": 7
+      },
+      "added": 275,
+      "coverage": "Partial alphabet-wide pass; autocomplete is not the full series index."
+    }
+  ]
+}

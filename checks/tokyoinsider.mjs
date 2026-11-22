@@ -45,11 +45,11 @@ const response = (body, status = 200) => ({
 const noCatalog = { bundledEntries: [], bundledComplete: false };
 
 const cases = [
-  ["all 84 individually reviewed mappings resolve by identity without a live TokyoInsider request", async () => {
+  ["all 723 individually reviewed mappings resolve by identity without a live TokyoInsider request", async () => {
     const audit = JSON.parse(readFileSync(new URL('../data/tokyoinsider-verified-audit.json', import.meta.url),'utf8'));
-    assert.equal(audit.entries.length,84);
+    assert.equal(audit.entries.length,723);
     assert.equal(BUNDLED_TOKYOINSIDER_COMPLETE,false,'A reviewed batch is not the full catalogue');
-    assert.equal(new Set(audit.entries.map(e=>e.malId)).size,84,'One explicit destination per reviewed MAL identity');
+    assert.equal(new Set(audit.entries.map(e=>e.malId)).size,723,'One explicit destination per reviewed MAL identity');
     const resolver = createTokyoInsiderResolver({cache:{get:async ({url}) => {
       assert.ok(url.startsWith('https://api.tenrai.org/'),'Reviewed titles must not require TokyoInsider to be reachable');
       throw Error('Metadata offline: use title-page hints');
@@ -62,6 +62,24 @@ const cases = [
     }
     const id = value=>BUNDLED_TOKYOINSIDER_ENTRIES.find(e=>e.malId===value)?.url;
     assert.notEqual(id(18689),id(30230),'Diamond no Ace seasons stay separate');
+    for (const [a,b] of [[8676,11235],[9919,11737],[14813,23847],[23847,39547],[34798,38474],[38474,53410],[10495,12403],[12403,30279],[28677,24627],[1577,1372],[4044,4823],[5680,7791],[121,5114],[889,1519],[1735,2472],[3455,5667],[5060,8479],[4719,6633],[849,4382],[4181,2167],[3230,4726],[1579,5538]]) {
+      assert.ok(id(a) && id(b),`Both identities ${a}/${b} must exist`);
+      assert.notEqual(id(a),id(b),`Different adaptations/seasons ${a}/${b} need different pages`);
+    }
+    assert.equal(id(856),undefined,'Utawarerumono OVA is not the TV adaptation');
+    assert.ok(id(3593)?.endsWith('Utawarerumono_(OVA)'));
+    assert.equal(id(22777),undefined,'Dragon Ball Kai 2014 must not use the 2009 page');
+    assert.equal(id(550),undefined,'Mixed original Yu-Gi-Oh page must remain deferred');
+    assert.ok(id(481)?.includes('Duel_Monsters'),'Duel Monsters has its own destination');
+    assert.equal(id(2839),undefined,'Mixed Ariel collection must remain deferred');
+    const progress = JSON.parse(readFileSync(new URL('../data/tokyoinsider-alphabet-progress.json',import.meta.url),'utf8'));
+    assert.equal(progress.complete,false);
+    for (const [letter,state] of Object.entries(progress.letters)) {
+      assert.equal(state.mapped,BUNDLED_TOKYOINSIDER_ENTRIES.filter(e=>e.url.includes(`/anime/${letter}/`)).length);
+      assert.equal(state.status,'partial',`${letter} must have real assignments, not an unstarted placeholder`);
+      assert.ok(state.mapped>0,`${letter} needs explicit destinations`);
+    }
+
     assert.notEqual(id(53),id(394),'Ai Yori Aoshi / Enishi stay separate');
     assert.notEqual(id(50),id(880),'Ah My Goddess seasons stay separate');
     assert.equal(id(35113),undefined,'Do not send Africa no Salaryman 2017 ONA to the 2019 TV page');
