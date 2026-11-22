@@ -295,7 +295,7 @@ function episodeMeta(query) {
   };
 }
 const getEpisodeArt = (id, meta) =>
-  cached("episode-art-" + id + "-" + JSON.stringify(meta), 3600000, () => episodeArt(id, meta));
+  cached("episode-art-anilist-v1-" + id + "-" + JSON.stringify(meta), 3600000, () => episodeArt(id, meta, { anilist }));
 app.get(
   "/api/episodes/:id",
   asyncRoute(async (req, res) => {
