@@ -3319,3 +3319,24 @@
   .tp-player-air .tp-air-collection h3 { font-size: 16px; }
   .tp-player-air .tp-watch-tools .tp-btn { font-size: 10px; }
 }
+
+/* Completion is distinct from the current selection; keep both visible. */
+.tp-player-air .tp-watch-parts li.is-completed > button {
+  background: #dcece6; box-shadow: inset -3px 0 #6a9c8b;
+}
+.tp-player-air .tp-watch-parts li.is-completed > button:hover { background: #cde3d9; }
+.tp-player-air .tp-watch-parts li.is-completed > button[aria-current="true"] {
+  background: #cfe4e5; border-left: 3px solid #3b799f;
+}
+.tp-player-air .tp-watch-parts li.is-completed .tp-completed-label { color: #356e5c; }
+/* A small intact seaside print, not a full-height cropped banner. */
+.tp-player-air .tp-watch-head { grid-template-columns: auto minmax(0,1fr) 130px; }
+.tp-player-air .tp-air-banner {
+  width: 130px; height: 84px; min-height: 0; align-self: center;
+  margin: 6px 10px 6px 0; overflow: hidden; clip-path: none;
+}
+.tp-player-air .tp-air-banner img { object-fit: contain; clip-path: none; }
+@media (max-height: 540px) {
+  .tp-player-air .tp-watch-head { grid-template-columns: auto minmax(0,1fr) 100px; }
+  .tp-player-air .tp-air-banner { width: 100px; height: 64px; min-height: 0; margin: 4px 8px 4px 0; }
+}
