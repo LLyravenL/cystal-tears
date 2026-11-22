@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { existsSync } from 'node:fs';
 import { CLANNAD_ROUTES, CLANNAD_TOMOYO_PARTS, clannadRouteSeconds, clannadCollectionSeconds } from '../src/clannad-routes.js';
+import { KANON_ROUTES, KANON_TOTAL_SECONDS } from '../src/kanon-walkthrough.js';
 import { VISUAL_NOVELS } from '../src/visual-novels.js';
 for (const novel of VISUAL_NOVELS) {
   assert.ok(novel.logo && existsSync(`public${novel.logo}`), `${novel.title} has local wordmark artwork`);
@@ -397,6 +398,9 @@ try {
 
   await act(async () => { await mountArchive('AIR'); await flush(); });
   assert.match(document.querySelector('.tp-facts').textContent, /≈48 hours/);
+  const airTime=[...document.querySelectorAll('.tp-facts > div')].find(el=>el.querySelector('span')?.textContent==='Watch time');
+  assert.ok(airTime);
+  assert.equal(airTime.querySelector('strong').hasAttribute('title'),false);
   await click(document.querySelector('.tp-go'));
   assert.equal(document.querySelector('[aria-label="Choose AIR route"]'), null);
   assert.equal(document.querySelector('.tp-player-air').classList.contains('tp-player-summer'), false);
@@ -443,10 +447,10 @@ try {
   const expectedClannadEntries = Object.fromEntries(CLANNAD_ROUTES.map(route=>[route.id,JSON.parse(localStorage.getItem(`ct-clannad-${route.id}-v1`)).data]));
   const totalClannadSeconds = clannadCollectionSeconds(expectedClannadEntries);
   const timeFact = [...document.querySelectorAll('.tp-facts > div')].find(el=>el.textContent.includes('Watch time'));
-  assert.match(timeFact.textContent, /all 18 routes/);
+  assert.equal(timeFact.querySelector('span').textContent, 'Watch time');
   assert.equal(timeFact.querySelector('strong').textContent, `≈${Math.round(totalClannadSeconds/3600)} hours`, 'One title-page approximation totals all routes, not just the selected route');
-  assert.match(timeFact.querySelector('strong').title, /includes After Story; excludes Tomoyo After/);
-  assert.equal(document.querySelectorAll('.tp-facts strong[title*="supplied routes"]').length, 1, 'No separate runtime declaration');
+  assert.equal(timeFact.querySelector('strong').hasAttribute('title'),false,'No extra route/scope text on title-page runtime');
+  assert.equal(document.querySelectorAll('.tp-facts strong[title*="supplied routes"]').length, 0, 'No separate runtime declaration');
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-player-clannad.tp-player-responsive'));
   assert.equal(document.querySelector('.tp-player-clannad .tp-watch-head .tp-watch-meta'),null,'CLANNAD route/episode information is not duplicated in the header');
@@ -482,6 +486,36 @@ try {
   await click(document.querySelector('[aria-label="Resume saved place"]'));
   assert.match(document.querySelector('.tp-player-frame iframe').src,/g5wkOkIvLRw.*start=67/,'Resume restores route, episode and timestamp');
   assert.equal(new URL(document.querySelector('.tp-player-frame iframe').src).searchParams.has('list'),false);
+  await click(document.querySelector('[aria-label="Back to title"]'));
+  await act(async () => { await mountArchive('Kanon'); await flush(); });
+  assert.match(document.querySelector('.tp-facts').textContent, new RegExp(`≈${Math.round(KANON_TOTAL_SECONDS/3600)} hours`));
+  await click(document.querySelector('.tp-go'));
+  assert.ok(document.querySelector('.tp-player-kanon.tp-player-responsive'));
+  assert.equal(document.querySelectorAll('.tp-air-routes li').length,7);
+  assert.ok(document.querySelector('.tp-kanon-winter-mark .lucide-snowflake'));
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/zx9h5hZyjt4/);
+  const chooseKanon = async id => {
+    await click(document.querySelectorAll('.tp-air-panel-nav button')[0]);
+    const index = KANON_ROUTES.findIndex(r=>r.id===id);
+    await click(document.querySelectorAll('.tp-air-routes button')[index]);
+  };
+  for(const route of KANON_ROUTES) {
+    await chooseKanon(route.id);
+    assert.equal(document.querySelectorAll('.tp-watch-parts li').length,route.count);
+    assert.ok(document.querySelector('.tp-player-frame iframe').src.includes(route.firstVideoId));
+  }
+  await click(document.querySelectorAll('.tp-watch-parts li button')[7]);
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/ObOieJCLZvI/);
+  let kanonFrame=document.querySelector('.tp-player-frame iframe');
+  await act(async()=>{window.dispatchEvent(new window.MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:kanonFrame.contentWindow,data:JSON.stringify({event:'infoDelivery',info:{currentTime:75,duration:600}})}));await flush();});
+  await click(document.querySelector('[aria-label="Save my place"]'));
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  assert.ok(document.querySelector('.tp-completion-toggle.is-completed .lucide-snowflake'));
+  await chooseKanon('nayuki');
+  await click(document.querySelector('[aria-label="Resume saved place"]'));
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/ObOieJCLZvI.*start=75/);
+  await click(document.querySelector('[aria-label="Mark as unwatched"]'));
+  assert.equal(document.querySelector('.tp-completion-toggle.is-completed'),null);
   await click(document.querySelector('[aria-label="Back to title"]'));
   assert.deepEqual(runtimeErrors, [], 'No uncaught browser event errors');
   console.log('VN focused sections, history, six-per-page pagination and Similar component checks passed');
