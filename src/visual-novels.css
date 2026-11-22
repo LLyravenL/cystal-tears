@@ -3218,3 +3218,24 @@
 .tp-completed-label .tp-completion-cicada { width: 14px; height: 16px; flex-basis: 14px; }
 .tp-player-higurashi .tp-completion-toggle .tp-completion-cicada,
 .tp-player-corpse .tp-completion-toggle .tp-completion-blood { width: 17px; height: 19px; }
+
+/* AIR: clear sky, white feather and the original cover/wordmark. The feather
+   sits with the sky caption and completion text, never over the video. */
+.tp-player-wrap.tp-player-air { background: #e8f5fa; color: #285574; --screening-accent: #79b8d4; --screening-rule: #b6d8e8; }
+.tp-player-air .tp-watch-head { background: #f6fcff; }
+.tp-player-air .tp-watch-head > .tp-watch-art { background-image: url('/vn-air-2k.jpg'); background-position: center 28%; }
+.tp-player-air .tp-air-imprint { display: flex; align-items: center; gap: 7px; color: #427796; }
+.tp-player-air .tp-watch-layout.has-parts { display: grid; }
+.tp-air-route-select { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #325f78; margin: 0 0 10px; min-width: 0; }
+.tp-air-route-select select { width: 100%; min-width: 0; max-width: 100%; min-height: 36px; padding: 6px; border: 1px solid #a7ccdf; border-radius: 3px; background: #f8fdff; color: #285574; font: inherit; }
+.tp-air-route-select select:focus-visible { outline: 2px solid #347ba2; outline-offset: 2px; }
+.tp-player-air .tp-watch-parts header { padding: 10px; }
+.tp-player-air .tp-air-route-select { margin-bottom: 8px; }
+.tp-player-air .tp-watch-parts h3 { font-size: 17px; margin: 0; }
+.tp-player-air .tp-air-caption { color: #386887; }
+.tp-player-air .tp-air-caption svg { color: #5b9fbe; flex-shrink: 0; }
+.tp-player-air .tp-completed-label { color: #397f9e; }
+@media (max-height: 540px) {
+  .tp-player-air .tp-watch-parts header { padding: 6px; }
+  .tp-player-air .tp-air-route-select { font-size: 9px; gap: 3px; margin-bottom: 4px; }
+}
