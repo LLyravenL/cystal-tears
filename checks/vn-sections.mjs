@@ -385,6 +385,25 @@ try {
   assert.equal(document.querySelector('.tp-completion-blood').getAttribute('aria-hidden'),'true');
   await click(document.querySelector('[aria-label="Back to title"]'));
 
+  await act(async () => { await mountArchive('AIR'); await flush(); });
+  assert.match(document.querySelector('.tp-facts').textContent, /≈48 hours/);
+  await click(document.querySelector('.tp-go'));
+  assert.ok(document.querySelector('.tp-player-air .tp-air-imprint .lucide-feather'));
+  const chooseRoute = async id => { await act(async () => {
+    const select = document.querySelector('[aria-label="Walkthrough route"]');
+    select.value = id; select.dispatchEvent(new window.Event('change', {bubbles:true})); await flush();
+  }); };
+  for (const [id, count, first] of [['misuzu',26,'elVGVEHlB44'],['kano',38,'elVGVEHlB44'],['minagi-bad',43,'elVGVEHlB44'],['minagi-good',47,'elVGVEHlB44'],['summer',17,'D7cnoIKNK5o'],['air',23,'uS0OYNEKJ9A']]) {
+    await chooseRoute(id);
+    assert.equal(document.querySelectorAll('.tp-watch-parts li').length,count);
+    assert.ok(document.querySelector('iframe').src.includes(first));
+  }
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  assert.ok(document.querySelector('.tp-completion-toggle.is-completed .lucide-feather'));
+  await chooseRoute('summer');
+  assert.equal(document.querySelector('.tp-completion-toggle').getAttribute('aria-pressed'),'false');
+  await click(document.querySelector('[aria-label="Back to title"]'));
+
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });
   await click(document.querySelector('.tp-go'));
   assert.match(document.querySelector('.tp-player-frame iframe').src,/videoseries.*PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
