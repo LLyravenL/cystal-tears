@@ -582,7 +582,16 @@ export default function NovelTitle({
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
                 <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
-                <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>
+                {isHigurashi ? (
+                  <span className="tp-watch-meta tp-hinamizawa-mark">
+                    <svg className="tp-cicada-emblem" viewBox="0 0 32 36" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M13 9 11 5M19 9l2-4M13 11c-4-4-9-3-9 1 0 6 4 13 9 16V11Zm6 0c4-4 9-3 9 1 0 6-4 13-9 16V11Z" />
+                      <path d="m6 12 7 10M26 12l-7 10M8 18l5-2M24 18l-5-2M13 15l-3-3M19 15l3-3" opacity=".65" />
+                      <path d="M13 10c0-4 6-4 6 0v16l-3 6-3-6V10ZM13 17h6M13 21h6M14 26h4" />
+                    </svg>
+                    <span>Hinamizawa <i aria-hidden="true">·</i> June 1983</span>
+                  </span>
+                ) : <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>}
               </div>
               {hasThemedPlayer && <span className="tp-watch-art" aria-hidden="true" />}
               {isCorpseParty && <span className="tp-blood-mark" aria-hidden="true" />}
