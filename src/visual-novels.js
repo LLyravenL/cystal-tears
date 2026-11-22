@@ -30,8 +30,8 @@ export const VISUAL_NOVELS = [
     cover: "/vn-clannad-2k.jpg",
     card: "/vn-clannad-2k.jpg",
     tint: "#e2a9a9",
-    playlistId: "PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB",
-    firstVideoId: "",
+    playlistId: "PL7xO0C2OoVxsQ7VjJirfmsAWBXkYfwoNh",
+    firstVideoId: "9OU4UhuNUA8",
   },
   {
     id: "kanon",

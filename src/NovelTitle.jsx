@@ -9,6 +9,8 @@ import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.
 import { usePhoneNotes } from "./vn-responsive.js";
 import { cachedHigurashiWalkthrough, loadHigurashiWalkthrough } from "./vn-walkthrough.js";
 import { AIR_ROUTES, AIR_TOTAL_SECONDS } from "./air-walkthrough.js";
+import { CLANNAD_ROUTES, clannadCollectionSeconds } from "./clannad-routes.js";
+import { cachedClannadRoutes, loadClannadRoute } from "./clannad-walkthrough.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
@@ -21,7 +23,8 @@ function CicadaEmblem({ className = "tp-cicada-emblem" }) {
                     </svg>);
 }
 
-function CompletionEmblem({ hourglass, higurashi, corpse, air }) {
+function CompletionEmblem({ hourglass, higurashi, corpse, air, clannad }) {
+  if (clannad) return <span className="tp-dango-emblem" aria-hidden="true"><i /><i /></span>;
   if (air) return <Feather size={14} aria-hidden="true" />;
   if (hourglass) return <Hourglass size={14} aria-hidden="true" />;
   if (higurashi) return <CicadaEmblem className="tp-completion-cicada" />;
@@ -143,14 +146,39 @@ export default function NovelTitle({
     };
   }, [novel]);
 
+  const isClannad = walkthroughFor(novel)?.id === "clannad";
   const isAir = walkthroughFor(novel)?.id === "air";
+  const hasRoutes = isAir || isClannad;
+  const [clannadEntries, setClannadEntries] = useState(cachedClannadRoutes);
+  const [clannadErrors, setClannadErrors] = useState({});
+  const [routeRetry, setRouteRetry] = useState(0);
+  const [clannadScanDone, setClannadScanDone] = useState(false);
+  const routeCatalog = isClannad ? CLANNAD_ROUTES.map(route => ({...route, parts:clannadEntries[route.id]?.parts || [], seconds:clannadEntries[route.id]?.seconds || null})) : AIR_ROUTES;
   const [airRouteId, setAirRouteId] = useState("misuzu");
-  const airRoute = AIR_ROUTES.find(route => route.id === airRouteId) || AIR_ROUTES[0];
+  const airRoute = routeCatalog.find(route => route.id === airRouteId) || routeCatalog[0];
   const selectAirRoute = id => {
     setAirRouteId(id); setAirPanel("episodes"); setPartIndex(0); setResumeTarget(null);
     watchPosition.current = 0; setRuntime(null); setPlaceNote("");
   };
   const [airPanel, setAirPanel] = useState("routes");
+  useEffect(() => { setAirPanel("routes"); setAirRouteId(isClannad ? "baseball" : "misuzu"); }, [isClannad, isAir]);
+  useEffect(() => {
+    if (!isClannad || clannadEntries[airRoute.id]) return;
+    let live = true;
+    setClannadErrors(old => ({...old,[airRoute.id]:""}));
+    loadClannadRoute(airRoute).then(value => { if(live) setClannadEntries(old=>({...old,[airRoute.id]:value})); })
+      .catch(()=>{if(live)setClannadErrors(old=>({...old,[airRoute.id]:"Episode list unavailable. Use the embedded playlist controls or retry."}));});
+    return ()=>{live=false;};
+  }, [isClannad, airRoute.id, routeRetry]);
+  // Three bounded workers populate unique-footage runtime and route progress.
+  useEffect(() => {
+    if (!isClannad) return;
+    let live = true; const queue = [...CLANNAD_ROUTES];
+    const worker = async () => { while(live && queue.length) { const route=queue.shift(); try { const value=await loadClannadRoute(route); if(live)setClannadEntries(old=>({...old,[route.id]:value})); } catch {} } };
+    setClannadScanDone(false);
+    Promise.all([worker(),worker(),worker()]).then(()=>{if(live)setClannadScanDone(true);});
+    return ()=>{live=false;};
+  }, [isClannad]);
   const isHigurashi = walkthroughFor(novel)?.id === "higurashi";
   const [higurashiPlaylist, setHigurashiPlaylist] = useState(cachedHigurashiWalkthrough);
   const [playlistError, setPlaylistError] = useState("");
@@ -184,12 +212,12 @@ export default function NovelTitle({
       developerId: found?.developerId || novel.developerId || null,
       content: found?.content || "",
       vndbId: found?.vndbId || novel.vndbId || (/^v\d+$/.test(found?.id || "") ? found.id : ""),
-      firstVideoId: isAir ? airRoute.parts[0].videoId : walkthrough?.firstVideoId || novel.firstVideoId || null,
-      playlistId: isAir ? airRoute.playlistId : walkthrough?.playlistId || novel.playlistId || null,
-      walkthroughParts: isAir ? airRoute.parts : isHigurashi ? higurashiPlaylist?.parts || [] : walkthrough?.walkthroughParts || [],
-      walkthroughSeconds: isAir ? AIR_TOTAL_SECONDS : isHigurashi ? higurashiPlaylist?.seconds || null : walkthroughDuration(walkthrough),
+      firstVideoId: hasRoutes ? airRoute.parts[0]?.videoId || airRoute.firstVideoId : walkthrough?.firstVideoId || novel.firstVideoId || null,
+      playlistId: hasRoutes ? airRoute.playlistId : walkthrough?.playlistId || novel.playlistId || null,
+      walkthroughParts: hasRoutes ? airRoute.parts : isHigurashi ? higurashiPlaylist?.parts || [] : walkthrough?.walkthroughParts || [],
+      walkthroughSeconds: isClannad ? clannadCollectionSeconds(clannadEntries) : isAir ? AIR_TOTAL_SECONDS : isHigurashi ? higurashiPlaylist?.seconds || null : walkthroughDuration(walkthrough),
     };
-  }, [novel, detail, isHigurashi, higurashiPlaylist, isAir, airRoute]);
+  }, [novel, detail, isHigurashi, higurashiPlaylist, isAir, airRouteId, isClannad, clannadEntries]);
 
   useEffect(() => {
     if (!data.vndbId || data.screens.length >= 3) return undefined;
@@ -282,16 +310,16 @@ export default function NovelTitle({
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
   const hasWalkthrough = Boolean(data.firstVideoId || data.playlistId);
   const watchSeconds = data.walkthroughSeconds || (!data.playlistId ? runtime : null);
-  const watchTime = watchSeconds ? (watchSeconds < 3600 ? `≈${Math.max(1, Math.round(watchSeconds / 60))} min` : `≈${Math.round(watchSeconds / 3600)} hours`) : isHigurashi && !playlistError ? "Calculating…" : "N/A";
-  const exactWatchTime = watchSeconds ? `${Math.floor(watchSeconds / 3600)}h ${Math.floor(watchSeconds % 3600 / 60)}m ${watchSeconds % 60}s${isAir ? " · All 6 routes · 136 unique videos; shared footage counted once" : data.walkthroughParts.length ? ` · All ${data.walkthroughParts.length} parts` : ""}` : undefined;
+  const watchTime = watchSeconds ? (watchSeconds < 3600 ? `≈${Math.max(1, Math.round(watchSeconds / 60))} min` : `≈${Math.round(watchSeconds / 3600)} hours`) : isClannad ? (clannadScanDone ? "Unavailable" : "Calculating…") : isHigurashi && !playlistError ? "Calculating…" : "N/A";
+  const exactWatchTime = watchSeconds ? `${Math.floor(watchSeconds / 3600)}h ${Math.floor(watchSeconds % 3600 / 60)}m ${watchSeconds % 60}s${isClannad ? ` · All ${CLANNAD_ROUTES.length} supplied routes; shared videos counted once; includes After Story; excludes Tomoyo After` : isAir ? " · All 6 routes · 136 unique videos; shared footage counted once" : data.walkthroughParts.length ? ` · All ${data.walkthroughParts.length} parts` : ""}` : undefined;
   const isHourglass = walkthroughFor(novel)?.id === "hourglass-of-summer";
   const isCorpseParty = walkthroughFor(novel)?.id === "corpse-party";
-  const hasThemedPlayer = isHourglass || isCorpseParty || isHigurashi || isAir;
+  const hasThemedPlayer = isHourglass || isCorpseParty || isHigurashi || isAir || isClannad;
   const activePart = data.walkthroughParts[partIndex];
-  const activeVideoId = activePart?.videoId || data.firstVideoId;
+  const activeVideoId = isClannad && !activePart ? null : activePart?.videoId || data.firstVideoId;
   // Explicit part embeds avoid YouTube silently advancing without updating our list.
   const playerData = activePart ? { firstVideoId: activeVideoId } : data;
-  const placeBase = `ct-vn-place:${keyOf(novel)}${isHigurashi ? ":hou-07th" : isAir ? ":routes-v1" : ""}`;
+  const placeBase = `ct-vn-place:${keyOf(novel)}${isHigurashi ? ":hou-07th" : hasRoutes ? ":routes-v1" : ""}`;
   const placeKey = `${placeBase}${activePart && partIndex > 0 ? `:${activeVideoId}` : ""}`;
   const [completion, setCompletion] = useState({ scope: "", ids: [] });
   const completionKey = `${placeBase}:completed`;
@@ -370,22 +398,27 @@ export default function NovelTitle({
       const seconds = Math.floor(watchPosition.current);
       if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
       try {
-        const bookmark = JSON.stringify({ seconds, videoId: activeVideoId, routeId: isAir ? airRoute.id : undefined, savedAt: Date.now() });
+        const bookmark = JSON.stringify({ seconds, videoId: activeVideoId, routeId: hasRoutes ? airRoute.id : undefined, savedAt: Date.now() });
         window.localStorage.setItem(placeKey, bookmark);
         window.localStorage.setItem(`${placeBase}:latest`, bookmark);
         setPlaceNote("Place saved on this device.");
       } catch { setPlaceNote("This browser could not save your place."); }
     }}><BookOpen size={14} /><span>Save my place</span></button>
-    <button type="button" className="tp-btn" aria-label="Resume saved place" title="Resume saved place" onClick={() => {
+    <button type="button" className="tp-btn" aria-label="Resume saved place" title="Resume saved place" onClick={async () => {
       try {
         // A title-wide pointer remembers the most recent explicit Save across parts.
         // Older installations retain their per-video bookmark as a fallback.
         const saved = JSON.parse(window.localStorage.getItem(`${placeBase}:latest`) || window.localStorage.getItem(placeKey) || window.localStorage.getItem(placeBase) || "null");
         if (!saved || !Number.isFinite(saved.seconds) || saved.seconds < 0) { setPlaceNote("No saved place available."); return; }
-        const savedRoute = isAir ? AIR_ROUTES.find(route => route.id === saved.routeId) || AIR_ROUTES.find(route => route.parts.some(part => part.videoId === saved.videoId)) : null;
+        const savedRoute = hasRoutes ? routeCatalog.find(route => route.id === saved.routeId) || routeCatalog.find(route => route.parts.some(part => part.videoId === saved.videoId)) : null;
+        if (isClannad && savedRoute && !savedRoute.parts.length) {
+          const loaded = await loadClannadRoute(savedRoute);
+          savedRoute.parts = loaded.parts;
+          setClannadEntries(old => ({...old,[savedRoute.id]:loaded}));
+        }
         const savedParts = savedRoute?.parts || data.walkthroughParts;
         const savedIndex = savedParts.findIndex(part => part.videoId === saved.videoId);
-        if (data.walkthroughParts.length ? savedIndex < 0 : saved.videoId !== activeVideoId) {
+        if (savedParts.length ? savedIndex < 0 : saved.videoId !== activeVideoId) {
           setPlaceNote("The saved video is no longer available in this walkthrough."); return;
         }
         if (savedRoute) setAirRouteId(savedRoute.id);
@@ -399,7 +432,7 @@ export default function NovelTitle({
       } catch { setPlaceNote("No saved place available."); }
     }}><span>Resume saved place</span></button>
     {hasThemedPlayer && <button type="button" className={`tp-btn tp-completion-toggle${currentCompleted ? " is-completed" : ""}`} aria-label={currentCompleted ? "Mark as unwatched" : "Mark as completed"} aria-pressed={currentCompleted} onClick={() => markCompleted(activeVideoId, !currentCompleted)}>
-      <CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} /><span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
+      <CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} clannad={isClannad} /><span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
     </button>}
 
   </div>);
@@ -523,7 +556,7 @@ export default function NovelTitle({
 
           <div className="tp-facts">
             <div><span>Released</span><strong>{year || "—"}{novel.edition && <small className="tp-edition">{novel.edition}</small>}</strong></div>
-            <div><span>{isAir ? "All routes · unique footage" : "Watch time"}</span><strong title={exactWatchTime} aria-label={exactWatchTime}>{watchTime}</strong></div>
+            <div><span>{isClannad ? `Watch time · all ${CLANNAD_ROUTES.length} routes` : isAir ? "Supplied routes · unique footage" : "Watch time"}</span><strong title={exactWatchTime} aria-label={exactWatchTime}>{watchTime}</strong></div>
             <div><span>Developer</span><strong>{data.developer || "—"}</strong></div>
           </div>
 
@@ -661,59 +694,59 @@ export default function NovelTitle({
 
       {/* ------------------------------------------------------------ the walkthrough */}
       {playing && hasWalkthrough && (
-        <div className={`tp-player-wrap${hasThemedPlayer ? " tp-player-responsive" : ""}${isAir ? " tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
+        <div className={`tp-player-wrap${hasThemedPlayer ? " tp-player-responsive" : ""}${isClannad ? " tp-player-clannad" : isAir ? " tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
             <header className="tp-watch-head">
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
-                <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
-                {isAir ? <span className="tp-watch-meta tp-air-imprint">{airRoute.title} · Episode {partIndex + 1} / {airRoute.parts.length}</span> : isHigurashi ? (
+                <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
+                {hasRoutes ? <span className="tp-watch-meta tp-air-imprint">{isClannad && <CompletionEmblem clannad />} {airRoute.title} · Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length}</span> : isHigurashi ? (
                   <span className="tp-watch-meta tp-hinamizawa-mark">
                     <CicadaEmblem />
                     <span>Hinamizawa <i aria-hidden="true">·</i> June 1983</span>
                   </span>
                 ) : <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>}
               </div>
-              {hasThemedPlayer && (isAir ? <span className="tp-watch-art tp-air-header-art" aria-hidden="true" /> : <span className="tp-watch-art" aria-hidden="true" />)}
+              {hasThemedPlayer && (isClannad ? <span className="tp-watch-art tp-clannad-header-art" aria-hidden="true" /> : isAir ? <span className="tp-watch-art tp-air-header-art" aria-hidden="true" /> : <span className="tp-watch-art" aria-hidden="true" />)}
               {isCorpseParty && <span className="tp-blood-mark" aria-hidden="true" />}
             </header>
-            <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
+            <div className={`tp-watch-layout${activePart || hasRoutes ? " has-parts" : ""}`}>
             {hasThemedPlayer && watchTools}
             <div className="tp-player-frame">
-              <iframe key={`${isAir ? airRoute.id : ""}:${activeVideoId}:${resumeTarget?.revision || 0}`} ref={playerFrame}
+              <iframe key={`${hasRoutes ? airRoute.id : ""}:${activeVideoId}:${resumeTarget?.revision || 0}`} ref={playerFrame}
                 onLoad={() => playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "vn-player" }), "https://www.youtube-nocookie.com")}
-                src={walkthroughEmbed({ ...playerData, startSeconds: resumeTarget?.videoId === activeVideoId ? resumeTarget.seconds : 0 })}
+                src={walkthroughEmbed({ ...playerData, ...(isClannad && airRoute.id === "tomoyo" ? { playlistId: null } : {}), startSeconds: resumeTarget?.videoId === activeVideoId ? resumeTarget.seconds : 0 })}
                 title={activePart?.title || `${data.title} — full walkthrough`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
             </div>
-            {activePart && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
-              <header>{isAir ? <>
-                <nav className="tp-air-panel-nav" aria-label="AIR walkthrough browser">
-                  <button type="button" aria-pressed={airPanel === "routes"} onClick={() => setAirPanel("routes")}>Routes <span>6</span></button>
-                  <button type="button" aria-pressed={airPanel === "episodes"} onClick={() => setAirPanel("episodes")}>Episodes <span>{airRoute.parts.length}</span></button>
+            {(activePart || hasRoutes) && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
+              <header>{hasRoutes ? <>
+                <nav className="tp-air-panel-nav" aria-label={`${isClannad ? "CLANNAD" : "AIR"} walkthrough browser`}>
+                  <button type="button" aria-pressed={airPanel === "routes"} onClick={() => setAirPanel("routes")}>Routes <span>{routeCatalog.length}</span></button>
+                  <button type="button" aria-pressed={airPanel === "episodes"} onClick={() => setAirPanel("episodes")}>Episodes <span>{airRoute.count || airRoute.parts.length}</span></button>
                 </nav>
               </> : <h3>Parts <span>{data.walkthroughParts.length}</span></h3>}</header>
-              {isAir && airPanel === "routes" ? <ol className="tp-air-routes" aria-label="AIR routes">{AIR_ROUTES.map((route, index) => {
+              {hasRoutes && airPanel === "routes" ? <ol className="tp-air-routes" aria-label={`${isClannad ? "CLANNAD" : "AIR"} routes`}>{routeCatalog.map((route, index) => {
                 const finished = route.parts.filter(part => completedIds.includes(part.videoId)).length;
-                const routeComplete = finished === route.parts.length;
+                const routeComplete = route.parts.length > 0 && finished === (route.count || route.parts.length);
                 return <li key={route.id} className={routeComplete ? "is-completed" : undefined}>
                 <button type="button" aria-current={airRoute.id === route.id ? "true" : undefined} onClick={() => selectAirRoute(route.id)}>
-                  <span className="tp-part-number">{String(index + 1).padStart(2,"0")}</span><span><strong>{route.title}</strong><small>{route.parts.length} episodes · ≈{Math.round(route.seconds / 3600)} hours</small>{routeComplete ? <span className="tp-completed-label"><Feather size={14} aria-hidden="true" /> Route completed</span> : <small>{finished} / {route.parts.length} completed</small>}</span>
+                  <span className="tp-part-number">{String(index + 1).padStart(2,"0")}</span><span><strong>{route.title}</strong><small>{route.count || route.parts.length} episodes{route.seconds ? ` · ≈${Math.round(route.seconds / 3600)} hours` : ""}</small>{isClannad && route.id === "tomoyo" && <small>CLANNAD only · Tomoyo After excluded</small>}{routeComplete ? <span className="tp-completed-label"><CompletionEmblem air={isAir} clannad={isClannad} /> Route completed</span> : <small>{route.parts.length ? `${finished} / ${route.count || route.parts.length} completed` : "Episode list pending"}</small>}</span>
                 </button>
               </li>; })}</ol> :
-              <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
+              <ol>{isClannad && !activePart && <li className="tp-route-load"><p role="status">{clannadErrors[airRoute.id] || "Loading route episodes…"}</p>{clannadErrors[airRoute.id] && <button type="button" onClick={()=>setRouteRetry(n=>n+1)}>Retry episode list</button>}</li>}{data.walkthroughParts.map((part, i) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
                   <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
-                  <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small>{completedIds.includes(part.videoId) && <span className="tp-completed-label"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} /> Completed</span>}</span>
+                  <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small>{completedIds.includes(part.videoId) && <span className="tp-completed-label"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} clannad={isClannad} /> Completed</span>}</span>
                 </button>
               </li>)}</ol>}
             </aside>}
             </div>
-            <div className={`${hasThemedPlayer ? "tp-screening-footer" : ""}${hasThemedPlayer && !isAir && walkthroughCompleted ? " is-completed" : ""}`}>
-            {hasThemedPlayer && !isAir && walkthroughCompleted && <p className="tp-walkthrough-completed" role="status"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} /><span>Walkthrough completed</span></p>}
-            {isAir && <p className="tp-air-caption"><span>{airRoute.title}</span><span>Episode {partIndex + 1} / {airRoute.parts.length} · {activePart?.duration}</span></p>}
+            <div className={`${hasThemedPlayer ? "tp-screening-footer" : ""}${hasThemedPlayer && !hasRoutes && walkthroughCompleted ? " is-completed" : ""}`}>
+            {hasThemedPlayer && !hasRoutes && walkthroughCompleted && <p className="tp-walkthrough-completed" role="status"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} /><span>Walkthrough completed</span></p>}
+            {hasRoutes && <p className="tp-air-caption"><span>{airRoute.title}</span><span>Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length} · {activePart?.duration || "Playlist playback"}</span></p>}
             {(isHourglass || isHigurashi) && activePart && <p className="tp-summer-caption" aria-live="polite">{isHigurashi ? <BookOpen size={16} aria-hidden="true" /> : <Hourglass size={16} aria-hidden="true" />}<span>{isHigurashi ? "HINAMIZAWA" : "NOW SHOWING"}</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
             {isHigurashi && !activePart && <p role="status">{playlistError || "Loading all playlist episodes and total runtime…"}</p>}
             {!hasThemedPlayer && watchTools}

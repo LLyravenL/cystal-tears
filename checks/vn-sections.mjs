@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { existsSync } from 'node:fs';
+import { CLANNAD_ROUTES, CLANNAD_TOMOYO_PARTS, clannadRouteSeconds, clannadCollectionSeconds } from '../src/clannad-routes.js';
 import { VISUAL_NOVELS } from '../src/visual-novels.js';
 for (const novel of VISUAL_NOVELS) {
   assert.ok(novel.logo && existsSync(`public${novel.logo}`), `${novel.title} has local wordmark artwork`);
@@ -51,6 +52,10 @@ globalThis.fetch = async (url, options) => {
   if (String(url).endsWith('/request-1/done')) { clearedRequests++; return {ok:true,json:async()=>({})}; }
   return { ok: true, json: async () => ({ owner:true, requests:clearedRequests ? [] : [{id:'request-1',vndbId:'v901',title:'Queued story'}], mine:[], count:clearedRequests ? 0 : 1 }) };
 };
+for (const route of CLANNAD_ROUTES) {
+  const parts = route.id === 'tomoyo' ? CLANNAD_TOMOYO_PARTS : Array.from({length:route.count},(_,i)=>({videoId:i===0?route.firstVideoId:`C${String(CLANNAD_ROUTES.indexOf(route)).padStart(2,'0')}${String(i).padStart(8,'0')}`,title:`${route.title} · ${i+1}`,duration:'0:20:00'}));
+  window.localStorage.setItem(`ct-clannad-${route.id}-v1`,JSON.stringify({at:Date.now(),data:{playlistId:route.playlistId,count:parts.length,parts,seconds:clannadRouteSeconds(parts)}}));
+}
 const { outputFiles } = await build({
   stdin: { contents: `import React, {act} from 'react';
     import {createRoot} from 'react-dom/client';
@@ -433,9 +438,43 @@ try {
   await click(document.querySelector('[aria-label="Back to title"]'));
 
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });
+  const expectedClannadEntries = Object.fromEntries(CLANNAD_ROUTES.map(route=>[route.id,JSON.parse(localStorage.getItem(`ct-clannad-${route.id}-v1`)).data]));
+  const totalClannadSeconds = clannadCollectionSeconds(expectedClannadEntries);
+  const timeFact = [...document.querySelectorAll('.tp-facts > div')].find(el=>el.textContent.includes('Watch time'));
+  assert.match(timeFact.textContent, /all 18 routes/);
+  assert.equal(timeFact.querySelector('strong').textContent, `≈${Math.round(totalClannadSeconds/3600)} hours`, 'One title-page approximation totals all routes, not just the selected route');
+  assert.match(timeFact.querySelector('strong').title, /includes After Story; excludes Tomoyo After/);
+  assert.equal(document.querySelectorAll('.tp-facts strong[title*="supplied routes"]').length, 1, 'No separate runtime declaration');
   await click(document.querySelector('.tp-go'));
-  assert.match(document.querySelector('.tp-player-frame iframe').src,/videoseries.*PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
-  assert.equal(document.querySelector('.tp-player-wrap .tp-watch-tools'),null,'Playlist player has no empty control strip');
+  assert.ok(document.querySelector('.tp-player-clannad.tp-player-responsive'));
+  assert.ok(document.querySelector('.tp-player-clannad .tp-clannad-header-art'));
+  assert.equal(document.querySelectorAll('.tp-air-routes li').length,18);
+  const chooseClannad = async id => {
+    await click(document.querySelector('.tp-air-panel-nav button'));
+    await click([...document.querySelectorAll('.tp-air-routes button')].find(el=>el.querySelector('strong').textContent===CLANNAD_ROUTES.find(r=>r.id===id).title));
+  };
+  for(const route of CLANNAD_ROUTES) {
+    await chooseClannad(route.id);
+    assert.equal(document.querySelectorAll('.tp-watch-parts li').length,route.count);
+  }
+  for (const id of ['after-story-1','after-story-2','after-story-3']) {
+    await chooseClannad(id);
+    assert.match(document.querySelector('.tp-player-frame iframe').src, /ehfbRT6Ribw/, 'After Story begins at its own introduction, not the school-life intro');
+  }
+  await chooseClannad('tomoyo');
+  await click(document.querySelectorAll('.tp-watch-parts li button')[33]);
+  let clannadFrame = document.querySelector('.tp-player-frame iframe');
+  assert.match(clannadFrame.src,/g5wkOkIvLRw/);
+  assert.equal(new URL(clannadFrame.src).searchParams.has('list'),false,'Mixed Tomoyo source playlist must never reach the embed');
+  await act(async()=>{window.dispatchEvent(new window.MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:clannadFrame.contentWindow,data:JSON.stringify({event:'infoDelivery',info:{currentTime:67,duration:600}})}));await flush();});
+  await click(document.querySelector('[aria-label="Save my place"]'));
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  assert.ok(document.querySelector('.tp-completion-toggle.is-completed .tp-dango-emblem'));
+  await chooseClannad('baseball');
+  await click(document.querySelector('[aria-label="Resume saved place"]'));
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/g5wkOkIvLRw.*start=67/,'Resume restores route, episode and timestamp');
+  assert.equal(new URL(document.querySelector('.tp-player-frame iframe').src).searchParams.has('list'),false);
+  await click(document.querySelector('[aria-label="Back to title"]'));
   assert.deepEqual(runtimeErrors, [], 'No uncaught browser event errors');
   console.log('VN focused sections, history, six-per-page pagination and Similar component checks passed');
 } finally {

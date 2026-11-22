@@ -180,3 +180,14 @@ Higurashi uses the replacement [203-video Hou/07th-mod playlist](https://www.you
 `/api/vn/walkthrough/higurashi` retrieves all playlist metadata pages through the existing public metadata front-ends. Only complete, contiguous metadata with a duration for every video produces a total; repeated/partial pages never become an approximate full runtime. The title page rounds the sum to hours and keeps the precise duration and part count in the tooltip. A successful response is cached server-side for six hours and in the browser for a day. If metadata is unavailable, the official playlist embed still works, but no invented runtime is displayed. The numeric live total has not been independently verified in the development sandbox; tests cover the complete calculation with a 203-part fixture, not a claimed real-world duration.
 
 Checks: `node checks/vn-walkthrough.mjs` and `node checks/vn-sections.mjs`.
+
+### CLANNAD route screening room
+
+CLANNAD now uses the supplied 18 route playlists, with a compact Routes/Episodes
+browser, spring-blue/cherry-blossom theme, diagonal artwork, dango completion
+marks, and route-aware bookmarks. **The mixed Tomoyo playlist is restricted to
+its first 34 original-game videos**; the separate Tomoyo After VN is excluded.
+The three supplied After Story lists, Sunohara and Jet Saito are included. See
+[playlist audit and metadata behaviour](docs/clannad-playlists.md).
+`node checks/clannad-walkthrough.mjs` checks metadata validation, parsing,
+fallback, sequel exclusion and unique-video runtime calculation offline.
