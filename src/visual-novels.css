@@ -3566,9 +3566,23 @@
 .tp-player-clannad .tp-completion-toggle.is-completed { background: #e9dfe9; border-color: #b397b0; }
 .tp-player-clannad .tp-air-caption { color: #586f90; }
 .tp-route-load { padding: 10px; font-size: 11px; line-height: 1.5; overflow-wrap: break-word; word-wrap: break-word; }
-.tp-dango-emblem { display: inline-block; position: relative; flex: 0 0 16px; width: 16px; height: 12px; border: 1px solid currentColor; border-radius: 50% 50% 42% 42%; box-sizing: border-box; }
-.tp-dango-emblem i { position: absolute; top: 4px; left: 4px; width: 1px; height: 3px; background: currentColor; }
-.tp-dango-emblem i + i { left: 9px; }
 @media (max-width: 700px) {
   .tp-player-clannad .tp-air-panel-nav button { font-size: 10px; }
+}
+
+/* Dango family lives with the now-playing caption, not in the title header.
+   SVG emblems are fixed-size siblings of the flexible text label. */
+.tp-player-clannad .tp-watch-tools .tp-btn > .tp-dango-emblem {
+  flex: 0 0 16px; width: 16px; min-width: 16px; max-width: 16px;
+  height: 15px; margin-right: 6px;
+}
+.tp-player-clannad .tp-dango-emblem { display: inline-block; width: 18px; height: 16px; flex: 0 0 18px; vertical-align: middle; color: #755d76; }
+.tp-player-clannad .tp-dango-family { display: block; flex: 0 0 42px; width: 42px; height: 22px; color: #755d76; }
+.tp-player-clannad .tp-clannad-family-mark { display: inline-flex; align-items: center; color: #755d76; font-size: 10px; }
+.tp-clannad-family-mark > span { margin-left: 7px; }
+.tp-player-clannad .tp-air-caption { align-items: center; justify-content: flex-start; }
+.tp-player-clannad .tp-air-caption > span:last-child { margin-left: auto; }
+@media (max-width: 600px) {
+  .tp-player-clannad .tp-clannad-family-mark { font-size: 9px; }
+  .tp-player-clannad .tp-air-caption { font-size: 10px; gap: 8px; }
 }
