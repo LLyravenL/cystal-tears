@@ -23,8 +23,19 @@ function CicadaEmblem({ className = "tp-cicada-emblem" }) {
                     </svg>);
 }
 
+// Fixed-viewBox marks cannot inherit the flexible width of button labels.
+function DangoEmblem({ family = false }) {
+  const dango = (x, y, color, key) => <g key={key} transform={`translate(${x} ${y})`}>
+    <path d="M1 10C1 4 4 1 9 1s8 3 8 9c0 4-3 5-8 5S1 14 1 10Z" fill={color} stroke="currentColor" strokeWidth=".9" />
+    <path d="M6 7v3m6-3v3" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+  </g>;
+  return <svg className={family ? "tp-dango-family" : "tp-dango-emblem"} width={family ? 42 : 18} height={family ? 22 : 16} viewBox={family ? "0 0 44 23" : "0 0 18 16"} aria-hidden="true" focusable="false">
+    {family ? <>{dango(0,6,"#d7e4f1","blue")}{dango(25,6,"#e7e5c8","cream")}{dango(12,0,"#ebcbd8","pink")}</> : dango(0,0,"#ebcbd8","pink")}
+  </svg>;
+}
+
 function CompletionEmblem({ hourglass, higurashi, corpse, air, clannad }) {
-  if (clannad) return <span className="tp-dango-emblem" aria-hidden="true"><i /><i /></span>;
+  if (clannad) return <DangoEmblem />;
   if (air) return <Feather size={14} aria-hidden="true" />;
   if (hourglass) return <Hourglass size={14} aria-hidden="true" />;
   if (higurashi) return <CicadaEmblem className="tp-completion-cicada" />;
@@ -700,7 +711,7 @@ export default function NovelTitle({
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
                 <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
-                {hasRoutes ? <span className="tp-watch-meta tp-air-imprint">{isClannad && <CompletionEmblem clannad />} {airRoute.title} · Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length}</span> : isHigurashi ? (
+                {isClannad ? null : hasRoutes ? <span className="tp-watch-meta tp-air-imprint">{airRoute.title} · Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length}</span> : isHigurashi ? (
                   <span className="tp-watch-meta tp-hinamizawa-mark">
                     <CicadaEmblem />
                     <span>Hinamizawa <i aria-hidden="true">·</i> June 1983</span>
@@ -746,7 +757,7 @@ export default function NovelTitle({
             </div>
             <div className={`${hasThemedPlayer ? "tp-screening-footer" : ""}${hasThemedPlayer && !hasRoutes && walkthroughCompleted ? " is-completed" : ""}`}>
             {hasThemedPlayer && !hasRoutes && walkthroughCompleted && <p className="tp-walkthrough-completed" role="status"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} /><span>Walkthrough completed</span></p>}
-            {hasRoutes && <p className="tp-air-caption"><span>{airRoute.title}</span><span>Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length} · {activePart?.duration || "Playlist playback"}</span></p>}
+            {hasRoutes && <p className="tp-air-caption">{isClannad && <span className="tp-clannad-family-mark"><DangoEmblem family /><span>Dango Daikazoku</span></span>}<span>{airRoute.title}</span><span>Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length} · {activePart?.duration || "Playlist playback"}</span></p>}
             {(isHourglass || isHigurashi) && activePart && <p className="tp-summer-caption" aria-live="polite">{isHigurashi ? <BookOpen size={16} aria-hidden="true" /> : <Hourglass size={16} aria-hidden="true" />}<span>{isHigurashi ? "HINAMIZAWA" : "NOW SHOWING"}</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
             {isHigurashi && !activePart && <p role="status">{playlistError || "Loading all playlist episodes and total runtime…"}</p>}
             {!hasThemedPlayer && watchTools}
