@@ -13,3 +13,14 @@ AIR seaside image with Misuzu, Yukito and seagulls, displayed intact using
 Source: https://zerochan.net/75668
 Image: https://static.zerochan.net/AIR.1024.75668.webp
 Retrieved via image search. Not AI generated; the embedded borders are preserved.
+
+## Current header: cast artwork
+
+`air-cast.webp` is AIR anime cast artwork featuring Kano, Minagi and Misuzu.
+It now replaces the standalone seaside thumbnail with a full-height diagonal
+header panel matching Higurashi's treatment. The header height is bounded;
+`background-position: center 22%` keeps the character faces in the crop.
+
+Source: https://zerochan.net/4302548 (listed as Kyoto Animation official art)
+Image: https://static.zerochan.net/AIR.1024.4302548.webp
+Retrieved via image search. Not AI generated.
