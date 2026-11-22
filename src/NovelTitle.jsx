@@ -60,6 +60,7 @@ export default function NovelTitle({
   const [state, setState] = useState(novel.source === "vndb" ? "ready" : "loading");
   const [playing, setPlaying] = useState(false);
   const [partIndex, setPartIndex] = useState(0);
+  const [resumeTarget, setResumeTarget] = useState(null);
   const [similarOpen, setSimilarOpen] = useState(false);
   const [synopsisOpen, setSynopsisOpen] = useState(false);
   const [similar, setSimilar] = useState([]);
@@ -74,6 +75,7 @@ export default function NovelTitle({
   useEffect(() => {
     setPlaying(false);
     setPartIndex(0);
+    setResumeTarget(null);
     setRuntime(null);
     watchPosition.current = 0;
     setPlaceNote("");
@@ -261,8 +263,32 @@ export default function NovelTitle({
   const activeVideoId = activePart?.videoId || data.firstVideoId;
   // Explicit part embeds avoid YouTube silently advancing without updating our list.
   const playerData = activePart ? { firstVideoId: activeVideoId } : data;
-  const placeKey = `ct-vn-place:${keyOf(novel)}${isHigurashi ? ":hou-07th" : ""}${activePart && partIndex > 0 ? `:${activeVideoId}` : ""}`;
+  const placeBase = `ct-vn-place:${keyOf(novel)}${isHigurashi ? ":hou-07th" : ""}`;
+  const placeKey = `${placeBase}${activePart && partIndex > 0 ? `:${activeVideoId}` : ""}`;
+  const [completion, setCompletion] = useState({ scope: "", ids: [] });
+  const completionKey = `${placeBase}:completed`;
+  const completedIds = completion.scope === completionKey ? completion.ids : [];
+  const currentCompleted = completedIds.includes(activeVideoId);
+  useEffect(() => {
+    let ids = [];
+    try {
+      const stored = JSON.parse(localStorage.getItem(completionKey) || "[]");
+      if (Array.isArray(stored)) ids = stored.filter(id => typeof id === "string" && /^[\w-]{11}$/.test(id));
+    } catch { /* Corrupt or unavailable storage starts with no completed parts. */ }
+    setCompletion({ scope: completionKey, ids });
+  }, [completionKey]);
+  const markCompleted = useCallback((videoId, done = true) => {
+    if (!videoId) return;
+    setCompletion(previous => {
+      const ids = previous.scope === completionKey ? previous.ids : [];
+      if (ids.includes(videoId) === done) return previous;
+      const next = done ? [...ids, videoId] : ids.filter(id => id !== videoId);
+      try { localStorage.setItem(completionKey, JSON.stringify(next)); } catch { /* Session state still works. */ }
+      return { scope: completionKey, ids: next };
+    });
+  }, [completionKey]);
   const selectPart = (next) => {
+    setResumeTarget(null);
     setPartIndex(next);
     watchPosition.current = 0;
     setRuntime(null);
@@ -294,29 +320,54 @@ export default function NovelTitle({
         if (Number.isFinite(position) && position >= 0) watchPosition.current = position;
         const duration = message?.info?.duration;
         if (Number.isFinite(duration) && duration > 0) setRuntime(Math.round(duration));
+        // Mark only the current trusted embed, never merely selecting/skipping a part.
+        if (Number.isFinite(position) && Number.isFinite(duration) && duration > 0 && position >= duration * .95) {
+          markCompleted(activeVideoId);
+        }
+        if ((message?.event === "onStateChange" && message.info === 0 || message?.info?.playerState === 0) && watchPosition.current > 0) {
+          markCompleted(activeVideoId);
+        }
+
       } catch { /* Ignore unrelated embed events. */ }
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [playing, activeVideoId]);
+  }, [playing, activeVideoId, markCompleted]);
 
   const watchTools = (activeVideoId && (!isHigurashi || activePart) && <div className="tp-watch-tools" aria-label="Watchthrough tools">
     <button type="button" className="tp-btn" aria-label="Save my place" title="Save my place" onClick={() => {
       const seconds = Math.floor(watchPosition.current);
       if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
       try {
-        window.localStorage.setItem(placeKey, JSON.stringify({ seconds, videoId: activeVideoId }));
+        const bookmark = JSON.stringify({ seconds, videoId: activeVideoId, savedAt: Date.now() });
+        window.localStorage.setItem(placeKey, bookmark);
+        window.localStorage.setItem(`${placeBase}:latest`, bookmark);
         setPlaceNote("Place saved on this device.");
       } catch { setPlaceNote("This browser could not save your place."); }
     }}><BookOpen size={14} /><span>Save my place</span></button>
     <button type="button" className="tp-btn" aria-label="Resume saved place" title="Resume saved place" onClick={() => {
       try {
-        const saved = JSON.parse(window.localStorage.getItem(placeKey) || "null");
-        if (!saved || saved.videoId !== activeVideoId || !Number.isFinite(saved.seconds)) { setPlaceNote("No saved place for this video yet."); return; }
-        playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [saved.seconds, true] }), "https://www.youtube-nocookie.com");
+        // A title-wide pointer remembers the most recent explicit Save across parts.
+        // Older installations retain their per-video bookmark as a fallback.
+        const saved = JSON.parse(window.localStorage.getItem(`${placeBase}:latest`) || window.localStorage.getItem(placeKey) || window.localStorage.getItem(placeBase) || "null");
+        if (!saved || !Number.isFinite(saved.seconds) || saved.seconds < 0) { setPlaceNote("No saved place available."); return; }
+        const savedIndex = data.walkthroughParts.findIndex(part => part.videoId === saved.videoId);
+        if (data.walkthroughParts.length ? savedIndex < 0 : saved.videoId !== activeVideoId) {
+          setPlaceNote("The saved video is no longer available in this walkthrough."); return;
+        }
+        if (savedIndex >= 0) setPartIndex(savedIndex);
+        watchPosition.current = 0;
+        setRuntime(null);
+        // The embed's start parameter survives its asynchronous ready handshake.
+        // Remount even on the same part so Resume also works before the player is ready.
+        setResumeTarget(current => ({ videoId: saved.videoId, seconds: Math.floor(saved.seconds), revision: (current?.revision || 0) + 1 }));
         setPlaceNote("Returned to your saved place.");
       } catch { setPlaceNote("No saved place available."); }
     }}><span>Resume saved place</span></button>
+    {hasThemedPlayer && <button type="button" className={`tp-btn tp-completion-toggle${currentCompleted ? " is-completed" : ""}`} aria-label={currentCompleted ? "Mark as unwatched" : "Mark as completed"} aria-pressed={currentCompleted} onClick={() => markCompleted(activeVideoId, !currentCompleted)}>
+      {isHourglass ? <Hourglass size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}<span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
+    </button>}
+
   </div>);
 
   return (
@@ -599,9 +650,9 @@ export default function NovelTitle({
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
             {hasThemedPlayer && watchTools}
             <div className="tp-player-frame">
-              <iframe key={activeVideoId} ref={playerFrame}
+              <iframe key={`${activeVideoId}:${resumeTarget?.revision || 0}`} ref={playerFrame}
                 onLoad={() => playerFrame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "vn-player" }), "https://www.youtube-nocookie.com")}
-                src={walkthroughEmbed(playerData)}
+                src={walkthroughEmbed({ ...playerData, startSeconds: resumeTarget?.videoId === activeVideoId ? resumeTarget.seconds : 0 })}
                 title={activePart?.title || `${data.title} — full walkthrough`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
@@ -609,10 +660,10 @@ export default function NovelTitle({
             </div>
             {activePart && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
               <header><h3>Parts <span>{data.walkthroughParts.length}</span></h3></header>
-              <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId}>
+              <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
                   <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
-                  <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small></span>
+                  <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small>{completedIds.includes(part.videoId) && <span className="tp-completed-label">{isHourglass ? <Hourglass size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />} Completed</span>}</span>
                 </button>
               </li>)}</ol>
             </aside>}
