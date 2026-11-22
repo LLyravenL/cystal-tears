@@ -44,7 +44,7 @@ export const VISUAL_NOVELS = [
     card: "/vn-kanon-2k.jpg",
     tint: "#9fc9e8",
     playlistId: "PLgnytL3WtfyfMNJ6UxQBpQbpT9tYfVBfa",
-    firstVideoId: "",
+    firstVideoId: "zx9h5hZyjt4",
   },
   {
     id: "hourglass-of-summer",
