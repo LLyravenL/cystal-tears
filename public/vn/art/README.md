@@ -6,3 +6,10 @@ featuring Misuzu and the AIR logo. Used only in AIR's screening-room header.
 Source: https://store.steampowered.com/app/2983250/AIR/
 Image: https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2983250/header.jpg
 Retrieved 2026-11-18 via image search. Original artwork, not AI generated.
+
+`air-seaside.webp` replaces the store banner in the player. It is a landscape
+AIR seaside image with Misuzu, Yukito and seagulls, displayed intact using
+`object-fit: contain` inside a compact 130 × 84 frame (100 × 64 on short screens).
+Source: https://zerochan.net/75668
+Image: https://static.zerochan.net/AIR.1024.75668.webp
+Retrieved via image search. Not AI generated; the embedded borders are preserved.
