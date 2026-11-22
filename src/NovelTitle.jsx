@@ -671,7 +671,7 @@ export default function NovelTitle({
                   </span>
                 ) : <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>}
               </div>
-              {hasThemedPlayer && (isAir ? <div className="tp-air-cover">{detail?.cover && <Cover src={detail.cover} alt="AIR — VNDB cover artwork" eager />}</div> : <span className="tp-watch-art" aria-hidden="true" />)}
+              {hasThemedPlayer && (isAir ? <div className="tp-air-banner"><img src="/vn/art/air-screening.jpg" alt="AIR — Misuzu beneath a summer sky" /></div> : <span className="tp-watch-art" aria-hidden="true" />)}
               {isCorpseParty && <span className="tp-blood-mark" aria-hidden="true" />}
             </header>
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
