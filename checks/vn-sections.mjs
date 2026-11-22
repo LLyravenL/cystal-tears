@@ -169,6 +169,7 @@ try {
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-watch-head'), 'GO opens the matching screening page');
   assert.ok(document.querySelector('.tp-player-summer'), 'Hourglass receives its scoped summer-blue theme');
+  assert.equal(document.querySelector('.tp-cicada-emblem'),null,'Cicada is exclusive to Higurashi');
   assert.equal(document.querySelectorAll('.tp-player-wrap a').length, 0, 'Player controls never redirect to the creator playlist');
   assert.equal((document.querySelector('.tp-player-wrap').textContent.match(/Alice eyes/gi) || []).length, 0, 'Creator attribution stays inside the YouTube embed, not the surrounding UI');
   assert.equal(document.querySelector('.tp-themed-wordmark').alt, 'Hourglass of Summer');
@@ -328,6 +329,13 @@ try {
   assert.match(document.querySelector('.tp-facts > div:nth-child(2) strong').title,/All 203 parts/);
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-player-higurashi'));
+  const cicada = document.querySelector('.tp-watch-heading .tp-watch-meta .tp-cicada-emblem');
+  assert.ok(cicada,'Cicada belongs beside the village/date metadata under the logo');
+  assert.equal(cicada.getAttribute('aria-hidden'),'true','Pure decoration is not announced as a control');
+  assert.match(cicada.parentElement.textContent,/Hinamizawa.*June 1983/);
+  assert.equal(document.querySelectorAll('.tp-cicada-emblem').length,1,'One restrained emblem, not scattered insects');
+  assert.equal(document.querySelector('.tp-player-frame .tp-cicada-emblem'),null,'No decoration overlays gameplay');
+
   assert.equal(document.querySelector('.tp-themed-wordmark').getAttribute('src'),'/vn/logos/higurashi.webp');
   assert.equal(document.querySelectorAll('.tp-watch-parts li').length,203);
   assert.match(document.querySelector('.tp-player-frame iframe').src,/ESyo1VOCIJ8/);
