@@ -147,14 +147,10 @@ export default function NovelTitle({
   const [airRouteId, setAirRouteId] = useState("misuzu");
   const airRoute = AIR_ROUTES.find(route => route.id === airRouteId) || AIR_ROUTES[0];
   const selectAirRoute = id => {
-    setAirRouteId(id); setPartIndex(0); setResumeTarget(null);
+    setAirRouteId(id); setAirPanel("episodes"); setPartIndex(0); setResumeTarget(null);
     watchPosition.current = 0; setRuntime(null); setPlaceNote("");
   };
-  const airRouteSelect = (label) => <label className="tp-air-route-select">{label}
-    <select aria-label={label} value={airRoute.id} onChange={event => selectAirRoute(event.target.value)}>
-      {AIR_ROUTES.map(route => <option key={route.id} value={route.id}>{route.title} · ≈{Math.round(route.seconds / 3600)} hours</option>)}
-    </select>
-  </label>;
+  const [airPanel, setAirPanel] = useState("routes");
   const isHigurashi = walkthroughFor(novel)?.id === "higurashi";
   const [higurashiPlaylist, setHigurashiPlaylist] = useState(cachedHigurashiWalkthrough);
   const [playlistError, setPlaylistError] = useState("");
@@ -522,7 +518,6 @@ export default function NovelTitle({
             )}
           </div>
 
-          {isAir && airRouteSelect("Choose AIR route")}
           <div className="tp-facts">
             <div><span>Released</span><strong>{year || "—"}{novel.edition && <small className="tp-edition">{novel.edition}</small>}</strong></div>
             <div><span>{isAir ? "All routes · unique footage" : "Watch time"}</span><strong title={exactWatchTime} aria-label={exactWatchTime}>{watchTime}</strong></div>
@@ -663,20 +658,20 @@ export default function NovelTitle({
 
       {/* ------------------------------------------------------------ the walkthrough */}
       {playing && hasWalkthrough && (
-        <div className={`tp-player-wrap${isAir ? " tp-player-summer tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
+        <div className={`tp-player-wrap${isAir ? " tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
             <header className="tp-watch-head">
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
                 <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
-                {isAir ? <span className="tp-watch-meta tp-air-imprint"><Feather size={19} aria-hidden="true" /> Beneath the summer sky</span> : isHigurashi ? (
+                {isAir ? <span className="tp-watch-meta tp-air-imprint">{airRoute.title} · Episode {partIndex + 1} / {airRoute.parts.length}</span> : isHigurashi ? (
                   <span className="tp-watch-meta tp-hinamizawa-mark">
                     <CicadaEmblem />
                     <span>Hinamizawa <i aria-hidden="true">·</i> June 1983</span>
                   </span>
                 ) : <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>}
               </div>
-              {hasThemedPlayer && <span className="tp-watch-art" aria-hidden="true" />}
+              {hasThemedPlayer && (isAir ? <div className="tp-air-cover">{detail?.cover && <Cover src={detail.cover} alt="AIR — VNDB cover artwork" eager />}</div> : <span className="tp-watch-art" aria-hidden="true" />)}
               {isCorpseParty && <span className="tp-blood-mark" aria-hidden="true" />}
             </header>
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
@@ -691,17 +686,28 @@ export default function NovelTitle({
               />
             </div>
             {activePart && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
-              <header>{isAir && airRouteSelect("Walkthrough route")}<h3>{isAir ? "Episodes" : "Parts"} <span>{data.walkthroughParts.length}</span></h3></header>
+              <header>{isAir ? <>
+                <div className="tp-air-collection"><Feather size={18} aria-hidden="true" /><div><small>AIR / STORY COLLECTION</small><h3>The 1000th Summer</h3></div></div>
+                <nav className="tp-air-panel-nav" aria-label="AIR walkthrough browser">
+                  <button type="button" aria-pressed={airPanel === "routes"} onClick={() => setAirPanel("routes")}>Routes <span>6</span></button>
+                  <button type="button" aria-pressed={airPanel === "episodes"} onClick={() => setAirPanel("episodes")}>Episodes <span>{airRoute.parts.length}</span></button>
+                </nav>
+              </> : <h3>Parts <span>{data.walkthroughParts.length}</span></h3>}</header>
+              {isAir && airPanel === "routes" ? <ol className="tp-air-routes" aria-label="AIR routes">{AIR_ROUTES.map((route, index) => <li key={route.id}>
+                <button type="button" aria-current={airRoute.id === route.id ? "true" : undefined} onClick={() => selectAirRoute(route.id)}>
+                  <span className="tp-part-number">{String(index + 1).padStart(2,"0")}</span><span><strong>{route.title}</strong><small>{route.parts.length} episodes · ≈{Math.round(route.seconds / 3600)} hours</small></span>
+                </button>
+              </li>)}</ol> :
               <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
                   <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
                   <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small>{completedIds.includes(part.videoId) && <span className="tp-completed-label"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} /> Completed</span>}</span>
                 </button>
-              </li>)}</ol>
+              </li>)}</ol>}
             </aside>}
             </div>
             <div className={hasThemedPlayer ? "tp-screening-footer" : undefined}>
-            {isAir && <p className="tp-summer-caption tp-air-caption"><Feather size={16} aria-hidden="true" /><span>SUMMER SKY</span> {airRoute.title} <span>≈{Math.round(airRoute.seconds / 3600)} hours</span></p>}
+            {isAir && <p className="tp-air-caption"><span>{airRoute.title}</span><span>Episode {partIndex + 1} / {airRoute.parts.length} · {activePart?.duration}</span></p>}
             {(isHourglass || isHigurashi) && activePart && <p className="tp-summer-caption" aria-live="polite">{isHigurashi ? <BookOpen size={16} aria-hidden="true" /> : <Hourglass size={16} aria-hidden="true" />}<span>{isHigurashi ? "HINAMIZAWA" : "NOW SHOWING"}</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
             {isHigurashi && !activePart && <p role="status">{playlistError || "Loading all playlist episodes and total runtime…"}</p>}
             {!hasThemedPlayer && watchTools}
