@@ -79,8 +79,8 @@ export const VISUAL_NOVELS = [
     cover: "/vn-higurashi-2k.jpg",
     card: "/vn-higurashi-2k.jpg",
     tint: "#d39c96",
-    playlistId: "",
-    firstVideoId: "Fl31W5EkXqs",
+    playlistId: "PLOxBDkucq83n_EfBEXF4vCD6DdX-wocH-",
+    firstVideoId: "ESyo1VOCIJ8",
   },
   {
     id: "corpse-party",
