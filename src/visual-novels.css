@@ -3628,3 +3628,19 @@
 .tp-player-corpse .tp-completed-label { color: #e0a8bf; }
 .tp-player-corpse .tp-completion-toggle.is-completed,
 .tp-player-corpse .tp-screening-footer.is-completed { background: #432337; color: #f0d7e4; border-color: #a65770; }
+
+/* Blend each header illustration into its own stationery colour, like Summer.
+   Layer the fade over the image (not the heading or controls); retain its crop
+   and diagonal silhouette, with no additional artwork or layout changes. */
+.tp-player-clannad .tp-watch-head > .tp-clannad-header-art {
+  background-image: linear-gradient(90deg, #fff4ee 0%, #fff4eec7 18%, #fff4ee45 42%, #fff4ee00 70%), url('/vn/art/clannad-spring.webp');
+}
+.tp-player-air .tp-watch-head > .tp-air-header-art {
+  background-image: linear-gradient(90deg, #f6fafc 0%, #f6fafcc7 18%, #f6fafc45 42%, #f6fafc00 70%), url('/vn/art/air-cast.webp');
+}
+.tp-player-higurashi .tp-watch-head > .tp-watch-art {
+  background-image: linear-gradient(90deg, #1c2c23 0%, #1c2c23c7 18%, #1c2c2345 42%, #1c2c2300 70%), url('/vn-higurashi-2k.jpg');
+}
+.tp-player-corpse .tp-watch-head > .tp-watch-art {
+  background-image: linear-gradient(90deg, #1b1423 0%, #1b1423c7 18%, #1b142345 42%, #1b142300 70%), url('/vn-corpse-party-2k.jpg');
+}
