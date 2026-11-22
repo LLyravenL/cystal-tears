@@ -391,7 +391,7 @@ try {
   assert.equal(document.querySelector('[aria-label="Choose AIR route"]'), null);
   assert.equal(document.querySelector('.tp-player-air').classList.contains('tp-player-summer'), false);
   assert.match(document.querySelector('.tp-air-collection').textContent, /The 1000th Summer/);
-  assert.equal(document.querySelector('.tp-air-banner img').getAttribute('src'), '/vn/art/air-screening.jpg');
+  assert.equal(document.querySelector('.tp-air-banner img').getAttribute('src'), '/vn/art/air-seaside.webp');
   assert.equal(document.querySelector('.tp-air-cover'), null);
   assert.equal(document.querySelector('.tp-player-air select'), null);
   assert.equal(document.querySelectorAll('.tp-air-routes li').length, 6);
@@ -407,6 +407,22 @@ try {
   }
   await click(document.querySelector('[aria-label="Mark as completed"]'));
   assert.ok(document.querySelector('.tp-completion-toggle.is-completed .lucide-feather'));
+  assert.ok(document.querySelector('.tp-watch-parts li.is-completed'), 'Completed AIR episode is highlighted');
+  // Finish the remaining episodes through the same manual controls used in the UI.
+  for (let i = 1; i < 23; i++) {
+    await click(document.querySelectorAll('.tp-watch-parts li button')[i]);
+    await click(document.querySelector('[aria-label="Mark as completed"]'));
+  }
+  await click(document.querySelector('.tp-air-panel-nav button'));
+  const completeRoute = [...document.querySelectorAll('.tp-air-routes li')].find(el => el.querySelector('strong').textContent === 'AIR route');
+  assert.ok(completeRoute.classList.contains('is-completed'), 'All episodes complete highlights the entire route');
+  assert.match(completeRoute.textContent, /Route completed/);
+  assert.equal(document.querySelectorAll('.tp-air-routes .is-completed').length, 1, 'Other routes are not marked complete');
+  await chooseRoute('air');
+  await click(document.querySelector('[aria-label="Mark as unwatched"]'));
+  await click(document.querySelector('.tp-air-panel-nav button'));
+  assert.equal(document.querySelectorAll('.tp-air-routes .is-completed').length, 0, 'Undo removes route completion');
+
   await chooseRoute('summer');
   assert.equal(document.querySelector('.tp-completion-toggle').getAttribute('aria-pressed'),'false');
   await click(document.querySelector('[aria-label="Back to title"]'));
