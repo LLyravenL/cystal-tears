@@ -671,7 +671,7 @@ export default function NovelTitle({
                   </span>
                 ) : <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>}
               </div>
-              {hasThemedPlayer && (isAir ? <div className="tp-air-banner"><img src="/vn/art/air-screening.jpg" alt="AIR — Misuzu beneath a summer sky" /></div> : <span className="tp-watch-art" aria-hidden="true" />)}
+              {hasThemedPlayer && (isAir ? <div className="tp-air-banner"><img src="/vn/art/air-seaside.webp" alt="AIR — Misuzu and Yukito by the sea" /></div> : <span className="tp-watch-art" aria-hidden="true" />)}
               {isCorpseParty && <span className="tp-blood-mark" aria-hidden="true" />}
             </header>
             <div className={`tp-watch-layout${activePart ? " has-parts" : ""}`}>
@@ -693,11 +693,14 @@ export default function NovelTitle({
                   <button type="button" aria-pressed={airPanel === "episodes"} onClick={() => setAirPanel("episodes")}>Episodes <span>{airRoute.parts.length}</span></button>
                 </nav>
               </> : <h3>Parts <span>{data.walkthroughParts.length}</span></h3>}</header>
-              {isAir && airPanel === "routes" ? <ol className="tp-air-routes" aria-label="AIR routes">{AIR_ROUTES.map((route, index) => <li key={route.id}>
+              {isAir && airPanel === "routes" ? <ol className="tp-air-routes" aria-label="AIR routes">{AIR_ROUTES.map((route, index) => {
+                const finished = route.parts.filter(part => completedIds.includes(part.videoId)).length;
+                const routeComplete = finished === route.parts.length;
+                return <li key={route.id} className={routeComplete ? "is-completed" : undefined}>
                 <button type="button" aria-current={airRoute.id === route.id ? "true" : undefined} onClick={() => selectAirRoute(route.id)}>
-                  <span className="tp-part-number">{String(index + 1).padStart(2,"0")}</span><span><strong>{route.title}</strong><small>{route.parts.length} episodes · ≈{Math.round(route.seconds / 3600)} hours</small></span>
+                  <span className="tp-part-number">{String(index + 1).padStart(2,"0")}</span><span><strong>{route.title}</strong><small>{route.parts.length} episodes · ≈{Math.round(route.seconds / 3600)} hours</small>{routeComplete ? <span className="tp-completed-label"><Feather size={14} aria-hidden="true" /> Route completed</span> : <small>{finished} / {route.parts.length} completed</small>}</span>
                 </button>
-              </li>)}</ol> :
+              </li>; })}</ol> :
               <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
                   <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
