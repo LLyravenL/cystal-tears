@@ -447,6 +447,12 @@ try {
   assert.equal(document.querySelectorAll('.tp-facts strong[title*="supplied routes"]').length, 1, 'No separate runtime declaration');
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-player-clannad.tp-player-responsive'));
+  assert.equal(document.querySelector('.tp-player-clannad .tp-watch-head .tp-watch-meta'),null,'CLANNAD route/episode information is not duplicated in the header');
+  assert.match(document.querySelector('.tp-player-clannad .tp-screening-footer').textContent,/Baseball.*Episode 1/);
+  assert.match(document.querySelector('.tp-clannad-family-mark').textContent,/Dango Daikazoku/);
+  assert.equal(document.querySelector('.tp-clannad-family-mark svg').getAttribute('viewBox'),'0 0 44 23');
+  assert.equal(document.querySelector('.tp-completion-toggle .tp-dango-emblem').tagName.toLowerCase(),'svg','Completion icon cannot inherit span label widths');
+
   assert.ok(document.querySelector('.tp-player-clannad .tp-clannad-header-art'));
   assert.equal(document.querySelectorAll('.tp-air-routes li').length,18);
   const chooseClannad = async id => {
