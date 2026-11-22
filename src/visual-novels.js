@@ -132,6 +132,7 @@ export function walkthroughEmbed(novel) {
   const path = novel.firstVideoId || "videoseries";
   const params = new URLSearchParams({ rel: "0", autoplay: "1", enablejsapi: "1" });
   if (novel.playlistId) params.set("list", novel.playlistId);
+  if (Number.isSafeInteger(novel.startSeconds) && novel.startSeconds > 0) params.set("start", String(novel.startSeconds));
   return `https://www.youtube-nocookie.com/embed/${path}?${params}`;
 }
 

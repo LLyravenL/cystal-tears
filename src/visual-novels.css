@@ -3197,3 +3197,17 @@
   .tp-cicada-emblem { width: 17px; height: 19px; flex-basis: 17px; }
   .tp-player-higurashi .tp-hinamizawa-mark { gap: 5px; letter-spacing: .2px; }
 }
+
+/* Completion is a quiet print in each game's palette, not the active-row highlight. */
+.tp-completed-label { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 10px; letter-spacing: .4px; }
+.tp-player-summer:not(.tp-player-higurashi) .is-completed button { background: #e4f3fb; box-shadow: inset -3px 0 #80bad3; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-completed-label { color: #326e94; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-completion-toggle.is-completed { background: #dceff8; border-color: #669cb9; color: #285b7b; }
+.tp-player-higurashi .is-completed button { background: #d9dfc5; box-shadow: inset -3px 0 #728663; }
+.tp-player-higurashi .tp-completed-label { color: #843f38; font-family: Georgia, serif; letter-spacing: .7px; }
+.tp-player-higurashi .tp-completed-label svg { border: 1px solid #98564a; border-radius: 50%; padding: 1px; box-sizing: content-box; }
+.tp-player-higurashi .tp-completion-toggle.is-completed { background: #34472c; border-color: #9a6957; color: #e0d7b5; }
+.tp-player-corpse .tp-completion-toggle.is-completed { background: #40232d; border-color: #955468; color: #efd4d7; box-shadow: inset 3px 0 #87394c; }
+/* A completed part can still be current: preserve the current marker on the left. */
+.tp-player-summer .is-completed button[aria-current="true"] { border-left: 2px solid #387ab3; }
+.tp-player-higurashi .is-completed button[aria-current="true"] { border-left-color: #a04b42; }
