@@ -105,7 +105,7 @@ const {VISUAL_NOVELS,EXTRA_WALKTHROUGHS,walkthroughEmbed}=await import('../src/v
 assert.equal(VISUAL_NOVELS.find(n=>n.id==='corpse-party').year,2010);
 assert.equal(VISUAL_NOVELS[3].id,'hourglass-of-summer');
 assert.equal(EXTRA_WALKTHROUGHS[0].playlistId,'PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm');
-assert.match(walkthroughEmbed(VISUAL_NOVELS[1]),/embed\/videoseries\?[^ ]*list=PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
+assert.match(walkthroughEmbed(VISUAL_NOVELS[1]),/embed\/9OU4UhuNUA8\?[^ ]*list=PL7xO0C2OoVxsQ7VjJirfmsAWBXkYfwoNh/);
 assert.match(walkthroughEmbed(VISUAL_NOVELS[0]),/embed\/elVGVEHlB44/);
 for(const novel of VISUAL_NOVELS){
   assert.match(novel.cover,/^\/vn-(?:.*-2k\.jpg|hourglass\.jpg)$/);
