@@ -12,6 +12,24 @@ import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
 
+function CicadaEmblem({ className = "tp-cicada-emblem" }) {
+  return (<svg className={className} viewBox="0 0 32 36" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M13 9 11 5M19 9l2-4M13 11c-4-4-9-3-9 1 0 6 4 13 9 16V11Zm6 0c4-4 9-3 9 1 0 6-4 13-9 16V11Z" />
+                      <path d="m6 12 7 10M26 12l-7 10M8 18l5-2M24 18l-5-2M13 15l-3-3M19 15l3-3" opacity=".65" />
+                      <path d="M13 10c0-4 6-4 6 0v16l-3 6-3-6V10ZM13 17h6M13 21h6M14 26h4" />
+                    </svg>);
+}
+
+function CompletionEmblem({ hourglass, higurashi, corpse }) {
+  if (hourglass) return <Hourglass size={14} aria-hidden="true" />;
+  if (higurashi) return <CicadaEmblem className="tp-completion-cicada" />;
+  if (corpse) return <svg className="tp-completion-blood" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+    <path d="M9 7c3-2 7-1 8 2 2 2 1 5-1 6l-1 5c-.3 1-1.8 1-2 0l-.5-3c-3 1-6-1-6-4-2-2-1-5 2.5-6Z" />
+    <circle cx="4" cy="5" r="1.5" /><circle cx="20" cy="7" r="1" /><circle cx="5" cy="18" r="1" /><circle cx="17" cy="3" r="1.2" />
+  </svg>;
+  return <Check size={14} aria-hidden="true" />;
+}
+
 // Keep the real text heading available to assistive technology and on image failure.
 function NovelWordmark({ title, logo }) {
   const [failed, setFailed] = useState(false);
@@ -365,7 +383,7 @@ export default function NovelTitle({
       } catch { setPlaceNote("No saved place available."); }
     }}><span>Resume saved place</span></button>
     {hasThemedPlayer && <button type="button" className={`tp-btn tp-completion-toggle${currentCompleted ? " is-completed" : ""}`} aria-label={currentCompleted ? "Mark as unwatched" : "Mark as completed"} aria-pressed={currentCompleted} onClick={() => markCompleted(activeVideoId, !currentCompleted)}>
-      {isHourglass ? <Hourglass size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}<span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
+      <CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} /><span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
     </button>}
 
   </div>);
@@ -635,11 +653,7 @@ export default function NovelTitle({
                 <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
                 {isHigurashi ? (
                   <span className="tp-watch-meta tp-hinamizawa-mark">
-                    <svg className="tp-cicada-emblem" viewBox="0 0 32 36" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                      <path d="M13 9 11 5M19 9l2-4M13 11c-4-4-9-3-9 1 0 6 4 13 9 16V11Zm6 0c4-4 9-3 9 1 0 6-4 13-9 16V11Z" />
-                      <path d="m6 12 7 10M26 12l-7 10M8 18l5-2M24 18l-5-2M13 15l-3-3M19 15l3-3" opacity=".65" />
-                      <path d="M13 10c0-4 6-4 6 0v16l-3 6-3-6V10ZM13 17h6M13 21h6M14 26h4" />
-                    </svg>
+                    <CicadaEmblem />
                     <span>Hinamizawa <i aria-hidden="true">·</i> June 1983</span>
                   </span>
                 ) : <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>}
@@ -663,7 +677,7 @@ export default function NovelTitle({
               <ol>{data.walkthroughParts.map((part, i) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
                   <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
-                  <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small>{completedIds.includes(part.videoId) && <span className="tp-completed-label">{isHourglass ? <Hourglass size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />} Completed</span>}</span>
+                  <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small>{completedIds.includes(part.videoId) && <span className="tp-completed-label"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} /> Completed</span>}</span>
                 </button>
               </li>)}</ol>
             </aside>}
