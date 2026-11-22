@@ -1,7 +1,5 @@
-// Episode numbers and thumbnails for the episode page, from TVMaze (no key). Public metadata only.
-//
-// The page sends the title, alternative title, year and episode count it already has, so this does
-// not call a second catalogue on every open. AniList, Kitsu and Simkl are not used here.
+// Exact-MAL-ID AniList episode thumbnails first; TVmaze remains the fallback.
+// AniList requests use the server shared budget/cache, never a second direct API client.
 import { pickTvmazeShow } from "./tvmaze-poster.mjs";
 
 const USER_AGENT = "CrystalTears/0.4 episode-metadata";
@@ -62,7 +60,7 @@ async function tvmazeEpisodes(names, year) {
  * Returns { items: [{ number, title, thumbnail, source, url }], sources, notice, providers }.
  * Items without a picture keep their number, so the page can show a fallback image for them.
  */
-export async function episodeArt(malId, meta = {}) {
+async function tvmazeEpisodeArt(malId, meta = {}) {
   const providers = { tvmaze: "no result yet" };
   const names = [...new Set([meta.title, meta.alt].map((s) => String(s || "").trim()).filter(Boolean))].slice(0, 2);
   const year = Number(meta.year) || 0;
@@ -113,4 +111,42 @@ export async function episodeArt(malId, meta = {}) {
     notice: withImage ? "" : "No episode pictures on TVmaze for this anime.",
     providers,
   };
+}
+
+
+// Streaming entries are not guaranteed to be ordered or complete. Read explicit
+// episode numbers rather than treating the array index as the episode identity.
+export function anilistEpisodeItems(media, count = 0) {
+  const items = new Map();
+  for (const entry of media?.streamingEpisodes || []) {
+    const match = String(entry.title || "").match(/^(?:episode|ep\.?)\s*(\d+)\b/i);
+    if (!match) continue;
+    const number = Number(match[1]);
+    const thumbnail = https(entry.thumbnail || "");
+    if (number < 1 || (count && number > count) || !thumbnail || items.has(number)) continue;
+    items.set(number, { number, title: entry.title, thumbnail, source: "AniList", url: https(entry.url || "") });
+  }
+  return [...items.values()].sort((a, b) => a.number - b.number);
+}
+
+export async function episodeArt(malId, meta = {}, { anilist } = {}) {
+  let failed = false;
+  if (anilist) {
+    try {
+      const result = await anilist(
+        "query($id:Int!){Media(idMal:$id,type:ANIME){id idMal streamingEpisodes{title thumbnail url}}}",
+        { id: Number(malId) },
+      );
+      const media = result?.Media;
+      const items = media?.idMal === Number(malId) ? anilistEpisodeItems(media, Number(meta.episodes) || 0) : [];
+      if (items.length) return {
+        items,
+        sources: [{ name: "AniList", url: `https://anilist.co/anime/${media.id}` }],
+        notice: "", providers: { anilist: `ok, ${items.length} episode picture(s)` },
+      };
+    } catch { failed = true; }
+  }
+  const fallback = await tvmazeEpisodeArt(malId, meta);
+  if (anilist) fallback.providers.anilist = failed ? "temporarily unavailable" : "no numbered episode pictures";
+  return fallback;
 }

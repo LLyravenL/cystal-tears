@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime } from "./catalogue.js";
-import { loadTitleBanner } from "./title-banner.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
 import { artMemory, artOrder } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
@@ -184,7 +183,7 @@ export default function TitlePage({
       window.prompt("Copy this link", url);
     }
   }
-  const [anilistBanner, setAnilistBanner] = useState(null);
+  const [tmdbBanner, setTmdbBanner] = useState(null);
   const [charactersLoading, setCharactersLoading] = useState(true);
   const [charactersError, setCharactersError] = useState("");
   const [relationsLoading, setRelationsLoading] = useState(true);
@@ -204,7 +203,7 @@ export default function TitlePage({
     setError("");
     setCharactersError("");
     setRecError("");
-    setAnilistBanner(null);
+    setTmdbBanner(null);
 
     // Each section publishes as soon as its own request finishes. Characters are
     // requested first and never wait for recommendations or related-title posters.
@@ -263,9 +262,9 @@ export default function TitlePage({
       setRecommendationsLoading(false);
     }
 
-    // One small, cached AniList query in parallel with the MAL sections. No TMDB search.
-    loadTitleBanner({ idMal: mal, idAniList: anime.idAniList }).then(url => {
-      if (!cancel) setAnilistBanner(url);
+    // Cached TMDB artwork loads independently; characters never wait for it.
+    fetchTMDbBannerCached(anime.title?.english || anime.title?.romaji).then(url => {
+      if (!cancel) setTmdbBanner(url);
     }).catch(() => { /* Keep the existing artwork/cover fallback. */ });
 
     return () => { cancel = true; };
@@ -280,7 +279,7 @@ export default function TitlePage({
   const bannerSources = useMemo(() => {
     const list = [];
     const groups = [
-      artOrder(anilistBanner),
+      artOrder(tmdbBanner),
       artOrder(d.bannerImage),
       artOrder(d.coverImage?.large, anime.coverImage?.large, anime.cover),
       ["/aero-world.jpg"],
@@ -289,7 +288,7 @@ export default function TitlePage({
       for (const url of group) if (url && !list.includes(url)) list.push(url);
     }
     return list;
-  }, [anilistBanner, d.bannerImage, d.coverImage?.large, anime.coverImage?.large, anime.cover]);
+  }, [tmdbBanner, d.bannerImage, d.coverImage?.large, anime.coverImage?.large, anime.cover]);
   const bannerUrl = useBackdrop(bannerSources);
 
   const alId = getAniListId(d.id) || d.idAniList;
