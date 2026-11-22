@@ -388,11 +388,17 @@ try {
   await act(async () => { await mountArchive('AIR'); await flush(); });
   assert.match(document.querySelector('.tp-facts').textContent, /≈48 hours/);
   await click(document.querySelector('.tp-go'));
-  assert.ok(document.querySelector('.tp-player-air .tp-air-imprint .lucide-feather'));
-  const chooseRoute = async id => { await act(async () => {
-    const select = document.querySelector('[aria-label="Walkthrough route"]');
-    select.value = id; select.dispatchEvent(new window.Event('change', {bubbles:true})); await flush();
-  }); };
+  assert.equal(document.querySelector('[aria-label="Choose AIR route"]'), null);
+  assert.equal(document.querySelector('.tp-player-air').classList.contains('tp-player-summer'), false);
+  assert.match(document.querySelector('.tp-air-collection').textContent, /The 1000th Summer/);
+  assert.ok(document.querySelector('.tp-air-cover img').src.includes('vndb'));
+  assert.equal(document.querySelector('.tp-player-air select'), null);
+  assert.equal(document.querySelectorAll('.tp-air-routes li').length, 6);
+  const routeTitles = {'misuzu':'Misuzu route', 'kano':'Kano route', 'minagi-bad':'Minagi · Bad ending', 'minagi-good':'Minagi · Good ending', 'summer':'Summer', 'air':'AIR route'};
+  const chooseRoute = async id => {
+    await click(document.querySelector('.tp-air-panel-nav button'));
+    await click([...document.querySelectorAll('.tp-air-routes button')].find(el => el.querySelector('strong').textContent === routeTitles[id]));
+  };
   for (const [id, count, first] of [['misuzu',26,'elVGVEHlB44'],['kano',38,'elVGVEHlB44'],['minagi-bad',43,'elVGVEHlB44'],['minagi-good',47,'elVGVEHlB44'],['summer',17,'D7cnoIKNK5o'],['air',23,'uS0OYNEKJ9A']]) {
     await chooseRoute(id);
     assert.equal(document.querySelectorAll('.tp-watch-parts li').length,count);
