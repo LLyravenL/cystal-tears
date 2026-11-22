@@ -24,3 +24,10 @@ header panel matching Higurashi's treatment. The header height is bounded;
 Source: https://zerochan.net/4302548 (listed as Kyoto Animation official art)
 Image: https://static.zerochan.net/AIR.1024.4302548.webp
 Retrieved via image search. Not AI generated.
+
+## CLANNAD spring header
+
+`clannad-spring.webp` depicts Nagisa on the cherry-blossom path. Used in the
+CLANNAD screening room's diagonal art panel, with the crop focused on Nagisa.
+Source page: https://wall.alphacoders.com/big.php?i=122059
+Retrieved via image search; original image, not AI generated.
