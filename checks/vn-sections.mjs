@@ -391,7 +391,8 @@ try {
   assert.equal(document.querySelector('[aria-label="Choose AIR route"]'), null);
   assert.equal(document.querySelector('.tp-player-air').classList.contains('tp-player-summer'), false);
   assert.match(document.querySelector('.tp-air-collection').textContent, /The 1000th Summer/);
-  assert.ok(document.querySelector('.tp-air-cover img').src.includes('vndb'));
+  assert.equal(document.querySelector('.tp-air-banner img').getAttribute('src'), '/vn/art/air-screening.jpg');
+  assert.equal(document.querySelector('.tp-air-cover'), null);
   assert.equal(document.querySelector('.tp-player-air select'), null);
   assert.equal(document.querySelectorAll('.tp-air-routes li').length, 6);
   const routeTitles = {'misuzu':'Misuzu route', 'kano':'Kano route', 'minagi-bad':'Minagi · Bad ending', 'minagi-good':'Minagi · Good ending', 'summer':'Summer', 'air':'AIR route'};
