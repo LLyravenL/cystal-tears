@@ -3586,3 +3586,45 @@
   .tp-player-clannad .tp-clannad-family-mark { font-size: 9px; }
   .tp-player-clannad .tp-air-caption { font-size: 10px; gap: 8px; }
 }
+
+/* Title-specific palette refresh; Higurashi retains its own green identity. */
+.tp-player-wrap.tp-player-summer:not(.tp-player-higurashi) { background: #e7f1e9; color: #36566b; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-head { background-color: #f1f8ed; background-image: linear-gradient(90deg, #f1f8ed 40%, #e6f1f3eb 66%, #d6e8f218), url('/vn-hourglass.jpg'); border-color: #8bafc8; color: #36566b; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-head small,
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-meta,
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-place { color: #557385; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-back,
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-tools .tp-btn { background: #f1f7ef; color: #36566b; border-color: #adc5c8; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-player-frame { border-color: #a4c2d5; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts { background: #f1f7ef; color: #36566b; border-color: #adc5c8; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts header { background: #dcebef; border-color: #adc5c8; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts li + li { border-color: #d3e2dd; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts button:hover { background: #e3efee; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts button[aria-current="true"] { background: #d6e8f2; border-left-color: #5c8eaf; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-part-number { color: #5c839f; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts li.is-completed > button { background: #deecd9; box-shadow: inset -3px 0 #8db09c; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts li.is-completed > button[aria-current="true"] { background: #cfe3e4; border-left-color: #5c8eaf; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-completed-label { color: #4e7164; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-completion-toggle.is-completed,
+.tp-player-summer:not(.tp-player-higurashi) .tp-screening-footer.is-completed { background: #deecd9; color: #3f655a; border-color: #8db09c; }
+
+.tp-player-wrap.tp-player-corpse { background: #100d15; color: #e9dfe9; }
+.tp-player-corpse .tp-watch-head { background-color: #1b1423; background-image: linear-gradient(90deg, #1b1423 40%, #1b1423eb 66%, #1b142318), url('/vn-corpse-party-2k.jpg'); border-color: #843d52; }
+.tp-player-corpse .tp-watch-head small,
+.tp-player-corpse .tp-watch-meta,
+.tp-player-corpse .tp-watch-place { color: #c5b1c8; }
+.tp-player-corpse .tp-back,
+.tp-player-corpse .tp-watch-tools .tp-btn { background: #241a30; color: #e9dfe9; border-color: #695076; }
+.tp-player-corpse .tp-watch-tools .tp-btn:hover { background: #35213c; border-color: #ae647b; }
+.tp-player-corpse .tp-player-frame { background: #09070c; border-color: #4d355c; }
+.tp-player-corpse .tp-watch-parts { background: #19121f; color: #e9dfe9; border-color: #594164; }
+.tp-player-corpse .tp-watch-parts header { background: #291b32; border-color: #64416c; }
+.tp-player-corpse .tp-watch-parts li + li { border-color: #3d2b46; }
+.tp-player-corpse .tp-watch-parts button:hover { background: #302036; }
+.tp-player-corpse .tp-watch-parts button[aria-current="true"] { background: #3a2035; border-left-color: #c3677c; }
+.tp-player-corpse .tp-part-number { color: #b38dc1; }
+.tp-player-corpse .tp-watch-parts li.is-completed > button { background: #382133; box-shadow: inset -3px 0 #a65770; }
+.tp-player-corpse .tp-watch-parts li.is-completed > button[aria-current="true"] { background: #4a263e; border-left-color: #d57b8d; }
+.tp-player-corpse .tp-completed-label { color: #e0a8bf; }
+.tp-player-corpse .tp-completion-toggle.is-completed,
+.tp-player-corpse .tp-screening-footer.is-completed { background: #432337; color: #f0d7e4; border-color: #a65770; }
