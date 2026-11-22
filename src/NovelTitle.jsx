@@ -7,6 +7,7 @@ import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor, walkthroughDuration, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
+import { cachedHigurashiWalkthrough, loadHigurashiWalkthrough } from "./vn-walkthrough.js";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
 import { askForNovel } from "./vn-requests.js";
@@ -120,6 +121,18 @@ export default function NovelTitle({
     };
   }, [novel]);
 
+  const isHigurashi = walkthroughFor(novel)?.id === "higurashi";
+  const [higurashiPlaylist, setHigurashiPlaylist] = useState(cachedHigurashiWalkthrough);
+  const [playlistError, setPlaylistError] = useState("");
+  useEffect(() => {
+    if (!isHigurashi) return;
+    let live = true;
+    setPlaylistError("");
+    loadHigurashiWalkthrough().then(value => { if (live) setHigurashiPlaylist(value); })
+      .catch(() => { if (live) setPlaylistError("Episode list temporarily unavailable. Use the player’s playlist controls; the full runtime will appear once all durations can be loaded."); });
+    return () => { live = false; };
+  }, [isHigurashi]);
+
   const data = useMemo(() => {
     const found = detail || novel;
     const walkthrough = walkthroughFor(novel) || walkthroughFor(found);
@@ -141,12 +154,12 @@ export default function NovelTitle({
       developerId: found?.developerId || novel.developerId || null,
       content: found?.content || "",
       vndbId: found?.vndbId || novel.vndbId || (/^v\d+$/.test(found?.id || "") ? found.id : ""),
-      firstVideoId: novel.firstVideoId || walkthrough?.firstVideoId || null,
-      playlistId: novel.playlistId || walkthrough?.playlistId || null,
-      walkthroughParts: walkthrough?.walkthroughParts || [],
-      walkthroughSeconds: walkthroughDuration(walkthrough),
+      firstVideoId: walkthrough?.firstVideoId || novel.firstVideoId || null,
+      playlistId: walkthrough?.playlistId || novel.playlistId || null,
+      walkthroughParts: isHigurashi ? higurashiPlaylist?.parts || [] : walkthrough?.walkthroughParts || [],
+      walkthroughSeconds: isHigurashi ? higurashiPlaylist?.seconds || null : walkthroughDuration(walkthrough),
     };
-  }, [novel, detail]);
+  }, [novel, detail, isHigurashi, higurashiPlaylist]);
 
   useEffect(() => {
     if (!data.vndbId || data.screens.length >= 3) return undefined;
@@ -239,16 +252,16 @@ export default function NovelTitle({
   const [ratingWhole, ...ratingRest] = data.rating != null ? data.rating.toFixed(2).split(".") : ["—"];
   const hasWalkthrough = Boolean(data.firstVideoId || data.playlistId);
   const watchSeconds = data.walkthroughSeconds || (!data.playlistId ? runtime : null);
-  const watchTime = watchSeconds ? (watchSeconds < 3600 ? `≈${Math.max(1, Math.round(watchSeconds / 60))} min` : `≈${Math.round(watchSeconds / 3600)} hours`) : "N/A";
+  const watchTime = watchSeconds ? (watchSeconds < 3600 ? `≈${Math.max(1, Math.round(watchSeconds / 60))} min` : `≈${Math.round(watchSeconds / 3600)} hours`) : isHigurashi && !playlistError ? "Calculating…" : "N/A";
   const exactWatchTime = watchSeconds ? `${Math.floor(watchSeconds / 3600)}h ${Math.floor(watchSeconds % 3600 / 60)}m ${watchSeconds % 60}s${data.walkthroughParts.length ? ` · All ${data.walkthroughParts.length} parts` : ""}` : undefined;
   const isHourglass = walkthroughFor(novel)?.id === "hourglass-of-summer";
   const isCorpseParty = walkthroughFor(novel)?.id === "corpse-party";
-  const hasThemedPlayer = isHourglass || isCorpseParty;
+  const hasThemedPlayer = isHourglass || isCorpseParty || isHigurashi;
   const activePart = data.walkthroughParts[partIndex];
   const activeVideoId = activePart?.videoId || data.firstVideoId;
   // Explicit part embeds avoid YouTube silently advancing without updating our list.
   const playerData = activePart ? { firstVideoId: activeVideoId } : data;
-  const placeKey = `ct-vn-place:${keyOf(novel)}${activePart && partIndex > 0 ? `:${activeVideoId}` : ""}`;
+  const placeKey = `ct-vn-place:${keyOf(novel)}${isHigurashi ? ":hou-07th" : ""}${activePart && partIndex > 0 ? `:${activeVideoId}` : ""}`;
   const selectPart = (next) => {
     setPartIndex(next);
     watchPosition.current = 0;
@@ -287,7 +300,7 @@ export default function NovelTitle({
     return () => window.removeEventListener("message", receive);
   }, [playing, activeVideoId]);
 
-  const watchTools = (activeVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
+  const watchTools = (activeVideoId && (!isHigurashi || activePart) && <div className="tp-watch-tools" aria-label="Watchthrough tools">
     <button type="button" className="tp-btn" aria-label="Save my place" title="Save my place" onClick={() => {
       const seconds = Math.floor(watchPosition.current);
       if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
@@ -563,12 +576,12 @@ export default function NovelTitle({
 
       {/* ------------------------------------------------------------ the walkthrough */}
       {playing && hasWalkthrough && (
-        <div className={`tp-player-wrap${isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
+        <div className={`tp-player-wrap${isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
             <header className="tp-watch-head">
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
-                <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
+                <h2>{hasThemedPlayer ? <img className="tp-themed-wordmark" src={isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
                 <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>
               </div>
               {hasThemedPlayer && <span className="tp-watch-art" aria-hidden="true" />}
@@ -596,7 +609,8 @@ export default function NovelTitle({
             </aside>}
             </div>
             <div className={hasThemedPlayer ? "tp-screening-footer" : undefined}>
-            {isHourglass && activePart && <p className="tp-summer-caption" aria-live="polite"><Hourglass size={16} aria-hidden="true" /><span>NOW SHOWING</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
+            {(isHourglass || isHigurashi) && activePart && <p className="tp-summer-caption" aria-live="polite">{isHigurashi ? <BookOpen size={16} aria-hidden="true" /> : <Hourglass size={16} aria-hidden="true" />}<span>{isHigurashi ? "HINAMIZAWA" : "NOW SHOWING"}</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
+            {isHigurashi && !activePart && <p role="status">{playlistError || "Loading all playlist episodes and total runtime…"}</p>}
             {!hasThemedPlayer && watchTools}
             {(hasThemedPlayer || placeNote) && <p className="tp-watch-place" role="status">{placeNote}</p>}
             </div>

@@ -15,6 +15,7 @@ import { installListEditor } from "./list-editor.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { createFileSessionStore } from "./session-store.mjs";
+import { installVnWalkthrough } from "./vn-walkthrough.mjs";
 import { installMusic } from "./music.mjs";
 import { installVndbGateway } from "./vndb-gateway.mjs";
 import { installVnRequests } from "./vn-requests.mjs";
@@ -244,6 +245,7 @@ app.post(
     res.json({ data });
   }),
 );
+installVnWalkthrough(app, { cached, asyncRoute });
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
 // The music room: one live anime radio, its DJ artwork and the cover art for whatever is playing.
 installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(message) });

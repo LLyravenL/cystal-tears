@@ -3154,3 +3154,30 @@
   .tp-player-summer .tp-watch-parts strong { font-size: 10px; }
   .tp-player-summer .tp-watch-parts button { gap: 6px; padding: 8px 5px; }
 }
+
+/* Hinamizawa: fading summer greens, aged paper and a restrained red rule.
+   Original game art stays in the diagonal header, never over the gameplay. */
+.tp-player-wrap.tp-player-higurashi {
+  background: #111d19; color: #e7e8d9;
+  --screening-accent: #a44c45; --screening-rule: #45594a;
+}
+.tp-player-higurashi .tp-watch-head { background: #1c2c23; border-color: #50604a; }
+.tp-player-higurashi .tp-watch-head small,
+.tp-player-higurashi .tp-watch-meta { color: #b9c4a5; }
+.tp-player-higurashi .tp-watch-head > .tp-watch-art {
+  background-image: url('/vn-higurashi-2k.jpg'); background-position: center 32%;
+}
+.tp-player-higurashi .tp-watch-heading::after { background: #b24f43; }
+.tp-player-higurashi .tp-back,
+.tp-player-higurashi .tp-watch-tools .tp-btn { background: #24362a; color: #e7e8d9; border-color: #64745a; }
+.tp-player-higurashi .tp-player-frame { border-color: #344637; box-shadow: 0 0 0 1px #09150f; }
+.tp-player-higurashi .tp-watch-parts { background: #e5e5cf; color: #283c2c; border-color: #829174; }
+.tp-player-higurashi .tp-watch-parts header { background: #d4d9bd; border-color: #a1ad8a; }
+.tp-player-higurashi .tp-watch-parts button:hover { background: #d9ddc5; }
+.tp-player-higurashi .tp-watch-parts button[aria-current="true"] { background: #c9d2b0; border-left-color: #a04b42; }
+.tp-player-higurashi .tp-part-number { color: #745046; }
+.tp-player-higurashi .tp-summer-caption { color: #c5cfaf; }
+.tp-player-higurashi .tp-screening-footer .lucide-hourglass { color: #b5c397; }
+/* Keep the long episode list to the right even on portrait screens. */
+.tp-player-higurashi .tp-watch-layout.has-parts { display: grid; }
+.tp-player-higurashi .tp-screening-footer .lucide-book-open { color: #b5c397; flex-shrink: 0; }
