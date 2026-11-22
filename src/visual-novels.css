@@ -3656,40 +3656,87 @@
 .tp-player-higurashi .tp-air-panel-nav button span { flex: 0 0 auto; margin-left: 5px; }
 .tp-player-higurashi .tp-air-panel-nav button[aria-pressed="true"] { border-bottom-color: #667c51; }
 
-/* Kanon: winter light, blue shadows and a snowflake beside now-playing. */
-.tp-player-wrap.tp-player-kanon { background: #e8f0f7; color: #3f5671; }
-.tp-player-kanon .tp-watch-head { background: #f4f8fc; border: 1px solid #b7ccdd; border-bottom: 3px solid #a7c5dc; }
+/* Kanon: apricot warmth, winter-blue shadows and a snowflake beside now-playing. */
+.tp-player-wrap.tp-player-kanon { background: #f7e8d9; color: #3f5671; }
+.tp-player-kanon .tp-watch-head { background: #fff3e6; border: 1px solid #b7ccdd; border-bottom: 3px solid #d6a473; }
 .tp-player-kanon .tp-watch-heading { position: relative; }
-.tp-player-kanon .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #89acc8; }
+.tp-player-kanon .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #c98f58; }
 .tp-player-kanon .tp-watch-head small { color: #607991; }
 .tp-player-kanon .tp-watch-meta { color: #607991; }
 .tp-player-kanon .tp-watch-head > .tp-kanon-header-art {
-  background: url('/vn-kanon-2k.jpg') center 30% / cover no-repeat;
+  background: url('/vn/art/kanon-winter.jpg') center 20% / cover no-repeat;
   clip-path: polygon(20% 0,100% 0,100% 100%,0 100%);
 }
 .tp-player-kanon .tp-back,
-.tp-player-kanon .tp-watch-tools .tp-btn { background: #f7fbff; color: #405e7b; border: 1px solid #b8cede; border-left: 3px solid #95b7d0; }
+.tp-player-kanon .tp-watch-tools .tp-btn { background: #fff5e9; color: #405e7b; border: 1px solid #b8cede; border-left: 3px solid #d5a16d; }
 .tp-player-kanon .tp-player-frame { border: 2px solid #a6bfd4; border-radius: 3px; background: #111c2a; box-shadow: none; }
 .tp-player-kanon .tp-watch-parts { background: #f4f8fc; color: #3f5671; border: 1px solid #b7ccdd; border-radius: 3px; overflow: hidden; }
 .tp-player-kanon .tp-watch-parts header { background: #dae8f3; border-bottom: 1px solid #b7ccdd; }
 .tp-player-kanon .tp-watch-parts li + li { border-top: 1px solid #d4e1ed; }
 .tp-player-kanon .tp-watch-parts button { border-radius: 2px; }
-.tp-player-kanon .tp-watch-parts button:hover { background: #e8f2fa; }
+.tp-player-kanon .tp-watch-parts button:hover { background: #f8e8d5; }
 .tp-player-kanon .tp-watch-parts button[aria-current="true"] { background: #d7e9f6; border-color: transparent; border-left: 2px solid #5c8eaf; }
 .tp-player-kanon .tp-part-number { color: #7195b5; }
 .tp-player-kanon .tp-air-panel-nav { display: flex; gap: 0; }
 .tp-player-kanon .tp-air-panel-nav button { flex: 1 1 0%; min-width: 0; min-height: 36px; width: auto; padding: 5px; justify-content: center; border: 0; border-bottom: 2px solid transparent; font-size: 11px; }
 .tp-player-kanon .tp-air-panel-nav button span { margin-left: 6px; flex: 0 0 auto; }
-.tp-player-kanon .tp-air-panel-nav button[aria-pressed="true"] { border-bottom-color: #7399b6; color: #385674; }
-.tp-player-kanon .tp-watch-parts li.is-completed > button { background: #dcebe9; box-shadow: inset -3px 0 #8eb8b5; }
-.tp-player-kanon .tp-watch-parts li.is-completed > button[aria-current="true"] { background: #cce3e6; border-left: 2px solid #5c8eaf; }
-.tp-player-kanon .tp-completed-label { color: #486f79; }
-.tp-player-kanon .tp-completion-toggle.is-completed { background: #dcebe9; border-color: #8eb8b5; }
+.tp-player-kanon .tp-air-panel-nav button[aria-pressed="true"] { border-bottom-color: #c28a55; color: #385674; }
+.tp-player-kanon .tp-watch-parts li.is-completed > button { background: #f4dfc7; box-shadow: inset -3px 0 #cc9863; }
+.tp-player-kanon .tp-watch-parts li.is-completed > button[aria-current="true"] { background: #ead6c2; border-left: 2px solid #5c8eaf; }
+.tp-player-kanon .tp-completed-label { color: #876039; }
+.tp-player-kanon .tp-completion-toggle.is-completed { background: #f4dfc7; border-color: #cc9863; }
 .tp-player-kanon .tp-air-caption { color: #5a7691; }
 
 .tp-player-kanon .tp-kanon-winter-mark { display: inline-flex; align-items: center; gap: 6px; color: #577f9e; font-size: 10px; }
 .tp-player-kanon .tp-air-caption { align-items: center; justify-content: flex-start; gap: 10px; }
 .tp-player-kanon .tp-air-caption > span:last-child { margin-left: auto; }
-.tp-player-kanon { --header-echo-image: url('/vn-kanon-2k.jpg'); --header-echo-paper: #f4f8fc; --header-echo-veil: #f4f8fcd9; }
+.tp-player-kanon { --header-echo-image: url('/vn/art/kanon-winter.jpg'); --header-echo-paper: #fff3e6; --header-echo-veil: #fff3e6d9; }
 .tp-player-kanon .tp-watch-head { background-image: linear-gradient(90deg, var(--header-echo-paper), var(--header-echo-veil) 45%, var(--header-echo-veil)), var(--header-echo-image); background-size: 100% 100%, 38% auto; background-position: center, right center; background-repeat: no-repeat; }
 .tp-player-kanon .tp-watch-heading h2 { margin: 0; }
+
+/* Little Busters!: team blue, warm white, and red baseball stitching. */
+.tp-player-wrap.tp-player-little-busters { background: #e8eff5; color: #3f5671; }
+.tp-player-little-busters .tp-watch-head { background: #f7f8ef; border: 1px solid #b7ccdd; border-bottom: 3px solid #a6bccb; }
+.tp-player-little-busters .tp-watch-heading { position: relative; }
+.tp-player-little-busters .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #ae6665; }
+.tp-player-little-busters .tp-watch-head small { color: #607991; }
+.tp-player-little-busters .tp-watch-meta { color: #607991; }
+.tp-player-little-busters .tp-watch-head > .tp-lb-header-art {
+  background: url('/vn-little-busters-2k.jpg') center 20% / cover no-repeat;
+  clip-path: polygon(20% 0,100% 0,100% 100%,0 100%);
+}
+.tp-player-little-busters .tp-back,
+.tp-player-little-busters .tp-watch-tools .tp-btn { background: #fffcf3; color: #405e7b; border: 1px solid #b8cede; border-left: 3px solid #8cabc0; }
+.tp-player-little-busters .tp-player-frame { border: 2px solid #a6bfd4; border-radius: 3px; background: #111c2a; box-shadow: none; }
+.tp-player-little-busters .tp-watch-parts { background: #f4f8fc; color: #3f5671; border: 1px solid #b7ccdd; border-radius: 3px; overflow: hidden; }
+.tp-player-little-busters .tp-watch-parts header { background: #dae8f3; border-bottom: 1px solid #b7ccdd; }
+.tp-player-little-busters .tp-watch-parts li + li { border-top: 1px solid #d4e1ed; }
+.tp-player-little-busters .tp-watch-parts button { border-radius: 2px; }
+.tp-player-little-busters .tp-watch-parts button:hover { background: #e5eef4; }
+.tp-player-little-busters .tp-watch-parts button[aria-current="true"] { background: #d7e9f6; border-color: transparent; border-left: 2px solid #5c8eaf; }
+.tp-player-little-busters .tp-part-number { color: #7195b5; }
+.tp-player-little-busters .tp-air-panel-nav { display: flex; gap: 0; }
+.tp-player-little-busters .tp-air-panel-nav button { flex: 1 1 0%; min-width: 0; min-height: 36px; width: auto; padding: 5px; justify-content: center; border: 0; border-bottom: 2px solid transparent; font-size: 11px; }
+.tp-player-little-busters .tp-air-panel-nav button span { margin-left: 6px; flex: 0 0 auto; }
+.tp-player-little-busters .tp-air-panel-nav button[aria-pressed="true"] { border-bottom-color: #aa6262; color: #385674; }
+.tp-player-little-busters .tp-watch-parts li.is-completed > button { background: #e0eade; box-shadow: inset -3px 0 #8eaa89; }
+.tp-player-little-busters .tp-watch-parts li.is-completed > button[aria-current="true"] { background: #d3e3dd; border-left: 2px solid #5c8eaf; }
+.tp-player-little-busters .tp-completed-label { color: #536e54; }
+.tp-player-little-busters .tp-completion-toggle.is-completed { background: #e0eade; border-color: #8eaa89; }
+.tp-player-little-busters .tp-air-caption { color: #5a7691; }
+
+.tp-player-little-busters .tp-lb-team-mark { display: inline-flex; align-items: center; gap: 6px; color: #577f9e; font-size: 10px; }
+.tp-player-little-busters .tp-air-caption { align-items: center; justify-content: flex-start; gap: 10px; }
+.tp-player-little-busters .tp-air-caption > span:last-child { margin-left: auto; }
+.tp-player-little-busters { --header-echo-image: url('/vn-little-busters-2k.jpg'); --header-echo-paper: #f7f8ef; --header-echo-veil: #f7f8efd9; }
+.tp-player-little-busters .tp-watch-head { background-image: linear-gradient(90deg, var(--header-echo-paper), var(--header-echo-veil) 45%, var(--header-echo-veil)), var(--header-echo-image); background-size: 100% 100%, 38% auto; background-position: center, right center; background-repeat: no-repeat; }
+.tp-player-little-busters .tp-watch-heading h2 { margin: 0; }
+
+.tp-commentary-note { margin: 4px 0 9px; font-size: 11px; line-height: 1.5; color: #6d7982; }
+.tp-player-little-busters .tp-watch-heading h2 { font-family: Georgia, serif; font-size: 24px; line-height: 1.2; color: #345b7d; letter-spacing: .3px; }
+.tp-player-little-busters .tp-baseball-emblem { flex: 0 0 16px; width: 16px; height: 16px; }
+.tp-player-little-busters .tp-watch-head > .tp-lb-header-art { background-position: center 16%; }
+@media (max-width: 700px), (max-height: 440px) {
+  .tp-player-little-busters .tp-watch-heading h2 { font-size: 17px; }
+  .tp-player-little-busters .tp-air-panel-nav button { font-size: 10px; }
+}

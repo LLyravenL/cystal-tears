@@ -114,7 +114,7 @@ export const SHORT_TITLES = {
 
 // Retained for saved entries, but no longer one of the six home prints.
 export const EXTRA_WALKTHROUGHS = [{ id: "little-busters", title: "Little Busters!", developer: "Key", year: 2007,
-  cover: "/vn-little-busters-2k.jpg", playlistId: "PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm", firstVideoId: "" }];
+  cover: "/vn-little-busters-2k.jpg", playlistId: "PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm", firstVideoId: "4iaplz-w0U8" }];
 
 // Total the actual uploaded parts, not the VN's estimated gameplay length.
 // Incomplete/malformed part metadata must not produce a misleading partial total.
