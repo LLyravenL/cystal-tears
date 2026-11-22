@@ -383,6 +383,9 @@ try {
   assert.equal(document.querySelector('.tp-completion-toggle').getAttribute('aria-pressed'),'true');
   assert.ok(document.querySelector('.tp-player-corpse .tp-completion-toggle.is-completed .tp-completion-blood'),'Corpse Party completion uses a blood stain');
   assert.equal(document.querySelector('.tp-completion-blood').getAttribute('aria-hidden'),'true');
+  assert.ok(document.querySelector('.tp-player-corpse .tp-screening-footer.is-completed .tp-completion-blood'), 'Completed single-video walkthrough has a blood-themed highlighted status');
+  await click(document.querySelector('[aria-label="Mark as unwatched"]'));
+  assert.equal(document.querySelector('.tp-player-corpse .tp-screening-footer.is-completed'), null, 'Undo clears the completed walkthrough highlight');
   await click(document.querySelector('[aria-label="Back to title"]'));
 
   await act(async () => { await mountArchive('AIR'); await flush(); });
@@ -390,7 +393,8 @@ try {
   await click(document.querySelector('.tp-go'));
   assert.equal(document.querySelector('[aria-label="Choose AIR route"]'), null);
   assert.equal(document.querySelector('.tp-player-air').classList.contains('tp-player-summer'), false);
-  assert.match(document.querySelector('.tp-air-collection').textContent, /The 1000th Summer/);
+  assert.equal(document.querySelector('.tp-air-collection'), null, 'AIR sidebar contains only the route/episode tabs');
+  assert.ok(document.querySelector('.tp-player-air.tp-player-responsive'));
   assert.ok(document.querySelector('.tp-player-air .tp-watch-head > .tp-air-header-art'));
   assert.equal(document.querySelector('.tp-air-banner'), null, 'AIR art is integrated into the header, not a thumbnail');
   assert.equal(document.querySelector('.tp-air-cover'), null);
