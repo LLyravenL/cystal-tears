@@ -1,3 +1,4 @@
+import { installClannadWalkthrough } from "./clannad-walkthrough.mjs";
 import "dotenv/config";
 import express from "express";
 import session from "express-session";
@@ -246,6 +247,7 @@ app.post(
   }),
 );
 installVnWalkthrough(app, { cached, asyncRoute });
+installClannadWalkthrough(app, { cached, asyncRoute });
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
 // The music room: one live anime radio, its DJ artwork and the cover art for whatever is playing.
 installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(message) });
