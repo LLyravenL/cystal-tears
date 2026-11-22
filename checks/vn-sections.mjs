@@ -321,6 +321,21 @@ try {
     assert.ok(!/Soundtrack (on|off)/.test(document.querySelector('.tp').textContent),'Soundtrack is automatic without an on/off button');
     assert.equal(document.querySelector('.tp-request'),null,`${title} must not ask to add it again`);
   }
+  const higurashiParts = Array.from({length:203},(_,i)=>({videoId:i===0?'ESyo1VOCIJ8':`fixture${String(i).padStart(4,'0')}`,title:`Chapter ${Math.floor(i/25)+1} / Day ${i+1}`,duration:'1:00:00'}));
+  localStorage.setItem('ct-vn-higurashi-playlist-v1',JSON.stringify({at:Date.now(),data:{playlistId:'PLOxBDkucq83n_EfBEXF4vCD6DdX-wocH-',count:203,seconds:203*3600,parts:higurashiParts}}));
+  await act(async () => { await mountArchive('Higurashi no Naku Koro ni'); await flush(); });
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈203 hours','Higurashi rounds the complete fixture total, not one video');
+  assert.match(document.querySelector('.tp-facts > div:nth-child(2) strong').title,/All 203 parts/);
+  await click(document.querySelector('.tp-go'));
+  assert.ok(document.querySelector('.tp-player-higurashi'));
+  assert.equal(document.querySelector('.tp-themed-wordmark').getAttribute('src'),'/vn/logos/higurashi.webp');
+  assert.equal(document.querySelectorAll('.tp-watch-parts li').length,203);
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/ESyo1VOCIJ8/);
+  await click(document.querySelectorAll('.tp-watch-parts button')[202]);
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/fixture0202/);
+  assert.equal(document.querySelectorAll('.tp-watch-parts [aria-current="true"]').length,1);
+  assert.equal(document.querySelectorAll('.tp-player-higurashi a').length,0,'No external creator/playlist branding');
+  await click(document.querySelector('[aria-label="Back to title"]'));
   await act(async () => { await mountArchive('Corpse Party'); await flush(); });
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈10 hours','Archive title resolves the verified Corpse Party runtime before playback');
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').title,'10h 21m 39s');
