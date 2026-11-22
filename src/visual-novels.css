@@ -3359,3 +3359,177 @@
 @media (max-width: 700px) {
   .tp-player-air .tp-watch-head { grid-template-columns: auto minmax(0,1fr) 190px; }
 }
+
+/* AIR's short seam accent mirrors the other decorated screening headers. */
+.tp-player-air { --screening-accent: #6e9fb5; }
+.tp-player-air .tp-watch-heading { position: relative; }
+.tp-player-air .tp-watch-heading::after {
+  content: ""; position: absolute; right: 18px; bottom: 14px;
+  width: 32px; height: 2px; background: var(--screening-accent); pointer-events: none;
+}
+
+/* Hourglass only: pale sage paper, not Hinamizawa's deeper, aged greens. */
+.tp-player-wrap.tp-player-summer:not(.tp-player-higurashi) {
+  background: #edf2e7; color: #425a48;
+  --screening-accent: #93ac85; --screening-rule: #c3d1b8;
+}
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-head {
+  background-color: #f5f7ee;
+  background-image: repeating-linear-gradient(0deg,transparent 0 23px,#8ea77e09 23px 24px);
+  color: #425a48; border-color: #b8cbae;
+}
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-head small,
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-meta { color: #63775b; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-back,
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-tools .tp-btn {
+  background: #f7f9f1; border-color: #bdcdb2; color: #445f47;
+}
+.tp-player-summer:not(.tp-player-higurashi) .tp-player-frame {
+  border-color: #f7f9f1; box-shadow: 0 0 0 1px #b7c8ad,0 6px 18px #42583b12;
+}
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts { background: #f7f9f1; color: #425a48; border-color: #bdcdb2; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts header { background: #e7efdf; border-color: #c3d1b8; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts li + li { border-color: #c3d1b852; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts button:hover { background: #edf3e5; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts button[aria-current="true"] { background: #e1ebd6; border-left-color: #749263; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-part-number,
+.tp-player-summer:not(.tp-player-higurashi) .tp-screening-footer .tp-summer-caption,
+.tp-player-summer:not(.tp-player-higurashi) .tp-screening-footer .lucide-hourglass { color: #617e50; }
+
+/* Finished rows remain visibly filled even when they are also now playing. */
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts li.is-completed > button {
+  background: #dbe8cd; box-shadow: inset -3px 0 #89a875;
+}
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-parts li.is-completed > button[aria-current="true"] {
+  background: #d1e2c1; border-left: 2px solid #607f4e;
+}
+.tp-player-summer:not(.tp-player-higurashi) .tp-completed-label { color: #4f6d3d; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-completion-toggle.is-completed { background: #dbe8cd; border-color: #89a875; color: #425f34; }
+.tp-player-higurashi .tp-watch-parts li.is-completed > button { background: #cbd6b5; box-shadow: inset -3px 0 #70875b; }
+.tp-player-higurashi .tp-watch-parts li.is-completed > button[aria-current="true"] { background: #bfcca5; border-left: 2px solid #a04b42; }
+.tp-walkthrough-completed { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font-size: 11px; }
+.tp-screening-footer.is-completed { padding: 8px 10px; border-left: 3px solid; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-screening-footer.is-completed { background: #dbe8cd; color: #425f34; border-color: #89a875; }
+.tp-player-higurashi .tp-screening-footer.is-completed { background: #263b2b; color: #d4dfbd; border-color: #a86857; }
+.tp-player-corpse .tp-screening-footer.is-completed { background: #342029; color: #efd4d7; border-color: #955468; }
+.tp-player-corpse .tp-completion-toggle.is-completed { background: #542933; border-color: #a65b6b; box-shadow: inset 3px 0 #ab5263; }
+@media (max-width: 600px) {
+  .tp-player-air .tp-watch-heading::after { width: 22px; right: 6px; bottom: 7px; }
+}
+
+/* Compact screening layout with plain selectors and flex fallbacks for older
+   Android WebViews (no dependence on grid, clamp(), :is() or flex-gap). */
+.tp-player-wrap.tp-player-responsive {
+  height: 100%; height: 100vh; height: 100dvh;
+  padding: 10px 12px; overflow: hidden; box-sizing: border-box;
+}
+.tp-player-responsive .tp-player {
+  display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0;
+  max-width: 1600px; gap: 0;
+}
+.tp-player-responsive .tp-watch-head {
+  flex: 0 0 auto; display: flex; align-items: center;
+  height: 94px; min-height: 0; margin: 0 0 10px; padding: 0 0 0 12px;
+  gap: 0; box-sizing: border-box; overflow: hidden;
+}
+.tp-player-responsive .tp-back { flex: 0 0 auto; margin-right: 14px; }
+.tp-player-responsive .tp-watch-heading { flex: 1 1 0%; min-width: 0; padding: 6px 0; }
+.tp-player-responsive .tp-watch-heading > small { display: block; font-size: 8px; letter-spacing: 1px; overflow-wrap: break-word; word-wrap: break-word; }
+.tp-player-responsive .tp-watch-meta { display: block; font-size: 11px; line-height: 1.4; overflow-wrap: break-word; word-wrap: break-word; }
+.tp-player-responsive .tp-themed-wordmark { max-width: 100%; width: 115px; height: 34px; }
+.tp-player-responsive .tp-watch-head > .tp-watch-art {
+  flex: 0 0 28%; align-self: stretch; width: 28%; height: auto;
+  margin: 0 0 0 12px; position: relative;
+}
+.tp-player-responsive .tp-watch-layout,
+.tp-player-responsive .tp-watch-layout.has-parts {
+  flex: 1 1 0%; display: flex; flex-direction: row; align-items: stretch;
+  min-height: 0; height: auto; width: 100%; gap: 0;
+}
+.tp-player-responsive .tp-watch-tools {
+  position: static; flex: 0 0 102px; width: 102px; max-width: none;
+  display: flex; flex-direction: column; align-self: flex-start;
+  margin: 0 10px 0 0; padding: 0; gap: 0;
+}
+.tp-player-responsive .tp-watch-tools .tp-btn {
+  display: flex; width: 100%; min-width: 0; min-height: 44px; height: auto;
+  margin: 0 0 8px; padding: 8px 7px; box-sizing: border-box;
+  white-space: normal; text-align: left; justify-content: flex-start; line-height: 1.4;
+}
+.tp-player-responsive .tp-watch-tools .tp-btn span { display: block; min-width: 0; overflow-wrap: break-word; word-wrap: break-word; }
+.tp-player-responsive .tp-watch-tools svg { flex-shrink: 0; }
+.tp-player-responsive .tp-watch-layout .tp-player-frame,
+.tp-player-responsive .tp-watch-layout.has-parts .tp-player-frame {
+  flex: 1 1 0%; order: 0; width: 0; height: auto; min-width: 0; min-height: 0;
+  align-self: stretch; margin: 0; padding: 0; box-sizing: border-box;
+}
+.tp-player-responsive .tp-watch-parts {
+  display: flex; flex-direction: column; flex: 0 0 24%;
+  width: 24%; height: auto; min-height: 0; min-width: 0; max-width: 300px;
+  margin-left: 10px; align-self: stretch; box-sizing: border-box; contain: none;
+}
+.tp-player-responsive .tp-watch-parts header { flex: 0 0 auto; padding: 9px 10px; }
+.tp-player-responsive .tp-watch-parts ol { flex: 1 1 0%; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden; }
+.tp-player-responsive .tp-watch-parts button { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.tp-player-responsive .tp-watch-parts button > span:last-child { flex: 1 1 0%; min-width: 0; }
+.tp-player-responsive .tp-watch-parts strong,
+.tp-player-responsive .tp-watch-parts small,
+.tp-player-responsive .tp-completed-label { overflow-wrap: break-word; word-wrap: break-word; white-space: normal; }
+.tp-player-responsive .tp-part-number { flex: 0 0 auto; }
+.tp-player-responsive .tp-screening-footer { flex: 0 0 auto; margin-top: 8px; }
+.tp-player-responsive .tp-watch-place { margin: 4px 0 0; font-size: 11px; line-height: 1.3; }
+.tp-player-responsive .tp-watch-place:empty { display: none; }
+.tp-player-responsive .tp-air-caption { flex-wrap: wrap; }
+.tp-player-air .tp-air-panel-nav { gap: 0; }
+.tp-player-air .tp-air-panel-nav button { flex: 1 1 0%; margin: 0 6px 0 0; min-width: 0; font-size: 11px; justify-content: center; }
+.tp-player-air .tp-air-panel-nav button span { flex: 0 0 auto; margin-left: 5px; }
+@media (max-height: 440px), (max-width: 700px) {
+  .tp-player-wrap.tp-player-responsive { padding: 6px 8px; }
+  .tp-player-responsive .tp-watch-head { height: 70px; margin-bottom: 7px; padding-left: 8px; }
+  .tp-player-responsive .tp-back { margin-right: 9px; width: 36px; height: 36px; min-height: 36px; }
+  .tp-player-responsive .tp-watch-heading > small { font-size: 7px; letter-spacing: .6px; }
+  .tp-player-responsive .tp-themed-wordmark { width: 90px; height: 25px; }
+  .tp-player-responsive .tp-watch-meta { font-size: 9px; }
+  .tp-player-responsive .tp-watch-tools { flex-basis: 82px; width: 82px; margin-right: 7px; }
+  .tp-player-responsive .tp-watch-tools .tp-btn { font-size: 10px; padding: 7px 5px; margin-bottom: 6px; }
+  .tp-player-responsive .tp-watch-parts { margin-left: 7px; flex-basis: 26%; width: 26%; }
+  .tp-player-responsive .tp-watch-parts header { padding: 6px; }
+  .tp-player-responsive .tp-watch-parts button { padding: 7px 4px; gap: 5px; }
+  .tp-player-responsive .tp-watch-parts strong { font-size: 10px; }
+  .tp-player-responsive .tp-watch-parts small { font-size: 9px; }
+  .tp-player-responsive .tp-part-number { font-size: 13px; }
+  .tp-player-responsive .tp-screening-footer { margin-top: 5px; }
+  .tp-player-air .tp-air-panel-nav button { font-size: 10px; }
+}
+/* Portrait: keep tools beside the video, and give the list its own bottom row.
+   Only the list scrolls; Save/Resume never drop below the video. */
+@media (max-width: 480px) and (orientation: portrait) {
+  .tp-player-responsive .tp-watch-layout.has-parts { flex-wrap: wrap; }
+  .tp-player-responsive .tp-watch-layout.has-parts .tp-watch-tools { height: 48%; }
+  .tp-player-responsive .tp-watch-layout.has-parts .tp-player-frame { height: 48%; }
+  .tp-player-responsive .tp-watch-parts { flex: 1 0 100%; width: 100%; max-width: none; height: 50%; margin: 2% 0 0; }
+  .tp-player-responsive .tp-watch-head > .tp-watch-art { flex-basis: 24%; width: 24%; margin-left: 6px; }
+  .tp-player-responsive .tp-watch-heading::after { display: none; }
+}
+
+/* Keep the tool label in the remaining width rather than its intrinsic text
+   width. Explicit icon spacing also works on Android without flex-gap. */
+.tp-player-responsive .tp-watch-tools .tp-btn {
+  position: relative; flex: 0 0 auto; max-width: 100%; gap: 0;
+  border-left-width: 3px; border-left-color: #92adba;
+}
+.tp-player-responsive .tp-watch-tools .tp-btn > span {
+  flex: 1 1 0%; width: 0; min-width: 0; max-width: 100%;
+  white-space: normal; word-wrap: break-word; overflow-wrap: break-word;
+  line-height: 1.35;
+}
+.tp-player-responsive .tp-watch-tools .tp-btn > svg {
+  flex: 0 0 14px; width: 14px; height: 16px; margin-right: 6px;
+}
+.tp-player-air .tp-watch-tools .tp-btn { border-left-color: #79a9bf; }
+.tp-player-summer:not(.tp-player-higurashi) .tp-watch-tools .tp-btn { border-left-color: #95af83; }
+.tp-player-higurashi .tp-watch-tools .tp-btn { border-left-color: #8d9d76; }
+.tp-player-corpse .tp-watch-tools .tp-btn { border-left-color: #a35c6d; }
+@media (max-height: 340px) and (orientation: landscape) {
+  .tp-player-responsive .tp-watch-tools .tp-btn { min-height: 36px; padding-top: 4px; padding-bottom: 4px; margin-bottom: 4px; }
+}
