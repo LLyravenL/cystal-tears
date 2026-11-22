@@ -3181,3 +3181,19 @@
 /* Keep the long episode list to the right even on portrait screens. */
 .tp-player-higurashi .tp-watch-layout.has-parts { display: grid; }
 .tp-player-higurashi .tp-screening-footer .lucide-book-open { color: #b5c397; flex-shrink: 0; }
+
+/* The cicada belongs to the village/date imprint beneath the logo, not the
+   cover seam or gameplay. Normal flow reserves its space at every viewport. */
+.tp-player-higurashi .tp-hinamizawa-mark {
+  display: flex; align-items: center; gap: 7px;
+  line-height: 1.4; letter-spacing: .5px;
+}
+.tp-cicada-emblem {
+  display: block; width: 22px; height: 25px; flex: 0 0 22px;
+  color: #b9c4a5; pointer-events: none;
+}
+.tp-hinamizawa-mark i { color: #bc7465; font-style: normal; padding: 0 2px; }
+@media (max-height: 540px) {
+  .tp-cicada-emblem { width: 17px; height: 19px; flex-basis: 17px; }
+  .tp-player-higurashi .tp-hinamizawa-mark { gap: 5px; letter-spacing: .2px; }
+}
