@@ -3533,3 +3533,42 @@
 @media (max-height: 340px) and (orientation: landscape) {
   .tp-player-responsive .tp-watch-tools .tp-btn { min-height: 36px; padding-top: 4px; padding-bottom: 4px; margin-bottom: 4px; }
 }
+
+/* CLANNAD: spring-blue stationery, cherry-blossom trim and a tiny dango seal.
+   Geometry comes from the compact, older-Android-friendly screening shell. */
+.tp-player-wrap.tp-player-clannad { background: #e8eef5; color: #3c506d; }
+.tp-player-clannad .tp-watch-head { background: #f2f5fb; border: 1px solid #b5c4d7; border-bottom: 3px solid #d5afba; }
+.tp-player-clannad .tp-watch-heading { position: relative; }
+.tp-player-clannad .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #bd8c9e; }
+.tp-player-clannad .tp-watch-head small { color: #697b96; }
+.tp-player-clannad .tp-watch-meta { color: #596f90; }
+.tp-player-clannad .tp-watch-head > .tp-clannad-header-art {
+  background: url('/vn/art/clannad-spring.webp') 68% 65% / cover no-repeat;
+  clip-path: polygon(20% 0,100% 0,100% 100%,0 100%);
+}
+.tp-player-clannad .tp-back,
+.tp-player-clannad .tp-watch-tools .tp-btn { background: #f7f8fc; color: #435b7c; border: 1px solid #b8c8dc; border-left: 3px solid #9bb3d0; }
+.tp-player-clannad .tp-player-frame { border: 2px solid #b2c3d8; border-radius: 3px; background: #111a27; box-shadow: none; }
+.tp-player-clannad .tp-watch-parts { background: #f4f6fb; color: #3c506d; border: 1px solid #b5c4d7; border-radius: 3px; overflow: hidden; }
+.tp-player-clannad .tp-watch-parts header { background: #dde6f2; border-bottom: 1px solid #b5c4d7; }
+.tp-player-clannad .tp-watch-parts li + li { border-top: 1px solid #d3ddeb; }
+.tp-player-clannad .tp-watch-parts button { border-radius: 2px; }
+.tp-player-clannad .tp-watch-parts button:hover { background: #e7edf6; }
+.tp-player-clannad .tp-watch-parts button[aria-current="true"] { background: #dce6f4; border-color: transparent; border-left: 2px solid #6589b1; }
+.tp-player-clannad .tp-part-number { color: #728eaf; }
+.tp-player-clannad .tp-air-panel-nav { display: flex; gap: 0; }
+.tp-player-clannad .tp-air-panel-nav button { flex: 1 1 0%; min-width: 0; min-height: 36px; width: auto; padding: 5px; justify-content: center; border: 0; border-bottom: 2px solid transparent; font-size: 11px; }
+.tp-player-clannad .tp-air-panel-nav button span { margin-left: 6px; flex: 0 0 auto; }
+.tp-player-clannad .tp-air-panel-nav button[aria-pressed="true"] { border-bottom-color: #977386; color: #354c6c; }
+.tp-player-clannad .tp-watch-parts li.is-completed > button { background: #e9dfe9; box-shadow: inset -3px 0 #b397b0; }
+.tp-player-clannad .tp-watch-parts li.is-completed > button[aria-current="true"] { background: #ddd8e9; border-left: 2px solid #6589b1; }
+.tp-player-clannad .tp-completed-label { color: #7b5e7e; }
+.tp-player-clannad .tp-completion-toggle.is-completed { background: #e9dfe9; border-color: #b397b0; }
+.tp-player-clannad .tp-air-caption { color: #586f90; }
+.tp-route-load { padding: 10px; font-size: 11px; line-height: 1.5; overflow-wrap: break-word; word-wrap: break-word; }
+.tp-dango-emblem { display: inline-block; position: relative; flex: 0 0 16px; width: 16px; height: 12px; border: 1px solid currentColor; border-radius: 50% 50% 42% 42%; box-sizing: border-box; }
+.tp-dango-emblem i { position: absolute; top: 4px; left: 4px; width: 1px; height: 3px; background: currentColor; }
+.tp-dango-emblem i + i { left: 9px; }
+@media (max-width: 700px) {
+  .tp-player-clannad .tp-air-panel-nav button { font-size: 10px; }
+}
