@@ -326,6 +326,25 @@ export default function NovelTitle({
   const isHourglass = walkthroughFor(novel)?.id === "hourglass-of-summer";
   const isCorpseParty = walkthroughFor(novel)?.id === "corpse-party";
   const hasThemedPlayer = isHourglass || isCorpseParty || isHigurashi || isAir || isClannad;
+  const [higurashiChapterId, setHigurashiChapterId] = useState(null);
+  const higurashiChapters = useMemo(() => {
+    const chapters = [];
+    for (const [index, part] of data.walkthroughParts.entries()) {
+      const clean = part.title.replace(/^Higurashi Hou\s*\|\s*/i, '');
+      const label = clean.split(/[「『]/)[0].trim() || 'Additional episodes';
+      let chapter = chapters.find(c => c.id === label);
+      if (!chapter) { chapter = {id:label, title:label, episodes:[]}; chapters.push(chapter); }
+      chapter.episodes.push({part,index});
+    }
+    return chapters;
+  }, [data.walkthroughParts]);
+  const activeHigurashiChapter = higurashiChapters.find(c => c.episodes.some(e => e.index === partIndex));
+  const viewedHigurashiChapter = higurashiChapters.find(c => c.id === higurashiChapterId) || activeHigurashiChapter || higurashiChapters[0];
+  useEffect(() => {
+    if (isHigurashi && activeHigurashiChapter) setHigurashiChapterId(activeHigurashiChapter.id);
+  }, [isHigurashi, activeHigurashiChapter?.id]);
+
+
   const activePart = data.walkthroughParts[partIndex];
   const activeVideoId = isClannad && !activePart ? null : activePart?.videoId || data.firstVideoId;
   // Explicit part embeds avoid YouTube silently advancing without updating our list.
@@ -733,13 +752,21 @@ export default function NovelTitle({
               />
             </div>
             {(activePart || hasRoutes) && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
-              <header>{hasRoutes ? <>
+              <header>{isHigurashi ? <nav className="tp-air-panel-nav" aria-label="Higurashi chapter browser">
+                <button type="button" aria-pressed={airPanel === "routes"} onClick={() => setAirPanel("routes")}>Chapters <span>{higurashiChapters.length}</span></button>
+                <button type="button" aria-pressed={airPanel === "episodes"} onClick={() => { setAirPanel("episodes"); }}>Episodes <span>{viewedHigurashiChapter?.episodes.length || 0}</span></button>
+              </nav> : hasRoutes ? <>
                 <nav className="tp-air-panel-nav" aria-label={`${isClannad ? "CLANNAD" : "AIR"} walkthrough browser`}>
                   <button type="button" aria-pressed={airPanel === "routes"} onClick={() => setAirPanel("routes")}>Routes <span>{routeCatalog.length}</span></button>
                   <button type="button" aria-pressed={airPanel === "episodes"} onClick={() => setAirPanel("episodes")}>Episodes <span>{airRoute.count || airRoute.parts.length}</span></button>
                 </nav>
               </> : <h3>Parts <span>{data.walkthroughParts.length}</span></h3>}</header>
-              {hasRoutes && airPanel === "routes" ? <ol className="tp-air-routes" aria-label={`${isClannad ? "CLANNAD" : "AIR"} routes`}>{routeCatalog.map((route, index) => {
+              {isHigurashi && airPanel === "routes" ? <ol className="tp-higurashi-chapters" aria-label="Higurashi chapters">{higurashiChapters.map((chapter,index) => {
+                const finished = chapter.episodes.filter(e => completedIds.includes(e.part.videoId)).length;
+                return <li key={chapter.id} className={finished === chapter.episodes.length ? "is-completed" : undefined}><button type="button" aria-current={chapter.id === activeHigurashiChapter?.id ? "true" : undefined} onClick={() => { setHigurashiChapterId(chapter.id); setAirPanel("episodes"); }}>
+                  <span className="tp-part-number">{String(index+1).padStart(2,"0")}</span><span><strong>{chapter.title}</strong><small>{chapter.episodes.length} episodes · {finished} completed</small></span>
+                </button></li>;
+              })}</ol> : hasRoutes && airPanel === "routes" ? <ol className="tp-air-routes" aria-label={`${isClannad ? "CLANNAD" : "AIR"} routes`}>{routeCatalog.map((route, index) => {
                 const finished = route.parts.filter(part => completedIds.includes(part.videoId)).length;
                 const routeComplete = route.parts.length > 0 && finished === (route.count || route.parts.length);
                 return <li key={route.id} className={routeComplete ? "is-completed" : undefined}>
@@ -747,9 +774,9 @@ export default function NovelTitle({
                   <span className="tp-part-number">{String(index + 1).padStart(2,"0")}</span><span><strong>{route.title}</strong><small>{route.count || route.parts.length} episodes{route.seconds ? ` · ≈${Math.round(route.seconds / 3600)} hours` : ""}</small>{isClannad && route.id === "tomoyo" && <small>CLANNAD only · Tomoyo After excluded</small>}{routeComplete ? <span className="tp-completed-label"><CompletionEmblem air={isAir} clannad={isClannad} /> Route completed</span> : <small>{route.parts.length ? `${finished} / ${route.count || route.parts.length} completed` : "Episode list pending"}</small>}</span>
                 </button>
               </li>; })}</ol> :
-              <ol>{isClannad && !activePart && <li className="tp-route-load"><p role="status">{clannadErrors[airRoute.id] || "Loading route episodes…"}</p>{clannadErrors[airRoute.id] && <button type="button" onClick={()=>setRouteRetry(n=>n+1)}>Retry episode list</button>}</li>}{data.walkthroughParts.map((part, i) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
+              <ol>{isClannad && !activePart && <li className="tp-route-load"><p role="status">{clannadErrors[airRoute.id] || "Loading route episodes…"}</p>{clannadErrors[airRoute.id] && <button type="button" onClick={()=>setRouteRetry(n=>n+1)}>Retry episode list</button>}</li>}{(isHigurashi ? viewedHigurashiChapter?.episodes || [] : data.walkthroughParts.map((part,index)=>({part,index}))).map(({part,index:i}, episodeIndex) => <li key={part.videoId} className={completedIds.includes(part.videoId) ? "is-completed" : undefined}>
                 <button type="button" aria-current={i === partIndex ? "true" : undefined} onClick={() => { if (i !== partIndex) selectPart(i); }}>
-                  <span className="tp-part-number">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="tp-part-number">{String(episodeIndex + 1).padStart(2, "0")}</span>
                   <span><strong>{part.title}</strong><small>{i === partIndex ? "Now playing · " : ""}{part.duration}</small>{completedIds.includes(part.videoId) && <span className="tp-completed-label"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} clannad={isClannad} /> Completed</span>}</span>
                 </button>
               </li>)}</ol>}
