@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { existsSync } from 'node:fs';
 import { CLANNAD_ROUTES, CLANNAD_TOMOYO_PARTS, clannadRouteSeconds, clannadCollectionSeconds } from '../src/clannad-routes.js';
+import { LITTLE_BUSTERS_ROUTES, LITTLE_BUSTERS_TOTAL_SECONDS } from '../src/little-busters-walkthrough.js';
 import { KANON_ROUTES, KANON_TOTAL_SECONDS } from '../src/kanon-walkthrough.js';
 import { VISUAL_NOVELS } from '../src/visual-novels.js';
 for (const novel of VISUAL_NOVELS) {
@@ -514,6 +515,39 @@ try {
   await chooseKanon('nayuki');
   await click(document.querySelector('[aria-label="Resume saved place"]'));
   assert.match(document.querySelector('.tp-player-frame iframe').src,/ObOieJCLZvI.*start=75/);
+  await click(document.querySelector('[aria-label="Mark as unwatched"]'));
+  assert.equal(document.querySelector('.tp-completion-toggle.is-completed'),null);
+  await click(document.querySelector('[aria-label="Back to title"]'));
+  await act(async () => { await mountArchive('Little Busters!'); await flush(); });
+  assert.match(document.querySelector('.tp-commentary-note').textContent,/With commentary.*no-commentary version is currently unavailable/);
+  assert.match(document.querySelector('.tp-facts').textContent,/≈121 hours/);
+  await click(document.querySelector('.tp-go'));
+  assert.ok(document.querySelector('.tp-player-little-busters.tp-player-responsive'));
+  assert.equal(document.querySelectorAll('.tp-air-routes li').length,13);
+  assert.ok(document.querySelector('.tp-lb-team-mark .tp-baseball-emblem'));
+  const chooseLB = async id => {
+    await click(document.querySelectorAll('.tp-air-panel-nav button')[0]);
+    await click(document.querySelectorAll('.tp-air-routes button')[LITTLE_BUSTERS_ROUTES.findIndex(r=>r.id===id)]);
+  };
+  for(const route of LITTLE_BUSTERS_ROUTES) {
+    await chooseLB(route.id);
+    assert.equal(document.querySelectorAll('.tp-watch-parts li').length,route.count);
+    assert.ok(document.querySelector('.tp-player-frame iframe').src.includes(route.firstVideoId));
+  }
+  await click(document.querySelectorAll('.tp-watch-parts li button')[1]);
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/eR5w3t0Jydw/);
+  const lbFrame=document.querySelector('.tp-player-frame iframe');
+  await act(async()=>{window.dispatchEvent(new window.MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:lbFrame.contentWindow,data:JSON.stringify({event:'infoDelivery',info:{currentTime:81,duration:600}})}));await flush();});
+  await click(document.querySelector('[aria-label="Save my place"]'));
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  assert.ok(document.querySelector('.tp-completion-toggle.is-completed .tp-baseball-emblem'));
+  await click(document.querySelectorAll('.tp-watch-parts li button')[0]);
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  await click(document.querySelectorAll('.tp-air-panel-nav button')[0]);
+  assert.ok(document.querySelectorAll('.tp-air-routes li')[12].classList.contains('is-completed'));
+  await chooseLB('common');
+  await click(document.querySelector('[aria-label="Resume saved place"]'));
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/eR5w3t0Jydw.*start=81/);
   await click(document.querySelector('[aria-label="Mark as unwatched"]'));
   assert.equal(document.querySelector('.tp-completion-toggle.is-completed'),null);
   await click(document.querySelector('[aria-label="Back to title"]'));

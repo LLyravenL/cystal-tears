@@ -31,3 +31,15 @@ Retrieved via image search. Not AI generated.
 CLANNAD screening room's diagonal art panel, with the crop focused on Nagisa.
 Source page: https://wall.alphacoders.com/big.php?i=122059
 Retrieved via image search; original image, not AI generated.
+
+## Kanon winter header
+
+`kanon-winter.jpg` is existing Kanon anime artwork depicting Nayuki and Yuichi
+in the snow. Replaces the close-up Ayu image in the screening-room header only;
+the title card/cover is unchanged. Both foreground and background echo use this
+same image. The foreground uses `center 20%` to retain the faces in the shallow
+header rather than centering the characters' torsos.
+
+Source page: https://wallpaperset.com/kanon-2006-wallpaper
+Image indexed by search: https://wallpaperset.com/w/full/3/7/2/106172.jpg
+Retrieved via image search; not AI generated.
