@@ -349,7 +349,7 @@ try {
     assert.ok(!/Soundtrack (on|off)/.test(document.querySelector('.tp').textContent),'Soundtrack is automatic without an on/off button');
     assert.equal(document.querySelector('.tp-request'),null,`${title} must not ask to add it again`);
   }
-  const higurashiParts = Array.from({length:203},(_,i)=>({videoId:i===0?'ESyo1VOCIJ8':`fixture${String(i).padStart(4,'0')}`,title:`Chapter ${Math.floor(i/25)+1} / Day ${i+1}`,duration:'1:00:00'}));
+  const higurashiParts = Array.from({length:203},(_,i)=>({videoId:i===0?'ESyo1VOCIJ8':`fixture${String(i).padStart(4,'0')}`,title:`Chapter ${Math.floor(i/25)+1} / Test arc ${Math.floor(i/25)+1}「Day #${i+1}」`,duration:'1:00:00'}));
   localStorage.setItem('ct-vn-higurashi-playlist-v1',JSON.stringify({at:Date.now(),data:{playlistId:'PLOxBDkucq83n_EfBEXF4vCD6DdX-wocH-',count:203,seconds:203*3600,parts:higurashiParts}}));
   await act(async () => { await mountArchive('Higurashi no Naku Koro ni'); await flush(); });
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈203 hours','Higurashi rounds the complete fixture total, not one video');
@@ -364,15 +364,17 @@ try {
   assert.equal(document.querySelector('.tp-player-frame .tp-cicada-emblem'),null,'No decoration overlays gameplay');
 
   assert.equal(document.querySelector('.tp-themed-wordmark').getAttribute('src'),'/vn/logos/higurashi.webp');
-  assert.equal(document.querySelectorAll('.tp-watch-parts li').length,203);
+  assert.equal(document.querySelectorAll('.tp-higurashi-chapters li').length,9);
+  await click(document.querySelectorAll('.tp-higurashi-chapters button')[8]);
+  assert.equal(document.querySelectorAll('.tp-watch-parts li').length,3,'Only selected chapter episodes are shown');
   assert.match(document.querySelector('.tp-player-frame iframe').src,/ESyo1VOCIJ8/);
-  await click(document.querySelectorAll('.tp-watch-parts button')[202]);
+  await click(document.querySelectorAll('.tp-watch-parts li button')[2]);
   assert.match(document.querySelector('.tp-player-frame iframe').src,/fixture0202/);
   assert.equal(document.querySelectorAll('.tp-watch-parts [aria-current="true"]').length,1);
   assert.equal(document.querySelectorAll('.tp-player-higurashi a').length,0,'No external creator/playlist branding');
   assert.equal(document.querySelectorAll('.tp-watch-parts li.is-completed').length,0,'Another title must not inherit Summer completion');
   await click(document.querySelector('[aria-label="Mark as completed"]'));
-  assert.ok(document.querySelectorAll('.tp-watch-parts li')[202].classList.contains('is-completed'));
+  assert.ok(document.querySelectorAll('.tp-watch-parts li')[2].classList.contains('is-completed'));
   assert.ok(document.querySelector('.tp-player-higurashi .tp-completed-label .tp-completion-cicada'),'Higurashi completed episodes use a cicada');
   assert.ok(document.querySelector('.tp-player-higurashi .tp-completion-toggle .tp-completion-cicada'),'Higurashi completion control uses the same motif');
   assert.equal(document.querySelector('.tp-player-higurashi .tp-completed-label .lucide-check'),null,'No generic checkmark replaces the cicada');
