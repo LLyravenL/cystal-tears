@@ -3219,23 +3219,55 @@
 .tp-player-higurashi .tp-completion-toggle .tp-completion-cicada,
 .tp-player-corpse .tp-completion-toggle .tp-completion-blood { width: 17px; height: 19px; }
 
-/* AIR: clear sky, white feather and the original cover/wordmark. The feather
-   sits with the sky caption and completion text, never over the video. */
-.tp-player-wrap.tp-player-air { background: #e8f5fa; color: #285574; --screening-accent: #79b8d4; --screening-rule: #b6d8e8; }
-.tp-player-air .tp-watch-head { background: #f6fcff; }
-.tp-player-air .tp-watch-head > .tp-watch-art { background-image: url('/vn-air-2k.jpg'); background-position: center 28%; }
-.tp-player-air .tp-air-imprint { display: flex; align-items: center; gap: 7px; color: #427796; }
-.tp-player-air .tp-watch-layout.has-parts { display: grid; }
-.tp-air-route-select { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #325f78; margin: 0 0 10px; min-width: 0; }
-.tp-air-route-select select { width: 100%; min-width: 0; max-width: 100%; min-height: 36px; padding: 6px; border: 1px solid #a7ccdf; border-radius: 3px; background: #f8fdff; color: #285574; font: inherit; }
-.tp-air-route-select select:focus-visible { outline: 2px solid #347ba2; outline-offset: 2px; }
-.tp-player-air .tp-watch-parts header { padding: 10px; }
-.tp-player-air .tp-air-route-select { margin-bottom: 8px; }
-.tp-player-air .tp-watch-parts h3 { font-size: 17px; margin: 0; }
-.tp-player-air .tp-air-caption { color: #386887; }
-.tp-player-air .tp-air-caption svg { color: #5b9fbe; flex-shrink: 0; }
-.tp-player-air .tp-completed-label { color: #397f9e; }
+/* AIR has its own screening shell: ink-blue archive, open white canvas,
+   portrait cover and a single switchable route/episode browser. */
+.tp-player-wrap.tp-player-air { background: #eff4f6; color: #203f56; height: 100dvh; box-sizing: border-box; padding: clamp(8px,2vh,22px); overflow: hidden; }
+.tp-player-air .tp-player { width: 100%; max-width: 1480px; height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: 14px; }
+.tp-player-air .tp-watch-head { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 18px; padding: 0 0 12px; margin: 0; border-bottom: 1px solid #a9bfcc; background: none; }
+.tp-player-air .tp-back { color: #294e68; border: 1px solid #b9ccd7; background: transparent; box-shadow: none; }
+.tp-player-air .tp-watch-heading > small { font-size: 9px; letter-spacing: 2px; color: #617c8f; }
+.tp-player-air .tp-watch-heading h2 { margin: 6px 0; }
+.tp-player-air .tp-themed-wordmark { width: 125px; height: 40px; }
+.tp-player-air .tp-air-imprint { color: #537388; font-size: 11px; }
+.tp-player-air .tp-air-cover { height: 94px; width: 72px; overflow: hidden; border: 1px solid #9cb5c5; background: #d6e2e9; }
+.tp-player-air .tp-air-cover img { display: block; height: 100%; width: 100%; object-fit: contain; }
+.tp-player-air .tp-watch-layout.has-parts { display: grid; height: 100%; min-height: 0; grid-template-columns: clamp(100px,10vw,130px) minmax(0,1fr) clamp(190px,24vw,310px); grid-template-rows: minmax(0,1fr); gap: 14px; align-items: stretch; }
+.tp-player-air .tp-watch-tools { position: static; grid-area: 1 / 1; display: flex; flex-direction: column; align-self: start; width: 100%; gap: 10px; margin: 0; }
+.tp-player-air .tp-watch-tools .tp-btn { min-height: 46px; height: auto; width: 100%; padding: 10px 8px; border: 1px solid #bccdd8; border-radius: 0; color: #31566e; background: transparent; justify-content: flex-start; text-align: left; white-space: normal; }
+.tp-player-air .tp-watch-tools .tp-btn span { display: inline; }
+.tp-player-air .tp-player-frame { grid-area: 1 / 2; width: 100%; height: 100%; min-height: 0; min-width: 0; aspect-ratio: auto; padding: 0; border: 1px solid #90aabb; border-radius: 0; box-shadow: none; background: #0e1e2a; }
+.tp-player-air .tp-watch-parts { grid-area: 1 / 3; height: 100%; min-height: 0; contain: size; display: flex; flex-direction: column; background: #18384e; border: 0; border-radius: 0; color: #e8f1f7; }
+.tp-player-air .tp-watch-parts header { padding: 16px 12px 0; border-bottom: 1px solid #466175; background: none; flex-shrink: 0; }
+.tp-air-collection { display: flex; align-items: center; gap: 9px; padding-bottom: 16px; }
+.tp-air-collection > svg { color: #92c3da; flex-shrink: 0; }
+.tp-air-collection small { font-size: 8px; letter-spacing: 1.6px; color: #a3bdce; }
+.tp-air-collection h3 { font: italic 21px Georgia,serif; margin: 5px 0 0; }
+.tp-player-air .tp-air-panel-nav { display: flex; gap: 16px; }
+.tp-player-air .tp-air-panel-nav button { min-height: 36px; width: auto; padding: 8px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; font-size: 11px; color: #afc5d4; }
+.tp-player-air .tp-air-panel-nav button[aria-pressed="true"] { color: white; border-bottom-color: #9ccee3; }
+.tp-player-air .tp-watch-parts ol { flex: 1; min-height: 0; max-height: none; overflow-y: auto; padding: 8px; }
+.tp-player-air .tp-watch-parts li + li { border-top: 1px solid #ffffff12; }
+.tp-player-air .tp-watch-parts button { border-radius: 0; }
+.tp-player-air .tp-watch-parts button:hover { background: #244a63; }
+.tp-player-air .tp-watch-parts button[aria-current="true"] { background: #2b526b; border-color: transparent; border-left: 2px solid #a5d8ee; }
+.tp-player-air .tp-part-number { font: 13px monospace; color: #96bbd1; }
+.tp-player-air .tp-completed-label { color: #b4d9e6; }
+.tp-player-air .tp-completion-toggle.is-completed { background: #d7e7ee; }
+.tp-air-caption { display: flex; justify-content: space-between; gap: 12px; margin: 0; color: #57758a; font-size: 11px; }
 @media (max-height: 540px) {
-  .tp-player-air .tp-watch-parts header { padding: 6px; }
-  .tp-player-air .tp-air-route-select { font-size: 9px; gap: 3px; margin-bottom: 4px; }
+  .tp-player-air .tp-player { gap: 8px; }
+  .tp-player-air .tp-air-cover { height: 60px; width: 46px; }
+  .tp-player-air .tp-themed-wordmark { width: 90px; height: 25px; }
+  .tp-player-air .tp-watch-head { padding-bottom: 6px; }
+  .tp-player-air .tp-air-collection { padding-bottom: 8px; }
+  .tp-player-air .tp-air-collection h3 { font-size: 17px; }
+}
+@media (max-width: 600px) {
+  .tp-player-air .tp-watch-layout.has-parts { grid-template-columns: 86px minmax(0,1fr) 152px; gap: 7px; }
+  .tp-player-air .tp-watch-tools .tp-btn { font-size: 10px; padding: 8px 5px; }
+  .tp-player-air .tp-watch-parts header { padding: 10px 8px 0; }
+  .tp-player-air .tp-air-collection { gap: 5px; }
+  .tp-player-air .tp-air-collection h3 { font-size: 16px; }
+  .tp-player-air .tp-watch-parts strong { font-size: 10px; }
+  .tp-player-air .tp-watch-parts button { padding: 8px 5px; gap: 6px; }
 }
