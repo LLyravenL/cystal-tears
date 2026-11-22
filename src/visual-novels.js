@@ -1,3 +1,4 @@
+import { AIR_ROUTES, AIR_TOTAL_SECONDS } from "./air-walkthrough.js";
 // Visual Novels — the six prints on the table.
 // Cover art lives in public/ (served from the site root). The walkthroughs are
 // User-selected walkthroughs. Playlist-only entries open at the start of the list;
@@ -14,8 +15,10 @@ export const VISUAL_NOVELS = [
     cover: "/vn-air-2k.jpg",
     card: "/vn-air-2k.jpg",
     tint: "#7cc9dd",
-    playlistId: "",
-    firstVideoId: "qfR9BuVRcwA",
+    playlistId: AIR_ROUTES[0].playlistId,
+    firstVideoId: AIR_ROUTES[0].parts[0].videoId,
+    walkthroughRoutes: AIR_ROUTES,
+    walkthroughSeconds: AIR_TOTAL_SECONDS,
   },
   {
     id: "clannad",
