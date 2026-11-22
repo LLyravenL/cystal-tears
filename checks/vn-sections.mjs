@@ -222,6 +222,28 @@ try {
   await click(button('Resume saved place'));
   assert.match(document.querySelector('.tp-watch-place').textContent, /Returned/);
   assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer')).seconds,125, 'Other parts do not overwrite the original bookmark');
+  assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer:latest')).videoId,parts[6].videoId);
+  assert.match(document.querySelector('.tp-player-frame iframe').src,new RegExp(parts[6].videoId),'Resume automatically returns to the saved part');
+  assert.equal(new URL(document.querySelector('.tp-player-frame iframe').src).searchParams.get('start'),'67','Saved time is in the embed URL, not a command lost before ready');
+  assert.equal(document.querySelectorAll('.tp-watch-parts button')[6].getAttribute('aria-current'),'true','List selection follows Resume');
+  assert.equal(document.querySelectorAll('.tp-watch-parts li.is-completed').length,0,'Selecting or resuming is not completion');
+  await act(async () => {
+    window.dispatchEvent(new window.MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:document.querySelector('.tp-player-frame iframe').contentWindow,data:JSON.stringify({info:{currentTime:96,duration:100}})}));
+    await flush();
+  });
+  assert.ok(document.querySelectorAll('.tp-watch-parts li')[6].classList.contains('is-completed'),'Near-end playback marks the matching part');
+  assert.match(document.querySelectorAll('.tp-watch-parts li')[6].textContent,/Completed/);
+  assert.ok(document.querySelector('.tp-completed-label .lucide-hourglass'),'Summer uses its hourglass completion motif');
+  assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:Hourglass of Summer:completed'))[0],parts[6].videoId);
+  await click(document.querySelector('[aria-label="Mark as unwatched"]'));
+  assert.equal(document.querySelectorAll('.tp-watch-parts li.is-completed').length,0,'Mistaken completion can be undone');
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+
+  await click(document.querySelectorAll('.tp-watch-parts button')[1]);
+  assert.equal(new URL(document.querySelector('.tp-player-frame iframe').src).searchParams.has('start'),false,'Manual part changes must not carry the saved offset');
+  await click(button('Resume saved place'));
+  assert.match(document.querySelector('.tp-player-frame iframe').src,new RegExp(parts[6].videoId));
+
   await click(document.querySelector('[aria-label="Back to title"]'));
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈23 hours','A single part duration must not replace the verified series total');
   assert.ok(document.querySelector('.tp-eyebrow').textContent.includes('v500'), 'Only a real VNDB-shaped ID appears, never little-busters');
@@ -343,10 +365,22 @@ try {
   assert.match(document.querySelector('.tp-player-frame iframe').src,/fixture0202/);
   assert.equal(document.querySelectorAll('.tp-watch-parts [aria-current="true"]').length,1);
   assert.equal(document.querySelectorAll('.tp-player-higurashi a').length,0,'No external creator/playlist branding');
+  assert.equal(document.querySelectorAll('.tp-watch-parts li.is-completed').length,0,'Another title must not inherit Summer completion');
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  assert.ok(document.querySelectorAll('.tp-watch-parts li')[202].classList.contains('is-completed'));
+  assert.ok(document.querySelector('.tp-player-higurashi .tp-completed-label .lucide-check'),'Higurashi has its own seal-style mark, not an hourglass');
+
   await click(document.querySelector('[aria-label="Back to title"]'));
   await act(async () => { await mountArchive('Corpse Party'); await flush(); });
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈10 hours','Archive title resolves the verified Corpse Party runtime before playback');
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').title,'10h 21m 39s');
+  await click(document.querySelector('.tp-go'));
+  assert.ok(document.querySelector('.tp-player-corpse'));
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  assert.ok(document.querySelector('.tp-player-corpse .tp-completion-toggle.is-completed'),'Single-video Corpse Party has a themed completion state too');
+  assert.equal(document.querySelector('.tp-completion-toggle').getAttribute('aria-pressed'),'true');
+  await click(document.querySelector('[aria-label="Back to title"]'));
+
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });
   await click(document.querySelector('.tp-go'));
   assert.match(document.querySelector('.tp-player-frame iframe').src,/videoseries.*PLgnytL3WtfyfU_U9q7PhmNvRimvwJd-tB/);
