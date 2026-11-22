@@ -368,7 +368,9 @@ try {
   assert.equal(document.querySelectorAll('.tp-watch-parts li.is-completed').length,0,'Another title must not inherit Summer completion');
   await click(document.querySelector('[aria-label="Mark as completed"]'));
   assert.ok(document.querySelectorAll('.tp-watch-parts li')[202].classList.contains('is-completed'));
-  assert.ok(document.querySelector('.tp-player-higurashi .tp-completed-label .lucide-check'),'Higurashi has its own seal-style mark, not an hourglass');
+  assert.ok(document.querySelector('.tp-player-higurashi .tp-completed-label .tp-completion-cicada'),'Higurashi completed episodes use a cicada');
+  assert.ok(document.querySelector('.tp-player-higurashi .tp-completion-toggle .tp-completion-cicada'),'Higurashi completion control uses the same motif');
+  assert.equal(document.querySelector('.tp-player-higurashi .tp-completed-label .lucide-check'),null,'No generic checkmark replaces the cicada');
 
   await click(document.querySelector('[aria-label="Back to title"]'));
   await act(async () => { await mountArchive('Corpse Party'); await flush(); });
@@ -379,6 +381,8 @@ try {
   await click(document.querySelector('[aria-label="Mark as completed"]'));
   assert.ok(document.querySelector('.tp-player-corpse .tp-completion-toggle.is-completed'),'Single-video Corpse Party has a themed completion state too');
   assert.equal(document.querySelector('.tp-completion-toggle').getAttribute('aria-pressed'),'true');
+  assert.ok(document.querySelector('.tp-player-corpse .tp-completion-toggle.is-completed .tp-completion-blood'),'Corpse Party completion uses a blood stain');
+  assert.equal(document.querySelector('.tp-completion-blood').getAttribute('aria-hidden'),'true');
   await click(document.querySelector('[aria-label="Back to title"]'));
 
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });
