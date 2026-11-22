@@ -1,42 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createTitleBannerLoader } from '../src/title-banner.js';
-
-let calls = [];
-let release;
-const load = createTitleBannerLoader({ request: (url, options) => {
-  calls.push({ url, ...JSON.parse(options.body) });
-  return new Promise(resolve => { release = resolve; });
-}});
-const a = load({ idMal: 21 });
-const b = load({ idMal: 21 });
-await Promise.resolve();
-assert.equal(calls.length, 1, 'concurrent title visits share one banner request');
-assert.equal(calls[0].url, '/api/anilist');
-assert.match(calls[0].query, /Media\(idMal:\$id,type:ANIME\)/);
-assert.deepEqual(calls[0].variables, { id: 21 });
-release({ data: { Media: { bannerImage: 'https://s4.anilist.co/banner.jpg' } } });
-assert.equal(await a, await b);
-assert.equal(await load({ idMal: 21 }), 'https://s4.anilist.co/banner.jpg');
-assert.equal(calls.length, 1, 'return visit uses cached banner');
-let attempts = 0;
-const retry = createTitleBannerLoader({ request: async (_, options) => {
-  attempts++;
-  const body = JSON.parse(options.body);
-  assert.match(body.query, /Media\(id:\$id,type:ANIME\)/);
-  assert.equal(body.variables.id, 1);
-  if (attempts === 1) throw Error('offline');
-  return { data: { Media: { bannerImage: null } } };
-}});
-await assert.rejects(retry({ idAniList: 1 }));
-assert.equal(await retry({ idAniList: 1 }), null, 'missing artwork leaves fallback intact');
-assert.equal(attempts, 2, 'transient failures are not cached');
-assert.equal(await retry({}), null, 'no title search for a missing identity');
 const page = readFileSync(new URL('../src/TitlePage.jsx', import.meta.url), 'utf8');
-assert.ok(!page.includes('fetchTMDbBanner'), 'title page never requests TMDB banners');
+assert.ok(page.includes('fetchTMDbBannerCached'), 'title page uses cached TMDB banners');
+assert.ok(!page.includes('loadTitleBanner'), 'no AniList banner request');
 assert.ok(!page.includes('Promise.allSettled'), 'characters do not wait for other sections');
-assert.ok(page.indexOf('/characters`') < page.indexOf('/relations`'), 'characters launch before relation hydration');
+assert.ok(page.indexOf('/characters`') < page.indexOf('/relations`'));
 assert.match(page, /setCharactersLoading\(false\)/);
-assert.match(page, /if \(cancel\) return;/, 'old-title results cannot replace new-title state');
-assert.ok(page.indexOf('artOrder(anilistBanner)') < page.indexOf('artOrder(d.bannerImage)'));
-console.log('title loading: banner identity, deduplication, cache, retry, fallback and independent sections passed');
+assert.match(page, /if \(cancel\) return;/);
+assert.ok(page.indexOf('artOrder(tmdbBanner)') < page.indexOf('artOrder(d.bannerImage)'));
+console.log('title loading: cached TMDB banners and independent character loading passed');
