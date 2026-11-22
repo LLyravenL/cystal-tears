@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbBanner } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { loadTitleBanner } from "./title-banner.js";
 import { artMemory, artOrder } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
@@ -183,117 +184,92 @@ export default function TitlePage({
       window.prompt("Copy this link", url);
     }
   }
-  const [tmdbBanner, setTmdbBanner] = useState(null);
+  const [anilistBanner, setAnilistBanner] = useState(null);
+  const [charactersLoading, setCharactersLoading] = useState(true);
+  const [charactersError, setCharactersError] = useState("");
+  const [relationsLoading, setRelationsLoading] = useState(true);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
 
   useEffect(() => {
     let cancel = false;
+    const mal = anime.idMal || (anime.idAniList ? getMalId(anime.idAniList) : anime.id);
+    setDetail(anime);
+    setCharacters([]);
+    setRelations([]);
+    setRecommended([]);
     setLoading(true);
+    setCharactersLoading(true);
+    setRelationsLoading(true);
+    setRecommendationsLoading(true);
     setError("");
+    setCharactersError("");
     setRecError("");
-    setTmdbBanner(null);
-    Promise.allSettled([
-      fetchJikan(`anime/${anime.id}/full`),
-      fetchJikan(`anime/${anime.id}/characters`),
-      fetchJikan(`anime/${anime.id}/relations`),
-      // Recommendations come from Tenrai (MyAnimeList catalogue), same as Characters and Related.
-      fetchJikan(`anime/${anime.id}/recommendations`),
-      fetchTMDbBanner(anime.title.english || anime.title.romaji),
-    ])
-      .then(async (results) => {
+    setAnilistBanner(null);
+
+    // Each section publishes as soon as its own request finishes. Characters are
+    // requested first and never wait for recommendations or related-title posters.
+    if (mal) {
+      fetchJikan(`anime/${mal}/characters`).then(result => {
         if (cancel) return;
+        setCharacters((result.data || []).map(c => ({
+          node: {
+            id: c.character.mal_id,
+            name: { full: c.character.name },
+            image: { large: c.character.images?.jpg?.image_url || "/site-icon.jpg" },
+          },
+          role: c.role,
+        })));
+      }).catch(e => { if (!cancel) setCharactersError(e.message || "Characters could not be loaded."); })
+        .finally(() => { if (!cancel) setCharactersLoading(false); });
 
-        let newDetail = anime;
-        let newCharacters = [];
-        let newRelations = [];
-        let newRecommended = [];
-        let newRecError = "";
-        let bannerUrl = null;
+      fetchJikan(`anime/${mal}/full`).then(result => {
+        if (!cancel && result.data) setDetail({ ...anime, ...mapJikanAnime(result.data) });
+      }).catch(e => { if (!cancel) setError(e.message); })
+        .finally(() => { if (!cancel) setLoading(false); });
 
-        if (results[0].status === "fulfilled" && results[0].value.data) {
-          newDetail = { ...newDetail, ...mapJikanAnime(results[0].value.data) };
-        }
+      fetchJikan(`anime/${mal}/recommendations`).then(result => {
+        if (!cancel) setRecommended(mapTenraiRecommendations(result));
+      }).catch(e => { if (!cancel) setRecError(e.message || "Recommendations could not be loaded right now."); })
+        .finally(() => { if (!cancel) setRecommendationsLoading(false); });
 
-        if (results[1].status === "fulfilled" && results[1].value.data) {
-          newCharacters = results[1].value.data.map((c) => ({
-            node: {
-              id: c.character.mal_id,
-              name: { full: c.character.name },
-              image: { large: c.character.images?.jpg?.image_url || "/site-icon.jpg" },
-            },
-            role: c.role,
-          }));
-        }
-
-        if (results[2].status === "fulfilled" && results[2].value.data) {
-          const rawRelations = results[2].value.data.flatMap((r) =>
-            r.entry
-              .filter((entryItem) => entryItem.type === "anime")
-              .map((entryItem) => ({
-                relationType: r.relation,
-                mal_id: entryItem.mal_id,
-                name: entryItem.name,
-              }))
-          );
-
-          const relationsWithImages = [];
-          for (const rel of rawRelations) {
-            if (cancel) break;
+      fetchJikan(`anime/${mal}/relations`).then(async result => {
+        if (cancel) return;
+        const raw = (result.data || []).flatMap(r => r.entry
+          .filter(entry => entry.type === "anime")
+          .map(entry => ({ relationType: r.relation, node: {
+            id: entry.mal_id,
+            title: { english: entry.name, romaji: entry.name },
+            coverImage: { large: "/aero-world.jpg" }, type: "anime",
+          } })));
+        // Show names immediately; hydrate posters with bounded parallelism.
+        setRelations(raw);
+        let cursor = 0;
+        await Promise.all(Array.from({ length: Math.min(3, raw.length) }, async () => {
+          while (!cancel && cursor < raw.length) {
+            const index = cursor++;
             try {
-              const detailData = await fetchJikan(`anime/${rel.mal_id}`);
-              relationsWithImages.push({
-                relationType: rel.relationType,
-                node: mapJikanAnime(detailData.data),
-              });
-            } catch (e) {
-              relationsWithImages.push({
-                relationType: rel.relationType,
-                node: {
-                  id: rel.mal_id,
-                  title: { english: rel.name, romaji: rel.name },
-                  coverImage: { large: "/aero-world.jpg" },
-                  type: "anime",
-                },
-              });
-            }
-            await new Promise(r => setTimeout(r, 300));
+              const response = await fetchJikan(`anime/${raw[index].node.id}`);
+              const node = mapJikanAnime(response.data);
+              if (!cancel && node) setRelations(current => current.map((r, i) =>
+                i === index ? { ...r, node } : r));
+            } catch { /* Keep the already-visible title if its poster is unavailable. */ }
           }
-          newRelations = relationsWithImages;
-        }
+        }));
+      }).catch(() => {}).finally(() => { if (!cancel) setRelationsLoading(false); });
+    } else {
+      setLoading(false);
+      setCharactersLoading(false);
+      setRelationsLoading(false);
+      setRecommendationsLoading(false);
+    }
 
-        if (results[3].status === "fulfilled") {
-          newRecommended = mapTenraiRecommendations(results[3].value);
-        } else {
-          // Keep the failure visible; an empty list would look like "nothing recommended".
-          newRecError =
-            (results[3].reason && results[3].reason.message) ||
-            "Recommendations could not be loaded right now.";
-        }
+    // One small, cached AniList query in parallel with the MAL sections. No TMDB search.
+    loadTitleBanner({ idMal: mal, idAniList: anime.idAniList }).then(url => {
+      if (!cancel) setAnilistBanner(url);
+    }).catch(() => { /* Keep the existing artwork/cover fallback. */ });
 
-        if (results[4].status === "fulfilled" && results[4].value) {
-          bannerUrl = results[4].value;
-        }
-
-        if (cancel) return;
-
-        setDetail(newDetail);
-        setCharacters(newCharacters);
-        setRelations(newRelations);
-        setRecommended(newRecommended);
-        setRecError(newRecError);
-        setTmdbBanner(bannerUrl);
-        setLoading(false);
-      })
-      .catch((e) => {
-        if (!cancel) {
-          setError(e.message);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancel = true;
-    };
-  }, [anime.id]);
+    return () => { cancel = true; };
+  }, [anime.id, anime.idMal, anime.idAniList]);
 
   const d = detail;
   const description = clean(d.description);
@@ -304,7 +280,7 @@ export default function TitlePage({
   const bannerSources = useMemo(() => {
     const list = [];
     const groups = [
-      artOrder(tmdbBanner),
+      artOrder(anilistBanner),
       artOrder(d.bannerImage),
       artOrder(d.coverImage?.large, anime.coverImage?.large, anime.cover),
       ["/aero-world.jpg"],
@@ -313,7 +289,7 @@ export default function TitlePage({
       for (const url of group) if (url && !list.includes(url)) list.push(url);
     }
     return list;
-  }, [tmdbBanner, d.bannerImage, d.coverImage?.large, anime.coverImage?.large, anime.cover]);
+  }, [anilistBanner, d.bannerImage, d.coverImage?.large, anime.coverImage?.large, anime.cover]);
   const bannerUrl = useBackdrop(bannerSources);
 
   const alId = getAniListId(d.id) || d.idAniList;
@@ -362,13 +338,13 @@ export default function TitlePage({
           background-image: var(--title-banner) !important;
           background-size: cover !important;
           background-position: center top !important;
-          opacity: 0.7 !important; 
+          opacity: 0.7 !important;
           mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%) !important;
           -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%) !important;
           filter: none !important;
         }
         .simple-title-main {
-          background: rgba(255, 255, 255, 0.45) !important; 
+          background: rgba(255, 255, 255, 0.45) !important;
           backdrop-filter: blur(16px) !important;
           -webkit-backdrop-filter: blur(16px) !important;
           border-radius: 24px !important;
@@ -378,8 +354,8 @@ export default function TitlePage({
           margin-top: 10px !important;
           margin-left: 20px !important;
         }
-        .simple-title-main h1, 
-        .simple-title-main p, 
+        .simple-title-main h1,
+        .simple-title-main p,
         .simple-title-main .simple-title-synopsis {
           text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;
         }
@@ -387,7 +363,7 @@ export default function TitlePage({
       `}</style>
 
       <div className="simple-title-backdrop" aria-hidden="true" />
-      
+
       <div className="title-toolbar">
         {menuControl}
         <button className="back-link title-back-button" onClick={onBack}>
@@ -411,7 +387,7 @@ export default function TitlePage({
             ))}
           </dl>
         </aside>
-        
+
         <div className="simple-title-main">
           <section className="simple-title-summary">
             {editorsChoice && (
@@ -507,28 +483,30 @@ export default function TitlePage({
               </button>
             ))}
           </nav>
-          
+
           <section className="simple-title-panel">
             {loading && <p role="status" className="muted">Loading anime information…</p>}
             {error && <p role="alert">{error}</p>}
-            
+
             {tab === "Characters" && (
               <>
-                {characters.length === 0 && !loading ? (
+                {charactersLoading && <p role="status" className="muted">Loading characters…</p>}
+                {charactersError && <p role="alert">{charactersError}</p>}
+                {characters.length === 0 && !charactersLoading && !charactersError ? (
                   <p className="muted">No characters listed yet.</p>
                 ) : (
-                  <div style={{ 
-                    display: 'grid', 
+                  <div style={{
+                    display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fill, minmax(85px, 1fr))',
                     gap: '10px',
-                    marginTop: '10px' 
+                    marginTop: '10px'
                   }}>
                     {characters.map((edge) => (
-                      <div key={edge.node.id} style={{ 
-                        background: 'rgba(255, 255, 255, 0.6)', 
+                      <div key={edge.node.id} style={{
+                        background: 'rgba(255, 255, 255, 0.6)',
                         backdropFilter: 'blur(10px)',
                         WebkitBackdropFilter: 'blur(10px)',
-                        borderRadius: '12px', 
+                        borderRadius: '12px',
                         padding: '10px 5px',
                         border: '1px solid rgba(255, 255, 255, 0.9)',
                         display: 'flex',
@@ -537,22 +515,23 @@ export default function TitlePage({
                         textAlign: 'center',
                         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
                       }}>
-                        <img 
-                          src={edge.node.image?.large || "/site-icon.jpg"} 
-                          alt={edge.node.name.full} 
-                          style={{ 
+                        <img
+                          src={edge.node.image?.large || "/site-icon.jpg"}
+                          loading="lazy" decoding="async"
+                          alt={edge.node.name.full}
+                          style={{
                             width: '45px',
-                            height: '45px', 
-                            borderRadius: '50%', 
+                            height: '45px',
+                            borderRadius: '50%',
                             objectFit: 'cover',
                             border: '2px solid white',
                             boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
                             marginBottom: '8px'
-                          }} 
+                          }}
                         />
-                        <strong style={{ 
+                        <strong style={{
                           fontSize: '10px',
-                          color: '#164858', 
+                          color: '#164858',
                           lineHeight: '1.2',
                           fontFamily: '"Manrope", sans-serif',
                           marginBottom: '4px',
@@ -563,11 +542,11 @@ export default function TitlePage({
                         }}>
                           {edge.node.name.full}
                         </strong>
-                        <span style={{ 
+                        <span style={{
                           fontSize: '7px',
-                          color: '#00a8ce', 
-                          fontWeight: '700', 
-                          textTransform: 'uppercase', 
+                          color: '#00a8ce',
+                          fontWeight: '700',
+                          textTransform: 'uppercase',
                           letterSpacing: '0.5px',
                           background: 'rgba(0, 168, 206, 0.1)',
                           padding: '2px 5px',
@@ -593,7 +572,7 @@ export default function TitlePage({
                     </button>
                   ))}
                 </div>
-                {!loading && !relations.length && (
+                {!relationsLoading && !relations.length && (
                   <p className="muted">No related anime listed yet.</p>
                 )}
               </>
@@ -611,7 +590,7 @@ export default function TitlePage({
                     </button>
                   ))}
                 </div>
-                {!loading && !recError && !recommended.length && (
+                {!recommendationsLoading && !recError && !recommended.length && (
                   <p className="muted">No recommendations listed yet.</p>
                 )}
               </>
