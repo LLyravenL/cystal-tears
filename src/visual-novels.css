@@ -3632,11 +3632,12 @@
 /* Double exposure: a subdued, partial repeat behind the sharp diagonal art.
    The echo is painted only in the header background, never over its text or
    controls. Fixed artwork stays in its existing responsive flex track. */
+.tp-player-summer:not(.tp-player-higurashi) { --header-echo-image: url('/vn-hourglass.jpg'); --header-echo-paper: #f1f8ed; --header-echo-veil: #f1f8edd9; --header-echo-position: center 29%; }
 .tp-player-clannad { --header-echo-image: url('/vn/art/clannad-spring.webp'); --header-echo-paper: #fff4ee; --header-echo-veil: #fff4eed9; --header-echo-position: 68% 65%; }
 .tp-player-air { --header-echo-image: url('/vn/art/air-cast.webp'); --header-echo-paper: #f6fafc; --header-echo-veil: #f6fafcd9; --header-echo-position: center 22%; }
 .tp-player-higurashi { --header-echo-image: url('/vn-higurashi-2k.jpg'); --header-echo-paper: #1c2c23; --header-echo-veil: #1c2c23d9; --header-echo-position: center 32%; }
 .tp-player-corpse { --header-echo-image: url('/vn-corpse-party-2k.jpg'); --header-echo-paper: #1b1423; --header-echo-veil: #1b1423d9; --header-echo-position: center 30%; }
-:is(.tp-player-clannad, .tp-player-air, .tp-player-higurashi, .tp-player-corpse) .tp-watch-head {
+:is(.tp-player-summer:not(.tp-player-higurashi), .tp-player-clannad, .tp-player-air, .tp-player-higurashi, .tp-player-corpse) .tp-watch-head {
   background-color: var(--header-echo-paper);
   background-image: linear-gradient(90deg, var(--header-echo-paper) 0%, var(--header-echo-veil) 45%, var(--header-echo-veil) 100%), var(--header-echo-image);
   background-repeat: no-repeat;
@@ -3644,7 +3645,13 @@
   background-size: 100% 100%, 38% auto;
   background-position: center, right center;
 }
-:is(.tp-player-clannad, .tp-player-air, .tp-player-higurashi, .tp-player-corpse) .tp-watch-head > .tp-watch-art {
+:is(.tp-player-summer:not(.tp-player-higurashi), .tp-player-clannad, .tp-player-air, .tp-player-higurashi, .tp-player-corpse) .tp-watch-head > .tp-watch-art {
   background-image: var(--header-echo-image);
   background-position: var(--header-echo-position);
 }
+
+/* Higurashi's chapter browser reuses the compact route-browser geometry. */
+.tp-player-higurashi .tp-air-panel-nav { display: flex; gap: 0; }
+.tp-player-higurashi .tp-air-panel-nav button { flex: 1 1 0%; min-width: 0; padding: 6px 3px; font-size: 11px; justify-content: center; border: 0; border-bottom: 2px solid transparent; }
+.tp-player-higurashi .tp-air-panel-nav button span { flex: 0 0 auto; margin-left: 5px; }
+.tp-player-higurashi .tp-air-panel-nav button[aria-pressed="true"] { border-bottom-color: #667c51; }
