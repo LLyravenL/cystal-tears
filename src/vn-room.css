@@ -1,0 +1,36 @@
+.vn-room-browser { --vn-room-paper:#edf3ea; --vn-room-ink:#36556a; --vn-room-line:#adc4cb; background:var(--vn-room-paper); color:var(--vn-room-ink); border:1px solid var(--vn-room-line); border-radius:8px; overflow:hidden; min-width:0; }
+.vn-room-clannad,.vn-room-little-busters { --vn-room-paper:#fff0f4; --vn-room-ink:#744657; --vn-room-line:#cf9cb0; }
+.vn-room-kanon { --vn-room-paper:#fff0df; --vn-room-line:#c3b3a2; }
+.vn-room-air { --vn-room-paper:#eff6fc; }
+.vn-room-higurashi { --vn-room-paper:#dfe5d4; --vn-room-ink:#314a36; --vn-room-line:#8e9e7d; }
+.vn-room-corpse-party { --vn-room-paper:#211729; --vn-room-ink:#f0d9e7; --vn-room-line:#70485e; }
+.vn-room-browser header { padding:14px; background-size:cover; background-position:center,right 25%; }
+.vn-room-browser h3 { margin:4px 0; color:inherit; }
+.vn-room-browser p,.vn-room-browser small { font-size:11px; line-height:1.5; }
+.vn-room-browser nav { display:flex; border-block:1px solid var(--vn-room-line); }
+.vn-room-browser button { color:inherit; background:transparent; border:0; padding:10px; cursor:pointer; font:inherit; text-align:left; overflow-wrap:break-word; }
+.vn-room-browser nav button { flex:1; text-align:center; }
+.vn-room-browser [aria-pressed=true],.vn-room-browser [aria-current=true] { background:#8196a026; box-shadow:inset 3px 0 var(--vn-room-line); }
+.vn-room-browser button:disabled { cursor:default; opacity:.7; }
+.vn-room-browser button:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+.vn-room-browser ol { list-style:none; margin:0; padding:0; max-height:310px; overflow:auto; }
+.vn-room-browser li+li { border-top:1px solid var(--vn-room-line); }
+.vn-room-browser li button { width:100%; }
+.vn-room-browser small { display:block; }
+.vn-room-now { padding:10px 14px; font-size:12px; }
+.vn-room-browser .vn-room-next { width:100%; border-top:1px solid var(--vn-room-line); font-weight:600; }
+.vn-room-launch { position:absolute; inset:0; z-index:30; background:#18202b88; display:flex; align-items:center; justify-content:center; padding:15px; }
+.vn-room-launch-card { max-width:620px; width:100%; max-height:90%; overflow:auto; background:#f8fafb; border-radius:10px; padding:14px; color:#344e62; box-shadow:0 12px 40px #0004; }
+.vn-room-launch-actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.vn-room-launch-actions button { padding:8px 12px; border:1px solid #b2c4d1; border-radius:5px; background:#edf3f7; color:inherit; cursor:pointer; }
+.vn-room-screening { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,29%); gap:12px; align-items:start; }
+.vn-room-screening .room-player { min-width:0; }
+.vn-room-screening .vn-room-browser ol { max-height:300px; }
+.vn-room-browser h3 svg { display:inline-block; width:18px; height:18px; vertical-align:middle; }
+@media(max-width:850px) { .vn-room-screening { grid-template-columns:minmax(0,1fr); } .vn-room-screening .vn-room-browser ol { max-height:220px; } }
+/* Percentage padding keeps the video usable on older mobile engines without
+   aspect-ratio support, without imposing an intrinsic height on the browser. */
+.vn-room-screening .room-player { height:0; padding-bottom:56.25%; aspect-ratio:auto; }
+.vn-room-screening .room-player > .synced-youtube { position:absolute; inset:0; }
+.vn-room-screening .room-player:fullscreen,
+.vn-room-screening .room-player:-webkit-full-screen { height:100%; padding-bottom:0; }
