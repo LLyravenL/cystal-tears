@@ -1,4 +1,7 @@
-import { installClannadWalkthrough } from "./clannad-walkthrough.mjs";
+import { validateVnRoomVideo, vnRoomTitle } from '../src/vn-room-catalog.js';
+import { resolveVnRoomSelection } from "./vn-room.mjs";
+import { loadHigurashiWalkthrough } from "./vn-walkthrough.mjs";
+import { installClannadWalkthrough, loadClannadRoute } from "./clannad-walkthrough.mjs";
 import "dotenv/config";
 import express from "express";
 import session from "express-session";
@@ -636,7 +639,9 @@ function normalizeSelection(value) {
     const id = String(value.videoId || "");
     if (!/^[a-zA-Z0-9_-]{11}$/.test(id))
       throw new Error("Use a valid YouTube video URL or ID.");
-    return { type: "youtube", videoId: id, title: "YouTube watch party" };
+    const vn = value.vn ? validateVnRoomVideo(value.vn,id) : null;
+    const startTime = Number.isFinite(value.startTime) ? Math.max(0,Math.min(86400,Math.floor(value.startTime))) : 0;
+    return { type: "youtube", videoId: id, title: vn ? vnRoomTitle(vn.vnId).title : "YouTube watch party", ...(vn ? {vn,startTime} : {}) };
   }
   const id = Number(value?.animeId),
     ep = Number(value?.episode);
@@ -686,9 +691,9 @@ io.on("connection", (socket) => {
         if (socket.data.events.length >= 60)
           throw new Error("Please slow down.");
         socket.data.events.push(now);
-        fn(data, (result) => {
+        Promise.resolve(fn(data, (result) => {
           if (typeof ack === "function") ack(result);
-        });
+        })).catch(e=>{if(typeof ack === "function")ack({error:e.message});});
       } catch (e) {
         if (typeof ack === "function") ack({ error: e.message });
       }
@@ -727,15 +732,33 @@ io.on("connection", (socket) => {
     depart(socket);
     ack({ ok: true });
   });
-  event("room:select", (data, ack) => {
+  event("room:select", async (data, ack) => {
     const room = rooms.get(socket.data.room);
     if (!room || room.hostId !== socket.id)
       throw new Error("Only the room host can choose what to watch.");
-    room.selection = normalizeSelection(data);
+    const request = room.selectionRequest = (room.selectionRequest || 0) + 1;
+    let selection = normalizeSelection(data);
+    if(selection.vn){
+      let deadline;
+      try {
+        selection = await Promise.race([
+          resolveVnRoomSelection(selection,{
+            clannad:route=>cached(`vn-clannad-${route.id}-v1`,6*3600000,()=>loadClannadRoute(route)),
+            higurashi:()=>cached('vn-higurashi-walkthrough-v1',6*3600000,()=>loadHigurashiWalkthrough()),
+          }),
+          new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('Episode metadata unavailable. Please retry.')),80000);}),
+        ]);
+      } finally { clearTimeout(deadline); }
+    }
+    // Metadata can arrive after a newer choice, departure, or host transfer.
+    if(rooms.get(socket.data.room)!==room||room.hostId!==socket.id||room.selectionRequest!==request)
+      throw Error('Selection superseded. Please choose again.');
+    room.selectionRevision = (room.selectionRevision || 0) + 1;
+    room.selection = {...selection,revision:room.selectionRevision};
     room.telemetry = null;
     if (room.selection.type !== "anime" || room.selection.provider !== "porsche")
       room.screenShare = null;
-    room.playback = { playing: false, time: 0, updatedAt: Date.now() };
+    room.playback = { playing: false, time: room.selection.startTime || 0, updatedAt: Date.now() };
     broadcast(room);
     ack({ ok: true });
   });
@@ -778,10 +801,11 @@ io.on("connection", (socket) => {
     const room = rooms.get(socket.data.room);
     if (!room || room.hostId !== socket.id || room.selection?.type !== "youtube")
       throw new Error("Only the host can synchronize YouTube playback.");
+    if(room.selection.vn && (data.videoId !== room.selection.videoId || data.revision !== room.selection.revision))throw Error("Playback belongs to an earlier episode.");
     const time = Number(data.time);
     if (!Number.isFinite(time) || time < 0 || time > 86400)
       throw new Error("Invalid playback time.");
-    room.playback = { playing: data.playing === true, time, updatedAt: Date.now() };
+    room.playback = { videoId:room.selection.videoId, revision:room.selection.revision, playing: data.playing === true, ended: data.ended === true && data.playing !== true, time, updatedAt: Date.now() };
     io.to(room.code).emit("room:playback", { ...room.playback, serverTime: Date.now() });
     ack({ ok: true });
   });

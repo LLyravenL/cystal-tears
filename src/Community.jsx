@@ -8,6 +8,7 @@ import {
   ShieldCheck, Sparkles, Users, Video, Volume2, X, User, Maximize, Pencil
 } from "lucide-react";
 import "./community.css";
+import VnRoomBrowser from "./VnRoomBrowser.jsx";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
 import { GIF_PROVIDER, gifEnabled, gifKey, gifNeedsKey, gifUrl, searchGifs, setGifKey } from "./gifs.js";
@@ -840,10 +841,12 @@ function loadYouTube() {
   return youtubeReady;
 }
 
-function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
+export function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
   const container = useRef(null), player = useRef(null), latest = useRef(playback), publish = useRef(onPublish);
   const [ready, setReady] = useState(false), [error, setError] = useState(""), [blocked, setBlocked] = useState(false);
   const received = useRef(performance.now());
+  const blockedRef = useRef(false);
+  blockedRef.current = blocked;
   
   publish.current = onPublish;
   useEffect(() => { latest.current = playback; received.current = performance.now(); }, [playback.updatedAt, playback.serverTime]);
@@ -855,7 +858,7 @@ function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
     const target = s.time + elapsed;
     try {
       if (Math.abs(p.getCurrentTime() - target) > 1.5) p.seekTo(target, true);
-      if (s.playing && p.getPlayerState() !== 1) p.playVideo();
+      if (s.playing && !blockedRef.current && p.getPlayerState() !== 1) p.playVideo();
       if (!s.playing && p.getPlayerState() !== 2) p.pauseVideo();
     } catch {}
   };
@@ -877,15 +880,16 @@ function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
             poll = setInterval(() => {
               if (isHost) {
                 const p = player.current;
-                try { publish.current({ playing: p.getPlayerState() === 1, time: p.getCurrentTime() }); } catch {}
-              } else apply();
+                try { publish.current({ playing: p.getPlayerState() === 1, ended: p.getPlayerState() === 0, time: p.getCurrentTime() }); } catch {}
+              } else if (!blockedRef.current) apply();
             }, 5000);
           },
           onStateChange: (e) => {
-            if (isHost && [1, 2, 0].includes(e.data)) publish.current({ playing: e.data === 1, time: e.target.getCurrentTime() });
+            if (cancel) return;
+            if (isHost && [1, 2, 0].includes(e.data)) publish.current({ playing: e.data === 1, ended: e.data === 0, time: e.target.getCurrentTime() });
             if (e.data === 1) setBlocked(false);
           },
-          onAutoplayBlocked: () => setBlocked(true),
+          onAutoplayBlocked: () => { if(!cancel) setBlocked(true); },
           onError: () => setError("This YouTube video cannot be embedded or is unavailable. Ask the host to choose another video."),
         },
       });
@@ -893,13 +897,13 @@ function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
     return () => { cancel = true; clearInterval(poll); try { player.current?.destroy(); } catch {} player.current = null; };
   }, [videoId, isHost]);
 
-  useEffect(() => { if (ready && !isHost) apply(); }, [playback, ready, isHost]);
+  useEffect(() => { if (ready && !isHost && !blocked) apply(); }, [playback, ready, isHost, blocked]);
 
   return (
     <div className="synced-youtube">
       <div ref={container} />
       {error && <div className="party-player-overlay"><Video size={30} /><p>{error}</p></div>}
-      {blocked && !error && <button className="join-playback primary" onClick={() => { player.current?.playVideo(); setBlocked(false); }}>Click to join playback <Play size={15} /></button>}
+      {blocked && !error && <button className="join-playback primary" onClick={() => { blockedRef.current=false; setBlocked(false); if(isHost)player.current?.playVideo();else apply(); }}>Click to join playback <Play size={15} /></button>}
       {!ready && !error && <span className="youtube-loading">Connecting to YouTube…</span>}
     </div>
   );
@@ -1028,7 +1032,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
       setError(`Room connection failed${detail}. If the backend was asleep, wait about a minute and retry. Also check that the site is unlocked.`);
     });
     s.on("room:state", (r) => { setRoom(normalizeRoom(r)); roomCode.current = r.code; });
-    s.on("room:playback", (p) => setRoom((r) => (r ? { ...r, playback: p } : r)));
+    s.on("room:playback", (p) => setRoom((r) => (r && (!p.videoId || p.videoId===r.selection?.videoId && p.revision===r.selection?.revision) ? { ...r, playback: p } : r)));
     s.on("room:telemetry", (telemetry) => setRoom((r) => (r ? { ...r, telemetry } : r)));
     s.on("room:chat", (m) => setRoom((r) => r ? { ...r, messages: [...r.messages, m].slice(-80) } : r));
     s.on("room:expired", () => { setError("This room expired. Create a new room to keep watching."); setRoom(null); roomCode.current = ""; });
@@ -1124,7 +1128,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
 
   const send = (event, data) => new Promise((resolve, reject) => {
     if (!socket.current?.connected) return reject(new Error("Reconnect to the room server first."));
-    socket.current.timeout(8000).emit(event, data, (err, d) => { if (err) reject(new Error("The room server did not respond. Please retry.")); else if (d?.error) reject(new Error(d.error)); else resolve(d); });
+    socket.current.timeout(event === "room:select" && data?.vn ? 90000 : 8000).emit(event, data, (err, d) => { if (err) reject(new Error("The room server did not respond. Please retry.")); else if (d?.error) reject(new Error(d.error)); else resolve(d); });
   });
 
   async function enter(create) {
@@ -1311,7 +1315,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
           <section className="party-lobby-card glass">
             <span className="party-orb"><Users size={37} /></span>
             <h2>Save a seat for your friends.</h2>
-            {initialSelection && <div className="party-seed"><strong>{initialSelection.type === "anime" ? initialSelection.title : "YouTube video"}</strong><span>{initialSelection.type === "anime" ? `Episode ${initialSelection.episode} · ${providers[initialSelection.provider]?.label}${providers[initialSelection.provider]?.variant ? ` · ${(initialSelection.variant || "sub").toUpperCase()}` : ""}` : "Synchronized YouTube"}</span><small>Your room will start with this selection.</small></div>}
+            {initialSelection && <div className="party-seed"><strong>{initialSelection.title || (initialSelection.vn ? "Visual novel screening" : "YouTube video")}</strong><span>{initialSelection.type === "anime" ? `Episode ${initialSelection.episode} · ${providers[initialSelection.provider]?.label}${providers[initialSelection.provider]?.variant ? ` · ${(initialSelection.variant || "sub").toUpperCase()}` : ""}` : "Synchronized YouTube"}</span><small>Your room will start with this selection.</small></div>}
             <p>Private-by-link rooms, live chat, and host-controlled YouTube synchronization. No account required to join.</p>
             <label className="field-label">Your display name<input
               ref={nameField}
@@ -1346,9 +1350,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
           <div className="invite-line"><Link size={12} /><input readOnly value={invite} aria-label="Room invite link" onFocus={(e) => e.target.select()} /></div>
           <div className="room-layout">
             <section className="room-main">
+              {!selection && initialSelection?.vn && isHost && <button className="soft-button" onClick={()=>choose(initialSelection)}>Retry shared walkthrough</button>}
+              <div className={selection?.vn ? "vn-room-screening" : undefined}>
               <div className="room-player" ref={playerRef}>
                 {selection?.type === "youtube" ? (
-                  <SyncedYouTube key={`${selection.videoId}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", data).catch(() => {}); }} />
+                  <SyncedYouTube key={`${selection.videoId}-${selection.revision || 0}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", {...data,videoId:selection.videoId,revision:selection.revision}).catch(() => {}); }} />
                 ) : guestReceivingShare ? (
                   <ScreenSharePlayer stream={remoteStream} status={rtcStatus} />
                 ) : selection?.type === "anime" ? (
@@ -1356,6 +1362,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                 ) : (
                   <div className="party-player-overlay"><Users size={43} /><h2>{isHost ? "What are we watching?" : "Your host is choosing a story."}</h2><p>{isHost ? "Add a YouTube video or select an anime below." : "Stay here. The selection will appear for everyone."}</p></div>
                 )}
+              </div>
+              {selection?.vn && <VnRoomBrowser key={selection.vn.vnId} vnId={selection.vn.vnId} current={selection.vn} ended={room.playback?.ended} isHost={isHost} onChoose={async data=>{await send("room:select",data);setError("");}} />}
               </div>
               <div className="room-mode">
                 <span>
