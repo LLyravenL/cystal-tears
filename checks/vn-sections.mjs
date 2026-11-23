@@ -551,6 +551,11 @@ try {
   await click(document.querySelector('[aria-label="Mark as unwatched"]'));
   assert.equal(document.querySelector('.tp-completion-toggle.is-completed'),null);
   await click(document.querySelector('[aria-label="Back to title"]'));
+  await click(document.querySelector('[aria-label="Watch2Gether"]'));
+  assert.ok(document.querySelector('[aria-label="Choose where to begin"]'),'VN room handoff opens a start/resume/episode chooser, not a first-video redirect');
+  assert.match(document.querySelector('.vn-room-launch-card').textContent,/Start at beginning.*Resume saved place/);
+  await click(document.querySelectorAll('.vn-room-launch-actions button')[2]);
+  assert.equal(document.querySelector('.vn-room-launch'),null);
   assert.deepEqual(runtimeErrors, [], 'No uncaught browser event errors');
   console.log('VN focused sections, history, six-per-page pagination and Similar component checks passed');
 } finally {

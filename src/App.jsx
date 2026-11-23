@@ -1183,7 +1183,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {view === "visual-novels" && createPortal(
         <VisualNovels
           onClose={() => nav("home")}
-          onWatchTogether={(videoId) => { setPartySeed({ type: "youtube", videoId }); nav("together"); }}
+          onWatchTogether={(selection) => { setPartySeed(selection); nav("together"); }}
         />,
         document.body,
       )}
