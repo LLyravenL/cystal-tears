@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  SPECIAL, bilibiliUrls,
+  SPECIAL, bilibiliUrls, megaplayUrl,
   isYouTubeSpecial,
   specialEpisodesSelectable,
   specialEpisodeTotal,
@@ -12,6 +12,21 @@ import {
 const mumako = SPECIAL[19533];
 const expected = ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"];
 const cases = [
+  ["Twins Hinahima alone uses MegaPlay's MAL route in solo and rooms", () => {
+    const special = SPECIAL[60521];
+    assert.equal(special.type, "megaplay");
+    assert.equal(special.note, "Jesko");
+    assert.equal(megaplayUrl(special, 1, "sub"), "https://megaplay.buzz/stream/mal/60521/1/sub");
+    assert.equal(megaplayUrl(special, 2, "dub"), "https://megaplay.buzz/stream/mal/60521/2/dub");
+    assert.equal(megaplayUrl(SPECIAL[9391], 1, "sub"), "");
+    assert.equal(specialEpisodesSelectable(special), true);
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    assert.equal((app.match(/src = megaplayUrl\(special, episode, variant\)/g) || []).length, 2);
+    assert.doesNotMatch(app.match(/const PROVIDERS = \{[\s\S]*?\n\};/)[0], /megaplay/i);
+    const community = readFileSync(new URL("../src/Community.jsx", import.meta.url), "utf8");
+    assert.match(community, /roomSpecial\?\.type !== "megaplay" && <select aria-label="Room server"/);
+    assert.match(community, /roomSpecial\?\.type === "megaplay"\) && <select aria-label="Room audio"/);
+  }],
   ["Bilibili iframe cannot open popups or navigate the parent on player clicks", () => {
     const component = readFileSync(new URL("../src/BilibiliFrame.jsx", import.meta.url), "utf8");
     const sandbox = component.match(/sandbox="([^"]*)"/)[1].split(/\s+/).sort();
