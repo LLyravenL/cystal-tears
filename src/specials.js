@@ -1,6 +1,8 @@
 // Handled playback sources for titles whose episodes are not available through the
 // ordinary anime servers. List entries are separate, selectable videos in episode order.
 export const SPECIAL = {
+  // Twins Hinahima is MAL-only; the app uses its MAL id when no AniList mapping exists.
+  60521: { type: "megaplay", id: 60521, note: "Jesko" },
   9391: { type: "bilibili", id: "BV11kJH6XEwj", count: 26, note: "Bilibili (fan sub)" },
   19533: { type: "list", ids: ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"], note: "3 YouTube episodes" },
   2075: { type: "playlist", id: "PL5RvzGDGVr-tHCjje6DVG6u37Dnl6aVGe", note: "Full series on YouTube" },
@@ -18,7 +20,7 @@ export const isYouTubeSpecial = (special) =>
 
 export function specialEpisodesSelectable(special) {
   if (!special) return true;
-  return special.type === "bilibili" || (special.type === "list" && Array.isArray(special.ids) && special.ids.length > 0);
+  return special.type === "bilibili" || special.type === "megaplay" || (special.type === "list" && Array.isArray(special.ids) && special.ids.length > 0);
 }
 
 export function specialEpisodeTotal(special, fallback = 0) {
@@ -32,6 +34,13 @@ export function specialYoutubeId(special, episode = 1) {
   const requested = Number.isFinite(Number(episode)) ? Math.trunc(Number(episode)) : 1;
   const index = Math.min(Math.max(requested, 1), special.ids.length) - 1;
   return special.ids[index];
+}
+
+export function megaplayUrl(special, episode, variant) {
+  if (special?.type !== "megaplay" || special.id !== 60521) return "";
+  const number = Math.max(1, Math.floor(Number(episode) || 1));
+  const language = variant === "dub" ? "dub" : "sub";
+  return `https://megaplay.buzz/stream/mal/60521/${number}/${language}`;
 }
 
 export function bilibiliUrls(special, number) {
