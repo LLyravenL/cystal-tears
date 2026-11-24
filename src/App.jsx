@@ -1,4 +1,5 @@
 import BilibiliFrame from "./BilibiliFrame.jsx";
+import { paganiHardsub } from "./pagani-subs.js";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
@@ -1747,13 +1748,20 @@ function AniPM({ id, episode, variant }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let cancelled = false, player;
+    const controller = new AbortController();
     const mount = ref.current;
-    const init = () => {
+    const init = async () => {
+      if (cancelled) return;
+      // Only opt into the soft version when the catalogue explicitly says this
+      // episode has no hard version for the selected audio language.
+      const timeout = setTimeout(() => controller.abort(), 3000);
+      const hardsub = await paganiHardsub(id, episode, variant, { signal: controller.signal });
+      clearTimeout(timeout);
       if (cancelled) return;
       try {
         if (!window.AniPM?.Player) throw new Error();
         mount.id = `aero-anipm-${id}-${episode}`;
-        player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant, hardsub: true });
+        player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant, hardsub });
         setError("");
       } catch { setError("This player could not start. Please try another server."); }
     };
@@ -1772,6 +1780,7 @@ function AniPM({ id, episode, variant }) {
     }
     return () => {
       cancelled = true;
+      controller.abort();
       script?.removeEventListener("load", init);
       script?.removeEventListener("error", fail);
       try { player?.destroy?.(); } catch {}
