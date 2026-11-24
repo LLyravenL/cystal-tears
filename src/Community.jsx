@@ -1192,10 +1192,10 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const selection = room?.selection;
   const playerRef = useRef(null);
   const canDisplayShare = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia && typeof RTCPeerConnection !== "undefined";
-  const isPorsche = selection?.type === "anime" && selection.provider === "porsche";
+  const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
+  const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay";
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Full screen button for YouTube, Ferrari, and live screen-share streams.
-  const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
 
   function stopScreenShare(notify = true) {
@@ -1408,8 +1408,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                         <button className="soft-button" disabled={!!selection.episodes && selection.episode >= selection.episodes} onClick={() => choose({ ...selection, episode: selection.episode + 1 })}>Next<ChevronRight size={15} /></button>
                       </div>
                       <div className="server-picker">
-                        <select aria-label="Room server" value={selection.provider} onChange={(e) => choose({ ...selection, provider: e.target.value })}>{Object.entries(providers).map(([id, p]) => (<option key={id} value={id}>{p.label}</option>))}</select>
-                        {!roomSpecial && providers[selection.provider]?.variant && <select aria-label="Room audio" value={selection.variant} onChange={(e) => choose({ ...selection, variant: e.target.value })}><option value="sub">Sub</option><option value="dub">Dub</option></select>}
+                        {roomSpecial?.type !== "megaplay" && <select aria-label="Room server" value={selection.provider} onChange={(e) => choose({ ...selection, provider: e.target.value })}>{Object.entries(providers).map(([id, p]) => (<option key={id} value={id}>{p.label}</option>))}</select>}
+                        {((!roomSpecial && providers[selection.provider]?.variant) || roomSpecial?.type === "megaplay") && <select aria-label="Room audio" value={selection.variant} onChange={(e) => choose({ ...selection, variant: e.target.value })}><option value="sub">Sub</option><option value="dub">Dub</option></select>}
                       </div>
                     </div>
                   )}

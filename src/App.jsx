@@ -61,7 +61,7 @@ import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
 import { artLadder, artMemory, artProxy, sharpenArt } from './art.js';
 import {
-  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId,
+  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId, megaplayUrl,
 } from "./specials.js";
 
 const WORLD = "/aero-world.jpg";
@@ -1428,6 +1428,7 @@ function RoomAnimePlayer({ selection }) {
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
+  else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
@@ -1890,6 +1891,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
+  else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
 
   else if (p.bugatti) src = "";
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
@@ -1965,7 +1967,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
               </>
             )}
             {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
-            {!special && p.variant && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
+            {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
           {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
