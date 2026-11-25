@@ -2,35 +2,24 @@
 
 ## YouTube
 
-The existing official iframe API integration controls play/pause/seeking for the host and followers, with periodic drift correction. Autoplay/embedding restrictions still apply. The two-client synchronization logic is tested with a controlled SDK substitute; live cross-device audiovisual synchronization isn't certified.
+The official YouTube iframe API controls play/pause/seeking for the host and followers, with periodic drift correction. Autoplay and embedding restrictions still apply. The two-client synchronization logic is tested with a controlled SDK substitute; live cross-device audiovisual synchronization isn't certified.
 
-## AniLink / McLaren
+## AniEmbed / McLaren
 
-Documentation reviewed:
-- https://anilink.cc/docs/player-events
-- https://anilink.cc/docs/embed-parameters
-- https://anilink.cc/docs/embed.md
+The room player uses `https://aniembed.se/e/{anilistId}/{episode}?autoplay=1`. The integration follows the AniEmbed PostMessage contract in [AniEmbed API Docs](https://plyr.animex.one/#docs): messages use `source: "aniembed"`, commands use `version: 1`, `type: "command"`, `name`, `requestId`, and `data`, and replies arrive as `command-result` with the matching request ID.
 
-The event listener snippet supplied by the user receives **events**. AniLink's documented parent commands are `anilink-host:ready`, `anilink-host:analyticsconsent`, and `anilink-host:selectserver`. Its contract does **not** expose parent play/pause/seek commands. There is therefore no honest way to label it fully synchronized using the provided interface.
+- Every message is checked against the exact iframe `contentWindow` and the origin derived from the iframe URL. Messages with a different `source` or unsupported version are ignored.
+- The host listens for `progress`, `play`, `pause`, `seeked`, and `ended`, then publishes only its own current position and play state through the existing room telemetry event. The backend accepts telemetry only from the host, only for the active McLaren/AniEmbed selection, and validates anime ID, episode, audio variant, and position.
+- Guests send the documented `seek`, `play`, and `pause` commands to their own AniEmbed iframe. They follow the host’s timestamp with drift correction; they do not relay player messages or issue commands to another participant’s iframe.
+- Commands use request IDs and bounded response timeouts. Stale room updates are aged using server timestamps. Selection changes remount the room player.
+- AniEmbed reports progress snapshots every five seconds. The room corrects on each update and periodically while playing. Loading and network latency mean this is synchronized playback, not frame-perfect playback. Browsers may require a user gesture to allow playback.
 
-### What v4 implements
-
-1. The host's room iframe listens for `anilink-player:progress`, `play`, `pause` and `ended`.
-2. Both exact `event.origin` and `event.source === iframe.contentWindow` are validated. Payload shape, supplied anime/episode/audio identifiers and finite position ranges are checked. Error events produce a local message.
-3. Host updates are throttled and sent via a separate Socket.IO `room:telemetry` event. The backend checks host ownership, AniLink selection and matching anime/episode/audio; a guest cannot publish host progress.
-4. The room shows the host's last reported position and observed play/pause state. If no play/pause event has been observed, state is explicitly unknown. After twenty seconds without a fresh report, catch-up is disabled.
-5. A guest may explicitly click **Catch up to host**. This reloads that guest's AniLink iframe with the documented `start` parameter. It does not send an invented seek command and does not reload on every progress event. Browser loading delay can cause drift.
-6. Play/pause remain manual. The panel is labeled **HOST POSITION · MANUAL CATCH-UP** and explains the limitation. AniLink auto-next is initially disabled in rooms to avoid silently changing the shared episode; if the player changes identity anyway, mismatched events aren't relayed. Host room controls remain authoritative.
-7. Selection changes and host migration clear old telemetry. This room telemetry is temporary, not persisted into local watch history or AniList.
-
-No analytics-consent grant is sent. No internal AniLink stream API is called, no iframe video element is accessed cross-origin, and no undocumented player commands are sent.
-
-### Test boundary
-
-Two browser clients were tested using an iframe served at the real expected origin by Playwright's route interception, emitting controlled messages. The checks cover acceptance, spoofed source rejection, mismatched episode rejection, guest catch-up URL construction and pause display—not actual provider video behavior or frame-perfect synchronization. Live provider availability may vary.
-
-If AniLink later publishes real playback-control commands, add a versioned adapter for that documented contract and test it against live players before changing the UI to claim synchronization.
+The available API summary identifies the event names and command envelope, but doesn't specify detailed event payload fields. The adapter validates the protocol envelope and accepts common state fields (`time`/`currentTime`/`position` and `playing`/`isPlaying`/`paused`/`isPaused`/`status`). Verify the live embed's `progress` and `getState` payload fields against the docs/player before release; if they use different names, update `snapshotFrom` and the fixture together.
 
 ## Other anime providers
 
-Anime/episode/server/audio selection is shared; native iframe controls are independent. No supported, verified remote-control adapter has been implemented for those providers.
+Anime, episode, server, and audio selection is shared. Third-party embeds other than AniEmbed play independently unless a separate, verified provider adapter or screen-share path is used. The room UI labels these independently rather than promising universal synchronization.
+
+## Test boundary
+
+Browser checks use a controlled AniEmbed iframe fixture at the expected origin. They cover valid and spoofed messages, host-only reporting, guest play/pause/seek commands, and continued YouTube sync. They don't certify live AniEmbed availability, current provider endpoints, payload details that aren't specified in the screenshots, or frame-perfect audiovisual sync.
