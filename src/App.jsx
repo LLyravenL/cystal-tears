@@ -1,4 +1,5 @@
 import BilibiliFrame from "./BilibiliFrame.jsx";
+import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { paganiHardsub } from "./pagani-subs.js";
 import React, { useEffect, useRef, useState, useMemo, Component } from "react";
 import {
@@ -38,6 +39,7 @@ import "./batch-one.css";
 import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
+import "./aniembed-room.css";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
@@ -1418,7 +1420,7 @@ function BugattiFrame({ title, episode, iframeTitle }) {
   return <TmdbEmbedFrame label="Bugatti" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
-function RoomAnimePlayer({ selection }) {
+function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
   const iframeRef = useRef(null);
@@ -1434,6 +1436,8 @@ function RoomAnimePlayer({ selection }) {
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
+  if (!special && provider === "mclaren")
+    return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
     <div className={desktopMode ? "desktop-embed-clip" : "player-frame-inner"} style={desktopMode ? embedScale.clipStyle : undefined}>
       <iframe ref={iframeRef} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
