@@ -1194,6 +1194,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const canDisplayShare = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia && typeof RTCPeerConnection !== "undefined";
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay";
+  const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Full screen button for YouTube, Ferrari, and live screen-share streams.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
@@ -1332,9 +1333,9 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
           </section>
           <section className="party-explainer">
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
-            <h2>One room.<br />Two ways to watch.</h2>
+            <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>Other servers · shared selection</h3><p>Share the anime, episode and server. Third-party iframes play independently. The first server also shares the host’s reported position with manual catch-up; remote play/pause is not supported.</p></span></div>
+            <div><Play size={22} /><span><h3>AniEmbed · synchronized</h3><p>When the host chooses AniEmbed, guests follow play, pause and seeking through AniEmbed’s documented player messaging API. Other anime servers share the selection but play independently.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
@@ -1373,6 +1374,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                     <><span className="synced-badge">LIVE SCREEN SHARE</span>Following the host’s Porsche screen.</>
                   ) : isHost && isPorsche && sharingScreen ? (
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
+                  ) : isAniEmbed ? (
+                    <><span className="synced-badge">SYNCHRONIZED ANIEMBED</span>{isHost ? "Your player controls the room." : "Following the host’s play, pause and seeking."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (
