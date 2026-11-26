@@ -855,11 +855,20 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   for (const cards of lists) {
     const weight = Math.max(0.1, Number(weights?.[seedIndex]) || 1);
     const candidates = cards || [];
-    const peakRecommendationRating = Math.max(0, ...candidates.map(card => Number(card?.recommendationRating) || 0));
+    const sourceDetail = options.graphFallback && options.sourceIds ? seedDetails?.get(Number(options.sourceIds[seedIndex])) : null;
+    const sourceModel = sourceDetail ? buildTasteModel(new Map([[0, sourceDetail]])) : null;
+    const peakRecommendationRating = Math.max(0, ...candidates.map(card => Number(card?.recommendationRating ?? card?.recommendedBy) || 0));
     seedIndex += 1;
     const seenForSeed = new Set();
     for (const card of candidates) {
       if (!card || card.id == null) continue;
+      // A recommendation edge is useful evidence, but do not let it override clearly
+      // contradictory metadata. Missing metadata is different from a known mismatch.
+      if (sourceModel?.profiles.length && tasteFeatureVector(card).size) {
+        const comparison = compareToTaste(card, sourceModel);
+        const sharedGenre = (card.genres || []).some(genre => (sourceDetail.genres || []).includes(genre));
+        if (!comparison.evidence && !sharedGenre) continue;
+      }
       const key = String(card.id);
       if (skip.has(key) || seenForSeed.has(key)) continue;
       // The same show carrying the other catalogue's number still counts as "already there".
@@ -869,7 +878,7 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
         if (headings.some((heading) => skipTitles.has(heading))) continue;
       }
       seenForSeed.add(key);
-      const rating = Number(card.recommendationRating) || 0;
+      const rating = Number(card.recommendationRating ?? card.recommendedBy) || 0;
       const edgeQuality = peakRecommendationRating > 0 && rating > 0
         ? 0.5 + 0.5 * Math.log1p(rating) / Math.log1p(peakRecommendationRating)
         : 1;
@@ -891,10 +900,10 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const negativeEvidence = new Map();
   for (const signal of options.negativeSeeds || []) {
     const cards = signal?.cards || [];
-    const maxRating = Math.max(0, ...cards.map(card => Number(card?.recommendationRating) || 0));
+    const maxRating = Math.max(0, ...cards.map(card => Number(card?.recommendationRating ?? card?.recommendedBy) || 0));
     for (const card of cards) {
       if (!card?.id) continue;
-      const rating = Number(card.recommendationRating) || 0;
+      const rating = Number(card.recommendationRating ?? card.recommendedBy) || 0;
       const strength = maxRating > 0 && rating > 0
         ? 0.5 + 0.5 * Math.log1p(rating) / Math.log1p(maxRating)
         : 1;
@@ -932,6 +941,8 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       return {
         ...entry,
         storyEvidence,
+        negativeGraphFit,
+        negativeContentFit,
         tasteMatch,
         score: hasTasteModel ? (
           .2 * votes + .08 * graphConsensus + .1 * fit + .3 * wholeListFit + .07 * genreFit + .08 * Number(storyEvidence) + .14 * support + .03 * ((entry.card.averageScore || 0) / 100) - .22 * avoided - .25 * negativeFit
@@ -945,7 +956,12 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       };
     })
     .filter((entry) => options.graphFallback
-      ? entry.score >= 0 && (!avoid?.size || genreAffinity(entry.card, avoid) < 0.65)
+      ? entry.score >= 0 && entry.negativeGraphFit < 0.75 && entry.negativeContentFit < 0.6
+        && (!avoid?.size || genreAffinity(entry.card, avoid) < 0.65)
+      : options.discoveryFallback
+      ? hasTasteModel && entry.tasteMatch.evidence && entry.tasteMatch.score >= 0.08
+        && entry.negativeGraphFit < 0.75 && entry.negativeContentFit < 0.6
+        && (!avoid?.size || genreAffinity(entry.card, avoid) < 0.65)
       : hasTasteModel
       ? entry.score >= 0.16 && entry.tasteMatch.evidence && entry.tasteMatch.score >= 0.12
         && (entry.tasteMatch.support >= 0.15 || (entry.tasteMatch.nearest >= 0.55 && entry.tasteMatch.bestWeightShare >= 0.15))
@@ -1196,8 +1212,15 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   // Community recommendation edges are tied directly to saved titles. Use them as a
   // fallback when metadata is incomplete or the content gate is too restrictive; never
   // treat the generic discovery pool as an edge.
-  const edgeFallback = rankCards(seedIds.map(id => perSeed.get(id)), excluded, pool, { weights: seedIds.map(weightOf), profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel, graphFallback: true });
-  const combinedAniList = [...fromAniList, ...edgeFallback.filter(card => !fromAniList.some(match => match.id === card.id))];
+  const edgeFallback = rankCards(seedIds.map(id => perSeed.get(id)), excluded, pool, { weights: seedIds.map(weightOf), sourceIds: seedIds, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel, graphFallback: true });
+  // Discovery still needs specific content evidence; popularity or one broad genre is
+  // not enough. This allows a close match to one niche favourite on a diverse list.
+  const discoveryFallback = rankCards([discovery], excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel, discoveryFallback: true });
+  const combinedAniList = [];
+  const seen = new Set();
+  for (const card of [...fromAniList, ...discoveryFallback, ...edgeFallback]) {
+    if (!seen.has(card.id)) { seen.add(card.id); combinedAniList.push(card); }
+  }
   if (combinedAniList.length) return { cards: finish(combinedAniList), source: "anilist", error: "" };
 
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
@@ -1208,6 +1231,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     .sort((a, b) => weightOf(b) - weightOf(a))
     .slice(0, FOR_YOU_TENRAI_SEEDS);
   const tenraiResults = await Promise.allSettled(tenraiSeeds.map((id) => loaders.tenrai(id)));
+  const tenraiIds = tenraiSeeds.filter((_, i) => tenraiResults[i].status === "fulfilled");
   const tenraiLists = tenraiResults
     .filter((r) => r.status === "fulfilled")
     .map((r) => tenrainCards(r.value));
@@ -1220,9 +1244,9 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     const detail = fallbackDetails.get(Number(card.idMal));
     return detail ? { ...card, ...detail } : card;
   }));
-  const fromTenrai = rankCards(enrichedTenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel });
+  const fromTenrai = rankCards(enrichedTenraiLists, excluded, pool, { weights: tenraiIds.map(weightOf), sourceIds: tenraiIds, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel });
   if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
-  const tenraiFallback = rankCards(enrichedTenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel, graphFallback: true });
+  const tenraiFallback = rankCards(enrichedTenraiLists, excluded, pool, { weights: tenraiIds.map(weightOf), sourceIds: tenraiIds, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel, graphFallback: true });
   if (tenraiFallback.length) return { cards: finish(tenraiFallback), source: "tenrai", error: "" };
 
   // Report an error only when every source failed.
