@@ -658,6 +658,33 @@ function storyTags(media) {
   return new Map((media?.tags || []).filter(t => t?.name && !t.isGeneralSpoiler && !t.isMediaSpoiler && !GENERIC_TAGS.test(t.name) && (t.rank ?? 50) >= 40)
     .map(t => [t.name, (t.rank ?? 50) / 100]));
 }
+
+/** Build a weighted story-theme profile across every analysed title, not just the closest seed. */
+export function buildStoryProfile(seedDetails, weights = null) {
+  const totals = new Map();
+  let totalWeight = 0;
+  for (const [id, seed] of [...(seedDetails || [])].sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    const tags = storyTags(seed);
+    if (!tags.size) continue;
+    const weight = Math.max(0.1, Number(weights?.get?.(Number(id)) ?? 1) || 1);
+    totalWeight += weight;
+    for (const [tag, strength] of tags) totals.set(tag, (totals.get(tag) || 0) + strength * weight);
+  }
+  if (!totalWeight) return new Map();
+  return new Map([...totals].map(([tag, strength]) => [tag, strength / totalWeight]));
+}
+
+/** How much a candidate's story tags match themes recurring across the whole list. */
+export function storyProfileAffinity(candidate, profile) {
+  const tags = storyTags(candidate);
+  if (!tags.size || !profile?.size) return 0;
+  const total = [...tags.values()].reduce((sum, value) => sum + value, 0);
+  if (!total) return 0;
+  let match = 0;
+  for (const [tag, strength] of tags) match += strength * (profile.get(tag) || 0);
+  return match / total;
+}
+
 /** Compare story themes against each saved title, not a bag of broad genres. */
 export function storyAffinity(candidate, seed) {
   const a = storyTags(candidate), b = storyTags(seed);
@@ -702,19 +729,29 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
 
   const entries = Array.from(tally.values());
   const peakVotes = entries.reduce((max, x) => Math.max(max, x.votes), 0) || 1;
+  const rich = !!seedDetails?.size && [...seedDetails.values()].some(seed => storyTags(seed).size);
+  const storyProfile = options.storyProfile || (rich ? buildStoryProfile(seedDetails, seedWeights) : null);
+  const allSeedWeight = seedDetails ? [...seedDetails.keys()].reduce((sum, id) => sum + Math.max(0.1, Number(seedWeights?.get?.(Number(id)) ?? 1) || 1), 0) : 0;
 
   const ranked = entries
     .map((entry) => {
-      const matches = seedDetails ? [...seedDetails].map(([id, seed]) => ({ id, fit: storyAffinity(entry.card, seed), weight: seedWeights?.get(id) ?? 1 })).filter(m => m.fit > 0).sort((a,b) => b.fit*b.weight-a.fit*a.weight) : [];
+      const matches = seedDetails ? [...seedDetails].sort((a, b) => Number(a[0]) - Number(b[0])).map(([id, seed]) => ({ id, fit: storyAffinity(entry.card, seed), weight: Math.max(0.1, Number(seedWeights?.get?.(Number(id)) ?? 1) || 1) })).filter(m => m.fit > 0).sort((a,b) => b.fit*b.weight-a.fit*a.weight) : [];
       const strongest = matches[0];
       const fit = strongest ? strongest.fit * (.7 + .3 * strongest.weight) : 0;
-      const rich = seedDetails?.size && [...seedDetails.values()].some(seed => storyTags(seed).size);
+      const wholeListFit = storyProfileAffinity(entry.card, storyProfile);
+      const genreFit = genreAffinity(entry.card, profile);
+      const supportWeight = matches.reduce((sum, match) => sum + match.weight, 0);
+      const support = allSeedWeight ? Math.min(1, supportWeight / allSeedWeight) : 0;
+      const votes = entry.votes / peakVotes;
       const avoided = avoid && avoid.size ? genreAffinity(entry.card, avoid) : 0;
+      const storyEvidence = fit > 0 || wholeListFit >= 0.025 || (genreFit >= 0.55 && votes >= 0.35);
       return {
         ...entry,
-        score: rich ? (fit ? .78 * fit + .12 * Math.min(1, matches.length / Math.max(1, seedDetails.size)) + .08 * (entry.votes / peakVotes) + .02 * ((entry.card.averageScore || 0) / 100) - .1 * avoided : -1) : Math.max(0,
-          0.4 * (entry.votes / peakVotes)
-          + 0.45 * genreAffinity(entry.card, profile)
+        score: rich ? (storyEvidence
+          ? .48 * fit + .25 * wholeListFit + .12 * genreFit + .08 * support + .05 * votes + .02 * ((entry.card.averageScore || 0) / 100) - .12 * avoided
+          : -1) : Math.max(0,
+          0.4 * votes
+          + 0.45 * genreFit
           + 0.15 * Math.min(1, (entry.card.averageScore || 0) / 100)
           // Half the weight of a liked genre, in the other direction: enough to demote a
           // candidate that is all of what was dropped, never enough to hide it outright.
@@ -790,6 +827,19 @@ export function createRecCache(storage, { ttlMs = 7 * 24 * 3600 * 1000, now = Da
  * simply leaves its titles out of the profile instead of taking the whole shelf down.
  * Without a `taste` loader the profile is null and ranking falls back to plain vote counts.
  */
+const LOOKUP_CONCURRENCY = 2;
+
+/** Run network batches in small waves: overlap latency without flooding AniList's shared budget. */
+async function runWaves(items, worker, shouldStop = () => false, concurrency = LOOKUP_CONCURRENCY) {
+  const results = [];
+  for (let i = 0; i < items.length; i += concurrency) {
+    if (shouldStop()) break;
+    const wave = items.slice(i, i + concurrency);
+    results.push(...await Promise.all(wave.map((item, index) => worker(item, i + index))));
+  }
+  return results;
+}
+
 async function loadTasteProfile(seeds, loaders, options = {}) {
   if (typeof loaders.taste !== "function") return null;
   const cache = options.tasteCache || null;
@@ -803,9 +853,9 @@ async function loadTasteProfile(seeds, loaders, options = {}) {
     else missing.push(id);
   }
 
-  for (let i = 0; i < missing.length; i += TASTE_CHUNK) {
-    if (options.cancelled?.()) break;
-    const ids = missing.slice(i, i + TASTE_CHUNK);
+  const chunks = [];
+  for (let i = 0; i < missing.length; i += TASTE_CHUNK) chunks.push(missing.slice(i, i + TASTE_CHUNK));
+  await runWaves(chunks, async (ids) => {
     try {
       for (const item of tasteGenres(await loaders.taste(ids))) {
         genresById.set(item.id, item.genres);
@@ -817,9 +867,52 @@ async function loadTasteProfile(seeds, loaders, options = {}) {
     } catch {
       // Taste is a bonus: one bad chunk must not empty the shelf.
     }
-  }
+  }, options.cancelled);
 
   return buildTasteProfile(seeds, options.weights || null, genresById);
+}
+
+async function loadRecommendationEdges(edgeSeeds, loaders, cache, cancelled) {
+  const perSeed = new Map();
+  const missing = [];
+  for (const id of edgeSeeds) {
+    const hit = cache ? cache.get(id) : null;
+    if (hit) perSeed.set(id, hit);
+    else missing.push(id);
+  }
+  const chunks = [];
+  for (let i = 0; i < missing.length; i += FOR_YOU_CHUNK) chunks.push(missing.slice(i, i + FOR_YOU_CHUNK));
+
+  let error = null;
+  let failures = 0;
+  for (let i = 0; i < chunks.length;) {
+    if (cancelled?.()) break;
+    // If one request in a wave failed, probe the next chunk alone before opening concurrency again.
+    const width = failures === 1 ? 1 : LOOKUP_CONCURRENCY;
+    const batch = chunks.slice(i, i + width);
+    i += batch.length;
+    const wave = await Promise.all(batch.map(async (ids) => {
+      try {
+        const parts = splitBatch(await loaders.anilistBatch(ids), ids);
+        parts.forEach((part, index) => {
+          const cards = anilistCards(part);
+          perSeed.set(ids[index], cards);
+          if (cache) cache.set(ids[index], cards);
+        });
+        return { ok: true };
+      } catch (e) {
+        error ||= e;
+        return { ok: false };
+      }
+    }));
+    // Evaluate each wave in seed order so the existing consecutive-failure circuit breaker stays deterministic.
+    for (const result of wave) {
+      failures = result.ok ? 0 : failures + 1;
+      if (failures >= 2) break;
+    }
+    if (failures >= 2) break;
+  }
+  return { perSeed, error };
 }
 
 /**
@@ -862,57 +955,30 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     return cards.map((card, index) => ({card, order: index + random() * 5})).sort((a,b) => a.order-b.order).slice(0,limit).map(x=>x.card);
   };
 
-  const seedDetails = new Map();
-  const profile = await loadTasteProfile(ordered, loaders, { ...options, details: seedDetails });
-  // The other half of the taste profile: what the profile dropped, paused or rated badly.
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
   const avoid = options.avoid instanceof Map && options.avoid.size ? options.avoid : null;
   const titles = options.titles instanceof Set && options.titles.size ? options.titles : null;
-
-  // Titles that match the whole-list taste but sit outside the recommendation graph of any
-  // single favourite. One request per load, skipped when the profile is empty. A genre the
-  // profile keeps abandoning is not a genre worth searching in.
-  let discovery = [];
-  const discoveryGenres = topGenres(profile).filter((genre) => !avoid || (avoid.get(genre) || 0) < 0.5);
-  if (typeof loaders.byGenre === "function" && discoveryGenres.length) {
-    try { discovery = discoveryCards(await loaders.byGenre(discoveryGenres)); } catch { discovery = []; }
-  }
-
-  // Edges are limited to the titles the owner rated highest, so a big list does not turn into
-  // dozens of chunk requests against a shared rate limit. Their genres still count in full.
+  // Edges are limited to the titles the owner rated highest, while the whole list still informs
+  // genre and story analysis. Keep each upstream lane at two requests in flight.
   const edgeSeeds = ordered.length > FOR_YOU_EDGE_SEEDS
     ? seeds.slice().sort((a, b) => weightOf(b) - weightOf(a)).slice(0, FOR_YOU_EDGE_SEEDS).sort((a, b) => a - b)
     : ordered;
+  const seedDetails = new Map();
+  // Start edge collection alongside the whole-list taste crawl instead of making the person wait
+  // through two serial network phases. Nothing is published until both analyses finish.
+  const tastePromise = loadTasteProfile(ordered, loaders, { ...options, details: seedDetails });
+  const edgePromise = loadRecommendationEdges(edgeSeeds, loaders, cache, options.cancelled);
+  const profile = await tastePromise;
+  if (options.cancelled?.()) return { cards: [], source: null, error: "" };
 
-  const perSeed = new Map();
-  const missing = [];
-  for (const id of edgeSeeds) {
-    const hit = cache ? cache.get(id) : null;
-    if (hit) perSeed.set(id, hit);
-    else missing.push(id);
-  }
-
-  let anilistError = null;
-  let failures = 0;
-  for (let i = 0; i < missing.length; i += FOR_YOU_CHUNK) {
-    if (options.cancelled?.()) return { cards: [], source: null, error: "" };
-    const ids = missing.slice(i, i + FOR_YOU_CHUNK);
-    try {
-      const parts = splitBatch(await loaders.anilistBatch(ids), ids);
-      parts.forEach((part, j) => {
-        const cards = anilistCards(part);
-        perSeed.set(ids[j], cards);
-        if (cache) cache.set(ids[j], cards);
-      });
-      failures = 0;
-    } catch (e) {
-      anilistError = anilistError || e;
-      // One failed chunk no longer throws away the chunks after it — but two in a row means
-      // AniList is rate limiting, so the crawl stops instead of queuing doomed requests.
-      if (++failures >= 2) break;
-    }
-  }
-
+  // Titles that match the whole-list taste but sit outside any one favourite's graph.
+  const discoveryGenres = topGenres(profile).filter((genre) => !avoid || (avoid.get(genre) || 0) < 0.5);
+  const discoveryPromise = typeof loaders.byGenre === "function" && discoveryGenres.length
+    ? Promise.resolve().then(() => loaders.byGenre(discoveryGenres)).then(discoveryCards).catch(() => [])
+    : Promise.resolve([]);
+  const [{ perSeed, error: anilistError }, discovery] = await Promise.all([edgePromise, discoveryPromise]);
+  if (options.cancelled?.()) return { cards: [], source: null, error: "" };
+  const storyProfile = buildStoryProfile(seedDetails, weights);
   const seedIds = edgeSeeds.filter((id) => perSeed.has(id));
   const lists = seedIds.map((id) => perSeed.get(id));
   const seedWeights = seedIds.map(weightOf);
@@ -920,7 +986,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     lists.push(discovery);
     seedWeights.push(0.6);
   }
-  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles, seedDetails, seedWeights: weights });
+  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile });
   if (fromAniList.length) return { cards: finish(fromAniList), source: "anilist", error: "" };
 
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
@@ -934,7 +1000,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const tenraiLists = tenraiResults
     .filter((r) => r.status === "fulfilled")
     .map((r) => tenrainCards(r.value));
-  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights });
+  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile });
   if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
 
   // Report an error only when every source failed.
