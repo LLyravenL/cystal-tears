@@ -8,6 +8,7 @@ import { mapTenraiRecommendations } from "./recommendations.js";
 // Candidate artwork plus story signals used by the relevance scorer.
 const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 10) {
         nodes {
+          rating
           mediaRecommendation {
             id
             idMal
@@ -539,8 +540,28 @@ export function profileSeeds(entries, { limit = PROFILE_SEED_LIMIT } = {}) {
   }));
 }
 
+/** Negative profile examples: subtract the neighbourhood of titles the viewer explicitly rejected. */
+export function profileNegativeSeeds(entries, { limit = 30 } = {}) {
+  const rows = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const media = entry?.media;
+    const id = Number(media?.idMal);
+    if (!Number.isInteger(id) || id < 1 || media?.isAdult) continue;
+    const status = String(entry?.status || "").toUpperCase();
+    const score = Number(entry?.score) || 0;
+    let weight = 0;
+    if (status === "DROPPED" && score < 7) weight = -0.8;
+    else if (score > 0 && score < 5) weight = -0.6;
+    if (weight) rows.push({ id, weight, updatedAt: Number(entry?.updatedAt) || 0 });
+  }
+  return rows
+    .sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight) || b.updatedAt - a.updatedAt)
+    .slice(0, Math.max(0, limit))
+    .map(({ id, weight }) => ({ id, weight }));
+}
+
 /**
- * Genres the profile has turned away from: dropped, paused, or rated below 5.
+ * Genres behind explicit negative feedback: dropped or rated below 5. A pause is not a dislike.
  *
  * A shelf built only from what someone loves keeps suggesting the thing they keep abandoning. This
  * is the other half of the taste profile — a map of how much to *subtract* from a candidate that
@@ -559,8 +580,6 @@ export function buildAvoidProfile(entries) {
     const score = Number(entry?.score);
     let weight = 0;
     if (status === "DROPPED") weight = 1;
-    // A pause is a weaker word than a drop: plenty of good shows are paused mid-run.
-    else if (status === "PAUSED") weight = 0.4;
     else if (Number.isFinite(score) && score > 0 && score < 5) weight = 0.75;
     if (!weight) continue;
     for (const genre of Array.isArray(media.genres) ? media.genres : []) {
@@ -616,7 +635,9 @@ export function anilistCards(payload) {
   for (const node of nodes) {
     const media = node?.mediaRecommendation;
     if (!media || media.isAdult || !media.idMal) continue;
-    cards.push(mapAniListAnime(media));
+    if (node.rating != null && Number(node.rating) <= 0) continue;
+    // AniList's community vote count is a stronger edge than a raw "appeared in this seed's top ten".
+    cards.push({ ...mapAniListAnime(media), recommendationRating: Math.max(0, Number(node.rating) || 0) });
   }
   return cards;
 }
@@ -632,12 +653,10 @@ export function tenrainCards(payload) {
 }
 
 /**
- * Merges per-seed card lists into one ranked list, using the whole-list taste profile.
- *
- * Every seed votes for the titles it is connected to, and a seed the owner rated highly votes
- * louder than one they merely liked. Candidates are then re-weighted by how much of their genre
- * mix the profile already loves, with AniList's own score as a small quality nudge. That stops
- * the ranking from collapsing onto whichever blockbuster every seed happens to recommend.
+ * Merges per-seed card lists into a signed item-to-item ranking. Each candidate receives positive
+ * contributions from liked seeds and negative contributions from explicitly disliked profile
+ * titles; AniList community vote counts refine edge strength. Whole-list story and genre affinity
+ * add personalization, but no longer hard-veto strong recommendation-graph matches.
  *
  * A candidate that leans on genres the profile has turned away from (`avoid`) is pushed back, so
  * "more of what you love" does not quietly become "more of what you keep dropping".
@@ -704,13 +723,17 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const { weights = null, profile = null, avoid = null, titles = null, seedDetails = null, seedWeights = null } = options;
   const skipTitles = titles instanceof Set && titles.size ? titles : null;
   const tally = new Map();
+  const lists = perSeed || [];
+  const totalSourceWeight = lists.reduce((sum, _, index) => sum + Math.max(0.1, Number(weights?.[index]) || 1), 0) || 1;
   let seedIndex = 0;
 
-  for (const cards of perSeed || []) {
+  for (const cards of lists) {
     const weight = Math.max(0.1, Number(weights?.[seedIndex]) || 1);
+    const candidates = cards || [];
+    const peakRecommendationRating = Math.max(0, ...candidates.map(card => Number(card?.recommendationRating) || 0));
     seedIndex += 1;
     const seenForSeed = new Set();
-    for (const card of cards || []) {
+    for (const card of candidates) {
       if (!card || card.id == null) continue;
       const key = String(card.id);
       if (skip.has(key) || seenForSeed.has(key)) continue;
@@ -721,9 +744,14 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
         if (headings.some((heading) => skipTitles.has(heading))) continue;
       }
       seenForSeed.add(key);
+      const rating = Number(card.recommendationRating) || 0;
+      const edgeQuality = peakRecommendationRating > 0 && rating > 0
+        ? 0.5 + 0.5 * Math.log1p(rating) / Math.log1p(peakRecommendationRating)
+        : 1;
+      const contribution = weight * edgeQuality;
       const hit = tally.get(key);
-      if (hit) hit.votes += weight;
-      else tally.set(key, { votes: weight, card });
+      if (hit) { hit.votes += contribution; hit.sourceSupport += weight; }
+      else tally.set(key, { votes: contribution, sourceSupport: weight, card });
     }
   }
 
@@ -732,6 +760,20 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const rich = !!seedDetails?.size && [...seedDetails.values()].some(seed => storyTags(seed).size);
   const storyProfile = options.storyProfile || (rich ? buildStoryProfile(seedDetails, seedWeights) : null);
   const allSeedWeight = seedDetails ? [...seedDetails.keys()].reduce((sum, id) => sum + Math.max(0.1, Number(seedWeights?.get?.(Number(id)) ?? 1) || 1), 0) : 0;
+  const negativeEvidence = new Map();
+  for (const signal of options.negativeSeeds || []) {
+    const cards = signal?.cards || [];
+    const maxRating = Math.max(0, ...cards.map(card => Number(card?.recommendationRating) || 0));
+    for (const card of cards) {
+      if (!card?.id) continue;
+      const rating = Number(card.recommendationRating) || 0;
+      const strength = maxRating > 0 && rating > 0
+        ? 0.5 + 0.5 * Math.log1p(rating) / Math.log1p(maxRating)
+        : 1;
+      negativeEvidence.set(String(card.id), (negativeEvidence.get(String(card.id)) || 0) + Math.abs(signal.weight || 0) * strength);
+    }
+  }
+  const totalNegativeWeight = Math.max(0.1, (options.negativeSeeds || []).reduce((sum, signal) => sum + Math.abs(Number(signal?.weight) || 0), 0));
 
   const ranked = entries
     .map((entry) => {
@@ -743,7 +785,9 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       const supportWeight = matches.reduce((sum, match) => sum + match.weight, 0);
       const support = allSeedWeight ? Math.min(1, supportWeight / allSeedWeight) : 0;
       const votes = entry.votes / peakVotes;
+      const graphConsensus = Math.min(1, entry.sourceSupport / totalSourceWeight);
       const avoided = avoid && avoid.size ? genreAffinity(entry.card, avoid) : 0;
+      const negativeFit = Math.min(1, (negativeEvidence.get(String(entry.card.id)) || 0) / totalNegativeWeight);
       const detailCount = seedDetails?.size || 0;
       const minimumSupport = detailCount <= 3 ? 0.25 : Math.min(0.2, 2 / detailCount);
       const corroborated = matches.length >= 2 && support >= minimumSupport;
@@ -753,18 +797,20 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
         || (genreFit >= 0.7 && votes >= 0.75);
       return {
         ...entry,
-        score: rich ? (storyEvidence
-          ? .32 * fit + .42 * wholeListFit + .12 * genreFit + .08 * support + .04 * votes + .02 * ((entry.card.averageScore || 0) / 100) - .22 * avoided
-          : -1) : Math.max(0,
+        storyEvidence,
+        score: rich ? (
+          .2 * votes + .08 * graphConsensus + .1 * fit + .3 * wholeListFit + .07 * genreFit + .08 * Number(storyEvidence) + .14 * support + .03 * ((entry.card.averageScore || 0) / 100) - .22 * avoided - .25 * negativeFit
+        ) : Math.max(0,
           0.4 * votes
           + 0.45 * genreFit
           + 0.15 * Math.min(1, (entry.card.averageScore || 0) / 100)
           // Strong negative feedback should outweigh broad popularity and remove poor-fit titles.
-          - 0.35 * avoided),
+          - 0.35 * avoided
+          - 0.35 * negativeFit),
       };
     })
     .filter((entry) => rich
-      ? entry.score >= 0.26
+      ? entry.score >= 0.18 && (entry.votes / peakVotes >= 0.45 || entry.storyEvidence)
       : profile?.size
         ? entry.score >= 0.3 && genreAffinity(entry.card, profile) >= 0.45
           && (!avoid || genreAffinity(entry.card, avoid) < 0.65)
@@ -973,11 +1019,14 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const edgeSeeds = ordered.length > FOR_YOU_EDGE_SEEDS
     ? seeds.slice().sort((a, b) => weightOf(b) - weightOf(a)).slice(0, FOR_YOU_EDGE_SEEDS).sort((a, b) => a - b)
     : ordered;
+  const negativeSeeds = (options.negativeSeeds || []).filter(row => Number.isInteger(Number(row?.id)) && Number(row.weight) < 0).slice(0, 30);
+  const negativeIds = negativeSeeds.map(row => Number(row.id)).filter(id => !edgeSeeds.includes(id));
+  const requestedSeeds = [...new Set([...edgeSeeds, ...negativeIds])].sort((a, b) => a - b);
   const seedDetails = new Map();
   // Start edge collection alongside the whole-list taste crawl instead of making the person wait
-  // through two serial network phases. Nothing is published until both analyses finish.
+  // through two serial network phases. Positive and negative examples share one bounded request lane.
   const tastePromise = loadTasteProfile(ordered, loaders, { ...options, details: seedDetails });
-  const edgePromise = loadRecommendationEdges(edgeSeeds, loaders, cache, options.cancelled);
+  const edgePromise = loadRecommendationEdges(requestedSeeds, loaders, cache, options.cancelled);
   const profile = await tastePromise;
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
 
@@ -992,11 +1041,14 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const seedIds = edgeSeeds.filter((id) => perSeed.has(id));
   const lists = seedIds.map((id) => perSeed.get(id));
   const seedWeights = seedIds.map(weightOf);
+  const negativeEvidence = negativeSeeds
+    .filter(row => !edgeSeeds.includes(Number(row.id)) && perSeed.has(Number(row.id)))
+    .map(row => ({ weight: Number(row.weight), cards: perSeed.get(Number(row.id)) }));
   if (discovery.length) {
     lists.push(discovery);
     seedWeights.push(0.6);
   }
-  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile });
+  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence });
   if (fromAniList.length) return { cards: finish(fromAniList), source: "anilist", error: "" };
 
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
@@ -1010,7 +1062,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const tenraiLists = tenraiResults
     .filter((r) => r.status === "fulfilled")
     .map((r) => tenrainCards(r.value));
-  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile });
+  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence });
   if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
 
   // Report an error only when every source failed.
