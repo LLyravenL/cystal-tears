@@ -47,13 +47,13 @@ import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import {
   canonicalSavedList, createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
-  forYouSubtitle, listFingerprint, loadForYou, profileExclusion, profileSeeds, buildAvoidProfile,
+  forYouSubtitle, listFingerprint, loadForYou, profileExclusion, profileSeeds, profileNegativeSeeds, buildAvoidProfile,
   shelfSeed, tasteBatchQuery,
 } from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
-// v3: discard older genre-only candidates; the scorer now needs story tags.
-const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v3-" }); } catch { return null; } })();
+// v4: persist recommendation vote counts used by the signed item-to-item ranker.
+const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v4-" }); } catch { return null; } })();
 // v3 forces a one-time refresh of full-story signals after the consensus tag scorer change.
 // Once warmed, profiles stay cached for a month so the whole-list crawl remains quick.
 const forYouTasteCache = (() => {
@@ -457,6 +457,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const avoidProfile = useMemo(() => buildAvoidProfile(account.entries), [account.entries]);
   // What the profile liked, as seeds: a connected account steers For You even when imports are off.
   const profileSeedRows = useMemo(() => profileSeeds(account.entries), [account.entries]);
+  const profileNegativeRows = useMemo(() => profileNegativeSeeds(account.entries), [account.entries]);
 
   const handleSyncToggle = () => {
     if (!syncEnabled) {
@@ -621,7 +622,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
     // A title you hearted yourself always weighs a full vote; an imported rating scales from
     // 0.4 (a 7/10) to 0.95 (a 10/10), so the whole list is read but your strongest picks lead.
-    // A profile title votes by the score it actually carries there.
+    // A profile title votes by the score it carries there; disliked profile titles are queried
+    // separately and subtract from candidates they recommend.
     const weights = new Map(ids.map((id) => {
       const item = myList[id];
       if (!item?.isImported) return [Number(id), 1];
@@ -663,6 +665,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       cancelled: () => cancel,
       tasteCache: forYouTasteCache,
       avoid: avoidProfile,
+      negativeSeeds: profileNegativeRows,
       titles: profile.titles,
     }).then((result) => {
       if (cancel) return;
@@ -672,7 +675,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
-  }, [recommendationFingerprint, profileIds, listStillLoading, profile.titles, avoidProfile, profileSeedRows, recommendationDay]);
+  }, [recommendationFingerprint, profileIds, listStillLoading, profile.titles, avoidProfile, profileSeedRows, profileNegativeRows, recommendationDay]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
