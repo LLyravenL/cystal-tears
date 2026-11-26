@@ -10,7 +10,7 @@ import {
   Users, LogIn, Music, Trash2, Maximize
 } from "lucide-react";
 import "./App.css";
-import { forYouScrollDistance } from "./shelf-scroll.js";
+import { scrollShelf } from "./shelf-scroll.js";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
 import { createPortal } from "react-dom";
 import BaselineTribute from "./BaselineTribute.jsx";
@@ -1041,7 +1041,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf cardStep title="For You" subtitle={recLoading ? `Comparing all ${Object.keys(manualList).length || profileSeedRows.length} titles with your taste profile…` : forYouSubtitle(manualList, Object.keys(manualList).length ? 0 : profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle={recLoading ? `Comparing all ${Object.keys(manualList).length || profileSeedRows.length} titles with your taste profile…` : forYouSubtitle(manualList, Object.keys(manualList).length ? 0 : profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
@@ -1568,7 +1568,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
           <div className="shelf-actions">
             <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
             <span className="shelf-total">{items.length} {items.length === 1 ? "story" : "stories"}</span>
-            <HeartRibbon title="Continue Watching" onLeft={()=>row.current?.scrollBy({left:-600,behavior:scrollBehaviour()})} onRight={()=>row.current?.scrollBy({left:600,behavior:scrollBehaviour()})}/>
+            <HeartRibbon title="Continue Watching" onLeft={() => moveShelf(row.current, -1)} onRight={() => moveShelf(row.current, 1)}/>
           </div>
         )}
       </div>
@@ -1719,18 +1719,12 @@ function HeartRibbon({title,onLeft,onRight}) {
   </div>;
 }
 
-function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll, cardStep = false }) {
+function moveShelf(row, direction) {
+  scrollShelf(row, direction, window.matchMedia("(max-width: 600px)").matches, scrollBehaviour());
+}
+
+function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll }) {
   const ref = useRef(null);
-  const scrollShelf = (direction) => {
-    const row = ref.current;
-    if (!row) return;
-    let distance = 430;
-    if (cardStep && row.firstElementChild) {
-      const gap = parseFloat(window.getComputedStyle(row).columnGap) || 0;
-      distance = forYouScrollDistance(row.firstElementChild.getBoundingClientRect().width, gap, window.matchMedia("(max-width: 600px)").matches);
-    }
-    row.scrollBy({ left: direction * distance, behavior: scrollBehaviour() });
-  };
   // A television draws a shelf in one row and scrolls it sideways, so cards beyond the first
   // sixteen are never on screen at once. Not building them is the cheapest frame the stick can get.
   const shown = isTv() && items.length > 16 ? items.slice(0, 16) : items;
@@ -1741,7 +1735,7 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll,
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
           {onAll && <button onClick={onAll}>See all <ChevronRight size={13} /></button>}
-          <HeartRibbon title={title} onLeft={() => scrollShelf(-1)} onRight={() => scrollShelf(1)}/>
+          <HeartRibbon title={title} onLeft={() => moveShelf(ref.current, -1)} onRight={() => moveShelf(ref.current, 1)}/>
         </div>
       </div>
       <div className="shelf-row" ref={ref}>

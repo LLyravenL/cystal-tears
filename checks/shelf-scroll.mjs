@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { forYouScrollDistance } from "../src/shelf-scroll.js";
+import { shelfScrollDistance, scrollShelf } from "../src/shelf-scroll.js";
 
-assert.equal(forYouScrollDistance(112, 12, true), 124, "phones move one card including its gap");
-assert.equal(forYouScrollDistance(150, 15, false), 495, "tablets and desktops move three cards including gaps");
-assert.equal(forYouScrollDistance(0, 0, true), 0);
+assert.equal(shelfScrollDistance(112, 12, true), 248, "phones move two cards including gaps");
+assert.equal(shelfScrollDistance(150, 15, false), 495, "tablets and desktops move three cards including gaps");
+assert.equal(shelfScrollDistance(0, 0, true), 0);
+let last;
+const row = { firstElementChild: { getBoundingClientRect: () => ({ width: 245 }) }, scrollBy: args => { last = args; } };
+scrollShelf(row, -1, true, "smooth", () => ({ columnGap: "13px" }));
+assert.deepEqual(last, { left: -516, behavior: "smooth" }, "history and other shelves use their own card sizes");
+scrollShelf(row, 1, false, "auto", () => ({ columnGap: "13px" }));
+assert.deepEqual(last, { left: 774, behavior: "auto" });
+scrollShelf(null, 1, true, "smooth");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-assert.match(app, /<Shelf cardStep title="For You"/);
-assert.match(app, /matchMedia\("\(max-width: 600px\)"\)/);
-console.log("PASS: For You shelf arrow distances");
+assert.match(app, /moveShelf\(row.current, -1\)/);
+assert.match(app, /moveShelf\(ref.current, -1\)/);
+const css = readFileSync(new URL("../src/v6.css", import.meta.url), "utf8");
+assert.match(css, /\.shelf-row, \.home-history-row\s*\{\s*scroll-snap-type:\s*x mandatory/);
+assert.doesNotMatch(css, /scroll-snap-type:\s*none/);
+console.log("PASS: shelf snapping and arrow distances");
