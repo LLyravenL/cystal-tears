@@ -481,6 +481,21 @@ const forYouCases = [
     assert.equal(result.source, "tenrai");
     assert.deepEqual(result.cards.map(c => c.id), [22]);
   }],
+  ["fallback only accepts graph neighbours compatible with their saved seed", async () => {
+    const result = await loadForYou([1], new Set(["1"]), {
+      taste: ids => ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, { idMal: id, genres: ["Drama"], tags: specific(["Family Drama"]) }])) }),
+      anilistBatch: ids => ok(batchOf(ids, [media(rec(11, { genres: ["Horror"], tags: specific(["Gore"]) }), rec(12, { genres: ["Drama"], tags: specific(["Family Drama"]) }))])),
+      tenrai: () => ok({ data: [] }),
+    });
+    assert.deepEqual(result.cards.map(c => c.id), [12]);
+  }],
+  ["discovery fallback requires specific shared taste evidence", () => {
+    const seedDetails = new Map([[1, { genres: ["Drama"], tags: specific(["Family Drama"]) }]]);
+    const specificMatch = { id: 12, genres: ["Drama"], tags: specific(["Family Drama"]) };
+    const broad = { id: 13, genres: ["Drama"], tags: [] };
+    const ranked = rankCards([[specificMatch, broad]], new Set(), 24, { seedDetails, discoveryFallback: true });
+    assert.deepEqual(ranked.map(c => c.id), [12]);
+  }],
   ["partial list analysis still produces relevant recommendations", async () => {
     const result = await loadForYou([1, 2, 3, 4], new Set(), {
       taste: ids => ok({ data: { s0: { idMal: ids[0], genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) },
