@@ -455,17 +455,48 @@ const forYouCases = [
     assert.equal(tasteCalls.length, 0, "genres are reused from the cache");
     assert.deepEqual(tasteStore.get(1), { genres: ["Action"], tags: [], format: undefined, studios: undefined });
   }],
-  ["a failed taste analysis never publishes unverified recommendation neighbours", async () => {
+  ["a failed taste analysis falls back to list-based recommendation edges", async () => {
     const res = await loadForYou([1, 2], new Set(), {
       anilistBatch: (ids) => ok(batchOf(ids, [media(rec(11)), media(rec(12))])),
       tenrai: () => ok({ data: [] }),
       taste: () => fail("AniList rate limit reached."),
     });
-    assert.equal(res.source, null);
-    assert.deepEqual(res.cards, []);
-    assert.match(res.error, /Could only analyze 0 of 2 list titles/);
+    assert.equal(res.source, "anilist");
+    assert.deepEqual(res.cards.map(c => c.id), [11, 12]);
   }],
-  ["partial full-list analysis does not produce recommendations from a sample", async () => {
+  ["edge fallback respects exclusions and avoids unrelated discovery filler", async () => {
+    const result = await loadForYou([1], new Set(["11"]), {
+      taste: () => fail("metadata unavailable"),
+      anilistBatch: ids => ok(batchOf(ids, [media(rec(11), rec(12))])),
+      tenrai: () => ok({ data: [] }),
+    }, 24, null, { titles: new Set([titleKey("Anime 12")]) });
+    assert.deepEqual(result.cards, []);
+  }],
+  ["Tenrai supplies recommendations when AniList metadata and edges fail", async () => {
+    const result = await loadForYou([1], new Set(["21"]), {
+      taste: () => fail("metadata unavailable"),
+      anilistBatch: () => fail("unavailable"),
+      tenrai: () => ok({ data: [jikanRec(21), jikanRec(22)] }),
+    });
+    assert.equal(result.source, "tenrai");
+    assert.deepEqual(result.cards.map(c => c.id), [22]);
+  }],
+  ["fallback only accepts graph neighbours compatible with their saved seed", async () => {
+    const result = await loadForYou([1], new Set(["1"]), {
+      taste: ids => ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, { idMal: id, genres: ["Drama"], tags: specific(["Family Drama"]) }])) }),
+      anilistBatch: ids => ok(batchOf(ids, [media(rec(11, { genres: ["Horror"], tags: specific(["Gore"]) }), rec(12, { genres: ["Drama"], tags: specific(["Family Drama"]) }))])),
+      tenrai: () => ok({ data: [] }),
+    });
+    assert.deepEqual(result.cards.map(c => c.id), [12]);
+  }],
+  ["discovery fallback requires specific shared taste evidence", () => {
+    const seedDetails = new Map([[1, { genres: ["Drama"], tags: specific(["Family Drama"]) }]]);
+    const specificMatch = { id: 12, genres: ["Drama"], tags: specific(["Family Drama"]) };
+    const broad = { id: 13, genres: ["Drama"], tags: [] };
+    const ranked = rankCards([[specificMatch, broad]], new Set(), 24, { seedDetails, discoveryFallback: true });
+    assert.deepEqual(ranked.map(c => c.id), [12]);
+  }],
+  ["partial list analysis still produces relevant recommendations", async () => {
     const result = await loadForYou([1, 2, 3, 4], new Set(), {
       taste: ids => ok({ data: { s0: { idMal: ids[0], genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) },
         s1: { idMal: ids[1], genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) },
@@ -473,8 +504,7 @@ const forYouCases = [
       anilistBatch: ids => ok(batchOf(ids, ids.map(() => media(rec(50, { genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) }))))),
       tenrai: () => ok({ data: [] }),
     });
-    assert.deepEqual(result.cards, []);
-    assert.match(result.error, /3 of 4 list titles/);
+    assert.deepEqual(result.cards.map(c => c.id), [50]);
   }],
   ["a shuffled shelf is drawn from a wider pool, so it rotates without losing the good ones", async () => {
     const seeds = [1, 2, 3];
@@ -996,7 +1026,7 @@ const signalCases = [
     assert.ok(app.includes('setInterval(refreshDay, 60000)'));
     assert.ok(app.includes('subtitle={recLoading ? `Comparing all'));
     assert.ok(app.includes('loading={recLoading}'), 'the shelf shows skeletons, not provisional cards, until analysis completes');
-    assert.ok(app.includes('profileSeedRows, profileNegativeRows, recommendationDay]'));
+    assert.ok(app.includes('profileSeedRows, profileNegativeRows, recommendationDay, recRetry]'));
     let calls=0;
     await loadForYou([1,2],new Set(),{taste:async()=>({}),anilistBatch:async()=>{calls++;return{};}},24,null,{cancelled:()=>true});
     assert.equal(calls,0);
