@@ -944,7 +944,9 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
           - 0.35 * negativeFit),
       };
     })
-    .filter((entry) => hasTasteModel
+    .filter((entry) => options.graphFallback
+      ? entry.score >= 0 && (!avoid?.size || genreAffinity(entry.card, avoid) < 0.65)
+      : hasTasteModel
       ? entry.score >= 0.16 && entry.tasteMatch.evidence && entry.tasteMatch.score >= 0.12
         && (entry.tasteMatch.support >= 0.15 || (entry.tasteMatch.nearest >= 0.55 && entry.tasteMatch.bestWeightShare >= 0.15))
       : profile?.size
@@ -1167,15 +1169,9 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
   const seedDetails = new Map(ordered.filter(id => allDetails.has(id)).map(id => [id, allDetails.get(id)]));
   const negativeDetails = new Map(negativeIds.filter(id => allDetails.has(id)).map(id => [id, allDetails.get(id)]));
-  // If the list could not be analysed, do not publish unverified catalogue neighbours as "For You".
-  const analyzedCoverage = ordered.length ? seedDetails.size / ordered.length : 0;
-  if (typeof loaders.taste === "function" && analyzedCoverage < 0.9) {
-    return { cards: [], source: null, error: `Could only analyze ${seedDetails.size} of ${ordered.length} list titles. For You is waiting for a more complete taste profile.` };
-  }
+  // Use whatever metadata is available; recommendation edges still provide list-based
+  // suggestions when individual titles cannot be looked up.
   const tasteModel = buildTasteModel(seedDetails, weights);
-  if (typeof loaders.taste === "function" && tasteModel.profiles.length === 0) {
-    return { cards: [], source: null, error: "Your list has no usable taste signals yet. Add titles with available AniList details and try again." };
-  }
 
   // Titles that match the whole-list taste but sit outside any one favourite's graph.
   const discoveryGenres = topGenres(profile).filter((genre) => !avoid || (avoid.get(genre) || 0) < 0.5);
@@ -1197,7 +1193,12 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     seedWeights.push(0.6);
   }
   const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel });
-  if (fromAniList.length) return { cards: finish(fromAniList), source: "anilist", error: "" };
+  // Community recommendation edges are tied directly to saved titles. Use them as a
+  // fallback when metadata is incomplete or the content gate is too restrictive; never
+  // treat the generic discovery pool as an edge.
+  const edgeFallback = rankCards(seedIds.map(id => perSeed.get(id)), excluded, pool, { weights: seedIds.map(weightOf), profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel, graphFallback: true });
+  const combinedAniList = [...fromAniList, ...edgeFallback.filter(card => !fromAniList.some(match => match.id === card.id))];
+  if (combinedAniList.length) return { cards: finish(combinedAniList), source: "anilist", error: "" };
 
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
   // Heaviest seeds first: those are the titles the owner actually rated highest. The fallback
@@ -1221,6 +1222,8 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   }));
   const fromTenrai = rankCards(enrichedTenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel });
   if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
+  const tenraiFallback = rankCards(enrichedTenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel, graphFallback: true });
+  if (tenraiFallback.length) return { cards: finish(tenraiFallback), source: "tenrai", error: "" };
 
   // Report an error only when every source failed.
   const allTenraiFailed = tenraiResults.every((r) => r.status === "rejected");

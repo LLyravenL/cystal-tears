@@ -48,7 +48,7 @@ import { apiJson } from "./network.js";
 import {
   canonicalSavedList, createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
   forYouSubtitle, listFingerprint, loadForYou, profileExclusion, profileSeeds, profileNegativeSeeds, buildAvoidProfile,
-  shelfSeed, tasteBatchQuery,
+  shelfSeed, tasteBatchQuery, titleKey,
 } from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
@@ -585,6 +585,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // Existing list/profile titles are excluded, and only the final result is reshuffled daily.
   const forYouSeen = useRef(null);
   const recommendationFingerprint = listFingerprint(manualList);
+  const [recRetry, setRecRetry] = useState(0);
   const [recommendationDay, setRecommendationDay] = useState(() => dayNumber());
   useEffect(() => {
     const refreshDay = () => setRecommendationDay(dayNumber());
@@ -666,7 +667,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       tasteCache: forYouTasteCache,
       avoid: avoidProfile,
       negativeSeeds: profileNegativeRows,
-      titles: profile.titles,
+      titles: new Set([...profile.titles, ...Object.values(manualList).flatMap(item => [typeof item?.title === "string" ? item.title : item?.title?.english, item?.title?.romaji]).map(titleKey).filter(Boolean)]),
     }).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
@@ -675,7 +676,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       .finally(() => { if (!cancel) setRecLoading(false); });
 
     return () => { cancel = true; };
-  }, [recommendationFingerprint, profileIds, listStillLoading, profile.titles, avoidProfile, profileSeedRows, profileNegativeRows, recommendationDay]);
+  }, [recommendationFingerprint, profileIds, listStillLoading, profile.titles, avoidProfile, profileSeedRows, profileNegativeRows, recommendationDay, recRetry]);
   
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
@@ -1045,8 +1046,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
                       <div className="home-empty">
                         <span className="home-empty-icon"><Heart size={22} /></span>
-                        <div><h3>{saved.length ? "No strong match yet" : "Tell us what you love"}</h3><p>{recError || (saved.length ? "For You only shows titles with a clear match to your list. We’d rather leave this shelf quiet than fill it with anime you wouldn’t choose." : "Save a few favourites using the heart. Your recommendations will live right here.")}</p></div>
-                        <button className="text-link" onClick={() => nav("discover")}>Find a favourite <ChevronRight size={15} /></button>
+                        <div><h3>{(saved.length || profileSeedRows.length) ? "Recommendations unavailable" : "Tell us what you love"}</h3><p>{recError || ((saved.length || profileSeedRows.length) ? "We couldn’t find recommendations for your list right now. Please try again." : "Save a few favourites using the heart. Your recommendations will live right here.")}</p></div>
+                        {(saved.length || profileSeedRows.length) ? <button className="text-link" onClick={() => setRecRetry(x => x + 1)}>Try again</button> : <button className="text-link" onClick={() => nav("discover")}>Find a favourite <ChevronRight size={15} /></button>}
                       </div>
                     </>
                   )}
