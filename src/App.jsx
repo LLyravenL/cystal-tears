@@ -1042,7 +1042,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
                       <div className="home-empty">
                         <span className="home-empty-icon"><Heart size={22} /></span>
-                        <div><h3>{saved.length ? "Your next favourite is on its way" : "Tell us what you love"}</h3><p>{recError || (saved.length ? "Try adding a few more anime to your list to find recommendations." : "Save a few favourites using the heart. Your recommendations will live right here.")}</p></div>
+                        <div><h3>{saved.length ? "No strong match yet" : "Tell us what you love"}</h3><p>{recError || (saved.length ? "For You only shows titles with a clear match to your list. We’d rather leave this shelf quiet than fill it with anime you wouldn’t choose." : "Save a few favourites using the heart. Your recommendations will live right here.")}</p></div>
                         <button className="text-link" onClick={() => nav("discover")}>Find a favourite <ChevronRight size={15} /></button>
                       </div>
                     </>

@@ -697,7 +697,7 @@ const forYouCases = [
     const cards = rankCards(perSeed, ids, 10, { titles });
     assert.deepEqual(cards.map((c) => c.idMal), [40], "only the title nobody has seen yet survives");
   }],
-  ["what the profile dropped pulls a candidate back down", () => {
+  ["genre-only fallback removes unrelated recommendations outside the taste profile", () => {
     const profile = buildTasteProfile([1, 2], null, new Map([[1, ["Comedy"]], [2, ["Comedy"]]]));
     const avoid = buildAvoidProfile([
       { status: "DROPPED", media: { genres: ["Ecchi", "Comedy"] } },
@@ -706,16 +706,12 @@ const forYouCases = [
     assert.equal(avoid.get("Ecchi"), 1, "the strongest dislike is 1");
     const liked = rec(50, { genres: ["Comedy"], averageScore: 70 }).mediaRecommendation;
     const droppedGenre = rec(51, { genres: ["Ecchi"], averageScore: 70 }).mediaRecommendation;
-    const perSeed = [[liked, droppedGenre], [liked, droppedGenre]];
-    const plain = rankCards(perSeed, new Set(), 2, { profile });
-    assert.ok(plain.length === 2, "both are candidates");
-    const withAvoid = rankCards(perSeed, new Set(), 2, { profile, avoid });
-    assert.equal(withAvoid[0].idMal, 50, "the genre the profile loves leads");
-    assert.equal(withAvoid[1].idMal, 51, "and the one it keeps dropping is second");
-    assert.ok(
-      withAvoid[0].idMal === plain[0].idMal || plain[0].idMal === 50,
-      "avoidance never promotes anything on its own",
-    );
+    const mixed = rec(52, { genres: ["Comedy", "Ecchi"], averageScore: 100 }).mediaRecommendation;
+    const perSeed = [[liked, droppedGenre, mixed], [droppedGenre, mixed], [droppedGenre, mixed]];
+    const plain = rankCards(perSeed, new Set(), 3, { profile });
+    assert.deepEqual(plain.map(card => card.idMal), [52, 50], "the unrelated genre is filtered; matching titles remain");
+    const withAvoid = rankCards(perSeed, new Set(), 3, { profile, avoid });
+    assert.deepEqual(withAvoid.map(card => card.idMal), [50], "a strong dislike removes the mixed poor-fit suggestion");
   }],
   ["the profile's own ratings seed the crawl, its dropped titles never do", () => {
     const rows = profileSeeds([
@@ -745,7 +741,11 @@ const forYouCases = [
     const { ids, titles } = profileExclusion(entries);
     const seeds = profileSeeds(entries).map((row) => row.id);
     const res = await loadForYou(seeds, ids, {
-      anilistBatch: (batch) => ok(batchOf(batch, batch.map(() => media(rec(11), rec(12), rec(13), rec(14), rec(15), rec(16))))),
+      anilistBatch: (batch) => ok(
+        batchOf(batch, batch.map(() => media(
+          ...[11, 12, 13, 14, 15, 16].map(id => rec(id, { genres: ["Drama"] })),
+        ))),
+      ),
       tenrai: () => ok({ data: [jikanRec(11), jikanRec(16)] }),
       byGenre: () => ok({ data: { Page: { media: [] } } }),
       taste: (batch) => ok({ data: Object.fromEntries(batch.map((id) => [`s${id}`, { idMal: id, genres: ["Drama"] }])) }),
@@ -782,7 +782,7 @@ const signalCases = [
     assert.equal(storyAffinity(broad,seed),0);
     assert.ok(storyAffinity(close,seed)>storyAffinity(stuffed,seed));
     const out=rankCards([[broad,broad,close,stuffed]],new Set(),24,{seedDetails:new Map([[1,seed]])});
-    assert.deepEqual(out.map(c=>c.id),[101,103]);
+    assert.deepEqual(out.map(c=>c.id),[101], "only the tight story match survives the confidence floor");
   }],
   ["taste analysis and recommendation lookups start together so first load is faster", async () => {
     let releaseTaste, releaseEdges;
@@ -836,6 +836,22 @@ const signalCases = [
       seedWeights: new Map([[1, 1], [2, 1], [3, 1]]),
     });
     assert.equal(ranked[0].id, 101, "whole-list agreement beats extra votes from a single seed");
+  }],
+  ["a popular recommendation tied to one outlier cannot outrank themes repeated across a large list", () => {
+    const details = new Map(Array.from({ length: 10 }, (_, index) => [
+      index + 1,
+      index === 9
+        ? { genres: ["Action"], tags: specific(["Revenge Plot", "Summoned Hero", "Demon Lord"]) }
+        : { genres: ["Drama", "Slice of Life"], tags: specific(["Found Family", "Quiet Life", "Character Growth"]) },
+    ]));
+    const common = { id: 201, genres: ["Drama", "Slice of Life"], tags: specific(["Found Family", "Quiet Life", "Character Growth"]) };
+    const outlier = { id: 202, genres: ["Action"], tags: specific(["Revenge Plot", "Summoned Hero", "Demon Lord"]) };
+    const ranked = rankCards(Array.from({ length: 10 }, () => [common, outlier]), new Set(), 10, {
+      profile: buildTasteProfile([...details.keys()], null, new Map([...details].map(([id, media]) => [id, media.genres]))),
+      seedDetails: details,
+      seedWeights: new Map([...details.keys()].map(id => [id, 1])),
+    });
+    assert.deepEqual(ranked.map(card => card.id), [201], "even maximum recommendation votes cannot rescue a one-title outlier");
   }],
   ["spoiler tags never supply affinity", () => {
     const seed={tags:specific(['Secret identity','Time Loop']).map(t=>({...t,isGeneralSpoiler:true}))};
