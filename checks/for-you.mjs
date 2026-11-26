@@ -6,7 +6,7 @@ import {
   FOR_YOU_QUERY, canonicalSavedList, storyAffinity, forYouSeeds, rankForYou, loadForYou, forYouBatchQuery, splitBatch, anilistCards, shuffled,
   createRecCache, tenrainCards, FOR_YOU_CHUNK, FOR_YOU_TENRAI_SEEDS, TASTE_CHUNK,
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
-  topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
+  buildStoryProfile, storyProfileAffinity, topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
   spreadByCluster, genreClusters, forYouSubtitle, profileExclusion, profileSeeds,
   buildAvoidProfile, titleKey, PROFILE_SEED_LIMIT,
 } from "../src/forYou.js";
@@ -784,6 +784,59 @@ const signalCases = [
     const out=rankCards([[broad,broad,close,stuffed]],new Set(),24,{seedDetails:new Map([[1,seed]])});
     assert.deepEqual(out.map(c=>c.id),[101,103]);
   }],
+  ["taste analysis and recommendation lookups start together so first load is faster", async () => {
+    let releaseTaste, releaseEdges;
+    const started = [];
+    const tasteResult = new Promise(resolve => { releaseTaste = resolve; });
+    const edgeResult = new Promise(resolve => { releaseEdges = resolve; });
+    const loading = loadForYou([1], new Set(), {
+      taste: () => { started.push("taste"); return tasteResult; },
+      anilistBatch: () => { started.push("edges"); return edgeResult; },
+      tenrai: async () => ({ data: [] }),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(started.sort(), ["edges", "taste"], "both independent analyses are in flight before either response is awaited");
+    releaseTaste({ data: { s0: { idMal: 1, genres: ["Drama"], tags: specific(["Found Family", "Time Loop"]) } } });
+    releaseEdges(batchOf([1], [media(rec(101, { genres: ["Drama"], tags: specific(["Found Family", "Time Loop"]) }))]));
+    const result = await loading;
+    assert.deepEqual(result.cards.map(card => card.id), [101]);
+  }],
+  ["large-list requests use bounded waves instead of serial fetches or a request burst", async () => {
+    let activeTaste = 0, activeEdges = 0, maxTaste = 0, maxEdges = 0;
+    const delay = () => new Promise(resolve => setTimeout(resolve, 5));
+    const seeds = Array.from({ length: 120 }, (_, index) => index + 1);
+    await loadForYou(seeds, new Set(), {
+      taste: async ids => {
+        activeTaste += 1; maxTaste = Math.max(maxTaste, activeTaste);
+        await delay(); activeTaste -= 1;
+        return { data: Object.fromEntries(ids.map((id, index) => [`s${index}`, { idMal: id, genres: ["Drama"], tags: [] }])) };
+      },
+      anilistBatch: async ids => {
+        activeEdges += 1; maxEdges = Math.max(maxEdges, activeEdges);
+        await delay(); activeEdges -= 1;
+        return batchOf(ids, ids.map(id => media(rec(5000 + id))));
+      },
+      tenrai: async () => ({ data: [] }),
+    }, 24);
+    assert.equal(maxTaste, 2, "taste chunks overlap, capped at two");
+    assert.equal(maxEdges, 2, "recommendation chunks overlap, capped at two");
+  }],
+  ["whole-list story consensus outranks a recommendation tied to only one title", () => {
+    const details = new Map([
+      [1, { genres: ["Drama"], tags: specific(["Found Family", "Time Loop"]) }],
+      [2, { genres: ["Drama"], tags: specific(["Found Family", "Time Loop"]) }],
+      [3, { genres: ["Sci-Fi"], tags: specific(["Space Opera", "Mecha"]) }],
+    ]);
+    const profile = buildStoryProfile(details);
+    const recurring = { id: 101, genres: ["Drama"], tags: specific(["Found Family", "Time Loop", "Comedy"]) };
+    const oneListOnly = { id: 102, genres: ["Sci-Fi"], tags: specific(["Space Opera", "Mecha", "War"]) };
+    assert.ok(storyProfileAffinity(recurring, profile) > storyProfileAffinity(oneListOnly, profile), "repeated themes across My List count more than a one-off cluster");
+    const ranked = rankCards([[recurring, oneListOnly], [recurring, oneListOnly], [oneListOnly]], new Set(), 10, {
+      seedDetails: details,
+      seedWeights: new Map([[1, 1], [2, 1], [3, 1]]),
+    });
+    assert.equal(ranked[0].id, 101, "whole-list agreement beats extra votes from a single seed");
+  }],
   ["spoiler tags never supply affinity", () => {
     const seed={tags:specific(['Secret identity','Time Loop']).map(t=>({...t,isGeneralSpoiler:true}))};
     assert.equal(storyAffinity({tags:specific(['Secret identity','Time Loop'])},seed),0);
@@ -802,6 +855,8 @@ const signalCases = [
   ["daily refresh is scheduled and old generation stops crawling", async () => {
     const app=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
     assert.ok(app.includes('setInterval(refreshDay, 60000)'));
+    assert.ok(app.includes('subtitle={recLoading ? `Analyzing all'));
+    assert.ok(app.includes('loading={recLoading}'), 'the shelf shows skeletons, not provisional cards, until analysis completes');
     assert.ok(app.includes('profileSeedRows, recommendationDay]'));
     let calls=0;
     await loadForYou([1,2],new Set(),{taste:async()=>({}),anilistBatch:async()=>{calls++;return{};}},24,null,{cancelled:()=>true});
