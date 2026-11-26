@@ -54,9 +54,10 @@ import {
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
 // v3: discard older genre-only candidates; the scorer now needs story tags.
 const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v3-" }); } catch { return null; } })();
-// Per-title story signals for whole-list analysis, cached for a month.
+// v3 forces a one-time refresh of full-story signals after the consensus tag scorer change.
+// Once warmed, profiles stay cached for a month so the whole-list crawl remains quick.
 const forYouTasteCache = (() => {
-  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v2-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
+  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v3-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
@@ -577,12 +578,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [reload]);
   
-  // For You: the whole list is analysed, not a sample. Every saved and imported title is read
-  // for genres (one cached request per 50 titles) and weighted by the rating the owner gave it,
-  // which builds a taste profile; recommendations are then ranked by how well they match that
-  // profile, not just by how often a blockbuster is recommended. Titles already on the list are
-  // never suggested, and the shelf is reshuffled once a day from a daily-seeded PRNG, or right
-  // away when the list itself changes (a new heart, a new import, a removal).
+  // For You: the whole list is analysed, not a sample. Every saved/imported title contributes
+  // genres and story tags, with rated imports weighted more strongly. Rec edges load alongside
+  // that analysis; the UI keeps skeletons up until the full, consensus-ranked result is ready.
+  // Existing list/profile titles are excluded, and only the final result is reshuffled daily.
   const forYouSeen = useRef(null);
   const recommendationFingerprint = listFingerprint(manualList);
   const [recommendationDay, setRecommendationDay] = useState(() => dayNumber());
@@ -1037,7 +1036,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={forYouSubtitle(manualList, Object.keys(manualList).length ? 0 : profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle={recLoading ? `Analyzing all ${Object.keys(manualList).length || profileSeedRows.length} titles for story themes…` : forYouSubtitle(manualList, Object.keys(manualList).length ? 0 : profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
