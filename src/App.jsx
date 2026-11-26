@@ -52,12 +52,12 @@ import {
 } from "./forYou.js";
 
 // Per-title recommendation cache (localStorage). Null if storage is unavailable.
-// v4: persist recommendation vote counts used by the signed item-to-item ranker.
-const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v4-" }); } catch { return null; } })();
-// v3 forces a one-time refresh of full-story signals after the consensus tag scorer change.
+// v5: persist vote counts and candidate features used by the full-list comparison model.
+const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v5-" }); } catch { return null; } })();
+// v5 refreshes full metadata (including studios) for the feature-weighted list comparison.
 // Once warmed, profiles stay cached for a month so the whole-list crawl remains quick.
 const forYouTasteCache = (() => {
-  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v3-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
+  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v5-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
 })();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
@@ -650,10 +650,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         timeout: 60000,
       }),
       // Titles from the strongest genres that no single favourite links to.
-      byGenre: (genres) => apiJson("/api/anilist", {
+      byGenre: (genres, tags) => apiJson("/api/anilist", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
-        body: JSON.stringify({ query: genreDiscoveryQuery(genres) }),
+        body: JSON.stringify({ query: genreDiscoveryQuery(genres, 24, tags) }),
         timeout: 60000,
       }),
       // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
@@ -1039,7 +1039,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={recLoading ? `Analyzing all ${Object.keys(manualList).length || profileSeedRows.length} titles for story themes…` : forYouSubtitle(manualList, Object.keys(manualList).length ? 0 : profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle={recLoading ? `Comparing all ${Object.keys(manualList).length || profileSeedRows.length} titles with your taste profile…` : forYouSubtitle(manualList, Object.keys(manualList).length ? 0 : profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>

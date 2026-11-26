@@ -8,7 +8,7 @@ import {
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
   buildStoryProfile, storyProfileAffinity, topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
   spreadByCluster, genreClusters, forYouSubtitle, profileExclusion, profileSeeds,
-  buildAvoidProfile, profileNegativeSeeds, titleKey, PROFILE_SEED_LIMIT,
+  buildAvoidProfile, profileNegativeSeeds, tasteFeatureVector, buildTasteModel, compareToTaste, topTasteTags, titleKey, PROFILE_SEED_LIMIT,
 } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
@@ -350,6 +350,7 @@ const forYouCases = [
     assert.ok(q.includes("s2: Media(idMal: 3, type: ANIME)"));
     const many = tasteBatchQuery(Array.from({ length: TASTE_CHUNK }, (_, i) => i + 1));
     assert.equal((many.match(/Media\(idMal:/g) || []).length, TASTE_CHUNK, "one aliased lookup per title");
+    assert.ok(many.includes("studios { nodes { name isAnimationStudio } }"), "full list analysis includes studio identity");
     assert.ok(tasteBatchQuery([0, -1, "x", 7]).includes("Media(idMal: 7"), "invalid ids are dropped");
   }],
   ["tasteGenres reads the aliased response and keeps unknown genres empty", () => {
@@ -358,7 +359,10 @@ const forYouCases = [
       s1: null,
       s2: { idMal: 6 },
     } });
-    assert.deepEqual(out, [{ id: 5, genres: ["Action", "Drama"] }, { id: 6, genres: [] }]);
+    assert.deepEqual(out, [
+      { id: 5, genres: ["Action", "Drama"], signals: { genres: ["Action", "Drama"], tags: [], format: undefined, studios: undefined } },
+      { id: 6, genres: [], signals: { genres: [], tags: [], format: undefined, studios: undefined } },
+    ]);
     assert.deepEqual(tasteGenres(null), []);
     assert.deepEqual(tasteGenres({ data: { s0: null } }), []);
   }],
@@ -383,6 +387,30 @@ const forYouCases = [
     assert.ok(genreAffinity({ genres: ["Action", "Romance"] }, profile) > 0);
     assert.ok(genreAffinity({ genres: ["Action", "Romance"] }, profile) < 1);
     assert.equal(genreAffinity({ genres: ["Action"] }, null), 0);
+  }],
+  ["the whole-list model favors shared specific signals over a generic genre-only match", () => {
+    const details = new Map([
+      [1, { genres: ["Drama"], tags: specific(["Found Family", "Time Loop"]), studios: { nodes: [{ name: "Studio A", isAnimationStudio: true }] } }],
+      [2, { genres: ["Drama"], tags: specific(["Found Family", "Time Loop"]), studios: { nodes: [{ name: "Studio A", isAnimationStudio: true }] } }],
+      [3, { genres: ["Drama"], tags: specific(["Found Family", "School"]) }],
+    ]);
+    const model = buildTasteModel(details);
+    const match = compareToTaste({ genres: ["Drama"], tags: specific(["Found Family", "Time Loop"]), studios: { nodes: [{ name: "Studio A", isAnimationStudio: true }] } }, model);
+    const broad = compareToTaste({ genres: ["Drama"], tags: [] }, model);
+    assert.ok(match.score > broad.score);
+    assert.equal(match.evidence, true);
+    assert.equal(broad.evidence, false, "one broad genre alone is not a confident personal match");
+    assert.ok(model.inverseFrequency.get("tag:time loop") > model.inverseFrequency.get("tag:found family"), "rarer list features get more information weight");
+  }],
+  ["the taste vector ignores spoiler and generic tags", () => {
+    const vector = tasteFeatureVector({ genres: ["Drama"], tags: [
+      { name: "Found Family", rank: 90 },
+      { name: "Male Protagonist", rank: 100 },
+      { name: "Secret Identity", rank: 100, isGeneralSpoiler: true },
+    ] });
+    assert.ok(vector.has("tag:found family"));
+    assert.ok(!vector.has("tag:male protagonist"));
+    assert.ok(!vector.has("tag:secret identity"));
   }],
   ["a title that matches the whole-list profile outranks a bare popularity vote", () => {
     const genres = new Map([[1, ["Action"]], [2, ["Action"]], [3, ["Action"]]]);
@@ -425,16 +453,28 @@ const forYouCases = [
     tasteCalls.length = 0;
     await loadForYou(seeds, new Set(), loaders, 100, null, { tasteCache });
     assert.equal(tasteCalls.length, 0, "genres are reused from the cache");
-    assert.deepEqual(tasteStore.get(1), ["Action"]);
+    assert.deepEqual(tasteStore.get(1), { genres: ["Action"], tags: [], format: undefined, studios: undefined });
   }],
-  ["a broken taste request never takes the shelf down", async () => {
+  ["a failed taste analysis never publishes unverified recommendation neighbours", async () => {
     const res = await loadForYou([1, 2], new Set(), {
       anilistBatch: (ids) => ok(batchOf(ids, [media(rec(11)), media(rec(12))])),
       tenrai: () => ok({ data: [] }),
       taste: () => fail("AniList rate limit reached."),
     });
-    assert.equal(res.source, "anilist");
-    assert.deepEqual(res.cards.map((c) => c.id).sort(), [11, 12]);
+    assert.equal(res.source, null);
+    assert.deepEqual(res.cards, []);
+    assert.match(res.error, /Could only analyze 0 of 2 list titles/);
+  }],
+  ["partial full-list analysis does not produce recommendations from a sample", async () => {
+    const result = await loadForYou([1, 2, 3, 4], new Set(), {
+      taste: ids => ok({ data: { s0: { idMal: ids[0], genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) },
+        s1: { idMal: ids[1], genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) },
+        s2: { idMal: ids[2], genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) } } }),
+      anilistBatch: ids => ok(batchOf(ids, ids.map(() => media(rec(50, { genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) }))))),
+      tenrai: () => ok({ data: [] }),
+    });
+    assert.deepEqual(result.cards, []);
+    assert.match(result.error, /3 of 4 list titles/);
   }],
   ["a shuffled shelf is drawn from a wider pool, so it rotates without losing the good ones", async () => {
     const seeds = [1, 2, 3];
@@ -611,12 +651,12 @@ const forYouCases = [
     assert.deepEqual(discoveryCards(null), []);
   }],
   ["discovery titles join the ranking when the whole-list profile knows the genres", async () => {
-    const discovered = [{ id: 9, idMal: 777, title: { english: "Found by genre" }, genres: ["Action"], averageScore: 85, isAdult: false }];
+    const discovered = [{ id: 9, idMal: 777, title: { english: "Found by genre" }, genres: ["Action", "Adventure"], averageScore: 85, isAdult: false }];
     const res = await loadForYou([1, 2], new Set(), {
       anilistBatch: (ids) => ok(batchOf(ids, [media(rec(11)), media(rec(12))])),
       tenrai: () => ok({ data: [] }),
-      taste: (ids) => ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, { idMal: id, genres: ["Action"] }])) }),
-      byGenre: (genres) => { assert.deepEqual(genres, ["Action"]); return ok({ data: { Page: { media: discovered } } }); },
+      taste: (ids) => ok({ data: Object.fromEntries(ids.map((id, i) => [`s${i}`, { idMal: id, genres: ["Action", "Adventure"] }])) }),
+      byGenre: (genres) => { assert.deepEqual(genres, ["Action", "Adventure"]); return ok({ data: { Page: { media: discovered } } }); },
     }, 10);
     assert.ok(res.cards.some((c) => c.id === 777), "the discovered title is offered");
   }],
@@ -734,6 +774,7 @@ const forYouCases = [
     ]);
     assert.equal(avoid.get("Ecchi"), 1, "the strongest dislike is 1");
     assert.equal(buildAvoidProfile([{ status: "PAUSED", media: { genres: ["Drama"] } }]).size, 0, "a pause alone is not treated as a dislike");
+    assert.equal(buildAvoidProfile([{ status: "DROPPED", score: 9, media: { genres: ["Drama"] } }]).size, 0, "a well-rated dropped title is not treated as disliked");
     const liked = rec(50, { genres: ["Comedy"], averageScore: 70 }).mediaRecommendation;
     const droppedGenre = rec(51, { genres: ["Ecchi"], averageScore: 70 }).mediaRecommendation;
     const mixed = rec(52, { genres: ["Comedy", "Ecchi"], averageScore: 100 }).mediaRecommendation;
@@ -783,12 +824,12 @@ const forYouCases = [
     const res = await loadForYou(seeds, ids, {
       anilistBatch: (batch) => ok(
         batchOf(batch, batch.map(() => media(
-          ...[11, 12, 13, 14, 15, 16].map(id => rec(id, { genres: ["Drama"] })),
+          ...[11, 12, 13, 14, 15, 16].map(id => rec(id, { genres: ["Drama"], tags: specific(["Slice of Life", "Family Drama"]) })),
         ))),
       ),
       tenrai: () => ok({ data: [jikanRec(11), jikanRec(16)] }),
       byGenre: () => ok({ data: { Page: { media: [] } } }),
-      taste: (batch) => ok({ data: Object.fromEntries(batch.map((id) => [`s${id}`, { idMal: id, genres: ["Drama"] }])) }),
+      taste: (batch) => ok({ data: Object.fromEntries(batch.map((id) => [`s${id}`, { idMal: id, genres: ["Drama"], tags: specific(["Slice of Life", "Family Drama"]) }])) }),
     }, 24, null, { titles });
     assert.deepEqual(res.cards.map((c) => c.id), [16], "only the unseen title comes back");
   }],
@@ -813,6 +854,19 @@ const signalCases = [
   ["canonical IDs never query an AniList-only key as MAL", () => {
     assert.deepEqual(Object.keys(canonicalSavedList({123:{idMal:44},88:{idAniList:88},9:{}})),['9','44']);
     assert.deepEqual(Object.keys(canonicalSavedList({88:{idAniList:88}}, id => id === 88 ? 22 : null)),['22']);
+  }],
+  ["deep taste analysis selects only story tags supported across multiple list titles", () => {
+    const details = new Map([
+      [1, { tags: specific(["Found Family", "Time Loop"]) }],
+      [2, { tags: specific(["Found Family", "Time Loop"]) }],
+      [3, { tags: specific(["Found Family", "Space Opera"]) }],
+      [4, { tags: specific(["Found Family", "One-off Theme"]) }],
+    ]);
+    const selected = topTasteTags(details, null, 5);
+    assert.ok(selected.includes("Found Family") && selected.includes("Time Loop"));
+    assert.ok(!selected.includes("One-off Theme"), "one-title noise does not drive discovery queries");
+    const query = genreDiscoveryQuery(["Drama"], 24, ["Found Family"]);
+    assert.ok(query.includes('tag_in: ["Found Family"]'), "candidate search asks AniList for recurrent list themes");
   }],
   ["specific story themes beat a broad genre or kitchen-sink match", () => {
     const seed={genres:['Drama','Mystery'],tags:specific(['Time Manipulation','Psychological','Tragedy'])};
@@ -893,18 +947,33 @@ const signalCases = [
     });
     assert.deepEqual(ranked.map(card => card.id), [201], "even maximum recommendation votes cannot rescue a one-title outlier");
   }],
-  ["consistent AniList recommendation edges survive when story tags are missing or unrelated", () => {
+  ["titles matching rejected profile themes are scored below equally relevant positive matches", () => {
+    const liked = new Map([
+      [1, { genres: ["Adventure"], tags: specific(["Found Family", "Journey", "Character Growth"]) }],
+      [2, { genres: ["Adventure"], tags: specific(["Found Family", "Journey", "Character Growth"]) }],
+    ]);
+    const disliked = new Map([[90, { genres: ["Horror"], tags: specific(["Gore", "Body Horror", "Cruelty"]) }]]);
+    const good = { id: 501, genres: ["Adventure"], tags: specific(["Found Family", "Journey", "Character Growth"]) };
+    const poorFit = { id: 502, genres: ["Adventure", "Horror"], tags: specific(["Found Family", "Journey", "Character Growth", "Gore", "Body Horror", "Cruelty"]) };
+    const ranked = rankCards([[good, poorFit], [good, poorFit]], new Set(), 5, {
+      seedDetails: liked,
+      seedWeights: new Map([[1, 1], [2, 1]]),
+      negativeDetails: disliked,
+    });
+    assert.equal(ranked[0].id, 501, "positive similarity is reduced by the explicit negative-profile match");
+  }],
+  ["recommendation popularity cannot bypass the explicit My List similarity gate", () => {
     const details = new Map([
       [1, { genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) }],
       [2, { genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) }],
       [3, { genres: ["Comedy"], tags: specific(["Workplace Comedy", "Slapstick"]) }],
     ]);
-    const graphMatch = { id: 401, genres: [], tags: [], averageScore: 75 };
-    const ranked = rankCards([[graphMatch], [graphMatch], [graphMatch]], new Set(), 5, {
+    const unrelated = { id: 401, genres: [], tags: [], averageScore: 99 };
+    const ranked = rankCards([[unrelated], [unrelated], [unrelated]], new Set(), 5, {
       seedDetails: details,
       seedWeights: new Map([[1, 1], [2, 1], [3, 1]]),
     });
-    assert.deepEqual(ranked.map(card => card.id), [401], "cross-seed recommendation consensus is evidence even without tag overlap");
+    assert.deepEqual(ranked, [], "recommendation links and popularity are not enough without content similarity");
   }],
   ["spoiler tags never supply affinity", () => {
     const seed={tags:specific(['Secret identity','Time Loop']).map(t=>({...t,isGeneralSpoiler:true}))};
@@ -919,12 +988,13 @@ const signalCases = [
     const two=await loadForYou([2],new Set(),loaders,24,null,{tasteCache:cache});
     assert.deepEqual(one.cards.map(c=>c.id),[101]);
     assert.deepEqual(two.cards.map(c=>c.id),[102]);
+    assert.equal(store.get(1).genres.length,1);
     assert.equal(store.get(1).tags.length,2);
   }],
   ["daily refresh is scheduled and old generation stops crawling", async () => {
     const app=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
     assert.ok(app.includes('setInterval(refreshDay, 60000)'));
-    assert.ok(app.includes('subtitle={recLoading ? `Analyzing all'));
+    assert.ok(app.includes('subtitle={recLoading ? `Comparing all'));
     assert.ok(app.includes('loading={recLoading}'), 'the shelf shows skeletons, not provisional cards, until analysis completes');
     assert.ok(app.includes('profileSeedRows, profileNegativeRows, recommendationDay]'));
     let calls=0;
