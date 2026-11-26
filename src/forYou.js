@@ -744,21 +744,31 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       const support = allSeedWeight ? Math.min(1, supportWeight / allSeedWeight) : 0;
       const votes = entry.votes / peakVotes;
       const avoided = avoid && avoid.size ? genreAffinity(entry.card, avoid) : 0;
-      const storyEvidence = fit > 0 || wholeListFit >= 0.025 || (genreFit >= 0.55 && votes >= 0.35);
+      const detailCount = seedDetails?.size || 0;
+      const minimumSupport = detailCount <= 3 ? 0.25 : Math.min(0.2, 2 / detailCount);
+      const corroborated = matches.length >= 2 && support >= minimumSupport;
+      const smallListDirectMatch = detailCount > 0 && detailCount <= 3 && fit >= 0.7;
+      const storyEvidence = (fit >= 0.35 && (corroborated || (wholeListFit >= 0.15 && matches.length > 0) || smallListDirectMatch))
+        || wholeListFit >= 0.15
+        || (genreFit >= 0.7 && votes >= 0.75);
       return {
         ...entry,
         score: rich ? (storyEvidence
-          ? .48 * fit + .25 * wholeListFit + .12 * genreFit + .08 * support + .05 * votes + .02 * ((entry.card.averageScore || 0) / 100) - .12 * avoided
+          ? .32 * fit + .42 * wholeListFit + .12 * genreFit + .08 * support + .04 * votes + .02 * ((entry.card.averageScore || 0) / 100) - .22 * avoided
           : -1) : Math.max(0,
           0.4 * votes
           + 0.45 * genreFit
           + 0.15 * Math.min(1, (entry.card.averageScore || 0) / 100)
-          // Half the weight of a liked genre, in the other direction: enough to demote a
-          // candidate that is all of what was dropped, never enough to hide it outright.
-          - 0.22 * avoided),
+          // Strong negative feedback should outweigh broad popularity and remove poor-fit titles.
+          - 0.35 * avoided),
       };
     })
-    .filter(entry => entry.score >= 0)
+    .filter((entry) => rich
+      ? entry.score >= 0.26
+      : profile?.size
+        ? entry.score >= 0.3 && genreAffinity(entry.card, profile) >= 0.45
+          && (!avoid || genreAffinity(entry.card, avoid) < 0.65)
+        : entry.score >= 0)
     .sort((a, b) => b.score - a.score || b.votes - a.votes || (b.card.averageScore || 0) - (a.card.averageScore || 0));
 
   // The pool is kept genre-diverse on the way out: without this, a list that leans on one genre
