@@ -654,7 +654,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       byGenre: (genres, tags) => apiJson("/api/anilist", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
-        body: JSON.stringify({ query: genreDiscoveryQuery(genres, 24, tags) }),
+        body: JSON.stringify({ query: genreDiscoveryQuery(genres, 50, tags) }),
         timeout: 60000,
       }),
       // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
@@ -667,7 +667,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       tasteCache: forYouTasteCache,
       avoid: avoidProfile,
       negativeSeeds: profileNegativeRows,
-      titles: new Set([...profile.titles, ...Object.values(manualList).flatMap(item => [typeof item?.title === "string" ? item.title : item?.title?.english, item?.title?.romaji]).map(titleKey).filter(Boolean)]),
+      titles: new Set([...profile.titles, ...Object.values(manualList).flatMap(item => [typeof item === "string" ? item : typeof item?.title === "string" ? item.title : item?.title?.english, item?.title?.romaji]).map(titleKey).filter(Boolean)]),
     }).then((result) => {
       if (cancel) return;
       setRecommendations(result.cards);
