@@ -8,7 +8,7 @@ import {
   dailyRandom, dayNumber, tasteBatchQuery, tasteGenres, buildTasteProfile, genreAffinity, rankCards,
   buildStoryProfile, storyProfileAffinity, topGenres, genreDiscoveryQuery, discoveryCards, profileMediaIds, listFingerprint, shelfSeed,
   spreadByCluster, genreClusters, forYouSubtitle, profileExclusion, profileSeeds,
-  buildAvoidProfile, titleKey, PROFILE_SEED_LIMIT,
+  buildAvoidProfile, profileNegativeSeeds, titleKey, PROFILE_SEED_LIMIT,
 } from "../src/forYou.js";
 
 const jikanRec = (mal_id) => ({
@@ -150,6 +150,28 @@ const forYouCases = [
     assert.equal(res.source, null);
     assert.equal(res.error, "AniList rate limit reached.");
   }],
+  ["a disliked title's recommendation neighbourhood is subtracted from the positive ranking", () => {
+    const shared = rec(303, { averageScore: 80 }).mediaRecommendation;
+    const solo = rec(302, { averageScore: 80 }).mediaRecommendation;
+    const withoutDislike = rankCards([[shared, solo], [shared], [shared]], new Set(), 5);
+    const withDislike = rankCards([[shared, solo], [shared], [shared]], new Set(), 5, {
+      negativeSeeds: [{ weight: -0.8, cards: [shared] }],
+    });
+    assert.equal(withoutDislike[0].idMal, 303, "the title backed by three liked neighbours wins initially");
+    assert.equal(withDislike[0].idMal, 302, "the disliked neighbourhood can overturn that signal");
+  }],
+  ["loadForYou includes bounded negative examples in the same recommendation batch", async () => {
+    let requested;
+    const result = await loadForYou([1], new Set(), {
+      anilistBatch: seeds => {
+        requested = seeds;
+        return ok(batchOf(seeds, seeds.map(id => media({ ...rec(11), rating: id === 1 ? 80 : 40 }))));
+      },
+      tenrai: () => ok({ data: [] }),
+    }, 12, null, { negativeSeeds: [{ id: 9, weight: -0.8 }] });
+    assert.deepEqual(requested, [1, 9]);
+    assert.equal(result.source, "anilist");
+  }],
   ["loadForYou with no seeds makes no requests", async () => {
     const c = calls();
     const res = await loadForYou([], new Set(), {
@@ -170,6 +192,13 @@ const forYouCases = [
     assert.equal(parts.length, 2);
     assert.equal(anilistCards(parts[0]).length, 1);
     assert.deepEqual(anilistCards(parts[1]), []);
+  }],
+  ["AniList card mapping retains community recommendation votes", () => {
+    const [card] = anilistCards({ data: { Media: { recommendations: { nodes: [{ ...rec(42), rating: 87 }] } } } });
+    assert.equal(card.recommendationRating, 87);
+    const zeroVote = anilistCards({ data: { Media: { recommendations: { nodes: [{ ...rec(43), rating: 0 }] } } } });
+    assert.deepEqual(zeroVote, [], "zero-vote links are not treated as positive edges");
+    assert.ok(forYouBatchQuery([1]).includes("rating"), "the batch query asks for recommendation rating");
   }],
   ["a title saved just now is the first seed, ahead of older manual titles", () => {
     const list = { 1: { title: "a" }, 2: { title: "b" }, 3: { title: "c" }, 40000: { title: "dark" } };
@@ -704,6 +733,7 @@ const forYouCases = [
       { status: "DROPPED", media: { genres: ["Ecchi"] } },
     ]);
     assert.equal(avoid.get("Ecchi"), 1, "the strongest dislike is 1");
+    assert.equal(buildAvoidProfile([{ status: "PAUSED", media: { genres: ["Drama"] } }]).size, 0, "a pause alone is not treated as a dislike");
     const liked = rec(50, { genres: ["Comedy"], averageScore: 70 }).mediaRecommendation;
     const droppedGenre = rec(51, { genres: ["Ecchi"], averageScore: 70 }).mediaRecommendation;
     const mixed = rec(52, { genres: ["Comedy", "Ecchi"], averageScore: 100 }).mediaRecommendation;
@@ -729,6 +759,16 @@ const forYouCases = [
     assert.ok(rows[0].weight > rows[1].weight && rows[1].weight > rows[2].weight, "10/10 votes loudest");
     assert.equal(profileSeeds([{ status: "PLANNING", media: { idMal: 1 } }], { limit: 0 }).length, 0);
     assert.ok(PROFILE_SEED_LIMIT >= 20, "a big profile still contributes a real sample");
+  }],
+  ["explicit profile dislikes become bounded negative recommendation seeds", () => {
+    const rows = profileNegativeSeeds([
+      { status: "DROPPED", score: 0, media: { idMal: 201 } },
+      { status: "COMPLETED", score: 3, media: { idMal: 202 } },
+      { status: "DROPPED", score: 9, media: { idMal: 203 } },
+      { status: "PAUSED", media: { idMal: 204 } },
+      { status: "DROPPED", media: { idMal: 205, isAdult: true } },
+    ]);
+    assert.deepEqual(rows, [{ id: 201, weight: -0.8 }, { id: 202, weight: -0.6 }]);
   }],
   ["a whole profile only filters: nothing on it is ever suggested, by id or by name", async () => {
     const entries = [
@@ -782,7 +822,7 @@ const signalCases = [
     assert.equal(storyAffinity(broad,seed),0);
     assert.ok(storyAffinity(close,seed)>storyAffinity(stuffed,seed));
     const out=rankCards([[broad,broad,close,stuffed]],new Set(),24,{seedDetails:new Map([[1,seed]])});
-    assert.deepEqual(out.map(c=>c.id),[101], "only the tight story match survives the confidence floor");
+    assert.equal(out[0].id, 101, "the tight story match leads, while the graph still contributes lower-confidence alternatives");
   }],
   ["taste analysis and recommendation lookups start together so first load is faster", async () => {
     let releaseTaste, releaseEdges;
@@ -846,12 +886,25 @@ const signalCases = [
     ]));
     const common = { id: 201, genres: ["Drama", "Slice of Life"], tags: specific(["Found Family", "Quiet Life", "Character Growth"]) };
     const outlier = { id: 202, genres: ["Action"], tags: specific(["Revenge Plot", "Summoned Hero", "Demon Lord"]) };
-    const ranked = rankCards(Array.from({ length: 10 }, () => [common, outlier]), new Set(), 10, {
+    const ranked = rankCards(Array.from({ length: 10 }, (_, index) => index === 9 ? [common, outlier] : [common]), new Set(), 10, {
       profile: buildTasteProfile([...details.keys()], null, new Map([...details].map(([id, media]) => [id, media.genres]))),
       seedDetails: details,
       seedWeights: new Map([...details.keys()].map(id => [id, 1])),
     });
     assert.deepEqual(ranked.map(card => card.id), [201], "even maximum recommendation votes cannot rescue a one-title outlier");
+  }],
+  ["consistent AniList recommendation edges survive when story tags are missing or unrelated", () => {
+    const details = new Map([
+      [1, { genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) }],
+      [2, { genres: ["Drama"], tags: specific(["Family Drama", "Coming of Age"]) }],
+      [3, { genres: ["Comedy"], tags: specific(["Workplace Comedy", "Slapstick"]) }],
+    ]);
+    const graphMatch = { id: 401, genres: [], tags: [], averageScore: 75 };
+    const ranked = rankCards([[graphMatch], [graphMatch], [graphMatch]], new Set(), 5, {
+      seedDetails: details,
+      seedWeights: new Map([[1, 1], [2, 1], [3, 1]]),
+    });
+    assert.deepEqual(ranked.map(card => card.id), [401], "cross-seed recommendation consensus is evidence even without tag overlap");
   }],
   ["spoiler tags never supply affinity", () => {
     const seed={tags:specific(['Secret identity','Time Loop']).map(t=>({...t,isGeneralSpoiler:true}))};
@@ -873,7 +926,7 @@ const signalCases = [
     assert.ok(app.includes('setInterval(refreshDay, 60000)'));
     assert.ok(app.includes('subtitle={recLoading ? `Analyzing all'));
     assert.ok(app.includes('loading={recLoading}'), 'the shelf shows skeletons, not provisional cards, until analysis completes');
-    assert.ok(app.includes('profileSeedRows, recommendationDay]'));
+    assert.ok(app.includes('profileSeedRows, profileNegativeRows, recommendationDay]'));
     let calls=0;
     await loadForYou([1,2],new Set(),{taste:async()=>({}),anilistBatch:async()=>{calls++;return{};}},24,null,{cancelled:()=>true});
     assert.equal(calls,0);
