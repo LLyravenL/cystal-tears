@@ -418,19 +418,21 @@
 .spotlight .spotlight-image picture img {max-width:var(--banner-native-width);margin-inline:auto;image-rendering:auto;}
 @media(max-width:760px){.spotlight .spotlight-image picture img{max-width:var(--cover-native-width);height:auto;}}
 
-/* Phones: keep the same shelf layout, but let a swipe glide freely instead of
-   catching on each card. Native scrolling preserves vertical page gestures. */
+/* Snap shelves to cards while preserving the existing layout. */
+.shelf-row, .home-history-row {
+  scroll-snap-type: x mandatory;
+}
+
 @media (max-width: 600px) {
-  .home-for-you .shelf-row {
+  .shelf-row, .home-history-row {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
-    scroll-snap-type: none;
   }
-  .home-for-you .shelf-row img {
+  .shelf-row img, .home-history-row img {
     -webkit-user-drag: none;
   }
-  /* Enlarge the existing arrow hit areas without changing their visible size or layout. */
-  .home-for-you .heart-ribbon-controls > .shelf-arrow::before {
+  /* Larger hit areas, without changing the arrows' visible size or layout. */
+  .heart-ribbon-controls > .shelf-arrow::before {
     content: "";
     position: absolute;
     inset: -8px -2px;
