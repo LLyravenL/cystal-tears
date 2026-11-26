@@ -20,6 +20,7 @@ const RECOMMENDATION_FIELDS = `recommendations(sort: RATING_DESC, perPage: 10) {
             popularity
             genres
             tags { name rank isGeneralSpoiler isMediaSpoiler }
+            studios { nodes { name isAnimationStudio } }
             isAdult
           }
         }
@@ -147,13 +148,13 @@ export function shelfSeed(day, fingerprint = 0) {
 export const TASTE_CHUNK = 50;
 
 /**
- * One AniList request for the genres of up to TASTE_CHUNK list titles at once. Aliased Media
- * lookups are used rather than a Page filter: they are the same shape the recommendation batch
- * already relies on, so the whole list costs a couple of requests instead of one per title.
+ * One AniList request for full comparison features (genres, ranked tags, format and studios) for
+ * up to TASTE_CHUNK list titles. Aliased Media lookups let the whole list cost a few bounded
+ * requests instead of one request per title.
  */
 export function tasteBatchQuery(ids) {
   const list = (ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
-  const parts = list.map((id, i) => `s${i}: Media(idMal: ${id}, type: ANIME) { idMal genres format tags { name rank isGeneralSpoiler isMediaSpoiler } }`);
+  const parts = list.map((id, i) => `s${i}: Media(idMal: ${id}, type: ANIME) { idMal genres format tags { name rank isGeneralSpoiler isMediaSpoiler } studios { nodes { name isAnimationStudio } } }`);
   return `query { ${parts.join(" ")} }`;
 }
 
@@ -164,7 +165,7 @@ export function tasteGenres(payload) {
   return Object.values(data)
     .filter((m) => m && Number.isInteger(Number(m.idMal)) && Number(m.idMal) > 0)
     .map((m) => ({ id: Number(m.idMal), genres: Array.isArray(m.genres) ? m.genres.filter(Boolean) : [],
-      ...(Array.isArray(m.tags) ? { signals: { genres: m.genres || [], tags: m.tags, format: m.format } } : {}) }));
+      signals: { genres: Array.isArray(m.genres) ? m.genres : [], tags: Array.isArray(m.tags) ? m.tags : [], format: m.format, studios: m.studios } }));
 }
 
 /**
@@ -421,12 +422,17 @@ export function topGenres(profile, count = 3, minimum = 0.35) {
  * Discovery query: the best-scoring anime in the genres the whole list already loves. This is
  * what finds titles no single one of your favourites is linked to, purely from the analysis.
  */
-export function genreDiscoveryQuery(genres, perPage = 24) {
+export function genreDiscoveryQuery(genres, perPage = 24, tags = []) {
   const list = (genres || [])
     .filter((genre) => typeof genre === "string" && genre.trim())
     .map((genre) => JSON.stringify(genre.trim()))
     .join(",");
-  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}], type: ANIME, isAdult: false, sort: SCORE_DESC) { id idMal title { english romaji native } coverImage { extraLarge large } format seasonYear averageScore popularity genres tags { name rank isGeneralSpoiler isMediaSpoiler } isAdult } } }`;
+  const tagList = (tags || [])
+    .filter((tag) => typeof tag === "string" && tag.trim())
+    .map((tag) => JSON.stringify(tag.trim()))
+    .join(",");
+  const tagFilter = tagList ? `, tag_in: [${tagList}]` : "";
+  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}]${tagFilter}, type: ANIME, isAdult: false, sort: SCORE_DESC) { id idMal title { english romaji native } coverImage { extraLarge large } format seasonYear averageScore popularity genres tags { name rank isGeneralSpoiler isMediaSpoiler } studios { nodes { name isAnimationStudio } } isAdult } } }`;
 }
 
 /** Discovery payload -> cards (adult titles and MAL-less entries removed). */
@@ -579,7 +585,7 @@ export function buildAvoidProfile(entries) {
     const status = String(entry?.status || "").toUpperCase();
     const score = Number(entry?.score);
     let weight = 0;
-    if (status === "DROPPED") weight = 1;
+    if (status === "DROPPED" && (!Number.isFinite(score) || score < 7)) weight = 1;
     else if (Number.isFinite(score) && score > 0 && score < 5) weight = 0.75;
     if (!weight) continue;
     for (const genre of Array.isArray(media.genres) ? media.genres : []) {
@@ -655,8 +661,9 @@ export function tenrainCards(payload) {
 /**
  * Merges per-seed card lists into a signed item-to-item ranking. Each candidate receives positive
  * contributions from liked seeds and negative contributions from explicitly disliked profile
- * titles; AniList community vote counts refine edge strength. Whole-list story and genre affinity
- * add personalization, but no longer hard-veto strong recommendation-graph matches.
+ * titles. It then compares each candidate's weighted tags, genres, studios and format against the
+ * entire list; a community recommendation link or popularity score cannot bypass the content-match
+ * confidence gate.
  *
  * A candidate that leans on genres the profile has turned away from (`avoid`) is pushed back, so
  * "more of what you love" does not quietly become "more of what you keep dropping".
@@ -668,9 +675,10 @@ export function tenrainCards(payload) {
  * @param {Set<string>|Object} excluded  Ids already on the list or the profile.
  * @param {number} limit
  * @param {{weights?: number[]|Map<number, number>|null, profile?: Map<string, number>|null,
- *          avoid?: Map<string, number>|null, titles?: Set<string>|null}} options
- *   `weights` is aligned with `perSeed` (or keyed by seed id); `profile` comes from
- *   buildTasteProfile, `avoid` from buildAvoidProfile, `titles` from profileExclusion.
+ *          avoid?: Map<string, number>|null, titles?: Set<string>|null, seedDetails?: Map,
+ *          negativeDetails?: Map, negativeSeeds?: Array}} options
+ *   `seedDetails` contains the analysed positive My List; `negativeDetails` contains explicit
+ *   dropped/low-score examples. `profile`, `avoid` and `titles` are supplementary legacy signals.
  */
 const GENERIC_TAGS = /^(male protagonist|female protagonist|primarily .+ cast|shounen|shoujo|seinen|josei|school|heterosexual)$/i;
 function storyTags(media) {
@@ -691,6 +699,30 @@ export function buildStoryProfile(seedDetails, weights = null) {
   }
   if (!totalWeight) return new Map();
   return new Map([...totals].map(([tag, strength]) => [tag, strength / totalWeight]));
+}
+
+/** The few specific story tags supported by multiple titles, used to find additional candidates. */
+export function topTasteTags(seedDetails, weights = null, count = 4) {
+  const totals = new Map();
+  const support = new Map();
+  let totalWeight = 0;
+  for (const [id, media] of seedDetails || []) {
+    const weight = Math.max(0.1, Number(weights?.get?.(Number(id)) ?? 1) || 1);
+    const tags = storyTags(media);
+    if (!tags.size) continue;
+    totalWeight += weight;
+    for (const [name, strength] of tags) {
+      totals.set(name, (totals.get(name) || 0) + strength * weight);
+      support.set(name, (support.get(name) || 0) + 1);
+    }
+  }
+  const titleCount = seedDetails?.size || 0;
+  const minimumTitles = titleCount >= 4 ? 2 : 1;
+  return [...totals]
+    .filter(([name]) => (support.get(name) || 0) >= minimumTitles)
+    .sort((a, b) => (b[1] / (totalWeight || 1)) - (a[1] / (totalWeight || 1)))
+    .slice(0, Math.max(0, count))
+    .map(([name]) => name);
 }
 
 /** How much a candidate's story tags match themes recurring across the whole list. */
@@ -716,6 +748,99 @@ export function storyAffinity(candidate, seed) {
   // One generic genre alone is not evidence of story resemblance.
   if (shared.length < 2 && !(shared.length >= 1 && genreShared >= 2)) return 0;
   return .8 * (mass ? 2 * intersection / mass : 0) + .2 * (union ? genreShared / union : 0);
+}
+
+const tasteFeatureKey = (kind, value) => `${kind}:${String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ")}`;
+
+/** Extract interpretable, non-spoiler signals; generic tags carry little personal information. */
+export function tasteFeatureVector(media, inverseFrequency = new Map()) {
+  const vector = new Map();
+  const add = (kind, value, base) => {
+    if (!value) return;
+    const key = tasteFeatureKey(kind, value);
+    const idf = inverseFrequency.get(key) ?? 1;
+    vector.set(key, Math.max(vector.get(key) || 0, base * idf));
+  };
+  for (const genre of media?.genres || []) add("genre", genre, 0.55);
+  for (const tag of media?.tags || []) {
+    if (!tag?.name || tag.isGeneralSpoiler || tag.isMediaSpoiler || GENERIC_TAGS.test(tag.name) || (tag.rank ?? 50) < 40) continue;
+    add("tag", tag.name, Math.max(0.35, Math.min(1, (tag.rank ?? 50) / 100)));
+  }
+  for (const studio of media?.studios?.nodes || []) {
+    if (studio?.name && studio.isAnimationStudio !== false) add("studio", studio.name, 0.3);
+  }
+  if (media?.format && media.format !== "TV") add("format", media.format, 0.16);
+  return vector;
+}
+
+const vectorNorm = (vector) => Math.sqrt([...vector.values()].reduce((sum, value) => sum + value * value, 0));
+function cosineSimilarity(a, b) {
+  if (!a?.size || !b?.size) return 0;
+  let dot = 0;
+  for (const [key, value] of a) dot += value * (b.get(key) || 0);
+  const denom = vectorNorm(a) * vectorNorm(b);
+  return denom ? Math.max(0, Math.min(1, dot / denom)) : 0;
+}
+
+/**
+ * Learn a per-list model from every analysed title. Rare, high-rank, non-spoiler tags matter more
+ * than catalogue-wide labels; each title is normalized before its rating weight is applied, so a
+ * tag-heavy series cannot drown out the rest of My List.
+ */
+export function buildTasteModel(seedDetails, weights = null) {
+  const rows = [...(seedDetails || [])].map(([id, media]) => ({ id: Number(id), media }));
+  const documentFrequency = new Map();
+  for (const { media } of rows) {
+    for (const key of tasteFeatureVector(media).keys()) documentFrequency.set(key, (documentFrequency.get(key) || 0) + 1);
+  }
+  const count = Math.max(1, rows.length);
+  const inverseFrequency = new Map([...documentFrequency].map(([key, frequency]) => [
+    key,
+    1 + Math.log((count + 1) / (frequency + 1)),
+  ]));
+  const profiles = [];
+  const centroid = new Map();
+  let totalWeight = 0;
+  for (const { id, media } of rows) {
+    const vector = tasteFeatureVector(media, inverseFrequency);
+    const norm = vectorNorm(vector);
+    if (!norm) continue;
+    const unit = new Map([...vector].map(([key, value]) => [key, value / norm]));
+    const weight = Math.max(0.1, Number(weights?.get?.(id) ?? 1) || 1);
+    profiles.push({ id, unit, weight });
+    totalWeight += weight;
+    for (const [key, value] of unit) centroid.set(key, (centroid.get(key) || 0) + value * weight);
+  }
+  if (totalWeight) for (const [key, value] of centroid) centroid.set(key, value / totalWeight);
+  return { inverseFrequency, profiles, centroid };
+}
+
+/** Compare one candidate with the whole list and its individual titles; return transparent 0..1 signals. */
+export function compareToTaste(candidate, model) {
+  if (!model?.profiles?.length) return { score: 0, profile: 0, nearest: 0, support: 0, evidence: false };
+  const vector = tasteFeatureVector(candidate, model.inverseFrequency);
+  if (!vector.size) return { score: 0, profile: 0, nearest: 0, support: 0, evidence: false };
+  const profile = cosineSimilarity(vector, model.centroid);
+  const matches = model.profiles.map(seed => {
+    const shared = [...vector.keys()].filter(key => seed.unit.has(key));
+    const sharedTags = shared.filter(key => key.startsWith("tag:")).length;
+    const sharedGenres = shared.filter(key => key.startsWith("genre:")).length;
+    const sharedStudios = shared.filter(key => key.startsWith("studio:")).length;
+    return {
+      similarity: cosineSimilarity(vector, seed.unit), weight: seed.weight,
+      evidence: sharedTags > 0 || sharedGenres >= 2 || (sharedGenres > 0 && sharedStudios > 0),
+    };
+  });
+  const ranked = matches.slice().sort((a, b) => b.similarity - a.similarity);
+  const nearest = ranked[0]?.similarity || 0;
+  const top = ranked.slice(0, 3);
+  const topAverage = top.reduce((sum, match) => sum + match.similarity * match.weight, 0)
+    / (top.reduce((sum, match) => sum + match.weight, 0) || 1);
+  const allWeight = matches.reduce((sum, match) => sum + match.weight, 0) || 1;
+  const support = matches.reduce((sum, match) => sum + (match.similarity >= 0.16 ? match.weight : 0), 0) / allWeight;
+  const bestWeightShare = (ranked[0]?.weight || 0) / allWeight;
+  const evidence = matches.some(match => match.evidence && match.similarity >= 0.08);
+  return { score: 0.55 * profile + 0.3 * topAverage + 0.15 * support, profile, nearest, support, bestWeightShare, evidence };
 }
 
 export function rankCards(perSeed, excluded, limit = 24, options = {}) {
@@ -758,6 +883,9 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
   const entries = Array.from(tally.values());
   const peakVotes = entries.reduce((max, x) => Math.max(max, x.votes), 0) || 1;
   const rich = !!seedDetails?.size && [...seedDetails.values()].some(seed => storyTags(seed).size);
+  const tasteModel = options.tasteModel || buildTasteModel(seedDetails, seedWeights);
+  const negativeTasteModel = options.negativeTasteModel || buildTasteModel(options.negativeDetails || new Map());
+  const hasTasteModel = tasteModel.profiles.length > 0;
   const storyProfile = options.storyProfile || (rich ? buildStoryProfile(seedDetails, seedWeights) : null);
   const allSeedWeight = seedDetails ? [...seedDetails.keys()].reduce((sum, id) => sum + Math.max(0.1, Number(seedWeights?.get?.(Number(id)) ?? 1) || 1), 0) : 0;
   const negativeEvidence = new Map();
@@ -779,7 +907,9 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
     .map((entry) => {
       const matches = seedDetails ? [...seedDetails].sort((a, b) => Number(a[0]) - Number(b[0])).map(([id, seed]) => ({ id, fit: storyAffinity(entry.card, seed), weight: Math.max(0.1, Number(seedWeights?.get?.(Number(id)) ?? 1) || 1) })).filter(m => m.fit > 0).sort((a,b) => b.fit*b.weight-a.fit*a.weight) : [];
       const strongest = matches[0];
-      const fit = strongest ? strongest.fit * (.7 + .3 * strongest.weight) : 0;
+      const storyFit = strongest ? strongest.fit * (.7 + .3 * strongest.weight) : 0;
+      const tasteMatch = compareToTaste(entry.card, tasteModel);
+      const fit = hasTasteModel ? .7 * tasteMatch.score + .3 * storyFit : storyFit;
       const wholeListFit = storyProfileAffinity(entry.card, storyProfile);
       const genreFit = genreAffinity(entry.card, profile);
       const supportWeight = matches.reduce((sum, match) => sum + match.weight, 0);
@@ -787,18 +917,23 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
       const votes = entry.votes / peakVotes;
       const graphConsensus = Math.min(1, entry.sourceSupport / totalSourceWeight);
       const avoided = avoid && avoid.size ? genreAffinity(entry.card, avoid) : 0;
-      const negativeFit = Math.min(1, (negativeEvidence.get(String(entry.card.id)) || 0) / totalNegativeWeight);
+      const negativeGraphFit = Math.min(1, (negativeEvidence.get(String(entry.card.id)) || 0) / totalNegativeWeight);
+      const negativeContentMatch = compareToTaste(entry.card, negativeTasteModel);
+      const negativeContentFit = negativeContentMatch.evidence ? negativeContentMatch.score : 0;
+      const negativeFit = Math.max(negativeGraphFit, negativeContentFit);
       const detailCount = seedDetails?.size || 0;
       const minimumSupport = detailCount <= 3 ? 0.25 : Math.min(0.2, 2 / detailCount);
       const corroborated = matches.length >= 2 && support >= minimumSupport;
       const smallListDirectMatch = detailCount > 0 && detailCount <= 3 && fit >= 0.7;
-      const storyEvidence = (fit >= 0.35 && (corroborated || (wholeListFit >= 0.15 && matches.length > 0) || smallListDirectMatch))
+      const storyEvidence = tasteMatch.evidence
+        || (fit >= 0.35 && (corroborated || (wholeListFit >= 0.15 && matches.length > 0) || smallListDirectMatch))
         || wholeListFit >= 0.15
         || (genreFit >= 0.7 && votes >= 0.75);
       return {
         ...entry,
         storyEvidence,
-        score: rich ? (
+        tasteMatch,
+        score: hasTasteModel ? (
           .2 * votes + .08 * graphConsensus + .1 * fit + .3 * wholeListFit + .07 * genreFit + .08 * Number(storyEvidence) + .14 * support + .03 * ((entry.card.averageScore || 0) / 100) - .22 * avoided - .25 * negativeFit
         ) : Math.max(0,
           0.4 * votes
@@ -809,8 +944,9 @@ export function rankCards(perSeed, excluded, limit = 24, options = {}) {
           - 0.35 * negativeFit),
       };
     })
-    .filter((entry) => rich
-      ? entry.score >= 0.18 && (entry.votes / peakVotes >= 0.45 || entry.storyEvidence)
+    .filter((entry) => hasTasteModel
+      ? entry.score >= 0.16 && entry.tasteMatch.evidence && entry.tasteMatch.score >= 0.12
+        && (entry.tasteMatch.support >= 0.15 || (entry.tasteMatch.nearest >= 0.55 && entry.tasteMatch.bestWeightShare >= 0.15))
       : profile?.size
         ? entry.score >= 0.3 && genreAffinity(entry.card, profile) >= 0.45
           && (!avoid || genreAffinity(entry.card, avoid) < 0.65)
@@ -878,9 +1014,8 @@ export function createRecCache(storage, { ttlMs = 7 * 24 * 3600 * 1000, now = Da
 }
 
 /**
- * Fetches the genres for every title on the list and turns them into a taste profile.
- * Titles are cached (options.tasteCache) so a genre is only looked up once; a failing chunk
- * simply leaves its titles out of the profile instead of taking the whole shelf down.
+ * Fetches comparison metadata for every supplied title and turns the positive subset into a taste profile.
+ * Titles are cached (options.tasteCache); failed chunks leave entries unanalyzed, never treated as negative evidence.
  * Without a `taste` loader the profile is null and ranking falls back to plain vote counts.
  */
 const LOOKUP_CONCURRENCY = 2;
@@ -925,7 +1060,7 @@ async function loadTasteProfile(seeds, loaders, options = {}) {
     }
   }, options.cancelled);
 
-  return buildTasteProfile(seeds, options.weights || null, genresById);
+  return buildTasteProfile(options.profileSeeds || seeds, options.weights || null, genresById);
 }
 
 async function loadRecommendationEdges(edgeSeeds, loaders, cache, cancelled) {
@@ -974,12 +1109,13 @@ async function loadRecommendationEdges(edgeSeeds, loaders, cache, cancelled) {
 /**
  * Loads For You from every seed (all saved and imported titles).
  *
- * 1. The whole list is read for genres (one request per TASTE_CHUNK titles, cached), and the
- *    owner's ratings weight each genre, so the profile describes the entire list.
- * 2. Each seed contributes its AniList recommendations, weighted by that rating.
- * 3. Candidates are re-ranked by genre affinity + votes + score.
- * 4. When a `random` source is given (the daily one), the best `limit * 2` titles are shuffled
- *    with it and cut to `limit`, so the shelf is stable within a day and fresh the next.
+ * 1. Fetches ranked tags, genres, studios and format for every positive list title, then builds a
+ *    rarity-weighted, rating-weighted feature model; explicit dislikes are analysed separately.
+ * 2. Collects recommendation neighbours from positive seeds and, when present, negative profile
+ *    examples; community votes and seed ratings refine these edges.
+ * 3. Compares each candidate to the whole-list model and its individual titles, suppressing weak
+ *    or contradictory matches instead of filling the shelf with catalogue popularity.
+ * 4. When a `random` source is given, rotates only among the resulting high-confidence pool.
  *
  * Titles already in the cache (loaders.cache) are not requested again. The rest go to AniList
  * in chunks of FOR_YOU_CHUNK; a failing chunk is skipped, not fatal, and two failures in a row
@@ -996,7 +1132,7 @@ async function loadRecommendationEdges(edgeSeeds, loaders, cache, cancelled) {
 export async function loadForYou(seeds, excluded, loaders, limit = 24, random = null, options = {}) {
   if (!seeds || !seeds.length) return { cards: [], source: null, error: "" };
   // Sorted so the same set of seeds always makes the same requests.
-  const ordered = seeds.slice().sort((a, b) => a - b);
+  const ordered = [...new Set(seeds)].sort((a, b) => a - b);
   const cache = loaders.cache || null;
   const weights = options.weights || null;
   // A shuffled shelf is drawn from a wide pool, so it can walk through the list's genres without
@@ -1022,18 +1158,30 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const negativeSeeds = (options.negativeSeeds || []).filter(row => Number.isInteger(Number(row?.id)) && Number(row.weight) < 0).slice(0, 30);
   const negativeIds = negativeSeeds.map(row => Number(row.id)).filter(id => !edgeSeeds.includes(id));
   const requestedSeeds = [...new Set([...edgeSeeds, ...negativeIds])].sort((a, b) => a - b);
-  const seedDetails = new Map();
-  // Start edge collection alongside the whole-list taste crawl instead of making the person wait
-  // through two serial network phases. Positive and negative examples share one bounded request lane.
-  const tastePromise = loadTasteProfile(ordered, loaders, { ...options, details: seedDetails });
+  const analysedIds = [...new Set([...ordered, ...negativeIds])];
+  const allDetails = new Map();
+  // Start edge collection alongside full-list positive and negative taste analysis.
+  const tastePromise = loadTasteProfile(analysedIds, loaders, { ...options, details: allDetails, profileSeeds: ordered });
   const edgePromise = loadRecommendationEdges(requestedSeeds, loaders, cache, options.cancelled);
   const profile = await tastePromise;
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
+  const seedDetails = new Map(ordered.filter(id => allDetails.has(id)).map(id => [id, allDetails.get(id)]));
+  const negativeDetails = new Map(negativeIds.filter(id => allDetails.has(id)).map(id => [id, allDetails.get(id)]));
+  // If the list could not be analysed, do not publish unverified catalogue neighbours as "For You".
+  const analyzedCoverage = ordered.length ? seedDetails.size / ordered.length : 0;
+  if (typeof loaders.taste === "function" && analyzedCoverage < 0.9) {
+    return { cards: [], source: null, error: `Could only analyze ${seedDetails.size} of ${ordered.length} list titles. For You is waiting for a more complete taste profile.` };
+  }
+  const tasteModel = buildTasteModel(seedDetails, weights);
+  if (typeof loaders.taste === "function" && tasteModel.profiles.length === 0) {
+    return { cards: [], source: null, error: "Your list has no usable taste signals yet. Add titles with available AniList details and try again." };
+  }
 
   // Titles that match the whole-list taste but sit outside any one favourite's graph.
   const discoveryGenres = topGenres(profile).filter((genre) => !avoid || (avoid.get(genre) || 0) < 0.5);
+  const discoveryTags = topTasteTags(seedDetails, weights, 3);
   const discoveryPromise = typeof loaders.byGenre === "function" && discoveryGenres.length
-    ? Promise.resolve().then(() => loaders.byGenre(discoveryGenres)).then(discoveryCards).catch(() => [])
+    ? Promise.resolve().then(() => loaders.byGenre(discoveryGenres, discoveryTags)).then(discoveryCards).catch(() => [])
     : Promise.resolve([]);
   const [{ perSeed, error: anilistError }, discovery] = await Promise.all([edgePromise, discoveryPromise]);
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
@@ -1048,7 +1196,7 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
     lists.push(discovery);
     seedWeights.push(0.6);
   }
-  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence });
+  const fromAniList = rankCards(lists, excluded, pool, { weights: seedWeights, profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel });
   if (fromAniList.length) return { cards: finish(fromAniList), source: "anilist", error: "" };
 
   if (options.cancelled?.()) return { cards: [], source: null, error: "" };
@@ -1062,7 +1210,16 @@ export async function loadForYou(seeds, excluded, loaders, limit = 24, random = 
   const tenraiLists = tenraiResults
     .filter((r) => r.status === "fulfilled")
     .map((r) => tenrainCards(r.value));
-  const fromTenrai = rankCards(tenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence });
+  // Tenrai only returns titles and votes. Enrich its candidates with AniList features before
+  // comparing them, otherwise its fallback would bypass the same-list relevance gate.
+  const fallbackIds = [...new Set(tenraiLists.flatMap(cards => cards.map(card => Number(card.idMal)).filter(Boolean)))];
+  const fallbackDetails = new Map();
+  await loadTasteProfile(fallbackIds, loaders, { ...options, details: fallbackDetails, profileSeeds: [] });
+  const enrichedTenraiLists = tenraiLists.map(cards => cards.map(card => {
+    const detail = fallbackDetails.get(Number(card.idMal));
+    return detail ? { ...card, ...detail } : card;
+  }));
+  const fromTenrai = rankCards(enrichedTenraiLists, excluded, pool, { profile, avoid, titles, seedDetails, seedWeights: weights, storyProfile, negativeSeeds: negativeEvidence, negativeDetails, tasteModel });
   if (fromTenrai.length) return { cards: finish(fromTenrai), source: "tenrai", error: "" };
 
   // Report an error only when every source failed.
