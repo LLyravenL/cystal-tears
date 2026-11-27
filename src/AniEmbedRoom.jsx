@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
+import { hostJumped, shouldSeek } from "./aniembed-sync.js";
 
 const MAX_TIME = 86400;
 const EVENT_NAMES = new Set(["ready", "progress", "play", "pause", "seeked", "ended", "error", "command-result"]);
@@ -42,7 +43,9 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
   const selectionRef = useRef(selection);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const [tick, setTick] = useState(0);
+  const latestTelemetry = useRef(null);
+  const hostSeekRevision = useRef(0);
+  const lastSeekAt = useRef(null);
   callback.current = onTelemetry;
   selectionRef.current = selection;
 
@@ -51,8 +54,10 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
   })();
 
   useEffect(() => {
+    if (hostJumped(latestTelemetry.current, telemetry)) hostSeekRevision.current += 1;
+    latestTelemetry.current = telemetry;
     received.current = performance.now();
-  }, [telemetry?.updatedAt, telemetry?.serverTime]);
+  }, [telemetry]);
 
   const sendCommand = useCallback((name, data = {}) => {
     if (!frame.current?.contentWindow || !playerOrigin) return Promise.reject(new Error("AniEmbed player is not ready."));
@@ -153,37 +158,49 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
   // The provider emits ready, but load is a useful fallback if that event arrived before our listener.
   const handleLoad = () => { void requestState(); };
 
+  // A long-running loop reads the latest host state. Telemetry arriving while a command
+  // is in flight must not cancel that command and strand the guest between seek and play.
   useEffect(() => {
-    if (!ready || isHost || !telemetry || applying.current) return;
-    const age = Math.max(0, (telemetry.serverTime - telemetry.updatedAt) / 1000) +
-      (performance.now() - received.current) / 1000;
-    const target = telemetry.time + (telemetry.playing === true ? age : 0);
+    if (!ready || isHost) return;
     let cancelled = false;
-    applying.current = true;
-    (async () => {
+    const sync = async () => {
+      const host = latestTelemetry.current;
+      if (!host || applying.current || cancelled) return;
+      const age = Math.max(0, (host.serverTime - host.updatedAt) / 1000) +
+        Math.max(0, performance.now() - received.current) / 1000;
+      const target = Math.min(MAX_TIME, host.time + (host.playing === true ? age : 0));
+      const seekRevision = hostSeekRevision.current;
+      const hostSeek = seekRevision > 0;
+      applying.current = true;
       try {
-        const current = local.current;
-        if (current.time === null || Math.abs(current.time - target) > 1.75)
-          await sendCommand("seek", { time: Math.min(MAX_TIME, target) });
+        if (shouldSeek({ current: local.current.time, target, lastSeekAt: lastSeekAt.current, now: performance.now(), hostSeek })) {
+          lastSeekAt.current = performance.now();
+          const result = await sendCommand("seek", { time: target });
+          if (cancelled) return;
+          acceptSnapshot(snapshotFrom(result));
+        }
+        if (seekRevision === hostSeekRevision.current) hostSeekRevision.current = 0;
         if (cancelled) return;
-        if (telemetry.playing === true && local.current.playing !== true)
-          await sendCommand("play");
-        else if (telemetry.playing === false && local.current.playing !== false)
-          await sendCommand("pause");
+        // The host may have changed state while the seek was in flight.
+        const playing = latestTelemetry.current?.playing;
+        if (playing === true && local.current.playing !== true) {
+          const result = await sendCommand("play");
+          if (!cancelled) acceptSnapshot(snapshotFrom(result));
+        } else if (playing === false && local.current.playing !== false) {
+          const result = await sendCommand("pause");
+          if (!cancelled) acceptSnapshot(snapshotFrom(result));
+        }
         if (!cancelled) setError("");
       } catch (e) {
         if (!cancelled) setError(e.message || "Could not follow the host’s AniEmbed playback.");
       } finally {
         applying.current = false;
       }
-    })();
-    return () => { cancelled = true; };
-  }, [ready, isHost, telemetry, sendCommand, tick]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setTick((value) => value + 1), 3000);
-    return () => clearInterval(timer);
-  }, []);
+    };
+    void sync();
+    const timer = setInterval(sync, 1000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [ready, isHost, sendCommand, acceptSnapshot]);
 
   return (
     <div className="aniembed-room">
