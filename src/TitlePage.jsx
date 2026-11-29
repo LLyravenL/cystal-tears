@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { artMemory, artOrder } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
@@ -113,7 +113,7 @@ function usePictureWalk(sources, timeoutMs = 8000) {
  * for rather than waiting for it.
  */
 function useBackdrop(sources) {
-  return usePictureWalk(sources).current;
+  return usePictureWalk(sources, 4000).current;
 }
 
 function Poster({ anime }) {
@@ -231,7 +231,6 @@ export default function TitlePage({
       window.prompt("Copy this link", url);
     }
   }
-  const [tmdbBanner, setTmdbBanner] = useState(null);
   const [charactersLoading, setCharactersLoading] = useState(true);
   const [charactersError, setCharactersError] = useState("");
   const [relationsLoading, setRelationsLoading] = useState(true);
@@ -251,7 +250,6 @@ export default function TitlePage({
     setError("");
     setCharactersError("");
     setRecError("");
-    setTmdbBanner(null);
 
     // Each section publishes as soon as its own request finishes. Characters are
     // requested first and never wait for recommendations or related-title posters.
@@ -310,33 +308,18 @@ export default function TitlePage({
       setRecommendationsLoading(false);
     }
 
-    // Cached TMDB artwork loads independently; characters never wait for it.
-    fetchTMDbBannerCached(anime.title?.english || anime.title?.romaji).then(url => {
-      if (!cancel) setTmdbBanner(url);
-    }).catch(() => { /* Keep the existing artwork/cover fallback. */ });
-
     return () => { cancel = true; };
   }, [anime.id, anime.idMal, anime.idAniList]);
 
   const d = detail;
   const description = clean(d.description);
 
-  // The wide picture first, then the cover it would fall back to — the order the page has always
-  // used. Within each of those, the cheap direct addresses come before this site's copies, and the
-  // wide artwork this site ships is the very last resort, so a title with no banner still has one.
-  const bannerSources = useMemo(() => {
-    const list = [];
-    const groups = [
-      artOrder(tmdbBanner),
-      artOrder(d.bannerImage),
-      artOrder(d.coverImage?.large, anime.coverImage?.large, anime.cover),
-      ["/aero-world.jpg"],
-    ];
-    for (const group of groups) {
-      for (const url of group) if (url && !list.includes(url)) list.push(url);
-    }
-    return list;
-  }, [tmdbBanner, d.bannerImage, d.coverImage?.large, anime.coverImage?.large, anime.cover]);
+  // Only the selected title's actual AniList landscape banner feeds the page backdrop. If the
+  // catalogue has no banner, the page stays on its gradient instead of borrowing a poster or TMDB art.
+  const bannerSources = useMemo(
+    () => artOrder(titleBannerData?.current?.bannerImage),
+    [titleBannerData?.current?.bannerImage],
+  );
   const bannerUrl = useBackdrop(bannerSources);
 
   const alId = getAniListId(d.id) || d.idAniList;
@@ -345,8 +328,7 @@ export default function TitlePage({
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
-  // This small ribbon is deliberately different from the page backdrop: it asks AniList for
-  // landscape title banners, and has no TMDB/poster fallback. Recommendations give the strip a
+  // The backdrop and ribbon share AniList's landscape title-banner data. Recommendations add a
   // few distinct anime-specific images without adding another catalogue or cover carousel.
   useEffect(() => {
     const request = buildTitleBannerQuery({ aniListId: alId, malId, search: bannerSearch });
@@ -491,27 +473,29 @@ export default function TitlePage({
               ))}
             </div>
             <div className="simple-title-actions">
-              <button
-                className="primary"
-                disabled={d.status === "NOT_YET_RELEASED"}
-                onClick={() => onWatch(d, initialEpisode, variant)}
-              >
-                <Play size={15} fill="currentColor" />
-                {d.status === "NOT_YET_RELEASED"
-                  ? "Not yet released"
-                  : initialEpisode > 1
-                    ? `Watch episode ${initialEpisode}`
-                    : "Watch now"}
-              </button>
-              <button
-                className="soft-button title-sync-open"
-                type="button"
-                onClick={() => setSyncOpen(true)}
-                aria-label={`Open AniList or MyAnimeList sync for ${title(d)}`}
-              >
-                <Pencil size={15} aria-hidden="true" />
-                <span>List sync</span>
-              </button>
+              <div className="title-watch-group" role="group" aria-label={`Watch or edit ${title(d)}`}>
+                <button
+                  className="primary title-watch-button"
+                  disabled={d.status === "NOT_YET_RELEASED"}
+                  onClick={() => onWatch(d, initialEpisode, variant)}
+                >
+                  <Play size={15} fill="currentColor" aria-hidden="true" />
+                  {d.status === "NOT_YET_RELEASED"
+                    ? "Not yet released"
+                    : initialEpisode > 1
+                      ? `Watch episode ${initialEpisode}`
+                      : "Watch now"}
+                </button>
+                <button
+                  className="title-watch-edit"
+                  type="button"
+                  onClick={() => setSyncOpen(true)}
+                  aria-label={`Edit ${title(d)} on AniList or MyAnimeList`}
+                  title="Edit list entry"
+                >
+                  <Pencil size={14} aria-hidden="true" />
+                </button>
+              </div>
               <button className="soft-button" onClick={() => onSave(d)}>
                 {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
                 {saved ? "In My List" : "Add to list"}

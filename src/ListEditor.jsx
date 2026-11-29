@@ -249,19 +249,22 @@ export default function ListEditor({
     setConfirmRemove(false);
   };
 
-  const beginLogin = () => {
-    if (!activeSession.configured || redirecting) return;
-    if (syncProvider === "mal" && !safeMalId) {
+  const beginLogin = (targetProvider = syncProvider) => {
+    const targetSession = targetProvider === "mal" ? malSession : session;
+    if (!targetSession.configured || redirecting) return;
+    if (targetProvider === "mal" && !safeMalId) {
+      if (targetProvider !== syncProvider) selectProvider(targetProvider);
       setError("MyAnimeList needs a matching MAL anime ID for this title.");
       return;
     }
+    if (targetProvider !== syncProvider) selectProvider(targetProvider);
     setRedirecting(true);
     setNotice("");
     const params = new URLSearchParams();
     // Both OAuth flows return to this title and reopen the selected provider's editor.
     if (safeMalId) params.set("animeId", String(safeMalId));
     const query = params.toString();
-    const endpoint = syncProvider === "mal" ? "/api/mal-auth/login" : "/api/auth/login";
+    const endpoint = targetProvider === "mal" ? "/api/mal-auth/login" : "/api/auth/login";
     window.location.assign(`${endpoint}${query ? `?${query}` : ""}`);
   };
 
@@ -384,7 +387,16 @@ export default function ListEditor({
   const providerShortName = syncProvider === "mal" ? "MAL" : "AniList";
   const providerLink = syncProvider === "mal" ? anilistUrl : malUrl;
   const providerLinkLabel = syncProvider === "mal" ? "Open AniList" : "Open MyAnimeList";
-  const otherProviderName = syncProvider === "mal" ? "AniList" : "MyAnimeList";
+  const otherProvider = syncProvider === "mal" ? "anilist" : "mal";
+  const otherProviderName = otherProvider === "mal" ? "MyAnimeList" : "AniList";
+  const otherSession = otherProvider === "mal" ? malSession : session;
+  const otherProviderAction = otherSession.loading
+    ? `Checking ${otherProvider === "mal" ? "MAL" : "AniList"}…`
+    : otherSession.user
+      ? `Switch to ${otherProviderName}`
+      : otherProvider === "mal" ? "Login MAL" : "Login AniList";
+  const otherProviderDisabled = busy || redirecting || otherSession.loading ||
+    (!otherSession.user && (!otherSession.configured || (otherProvider === "mal" && !safeMalId)));
 
   const content = (
     <div
@@ -429,15 +441,22 @@ export default function ListEditor({
 
         <div className="title-sync-content">
           <p id="title-sync-description" className="title-sync-note">
-            Choose a list provider. Your changes are sent only to the account selected here.
+            Edit this title's list entry here. Changes are sent only to the account shown below.
           </p>
 
-          <div className="title-sync-provider-switch" role="group" aria-label="Choose list provider">
-            <button type="button" className={syncProvider === "anilist" ? "active" : ""} aria-pressed={syncProvider === "anilist"} onClick={() => selectProvider("anilist")} disabled={busy}>
-              AniList <span>{session.user ? "Connected" : session.loading ? "Checking" : session.configured ? "Connect" : "Setup needed"}</span>
-            </button>
-            <button type="button" className={syncProvider === "mal" ? "active" : ""} aria-pressed={syncProvider === "mal"} onClick={() => selectProvider("mal")} disabled={busy}>
-              MyAnimeList <span>{malSession.user ? "Connected" : malSession.loading ? "Checking" : malSession.configured ? "Connect" : "Setup needed"}</span>
+          <div className="title-sync-provider-bar" role="group" aria-label="List account">
+            <div className="title-sync-provider-current">
+              <small>Editing on</small>
+              <strong>{providerName}</strong>
+            </div>
+            <button
+              className="title-sync-provider-action"
+              type="button"
+              onClick={() => otherSession.user ? selectProvider(otherProvider) : beginLogin(otherProvider)}
+              disabled={otherProviderDisabled}
+              title={!otherSession.configured && !otherSession.loading ? `${otherProviderName} sync is not configured for this site.` : otherProvider === "mal" && !safeMalId ? "This title has no MAL ID." : undefined}
+            >
+              {otherProviderAction}
             </button>
           </div>
           {notice && <p className="title-sync-alert" role="status">{notice}</p>}
@@ -592,7 +611,7 @@ export default function ListEditor({
                 <div className="title-sync-connect-actions">
                   <button className="title-sync-connect-button" type="button" onClick={beginLogin} disabled={!activeSession.configured || redirecting || (syncProvider === "mal" && !safeMalId)}>
                     {redirecting ? <LoaderCircle className="title-sync-spinner" size={15} /> : <LogIn size={15} aria-hidden="true" />}
-                    {redirecting ? "Connecting…" : !activeSession.configured ? `${providerName} sync unavailable` : syncProvider === "mal" && !safeMalId ? "MAL title ID unavailable" : `Connect ${providerName}`}
+                    {redirecting ? "Connecting…" : !activeSession.configured ? `${providerName} sync unavailable` : syncProvider === "mal" && !safeMalId ? "MAL title ID unavailable" : syncProvider === "mal" ? "Login MAL" : "Connect AniList"}
                   </button>
                   {providerLink ? (
                     <a className="title-sync-connect-link" href={providerLink} target="_blank" rel="noreferrer">
