@@ -810,18 +810,94 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   }, []);
 
   function toggleSave(anime) {
-    const id = String(anime.id);
-    if (manualList[id]) {
-      setWatchlist((prev) => { const next = { ...prev }; delete next[id]; return next; });
-    } else {
+    setWatchlist((prev) => {
+      const identity = localWatchlistKey(prev, anime);
+      if (identity.found) {
+        const next = { ...prev };
+        for (const [candidate, item] of Object.entries(prev)) {
+          const matches = candidate === identity.key ||
+            (identity.idMal > 0 && (candidate === String(identity.idMal) || Number(item?.idMal) === identity.idMal)) ||
+            (identity.idAniList > 0 && (candidate === String(identity.idAniList) || Number(item?.idAniList) === identity.idAniList));
+          if (matches) delete next[candidate];
+        }
+        return next;
+      }
+
       // Saved at the upload's own size, so the list is sharp from the first day and not only after
-      // someone re-opens every card.
-      // Which catalogue this number belongs to, kept with the entry: a card that came from AniList
-      // carries an AniList id in `id`, and the title page reads MyAnimeList. Without this the number
-      // was sent to the wrong catalogue and opened a different show.
-      const idMal = Number(anime.idMal) || getMalId(anime.idAniList) || (anime.idAniList ? null : Number(anime.id) || null);
-      setWatchlist((prev) => ({ ...prev, [id]: { title: titleOf(anime), cover: coverOf(anime), format: anime.format || "", seasonYear: anime.seasonYear || "", bannerImage: anime.bannerImage || "", idMal, idAniList: Number(anime.idAniList) || null, isImported: false } }));
-    }
+      // someone re-opens every card. Both catalogue IDs travel with the entry so a title can be
+      // found and synced whichever catalogue supplied the card.
+      return {
+        ...prev,
+        [identity.key]: {
+          title: titleOf(anime),
+          cover: coverOf(anime),
+          format: anime.format || "",
+          seasonYear: anime.seasonYear || "",
+          bannerImage: anime.bannerImage || "",
+          idMal: identity.idMal || null,
+          idAniList: identity.idAniList || null,
+          isImported: false,
+        },
+      };
+    });
+  }
+
+  function localWatchlistKey(list, anime) {
+    const idMal = Number(anime?.idMal) || getMalId(anime?.idAniList) || (anime?.idAniList ? 0 : Number(anime?.id) || 0);
+    const idAniList = Number(anime?.idAniList) || getAniListId(idMal || anime?.id) || 0;
+    // Match savedIndex's last-write behavior if an older import left duplicate catalogue keys.
+    const entry = Object.entries(list).reduce((found, candidate) => {
+      const [key, item] = candidate;
+      const matches =
+        (idMal > 0 && (String(key) === String(idMal) || Number(item?.idMal) === idMal)) ||
+        (idAniList > 0 && (String(key) === String(idAniList) || Number(item?.idAniList) === idAniList));
+      return matches ? candidate : found;
+    }, null);
+    return {
+      key: entry?.[0] || String(idMal || idAniList || anime?.id || ""),
+      idMal,
+      idAniList,
+      found: Boolean(entry),
+    };
+  }
+
+  // The title editor's Save action writes the form into this device's My List first. Provider sync
+  // is a separate, explicit action so an offline edit never silently writes to either account.
+  function saveLocalListEntry(anime, entryForm) {
+    setWatchlist((prev) => {
+      const { key, idMal, idAniList } = localWatchlistKey(prev, anime);
+      if (!key) return prev;
+      const existing = prev[key] || {};
+      return {
+        ...prev,
+        [key]: {
+          ...existing,
+          title: titleOf(anime),
+          cover: existing.cover || coverOf(anime),
+          format: anime.format || existing.format || "",
+          seasonYear: anime.seasonYear || existing.seasonYear || "",
+          bannerImage: anime.bannerImage || existing.bannerImage || "",
+          idMal: idMal || Number(existing.idMal) || null,
+          idAniList: idAniList || Number(existing.idAniList) || null,
+          isImported: false,
+          ...entryForm,
+        },
+      };
+    });
+  }
+
+  function removeLocalListEntry(anime) {
+    setWatchlist((prev) => {
+      const { key, idMal, idAniList } = localWatchlistKey(prev, anime);
+      const next = { ...prev };
+      for (const [candidate, item] of Object.entries(prev)) {
+        const matches = candidate === key ||
+          (idMal > 0 && (candidate === String(idMal) || Number(item?.idMal) === idMal)) ||
+          (idAniList > 0 && (candidate === String(idAniList) || Number(item?.idAniList) === idAniList));
+        if (matches) delete next[candidate];
+      }
+      return next;
+    });
   }
   
   function record(anime, ep, v = variant) {
@@ -1133,14 +1209,17 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               menuControl={<button className="icon-button mobile-menu" aria-label="Toggle navigation" onClick={() => setMenu(!menu)}><Menu size={21}/></button>} 
               initialEpisode={episode} 
               variant={variant} 
-              saved={!!manualList[selected.id]} 
+              saved={!!savedIndex[selected.id]}
+              localEntry={savedIndex[selected.id] || null}
               initialSyncOpen={!!titleSyncLaunchId && String(selected.idMal || selected.id) === titleSyncLaunchId}
               initialSyncProvider={titleSyncLaunchProvider}
               initialSyncNotice={titleSyncLaunchNotice}
               onSyncOpenConsumed={() => { setTitleSyncLaunchId(""); setTitleSyncLaunchNotice(""); }}
               onWatch={watch} 
-              onOpen={openTitle} 
-              onSave={toggleSave} 
+              onOpen={openTitle}
+              onSave={toggleSave}
+              onSaveLocal={saveLocalListEntry}
+              onRemoveLocal={removeLocalListEntry}
               onBack={() => nav(returnView)}
             />
           )}
