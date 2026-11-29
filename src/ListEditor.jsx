@@ -401,7 +401,7 @@ export default function ListEditor({
       >
         <header className="title-sync-hero">
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner src={bannerImage} alt="" />
+            <AnimeTitleBanner src={bannerImage} alt="" className="title-sync-hero-image" backdropClassName="title-sync-hero-backdrop" />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
