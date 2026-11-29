@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+import { installMalSync, mapMalListEntry } from "../server/mal-sync.mjs";
+
+const routes = new Map();
+const app = {
+  get(path, ...handlers) { routes.set(`GET ${path}`, handlers.at(-1)); },
+  post(path, ...handlers) { routes.set(`POST ${path}`, handlers.at(-1)); },
+  put(path, ...handlers) { routes.set(`PUT ${path}`, handlers.at(-1)); },
+  delete(path, ...handlers) { routes.set(`DELETE ${path}`, handlers.at(-1)); },
+};
+let status = {
+  status: "watching",
+  score: 7,
+  num_episodes_watched: 4,
+  is_rewatching: false,
+  num_times_rewatched: 0,
+  comments: "",
+  updated_at: "2026-11-29T12:00:00+00:00",
+};
+let deleted = false;
+const apiCalls = [];
+const jsonResponse = (body, statusCode = 200) => ({
+  ok: statusCode >= 200 && statusCode < 300,
+  status: statusCode,
+  async json() { return body; },
+});
+const fetchImpl = async (url, options = {}) => {
+  apiCalls.push({ url: String(url), options });
+  if (String(url).includes("/v1/oauth2/token")) {
+    return jsonResponse({ access_token: "mal-access", refresh_token: "mal-refresh", expires_in: 3600 });
+  }
+  if (String(url).includes("/users/@me")) {
+    return jsonResponse({ id: 5544, name: "ListWriter", picture: "https://cdn.myanimelist.net/avatar.jpg" });
+  }
+  if (String(url).endsWith("/my_list_status") && options.method === "PUT") {
+    const submitted = new URLSearchParams(options.body);
+    const old = status || {};
+    status = {
+      status: submitted.get("status") || old.status || "plan_to_watch",
+      score: submitted.has("score") ? Number(submitted.get("score")) : old.score,
+      num_episodes_watched: submitted.has("num_watched_episodes") ? Number(submitted.get("num_watched_episodes")) : old.num_episodes_watched,
+      is_rewatching: submitted.has("is_rewatching") ? submitted.get("is_rewatching") === "true" : old.is_rewatching,
+      num_times_rewatched: submitted.has("num_times_rewatched") ? Number(submitted.get("num_times_rewatched")) : old.num_times_rewatched,
+      comments: submitted.has("comments") ? submitted.get("comments") : old.comments,
+      updated_at: "2026-11-29T12:05:00+00:00",
+    };
+    deleted = false;
+    return jsonResponse(status);
+  }
+  if (String(url).endsWith("/my_list_status") && options.method === "DELETE") {
+    status = null;
+    deleted = true;
+    return jsonResponse({ status: "ok" });
+  }
+  if (String(url).endsWith("/my_list_status")) return status ? jsonResponse(status) : jsonResponse({ error: "Not found" }, 404);
+  throw new Error(`Unexpected MAL request: ${options.method || "GET"} ${url}`);
+};
+
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const pass = (_req, _res, next) => next();
+installMalSync(app, {
+  csrf: pass,
+  asyncRoute,
+  clientId: "mal-client-id",
+  clientSecret: "mal-client-secret",
+  redirectUri: "http://localhost:5173/api/mal-auth/callback",
+  publicOrigin: "http://localhost:5173",
+  fetchImpl,
+  rateLimitMiddleware: pass,
+});
+
+function makeSession(values = {}) {
+  const session = { siteAccess: true, csrf: "csrf-test", ...values };
+  Object.setPrototypeOf(session, {
+    reload(callback) { callback(null); },
+    save(callback) { callback(null); },
+    regenerate(callback) {
+      const keep = { siteAccess: this.siteAccess };
+      for (const key of Object.keys(this)) delete this[key];
+      Object.assign(this, keep);
+      callback(null);
+    },
+  });
+  return session;
+}
+function response() {
+  return {
+    statusCode: 200,
+    body: null,
+    location: "",
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+    send(body) { this.body = body; return this; },
+    redirect(url) { this.location = url; return this; },
+  };
+}
+async function call(key, { params = { id: "5114" }, query = {}, body = {}, session = makeSession() } = {}) {
+  const res = response();
+  const req = { params, query, body, session, get: () => "" };
+  await routes.get(key)(req, res, (error) => { throw error; });
+  return { req, res };
+}
+
+assert.deepEqual(mapMalListEntry({
+  status: "watching", score: 8, num_episodes_watched: 7, num_times_rewatched: 2,
+  is_rewatching: true, comments: "note", updated_at: "stamp",
+}, 5114), {
+  id: 5114, status: "REPEATING", progress: 7, score: 8, repeat: 2, notes: "note", updatedAt: "stamp",
+});
+
+const loginSession = makeSession();
+const login = await call("GET /api/mal-auth/login", { query: { animeId: "5114" }, session: loginSession });
+const authorize = new URL(login.res.location);
+assert.equal(authorize.origin + authorize.pathname, "https://myanimelist.net/v1/oauth2/authorize");
+assert.equal(authorize.searchParams.get("client_id"), "mal-client-id");
+assert.equal(authorize.searchParams.get("code_challenge_method"), "plain");
+assert.equal(authorize.searchParams.get("code_challenge"), loginSession.malOauth.verifier);
+assert.ok(loginSession.malOauth.state);
+
+const oauthSession = makeSession({
+  malOauth: { state: "state-token", verifier: "saved-verifier", created: Date.now(), animeId: 5114 },
+  token: "anilist-access",
+  tokenExpires: Date.now() + 60_000,
+  viewer: { id: 89, name: "AniListWriter" },
+});
+const callback = await call("GET /api/mal-auth/callback", {
+  query: { state: "state-token", code: "authorization-code" },
+  session: oauthSession,
+});
+assert.equal(callback.res.location, "http://localhost:5173/?anime=5114&openSync=1&syncProvider=mal");
+assert.equal(oauthSession.malViewer.name, "ListWriter");
+assert.equal(oauthSession.malToken, "mal-access");
+assert.equal(oauthSession.malRefreshToken, "mal-refresh");
+assert.equal(oauthSession.token, "anilist-access", "MAL OAuth preserves the independent AniList session");
+assert.equal(oauthSession.siteAccess, true, "OAuth session rotation preserves the site entrance");
+
+const activeSession = makeSession({
+  malToken: "mal-access",
+  malRefreshToken: "mal-refresh",
+  malTokenExpiresAt: Date.now() + 60_000,
+  malViewer: { id: 5544, provider: "mal", name: "ListWriter" },
+});
+const loaded = await call("GET /api/mal/list-entry/:id", { query: { episodes: "24" }, session: activeSession });
+assert.equal(loaded.res.body.entry.status, "CURRENT");
+assert.equal(loaded.res.body.entry.progress, 4);
+assert.equal(loaded.res.body.episodes, 24);
+assert.equal(apiCalls.at(-1).options.headers.Authorization, "Bearer mal-access");
+
+const saved = await call("PUT /api/mal/list-entry/:id", {
+  session: activeSession,
+  body: {
+    confirmed: true,
+    expectedUpdatedAt: status.updated_at,
+    changes: { status: "REPEATING", progress: 12, score: 9, repeat: 2, notes: "My MAL note" },
+  },
+});
+assert.equal(saved.res.body.ok, true);
+assert.equal(saved.res.body.entry.status, "REPEATING");
+assert.equal(saved.res.body.entry.notes, "My MAL note");
+const putCall = apiCalls.findLast((call) => call.options.method === "PUT");
+const putBody = new URLSearchParams(putCall.options.body);
+assert.equal(putBody.get("status"), "watching");
+assert.equal(putBody.get("is_rewatching"), "true");
+assert.equal(putBody.get("num_watched_episodes"), "12");
+assert.equal(putBody.get("score"), "9");
+assert.equal(putBody.get("num_times_rewatched"), "2");
+assert.equal(putBody.get("comments"), "My MAL note");
+
+const mutationCount = apiCalls.filter((call) => call.options.method === "PUT").length;
+const stale = await call("PUT /api/mal/list-entry/:id", {
+  session: activeSession,
+  body: { confirmed: true, expectedUpdatedAt: "old", changes: { progress: 13 } },
+});
+assert.equal(stale.res.statusCode, 409);
+assert.equal(apiCalls.filter((call) => call.options.method === "PUT").length, mutationCount);
+
+const badScore = await call("PUT /api/mal/list-entry/:id", {
+  session: activeSession,
+  body: { confirmed: true, expectedUpdatedAt: status.updated_at, changes: { score: 8.5 } },
+});
+assert.equal(badScore.res.statusCode, 400, "MAL uses integer scores only");
+
+const removed = await call("DELETE /api/mal/list-entry/:id", {
+  session: activeSession,
+  body: { confirmed: true, expectedUpdatedAt: status.updated_at },
+});
+assert.deepEqual(removed.res.body, { ok: true, deleted: true });
+assert.equal(deleted, true);
+
+const logout = await call("POST /api/mal-auth/logout", { session: activeSession });
+assert.deepEqual(logout.res.body, { ok: true });
+assert.equal(activeSession.malToken, undefined);
+console.log("MyAnimeList OAuth, PKCE, independent session, list load/save/rewatch/notes/delete, stale protection and score validation passed.");
