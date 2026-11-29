@@ -1,4 +1,4 @@
-# Local setup and AniList OAuth
+# Local setup and AniList / MyAnimeList OAuth
 
 For Netlify + Render, use NETLIFY-SETUP.md instead.
 
@@ -55,6 +55,21 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 AniList grants broad tokens rather than narrowly scoped read-only permission; this app enforces read-only behavior itself. Tokens stay on the server. Disabling imports clears the imported view/cache, not your AniList lists or local favourites. Logging out of AniList leaves site entrance access intact. **Lock the entrance** ends site access.
 
 Use exactly one browser origin during login. Localhost and 127.0.0.1 do not share the same cookies. For a public deployment, both `PUBLIC_ORIGIN` and the registered callback must match the actual frontend HTTPS domain. On Netlify this is the Netlify/custom domain, not Render.
+
+## Register MyAnimeList list sync
+
+1. Create a MyAnimeList API application at https://myanimelist.net/apiconfig.
+2. Set its redirect/callback URL to exactly `http://localhost:5173/api/mal-auth/callback` for local development.
+3. Add these server-side values to `.env` (keep the same `PUBLIC_ORIGIN` and `SESSION_SECRET` used above):
+
+```dotenv
+MAL_CLIENT_ID=your_mal_client_id
+MAL_CLIENT_SECRET=your_mal_client_secret_if_the_app_has_one
+```
+
+`MAL_CLIENT_SECRET` is optional for public/PKCE applications. Never use a `VITE_` prefix or expose MAL OAuth tokens in the browser. Restart `npm run dev` after changing the values. In the title editor, choose **MyAnimeList** and then **Connect MyAnimeList**. List edits are sent only to the provider currently selected; MAL uses whole-number scores, while AniList accepts tenths. The public username connection in Profile remains read-only and is separate from this OAuth permission.
+
+For a hosted site, register `https://YOUR-FRONTEND-DOMAIN/api/mal-auth/callback` instead. As with AniList, the frontend origin—not the Render backend origin—must match `PUBLIC_ORIGIN`.
 
 ## The shared AniList budget
 
