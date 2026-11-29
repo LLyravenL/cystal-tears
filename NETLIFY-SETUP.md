@@ -72,10 +72,10 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 Paste that output into Render's `SESSION_SECRET`. It is **not** the site password. Do not put it in Netlify frontend variables or commit it.
 
-Render supplies `PORT`; do not hard-code a different exposed port. AniList OAuth variables are optional until you register your app:
+Render supplies `PORT`; do not hard-code a different exposed port. OAuth variables are optional until you register the corresponding apps:
 
-- `ANILIST_CLIENT_ID`
-- `ANILIST_CLIENT_SECRET`
+- AniList: `ANILIST_CLIENT_ID`, `ANILIST_CLIENT_SECRET`
+- MyAnimeList: `MAL_CLIENT_ID`, optional `MAL_CLIENT_SECRET`
 
 Deploy the service. Wait for its health check to pass, then copy its HTTPS origin, e.g. `https://your-service.onrender.com`.
 
@@ -91,7 +91,7 @@ BACKEND_ORIGIN = your actual Render HTTPS origin
 
 Use only the origin—no `/api`, no path, no query string. Do **not** use localhost.
 
-You do not need to set `VITE_REALTIME_URL` yourself: the build script derives it from `BACKEND_ORIGIN`. This address is public, not a secret. **Do not set SITE_PASSWORD, SESSION_SECRET or AniList client secrets as VITE_* variables.**
+You do not need to set `VITE_REALTIME_URL` yourself: the build script derives it from `BACKEND_ORIGIN`. This address is public, not a secret. **Do not set SITE_PASSWORD, SESSION_SECRET or AniList/MyAnimeList client secrets as VITE_* variables.**
 
 Trigger a fresh Netlify deployment. The build will generate the API rewrite and the correct direct realtime address. Open the resulting Netlify URL and enter your chosen password.
 
@@ -111,6 +111,19 @@ It is **not** the Render URL. Add the client ID and secret to Render, then redep
 
 Imports remain off by default and read-only. The site password gate and AniList login are separate: logging out of AniList does not lock the site; **Lock the entrance** does.
 
+### MyAnimeList list editing
+
+1. Create a MyAnimeList API application at https://myanimelist.net/apiconfig.
+2. Register this exact redirect URI on the MyAnimeList application:
+
+```text
+https://YOUR-ACTUAL-NETLIFY-DOMAIN/api/mal-auth/callback
+```
+
+3. Set `MAL_CLIENT_ID` on Render. Set `MAL_CLIENT_SECRET` too if your MAL application provides one; public/PKCE apps may leave it unset. Redeploy/restart Render after changing either value.
+
+The title editor offers separate AniList and MyAnimeList choices. MAL entries use integer scores; AniList allows decimal tenths. Each OAuth token stays server-side, and disconnecting/logging out of one provider does not remove the other provider's connection.
+
 ## 6. Verify after deployment
 
 1. Open the Netlify URL in a private browser window. You should see the Aero entrance, not the catalogue.
@@ -119,7 +132,7 @@ Imports remain off by default and read-only. The site password gate and AniList 
 4. Open News and Schedule to confirm the HTTP API proxy works.
 5. Host a room, then join from a second browser/device using the Netlify invite URL. That second browser must also know the site password.
 6. Confirm chat and room selection changes arrive. YouTube uses its playback API; AniLink has only manual catch-up, not continuous synchronization.
-7. Test AniList sign-in only after registering/configuring the OAuth client.
+7. Test AniList and MyAnimeList sign-in after registering/configuring each OAuth client.
 8. Click **Lock the entrance** and confirm protected API access stops.
 
 ## Important operational limits

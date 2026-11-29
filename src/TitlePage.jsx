@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Share2, Award, Download } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
@@ -9,6 +9,11 @@ import { loadTokyoInsider } from './tokyoinsider.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { loadEditorsChoice } from "./editors-choice.js";
+import { apiJson } from "./network.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia } from "./title-banners.js";
+import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
+import ListEditor from "./ListEditor.jsx";
+import "./title-sync.css";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const clean = (s) =>
@@ -131,6 +136,38 @@ function Poster({ anime }) {
   );
 }
 
+function AnimeBannerShelf({ items, loading: shelfLoading }) {
+  const visible = (items || []).slice(0, 4);
+  if (!shelfLoading && visible.length === 0) return null;
+  return (
+    <section className="title-banner-shelf" aria-label="Anime title banners">
+      <div className="title-banner-shelf-head">
+        <div className="title-banner-shelf-title">
+          <small>Landscape art · AniList</small>
+          <strong>Scenes from these anime</strong>
+        </div>
+        <span className="title-banner-shelf-source">Title banners</span>
+      </div>
+      <div className="title-banner-shelf-track">
+        {shelfLoading && visible.length === 0
+          ? [0, 1, 2].map((index) => <div className="title-banner-skeleton" key={index} aria-hidden="true" />)
+          : visible.map((item) => (
+            <article className="title-banner-card" key={item.idAniList || item.idMal || item.bannerImage}>
+              <div className="title-banner-card-art" aria-hidden="true">
+                <AnimeTitleBanner src={item.bannerImage} alt="" />
+              </div>
+              <div className="title-banner-card-shade" aria-hidden="true" />
+              <div className="title-banner-card-copy">
+                <small>{item.isCurrent ? "This title" : "Recommended anime"}</small>
+                <strong>{item.title}</strong>
+              </div>
+            </article>
+          ))}
+      </div>
+    </section>
+  );
+}
+
 export default function TitlePage({
   anime,
   account,
@@ -143,6 +180,10 @@ export default function TitlePage({
   onOpen,
   initialEpisode = 1,
   variant = "sub",
+  initialSyncOpen = false,
+  initialSyncProvider = "anilist",
+  initialSyncNotice = "",
+  onSyncOpenConsumed,
 }) {
   const [detail, setDetail] = useState(anime);
   const [characters, setCharacters] = useState([]);
@@ -155,6 +196,13 @@ export default function TitlePage({
   const [tab, setTab] = useState("Characters");
   const [shareNote, setShareNote] = useState("");
   const [editorsChoice, setEditorsChoice] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(initialSyncOpen);
+  const [syncProvider, setSyncProvider] = useState(initialSyncOpen && initialSyncProvider === "mal" ? "mal" : "anilist");
+  const [titleBannerData, setTitleBannerData] = useState(null);
+  const [titleBannerLoading, setTitleBannerLoading] = useState(false);
+  useEffect(() => {
+    if (initialSyncOpen) onSyncOpenConsumed?.();
+  }, [initialSyncOpen]);
   useEffect(() => {
     let cancel = false;
     loadEditorsChoice().then((ids) => {
@@ -295,6 +343,39 @@ export default function TitlePage({
   // Imported AniList-only titles use their AniList id as `id`; resolve the MAL
   // id explicitly rather than sending that number to the MAL-keyed catalogue.
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
+  const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
+
+  // This small ribbon is deliberately different from the page backdrop: it asks AniList for
+  // landscape title banners, and has no TMDB/poster fallback. Recommendations give the strip a
+  // few distinct anime-specific images without adding another catalogue or cover carousel.
+  useEffect(() => {
+    const request = buildTitleBannerQuery({ aniListId: alId, malId, search: bannerSearch });
+    if (!request) {
+      setTitleBannerData(null);
+      setTitleBannerLoading(false);
+      return undefined;
+    }
+    let cancel = false;
+    setTitleBannerData(null);
+    setTitleBannerLoading(true);
+    apiJson("/api/anilist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
+      body: JSON.stringify(request),
+      timeout: 25000,
+    })
+      .then((answer) => {
+        if (!cancel) setTitleBannerData(mapTitleBannerMedia(answer?.data?.Media));
+      })
+      .catch(() => {
+        if (!cancel) setTitleBannerData(null);
+      })
+      .finally(() => {
+        if (!cancel) setTitleBannerLoading(false);
+      });
+    return () => { cancel = true; };
+  }, [alId, malId, bannerSearch]);
+
   const [download, setDownload] = useState(null);
   const downloadHints = JSON.stringify({
     english: d.title?.english || anime.title?.english,
@@ -422,6 +503,15 @@ export default function TitlePage({
                     ? `Watch episode ${initialEpisode}`
                     : "Watch now"}
               </button>
+              <button
+                className="soft-button title-sync-open"
+                type="button"
+                onClick={() => setSyncOpen(true)}
+                aria-label={`Open AniList or MyAnimeList sync for ${title(d)}`}
+              >
+                <Pencil size={15} aria-hidden="true" />
+                <span>List sync</span>
+              </button>
               <button className="soft-button" onClick={() => onSave(d)}>
                 {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
                 {saved ? "In My List" : "Add to list"}
@@ -454,6 +544,7 @@ export default function TitlePage({
                 )}
               </div>
             </div>
+            <AnimeBannerShelf items={titleBannerData?.items || []} loading={titleBannerLoading} />
             <div className="simple-title-chips">
               <div className="chips-start">
                 <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
@@ -598,6 +689,20 @@ export default function TitlePage({
           <p className="simple-title-source">Information & artwork from MyAnimeList (via Tenrai) and AniList.</p>
         </div>
       </div>
+      {syncOpen && (
+        <ListEditor
+          anime={d}
+          account={account}
+          aniListId={titleBannerData?.mediaId || alId}
+          malId={malId}
+          bannerImage={titleBannerData?.current?.bannerImage || ""}
+          titleDataLoading={titleBannerLoading}
+          initialSyncProvider={syncProvider}
+          initialSyncNotice={initialSyncNotice}
+          onSyncProviderChange={setSyncProvider}
+          onClose={() => setSyncOpen(false)}
+        />
+      )}
     </article>
   );
 }
