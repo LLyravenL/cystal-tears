@@ -15,17 +15,19 @@ try {
     await page.route("https://s4.anilist.co/banner/example.svg", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="#64a8bd"/></svg>' }));
     await page.route("**/api/**", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ user: null, configured: true }) }));
     await page.goto(`http://127.0.0.1:${port}/checks/fixtures/title-sync-layout.html?notice=${encodeURIComponent("Saved locally. Ready to sync your list.")}`);
-    await page.locator(".title-sync-hero-art img").waitFor();
+    await page.locator(".title-sync-hero-image").waitFor();
     const geometry = await page.evaluate(() => {
       const dialog = document.querySelector(".title-sync-dialog");
       const content = document.querySelector(".title-sync-content");
-      const image = document.querySelector(".title-sync-hero-art img");
+      const image = document.querySelector(".title-sync-hero-image");
+      const backdrop = document.querySelector(".title-sync-hero-backdrop");
       const dialogRect = dialog.getBoundingClientRect();
       const items = [...dialog.querySelectorAll(".title-sync-hero, .title-sync-feedback, select, input, textarea, button")].map(el => ({ name: el.getAttribute("aria-label") || el.textContent.trim() || el.tagName, rect: el.getBoundingClientRect().toJSON() }));
-      return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, hero: document.querySelector(".title-sync-hero").getBoundingClientRect().toJSON(), image: image.getBoundingClientRect().toJSON(), imageFit: getComputedStyle(image).objectFit, items };
+      return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, hero: document.querySelector(".title-sync-hero").getBoundingClientRect().toJSON(), imageFit: getComputedStyle(image).objectFit, backdropFit: getComputedStyle(backdrop).objectFit, backdropFilter: getComputedStyle(backdrop).filter, items };
     });
-    assert.equal(geometry.imageFit, "fill", "the entire banner should fill the header without cropping");
-    assert(Math.abs(geometry.image.width - geometry.hero.width) <= 1, "banner fills the header width");
+    assert.equal(geometry.imageFit, "contain", "the whole banner keeps its natural proportions");
+    assert.equal(geometry.backdropFit, "cover", "the backdrop fills the header width");
+    assert.match(geometry.backdropFilter, /blur\(/, "the backdrop is softened");
     assert(geometry.hero.height <= 150, "banner stays compact");
     assert(geometry.dialog.top >= -0.5 && geometry.dialog.bottom <= viewport.height + 0.5, `${viewport.width}x${viewport.height}: dialog outside viewport`);
     assert(geometry.content.scrollHeight <= geometry.content.clientHeight + 1, `${viewport.width}x${viewport.height}: editor content is clipped`);

@@ -7,7 +7,7 @@ const IMAGE_TIMEOUT_MS = 4000;
  * Paints a title-specific landscape banner from AniList or TMDB. It walks the direct URL and this
  * site's copy in order, moving on after errors or stalls so a CDN cannot hide the banner.
  */
-export default function AnimeTitleBanner({ src, alt = "", className = "" }) {
+export default function AnimeTitleBanner({ src, alt = "", className = "", backdropClassName = "" }) {
   const sources = useMemo(() => (src ? artOrder(src) : []), [src]);
   const signature = sources.join("|");
   const [shown, setShown] = useState("");
@@ -62,16 +62,19 @@ export default function AnimeTitleBanner({ src, alt = "", className = "" }) {
 
   if (!shown) return null;
   return (
-    <img
-      className={className}
-      src={shown}
-      alt={alt}
-      loading="eager"
-      decoding="async"
-      onError={() => {
-        artMemory.note(shown, false);
-        setShown("");
-      }}
-    />
+    <>
+      {backdropClassName && <img className={backdropClassName} src={shown} alt="" aria-hidden="true" decoding="async" />}
+      <img
+        className={className}
+        src={shown}
+        alt={alt}
+        loading="eager"
+        decoding="async"
+        onError={() => {
+          artMemory.note(shown, false);
+          setShown("");
+        }}
+      />
+    </>
   );
 }

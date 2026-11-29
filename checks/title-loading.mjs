@@ -11,7 +11,9 @@ assert.ok(page.includes('buildTitleBannerQuery'), 'the title page loads a fallba
 assert.ok(page.includes('mapTitleBannerMedia'), 'AniList is only used for this title-specific banner fallback');
 assert.doesNotMatch(page, /AnimeBannerShelf|title-banner-shelf|Scenes from these anime|Landscape art · AniList/, 'the recommendation banner shelf is removed');
 assert.doesNotMatch(styles, /\.title-sync-(?:scrim|dialog|content)[^{]*\{[^}]*overflow-y:\s*auto/s, 'the editor has no scrolling pane');
-assert.match(styles, /\.title-sync-hero-art img\s*\{[^}]*object-fit:\s*fill/s, 'the full banner fills the header without cropping');
+assert.match(styles, /\.title-sync-hero-image\s*\{[^}]*object-fit:\s*contain/s, 'the whole banner retains its natural proportions');
+assert.match(styles, /\.title-sync-hero-backdrop\s*\{[^}]*object-fit:\s*cover[^}]*filter:\s*blur/s, 'a soft backdrop fills the remaining width');
+assert.match(editor, /backdropClassName="title-sync-hero-backdrop"/, 'the backdrop uses the loaded banner');
 assert.match(styles, /height:\s*min\(30vw,\s*150px/, 'the banner stays compact');
 assert.match(styles, /--sync-viewport-height:\s*100dvh/, 'the dialog adapts to the visible mobile viewport');
 assert.match(styles, /\.title-sync-hero\s*\{[^}]*height:\s*min\(/s, 'the banner leaves room for the editor controls');
