@@ -16,6 +16,7 @@ import Parser from "rss-parser";
 import { episodeArt } from "./episode-art.mjs";
 import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
+import { installMalSync } from "./mal-sync.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { createFileSessionStore } from "./session-store.mjs";
@@ -33,6 +34,8 @@ const http = createServer(app);
 const production = process.env.NODE_ENV === "production";
 const publicOrigin = (process.env.PUBLIC_ORIGIN || "http://localhost:5173").replace(/\/$/, "");
 const redirectUri = publicOrigin + "/api/auth/callback";
+const malRedirectUri = publicOrigin + "/api/mal-auth/callback";
+const malOAuthConfigured = !!process.env.MAL_CLIENT_ID;
 const configured = !!(
   process.env.ANILIST_CLIENT_ID &&
   process.env.ANILIST_CLIENT_SECRET &&
@@ -252,6 +255,7 @@ app.post(
 installVnWalkthrough(app, { cached, asyncRoute });
 installClannadWalkthrough(app, { cached, asyncRoute });
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
+installMalSync(app, { csrf, asyncRoute, redirectUri: malRedirectUri, publicOrigin });
 // The music room: one live anime radio, its DJ artwork and the cover art for whatever is playing.
 installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(message) });
 
@@ -352,7 +356,7 @@ app.get(
 );
 app.get("/api/health", (_req, res) =>
   // publicOrigin is the only origin the room server accepts sockets from; the site compares it with its own address.
-  res.json({ ok: true, rooms: "ephemeral", oauthConfigured: configured, publicOrigin }),
+  res.json({ ok: true, rooms: "ephemeral", oauthConfigured: configured, malOAuthConfigured, publicOrigin }),
 );
 app.get("/api/auth/me", (req, res) => {
   req.session.csrf ||= randomBytes(24).toString("hex");
@@ -375,7 +379,11 @@ app.get("/api/auth/login", (req, res) => {
       .status(503)
       .json({ error: "AniList OAuth is not configured. Follow SETUP.md." });
   const state = randomBytes(32).toString("hex");
-  req.session.oauth = { state, created: Date.now() };
+  const requestedAnimeId = typeof req.query.animeId === "string" ? req.query.animeId : "";
+  const animeId = /^\d{1,7}$/.test(requestedAnimeId) && Number(requestedAnimeId) <= 1_000_000
+    ? Number(requestedAnimeId)
+    : 0;
+  req.session.oauth = { state, created: Date.now(), animeId };
   req.session.save((err) => {
     if (err) return res.status(500).send("Could not begin login.");
     const url = new URL("https://anilist.co/api/v2/oauth/authorize");
@@ -393,7 +401,12 @@ app.get(
   asyncRoute(async (req, res) => {
     const attempt = req.session.oauth;
     delete req.session.oauth;
-    if (req.query.error) return res.redirect(publicOrigin + "/?auth=cancelled");
+    if (req.query.error) {
+      const cancelledTarget = Number.isInteger(attempt?.animeId) && attempt.animeId > 0
+        ? `/?anime=${attempt.animeId}&openSync=1`
+        : "/?auth=cancelled";
+      return res.redirect(publicOrigin + cancelledTarget);
+    }
     if (
       !attempt ||
       Date.now() - attempt.created > 600000 ||
@@ -429,10 +442,16 @@ app.get(
       result.access_token,
     );
     const enteredSite = req.session.siteAccess;
+    const malSession = Object.fromEntries(
+      ["malToken", "malRefreshToken", "malTokenExpiresAt", "malViewer"]
+        .filter((key) => req.session[key] !== undefined)
+        .map((key) => [key, req.session[key]]),
+    );
     await new Promise((resolve, reject) =>
       req.session.regenerate((e) => (e ? reject(e) : resolve())),
     );
     req.session.siteAccess = enteredSite;
+    Object.assign(req.session, malSession);
     req.session.token = result.access_token;
     req.session.tokenExpires =
       Date.now() +
@@ -443,7 +462,10 @@ app.get(
     await new Promise((resolve, reject) =>
       req.session.save((e) => (e ? reject(e) : resolve())),
     );
-    res.redirect(publicOrigin + "/?auth=success");
+    const successTarget = Number.isInteger(attempt?.animeId) && attempt.animeId > 0
+      ? `/?anime=${attempt.animeId}&openSync=1`
+      : "/?auth=success";
+    res.redirect(publicOrigin + successTarget);
   }),
 );
 app.post("/api/auth/imports", csrf, authenticated, (req, res) => {
@@ -453,9 +475,15 @@ app.post("/api/auth/imports", csrf, authenticated, (req, res) => {
 });
 app.post("/api/auth/logout", csrf, (req, res, next) => {
   const entered = req.session.siteAccess;
+  const malSession = Object.fromEntries(
+    ["malToken", "malRefreshToken", "malTokenExpiresAt", "malViewer"]
+      .filter((key) => req.session[key] !== undefined)
+      .map((key) => [key, req.session[key]]),
+  );
   req.session.regenerate((e) => {
     if (e) return next(e);
     req.session.siteAccess = entered;
+    Object.assign(req.session, malSession);
     req.session.csrf = randomBytes(24).toString("hex");
     req.session.save((e) => (e ? next(e) : res.json({ ok: true })));
   });
@@ -1023,6 +1051,6 @@ http.listen(
   process.env.HOST || (production ? "0.0.0.0" : "127.0.0.1"),
   () =>
     console.log(
-      `Crystal Tears API on ${port}; OAuth ${configured ? "configured" : "not configured"}; rooms and sessions are in-memory.`,
+      `Crystal Tears API on ${port}; AniList OAuth ${configured ? "configured" : "not configured"}; MAL OAuth ${malOAuthConfigured ? "configured" : "not configured"}; rooms and sessions are in-memory.`,
     ),
 );

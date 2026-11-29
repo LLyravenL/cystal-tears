@@ -185,6 +185,18 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [initialNavigation] = useState(() => readNavigation(window.history.state, location.search));
   const [view, setView] = useState(initialNavigation.view);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
+  const [titleSyncLaunchId, setTitleSyncLaunchId] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const id = params.get("anime") || "";
+    return params.get("openSync") === "1" && /^\d+$/.test(id) ? id : "";
+  });
+  const [titleSyncLaunchProvider] = useState(() => new URLSearchParams(location.search).get("syncProvider") === "mal" ? "mal" : "anilist");
+  const [titleSyncLaunchNotice, setTitleSyncLaunchNotice] = useState(() => {
+    const result = new URLSearchParams(location.search).get("malAuth");
+    return result === "failed" ? "MyAnimeList sign-in did not complete. Check the OAuth setup and try again."
+      : result === "cancelled" ? "MyAnimeList sign-in was cancelled."
+        : "";
+  });
   
   useEffect(() => { announceScene(view); }, [view]);
   // The sound room is a full-screen page: the site behind it must not scroll under it.
@@ -1122,6 +1134,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               initialEpisode={episode} 
               variant={variant} 
               saved={!!manualList[selected.id]} 
+              initialSyncOpen={!!titleSyncLaunchId && String(selected.idMal || selected.id) === titleSyncLaunchId}
+              initialSyncProvider={titleSyncLaunchProvider}
+              initialSyncNotice={titleSyncLaunchNotice}
+              onSyncOpenConsumed={() => { setTitleSyncLaunchId(""); setTitleSyncLaunchNotice(""); }}
               onWatch={watch} 
               onOpen={openTitle} 
               onSave={toggleSave} 
