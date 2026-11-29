@@ -255,7 +255,7 @@ app.post(
 installVnWalkthrough(app, { cached, asyncRoute });
 installClannadWalkthrough(app, { cached, asyncRoute });
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
-installMalSync(app, { csrf, asyncRoute, redirectUri: malRedirectUri, publicOrigin });
+installMalSync(app, { csrf, asyncRoute, redirectUri: malRedirectUri, publicOrigin, log: (message) => console.warn(message) });
 // The music room: one live anime radio, its DJ artwork and the cover art for whatever is playing.
 installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(message) });
 
