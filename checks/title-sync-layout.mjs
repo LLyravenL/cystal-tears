@@ -22,9 +22,11 @@ try {
       const image = document.querySelector(".title-sync-hero-art img");
       const dialogRect = dialog.getBoundingClientRect();
       const items = [...dialog.querySelectorAll(".title-sync-hero, .title-sync-feedback, select, input, textarea, button")].map(el => ({ name: el.getAttribute("aria-label") || el.textContent.trim() || el.tagName, rect: el.getBoundingClientRect().toJSON() }));
-      return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, imageFit: getComputedStyle(image).objectFit, items };
+      return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, hero: document.querySelector(".title-sync-hero").getBoundingClientRect().toJSON(), image: image.getBoundingClientRect().toJSON(), imageFit: getComputedStyle(image).objectFit, items };
     });
-    assert.equal(geometry.imageFit, "contain", "the entire banner should be visible");
+    assert.equal(geometry.imageFit, "fill", "the entire banner should fill the header without cropping");
+    assert(Math.abs(geometry.image.width - geometry.hero.width) <= 1, "banner fills the header width");
+    assert(geometry.hero.height <= 150, "banner stays compact");
     assert(geometry.dialog.top >= -0.5 && geometry.dialog.bottom <= viewport.height + 0.5, `${viewport.width}x${viewport.height}: dialog outside viewport`);
     assert(geometry.content.scrollHeight <= geometry.content.clientHeight + 1, `${viewport.width}x${viewport.height}: editor content is clipped`);
     for (const { name, rect } of geometry.items) {
