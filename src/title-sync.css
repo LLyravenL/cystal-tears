@@ -76,8 +76,8 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  /* Leave room for the editor below while giving the complete landscape art space. */
-  height: min(56vw, 260px, max(68px, calc(var(--sync-viewport-height) - 390px)));
+  /* Keep the header short and leave room for the editor in one viewport. */
+  height: min(30vw, 150px, max(60px, calc(var(--sync-viewport-height) - 390px)));
   min-height: 50px;
   flex: 0 1 auto;
   align-items: center;
@@ -92,7 +92,8 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  /* Fill the whole header while keeping every edge of the banner visible. */
+  object-fit: fill;
   object-position: center;
   opacity: 0.82;
   filter: saturate(1.08);
