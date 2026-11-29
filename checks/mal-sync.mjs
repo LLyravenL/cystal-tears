@@ -117,6 +117,7 @@ const login = await call("GET /api/mal-auth/login", { query: { animeId: "5114" }
 const authorize = new URL(login.res.location);
 assert.equal(authorize.origin + authorize.pathname, "https://myanimelist.net/v1/oauth2/authorize");
 assert.equal(authorize.searchParams.get("client_id"), "mal-client-id");
+assert.equal(authorize.searchParams.get("redirect_uri"), "http://localhost:5173/api/mal-auth/callback");
 assert.equal(authorize.searchParams.get("code_challenge_method"), "plain");
 assert.equal(authorize.searchParams.get("code_challenge"), loginSession.malOauth.verifier);
 assert.ok(loginSession.malOauth.state);
