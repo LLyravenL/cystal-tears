@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { apiFetch } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import "./title-sync.css";
@@ -87,13 +87,10 @@ export default function ListEditor({
   onClose,
 }) {
   const title = anime?.title?.english || anime?.title?.romaji || "Anime";
-  const format = anime?.format?.replaceAll?.("_", " ") || "Anime";
-  const year = anime?.seasonYear || "";
   const rawAniListId = Number(aniListId);
   const rawMalId = Number(malId);
   const safeAniListId = Number.isSafeInteger(rawAniListId) && rawAniListId > 0 && rawAniListId <= 10_000_000 ? rawAniListId : 0;
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
-  const malUrl = safeMalId ? `https://myanimelist.net/anime/${safeMalId}` : "";
 
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -254,7 +251,7 @@ export default function ListEditor({
     formTouched.current = false;
     remoteSeeded.current = true;
     setError("");
-    setSuccess("Saved locally on this device.");
+    setSuccess("Saved locally.");
   };
 
   const removeLocal = () => {
@@ -265,12 +262,17 @@ export default function ListEditor({
     setLocalSnapshot(null);
     formTouched.current = false;
     setError("");
-    setSuccess("Removed from your local list.");
+    setSuccess("Removed.");
   };
 
   const beginLogin = (provider) => {
     const providerSession = provider === "mal" ? malSession : session;
-    if (!providerSession.configured || redirectingProvider || busyProvider) return;
+    if (redirectingProvider || busyProvider) return;
+    if (!providerSession.configured) {
+      const name = provider === "mal" ? "MAL" : "AniList";
+      setError(providerSession.error || `${name} login isn't configured on this site.`);
+      return;
+    }
     setRedirectingProvider(provider);
     setError("");
     setSuccess("");
@@ -312,10 +314,6 @@ export default function ListEditor({
       setError(isMal
         ? "This title has no matching MyAnimeList ID, so it cannot be synced to MAL."
         : titleDataLoading ? "Still finding this title on AniList. Try again in a moment." : "This title has no matching AniList ID.");
-      return;
-    }
-    if (!localSaved || hasUnsavedLocalChanges) {
-      setError("Save this entry locally before syncing it.");
       return;
     }
     if (!validListEntryForm(form, episodes, isMal)) {
@@ -375,24 +373,17 @@ export default function ListEditor({
   const providerShort = (provider) => provider === "mal" ? "MAL" : "AniList";
   const providerAction = (provider) => {
     const state = providerState(provider);
-    if (redirectingProvider === provider) return "Opening login…";
-    if (busyProvider === provider) return "Syncing…";
-    if (state.loading) return `Checking ${providerShort(provider)}…`;
+    if (redirectingProvider === provider) return `${providerShort(provider)}…`;
+    if (busyProvider === provider) return `Syncing ${providerShort(provider)}…`;
+    if (state.loading) return `${providerShort(provider)}…`;
     return state.user ? `Sync ${providerShort(provider)}` : `Login ${providerShort(provider)}`;
   };
+  // Each provider's action remains available independently. Sync validation is reported inline
+  // on click rather than leaving a grey button that hides why it cannot run yet.
   const providerDisabled = (provider) => {
     const state = providerState(provider);
-    if (busyProvider || redirectingProvider || state.loading) return true;
-    if (!state.user) return !state.configured;
-    const mediaId = provider === "mal" ? safeMalId : safeAniListId;
-    return !mediaId || !localSaved || hasUnsavedLocalChanges || !validListEntryForm(form, episodes, provider === "mal");
+    return Boolean(busyProvider || redirectingProvider || state.loading);
   };
-  const setupHints = [
-    !session.loading && !session.user && !session.configured ? "AniList login is not configured on this site yet." : "",
-    !malSession.loading && !malSession.user && !malSession.configured ? "MAL login is not configured on this site yet." : "",
-    malSession.user && !safeMalId ? "This title has no MAL ID, so it can still be saved locally but cannot be synced there." : "",
-    session.user && !safeAniListId && !titleDataLoading ? "An AniList match was not found for this title." : "",
-  ].filter(Boolean);
 
   const content = (
     <div
@@ -407,7 +398,6 @@ export default function ListEditor({
         role="dialog"
         aria-modal="true"
         aria-labelledby="title-sync-heading"
-        aria-describedby="title-sync-description"
       >
         <header className="title-sync-hero">
           <div className="title-sync-hero-art" aria-hidden="true">
@@ -415,32 +405,22 @@ export default function ListEditor({
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
-            <div className="title-sync-brand">
-              <div className="title-sync-heading">
-                <small>MY ANIME LIST</small>
-                <h2 id="title-sync-heading">{title}</h2>
-              </div>
+            <div className="title-sync-heading">
+              <small>MY LIST</small>
+              <h2 id="title-sync-heading">{title}</h2>
             </div>
             <button className="title-sync-close" type="button" aria-label="Close list editor" onClick={() => closeRef.current?.()}>
-              <X size={19} aria-hidden="true" />
+              <X size={18} aria-hidden="true" />
             </button>
-          </div>
-          <div className="title-sync-hero-bottom">
-            <div className="title-sync-badges">
-              {format && <span>{format}</span>}
-              {year && <span>{year}</span>}
-              {safeMalId && <a href={malUrl} target="_blank" rel="noreferrer">MAL #{safeMalId}</a>}
-            </div>
           </div>
         </header>
 
         <div className="title-sync-content">
-          <p id="title-sync-description" className="title-sync-note">
-            Save your rating and progress on this device, then sync it to either service.
-          </p>
-          {notice && <p className="title-sync-alert" role="status">{notice}</p>}
-          {error && <p className="title-sync-alert" role="alert">{error}</p>}
-          {success && <p className="title-sync-success" role="status"><Check size={14} aria-hidden="true" />{success}</p>}
+          {(error || success || notice) && (
+            <p className={`title-sync-feedback ${error ? "error" : "success"}`} role={error ? "alert" : "status"}>
+              {error || success || notice}
+            </p>
+          )}
 
           <form className="title-sync-form" onSubmit={saveLocally}>
             <fieldset disabled={Boolean(busyProvider)}>
@@ -462,10 +442,9 @@ export default function ListEditor({
                   aria-label="Watched episodes"
                   inputMode="numeric"
                 />
-                <small className="title-sync-field-hint">{episodes ? `${episodes} episode${episodes === 1 ? "" : "s"} total` : "Episodes watched"}</small>
               </label>
               <label className="title-sync-field">
-                Score / 10
+                Score
                 <input
                   type="text"
                   value={form.score}
@@ -475,7 +454,6 @@ export default function ListEditor({
                   placeholder="0–10"
                   autoComplete="off"
                 />
-                <small className="title-sync-field-hint">AniList supports tenths; MAL uses whole points</small>
               </label>
               <label className="title-sync-field">
                 Rewatches
@@ -489,10 +467,9 @@ export default function ListEditor({
                   aria-label="Rewatch count"
                   inputMode="numeric"
                 />
-                <small className="title-sync-field-hint">Completed rewatches</small>
               </label>
               <label className="title-sync-field title-sync-field-notes">
-                Note <span className="title-sync-field-hint">(optional)</span>
+                Note
                 <textarea
                   value={form.notes}
                   maxLength={10_000}
@@ -502,39 +479,28 @@ export default function ListEditor({
                 />
               </label>
             </fieldset>
-            {!validLocalForm && (
-              <p className="title-sync-validation-hint" role="status">
-                Use whole-number episode and rewatch counts, with a score from 0 to 10 in tenths.
-              </p>
-            )}
+            {!validLocalForm && <p className="title-sync-validation-hint" role="status">Check progress, score or rewatches.</p>}
             <div className="title-sync-form-actions">
               <button className="title-sync-save-button" type="submit" disabled={Boolean(busyProvider) || !validLocalForm || !hasUnsavedLocalChanges}>
-                {busyProvider ? <LoaderCircle className="title-sync-spinner" size={16} /> : <Save size={15} aria-hidden="true" />}
+                {busyProvider ? <LoaderCircle className="title-sync-spinner" size={15} /> : <Save size={14} aria-hidden="true" />}
                 {localSaved && !hasUnsavedLocalChanges ? "Saved" : "Save"}
               </button>
               <button
                 className="title-sync-delete-button"
                 type="button"
                 aria-label="Remove local entry"
-                title="Remove from this device's My List"
+                title="Remove from My List"
                 disabled={!localEntryExists || Boolean(busyProvider)}
                 onClick={removeLocal}
               >
-                <Trash2 size={18} aria-hidden="true" />
+                <Trash2 size={17} aria-hidden="true" />
               </button>
             </div>
           </form>
 
-          <p className={`title-sync-local-hint ${localSaved && !hasUnsavedLocalChanges ? "saved" : ""}`}>
-            {localSaved && !hasUnsavedLocalChanges
-              ? "Saved on this device · ready to sync"
-              : "Save locally before syncing"}
-          </p>
-
-          <div className="title-sync-provider-actions" role="group" aria-label="Sync this local entry">
+          <div className="title-sync-provider-actions" role="group" aria-label="Provider login and sync">
             {["mal", "anilist"].map((provider) => {
               const state = providerState(provider);
-              const configured = state.configured;
               const label = providerAction(provider);
               const isLogin = !state.user && !state.loading;
               return (
@@ -544,18 +510,16 @@ export default function ListEditor({
                   type="button"
                   disabled={providerDisabled(provider)}
                   onClick={() => state.user ? syncToProvider(provider) : beginLogin(provider)}
-                  title={state.user ? `Sync this saved entry to ${providerName(provider)}` : configured ? `Login to ${providerName(provider)}` : `${providerName(provider)} OAuth is not configured`}
+                  title={state.user ? `Sync to ${providerName(provider)}` : `Login to ${providerName(provider)}`}
                 >
                   {busyProvider === provider || redirectingProvider === provider
-                    ? <LoaderCircle className="title-sync-spinner" size={16} aria-hidden="true" />
-                    : isLogin ? <LogIn size={16} aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
+                    ? <LoaderCircle className="title-sync-spinner" size={15} aria-hidden="true" />
+                    : isLogin ? <LogIn size={15} aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
                   {label}
                 </button>
               );
             })}
           </div>
-          {setupHints.length > 0 && <p className="title-sync-setup-hint">{setupHints.join(" ")}</p>}
-          {hasUnsavedLocalChanges && <p className="title-sync-save-hint">Provider sync stays disabled until these changes are saved locally.</p>}
         </div>
       </section>
     </div>
