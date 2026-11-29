@@ -11,7 +11,6 @@ import { mapTenraiRecommendations } from "./recommendations.js";
 import { loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
 import { buildTitleBannerQuery, mapTitleBannerMedia } from "./title-banners.js";
-import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import ListEditor from "./ListEditor.jsx";
 import "./title-sync.css";
 
@@ -133,38 +132,6 @@ function Poster({ anime }) {
       decoding="async"
       onError={() => noteRefused(shown)}
     />
-  );
-}
-
-function AnimeBannerShelf({ items, loading: shelfLoading }) {
-  const visible = (items || []).slice(0, 4);
-  if (!shelfLoading && visible.length === 0) return null;
-  return (
-    <section className="title-banner-shelf" aria-label="Anime title banners">
-      <div className="title-banner-shelf-head">
-        <div className="title-banner-shelf-title">
-          <small>Landscape art · AniList</small>
-          <strong>Scenes from these anime</strong>
-        </div>
-        <span className="title-banner-shelf-source">Title banners</span>
-      </div>
-      <div className="title-banner-shelf-track">
-        {shelfLoading && visible.length === 0
-          ? [0, 1, 2].map((index) => <div className="title-banner-skeleton" key={index} aria-hidden="true" />)
-          : visible.map((item) => (
-            <article className="title-banner-card" key={item.idAniList || item.idMal || item.bannerImage}>
-              <div className="title-banner-card-art" aria-hidden="true">
-                <AnimeTitleBanner src={item.bannerImage} alt="" />
-              </div>
-              <div className="title-banner-card-shade" aria-hidden="true" />
-              <div className="title-banner-card-copy">
-                <small>{item.isCurrent ? "This title" : "Recommended anime"}</small>
-                <strong>{item.title}</strong>
-              </div>
-            </article>
-          ))}
-      </div>
-    </section>
   );
 }
 
@@ -346,8 +313,8 @@ export default function TitlePage({
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
-  // The backdrop and ribbon share AniList's landscape title-banner data. Recommendations add a
-  // few distinct anime-specific images without adding another catalogue or cover carousel.
+  // Keep one title-specific AniList landscape banner as the TMDB fallback; no recommendation
+  // banner strip is rendered on the title page.
   useEffect(() => {
     const request = buildTitleBannerQuery({ aniListId: alId, malId, search: bannerSearch });
     if (!request) {
@@ -546,7 +513,6 @@ export default function TitlePage({
                 )}
               </div>
             </div>
-            <AnimeBannerShelf items={titleBannerData?.items || []} loading={titleBannerLoading} />
             <div className="simple-title-chips">
               <div className="chips-start">
                 <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
