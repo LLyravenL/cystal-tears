@@ -192,10 +192,14 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   });
   const [titleSyncLaunchProvider] = useState(() => new URLSearchParams(location.search).get("syncProvider") === "mal" ? "mal" : "anilist");
   const [titleSyncLaunchNotice, setTitleSyncLaunchNotice] = useState(() => {
-    const result = new URLSearchParams(location.search).get("malAuth");
-    return result === "failed" ? "MyAnimeList sign-in did not complete. Check the OAuth setup and try again."
-      : result === "cancelled" ? "MyAnimeList sign-in was cancelled."
-        : "";
+    const params = new URLSearchParams(location.search);
+    const result = params.get("malAuth");
+    const step = params.get("malAuthStep");
+    return result === "failed" && step === "token" ? "MAL token exchange failed. Check server logs."
+      : result === "failed" && step === "profile" ? "MAL profile check failed. Check server logs."
+        : result === "failed" ? "MyAnimeList sign-in did not complete. Check server logs."
+          : result === "cancelled" ? "MyAnimeList sign-in was cancelled."
+            : "";
   });
   
   useEffect(() => { announceScene(view); }, [view]);
