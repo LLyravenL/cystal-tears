@@ -39,6 +39,10 @@ assert.match(editor, /const providerShort = \(provider\) => provider === "mal" \
 assert.match(editor, /const providerDisabled = \(provider\) => \{[\s\S]*?return Boolean\(busyProvider \|\| redirectingProvider \|\| state\.loading\);/, 'provider actions are not disabled by the other provider, missing local Save, or missing IDs');
 assert.match(editor, /if \(!providerSession\.configured\) \{[\s\S]*?setError\(/, 'unconfigured login explains itself rather than silently disabling the action');
 assert.match(editor, /onSubmit=\{saveLocally\}/, 'Save is a local-first action');
+assert.match(editor, /title-sync-label-row">Note <small[^>]*>\(optional\)<\/small>/, 'the note field is marked optional');
+assert.match(editor, /window\.location\.assign\(`\$\{endpoint\}/, 'a configured disconnected provider starts its own OAuth login');
+assert.match(page, /: "Watch now"/, 'the watch control keeps a stable short label');
+assert.doesNotMatch(page, /Watch episode \$\{initialEpisode\}/, 'the watch button does not show a resume episode number');
 assert.match(editor, /useState\(hasLocalTracking\(localEntry\)\)/, 'a saved favorite without tracking fields still needs a local Save');
 assert.match(editor, /disabled=\{!localEntryExists \|\| Boolean\(busyProvider\)\}/, 'remove works for any local list entry');
 for (const field of ['Progress', 'Score', 'Rewatches', 'Note']) assert.ok(editor.includes(field), `the editor keeps the ${field} field`);
