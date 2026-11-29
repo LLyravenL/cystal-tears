@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { Check, LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { apiFetch } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import "./title-sync.css";
@@ -63,6 +63,9 @@ export function validListEntryForm(form, episodes = 0, wholeNumberScore = false)
   );
 }
 
+const hasLocalTracking = (entry) => Boolean(entry &&
+  ["status", "progress", "score", "repeat", "notes"].some((key) => Object.prototype.hasOwnProperty.call(entry, key)));
+
 async function jsonResponse(response, fallback) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || fallback);
@@ -76,9 +79,11 @@ export default function ListEditor({
   malId,
   bannerImage = "",
   titleDataLoading = false,
+  localEntry = null,
+  onSaveLocal,
+  onRemoveLocal,
   initialSyncProvider = "anilist",
   initialSyncNotice = "",
-  onSyncProviderChange,
   onClose,
 }) {
   const title = anime?.title?.english || anime?.title?.romaji || "Anime";
@@ -88,41 +93,38 @@ export default function ListEditor({
   const rawMalId = Number(malId);
   const safeAniListId = Number.isSafeInteger(rawAniListId) && rawAniListId > 0 && rawAniListId <= 10_000_000 ? rawAniListId : 0;
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
-  const [syncProvider, setSyncProvider] = useState(initialSyncProvider === "mal" ? "mal" : "anilist");
-  const waitingForMediaId = syncProvider === "anilist" && !safeAniListId && titleDataLoading;
-  const activeMediaId = syncProvider === "mal" ? safeMalId : safeAniListId;
   const malUrl = safeMalId ? `https://myanimelist.net/anime/${safeMalId}` : "";
-  const anilistUrl = safeAniListId ? `https://anilist.co/anime/${safeAniListId}` : "";
 
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
+  const formTouched = useRef(false);
+  const remoteSeeded = useRef(hasLocalTracking(localEntry));
   const [session, setSession] = useState({ loading: true, user: null, configured: false, error: "" });
   const [malSession, setMalSession] = useState({ loading: true, user: null, configured: false, error: "" });
-  const activeSession = syncProvider === "mal" ? malSession : session;
-  const [entry, setEntry] = useState(null);
-  const [episodes, setEpisodes] = useState(0);
-  const [form, setForm] = useState({ ...DEFAULT_FORM });
-  const [entryLoading, setEntryLoading] = useState(false);
-  const [entryLoaded, setEntryLoaded] = useState(false);
-  const [entryProvider, setEntryProvider] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [remoteEntries, setRemoteEntries] = useState({
+    anilist: { loading: false, entry: null, episodes: 0, error: "" },
+    mal: { loading: false, entry: null, episodes: 0, error: "" },
+  });
+  const initialLocalForm = normalizeListEntryForm(localEntry || DEFAULT_FORM);
+  const [form, setForm] = useState(initialLocalForm);
+  const [localSaved, setLocalSaved] = useState(hasLocalTracking(localEntry));
+  const [localEntryExists, setLocalEntryExists] = useState(Boolean(localEntry));
+  const [localSnapshot, setLocalSnapshot] = useState(hasLocalTracking(localEntry) ? initialLocalForm : null);
+  const [busyProvider, setBusyProvider] = useState("");
+  const [redirectingProvider, setRedirectingProvider] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [notice, setNotice] = useState(initialSyncNotice);
-  const [revision, setRevision] = useState(0);
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [redirecting, setRedirecting] = useState(false);
 
-  const changes = useMemo(() => listEntryChanges(entry, form), [entry, form]);
-  const entryReady = entryLoaded && entryProvider === syncProvider;
-  const entryPending = entryLoading || Boolean(activeSession.user && activeMediaId && entryProvider !== syncProvider);
-  const validForm = validListEntryForm(form, episodes, syncProvider === "mal");
-  const hasChanges = Object.keys(changes).length > 0;
+  const episodes = Number(anime?.episodes) || Number(remoteEntries.anilist.episodes) || Number(remoteEntries.mal.episodes) || 0;
+  const changes = useMemo(() => listEntryChanges(localSnapshot, form), [localSnapshot, form]);
+  const hasUnsavedLocalChanges = !localSaved || !localSnapshot || Object.keys(changes).length > 0;
+  const validLocalForm = validListEntryForm(form, episodes, false);
   const maxProgress = episodes > 0 ? episodes : 100_000;
 
   closeRef.current = onClose;
 
-  // Keep the sheet modal, return focus on dismissal, and let Escape/Tab stay inside it.
+  // Keep the editor modal, restore focus on dismissal, and contain keyboard focus while open.
   useEffect(() => {
     const previousActive = document.activeElement;
     const previousOverflow = document.body.style.overflow;
@@ -159,8 +161,64 @@ export default function ListEditor({
     };
   }, []);
 
-  // The profile-page username connections are read-only. Only the provider's OAuth token below
-  // grants permission to update a list, and each provider keeps an independent session.
+  // The form is always local-first. Updating or removing a local entry never silently writes to a provider.
+  useEffect(() => {
+    const next = normalizeListEntryForm(localEntry || DEFAULT_FORM);
+    formTouched.current = false;
+    remoteSeeded.current = hasLocalTracking(localEntry);
+    setForm(next);
+    const trackingSaved = hasLocalTracking(localEntry);
+    setLocalSaved(trackingSaved);
+    setLocalEntryExists(Boolean(localEntry));
+    setLocalSnapshot(trackingSaved ? next : null);
+    setError("");
+    setSuccess("");
+  }, [localEntry]);
+
+  // Check both independent OAuth sessions once. Read existing provider values only as a starting
+  // point when this device has no tracking fields yet; the user still saves locally before syncing.
+  useEffect(() => {
+    if (session.loading || malSession.loading) return undefined;
+    let live = true;
+    const initial = {
+      anilist: { loading: Boolean(session.user && safeAniListId), entry: null, episodes: Number(anime?.episodes) || 0, error: "" },
+      mal: { loading: Boolean(malSession.user && safeMalId), entry: null, episodes: Number(anime?.episodes) || 0, error: "" },
+    };
+    setRemoteEntries(initial);
+
+    const loadEntry = async (provider, user, id) => {
+      if (!user || !id) return initial[provider];
+      const url = provider === "mal"
+        ? `/api/mal/list-entry/${id}?episodes=${encodeURIComponent(Number(anime?.episodes) || 0)}`
+        : `/api/list-entry/${id}`;
+      try {
+        const response = await apiFetch(url, { cache: "no-store" });
+        const data = await jsonResponse(response, `Could not load your ${provider === "mal" ? "MyAnimeList" : "AniList"} entry.`);
+        return { loading: false, entry: data.entry || null, episodes: Number(data.episodes) || Number(anime?.episodes) || 0, error: "" };
+      } catch (cause) {
+        return { loading: false, entry: null, episodes: Number(anime?.episodes) || 0, error: cause.message || "Could not load the remote entry." };
+      }
+    };
+
+    Promise.all([
+      loadEntry("anilist", session.user, safeAniListId),
+      loadEntry("mal", malSession.user, safeMalId),
+    ]).then(([anilist, mal]) => {
+      if (!live) return;
+      const next = { anilist, mal };
+      setRemoteEntries(next);
+      if (!remoteSeeded.current && !formTouched.current) {
+        const preferred = initialSyncProvider === "mal" ? [mal, anilist] : [anilist, mal];
+        const source = preferred.find((row) => row.entry);
+        if (source?.entry) {
+          setForm(normalizeListEntryForm(source.entry));
+          remoteSeeded.current = true;
+        }
+      }
+    });
+    return () => { live = false; };
+  }, [session.loading, session.user?.id, malSession.loading, malSession.user?.id, safeAniListId, safeMalId, anime?.episodes, initialSyncProvider]);
+
   useEffect(() => {
     let live = true;
     const loadSession = async (url, setter, label) => {
@@ -177,226 +235,164 @@ export default function ListEditor({
     return () => { live = false; };
   }, []);
 
-  // Load from the selected provider only; an imported public username is never a write credential.
-  useEffect(() => {
-    let live = true;
-    if (!activeSession.user) {
-      setEntryLoading(false);
-      setEntryLoaded(false);
-      setEntry(null);
-      setForm({ ...DEFAULT_FORM });
-      setEpisodes(0);
-      setError("");
-      return () => { live = false; };
-    }
-    if (!activeMediaId) {
-      setEntryLoaded(false);
-      setEntryLoading(waitingForMediaId);
-      setEntryProvider(syncProvider);
-      if (!waitingForMediaId) setError(syncProvider === "mal"
-        ? "MyAnimeList could not find a matching anime record for this title."
-        : "AniList could not find a matching anime record for this title.");
-      return () => { live = false; };
-    }
-
-    setEntryLoading(true);
-    setEntryLoaded(false);
-    setError("");
-    setSuccess("");
-    setConfirmRemove(false);
-    const endpoint = syncProvider === "mal"
-      ? `/api/mal/list-entry/${activeMediaId}?episodes=${encodeURIComponent(Number(anime?.episodes) || 0)}`
-      : `/api/list-entry/${activeMediaId}`;
-    const providerName = syncProvider === "mal" ? "MyAnimeList" : "AniList";
-    apiFetch(endpoint, { cache: "no-store" })
-      .then((response) => jsonResponse(response, `Could not load your ${providerName} entry.`))
-      .then((data) => {
-        if (!live) return;
-        const nextEntry = data.entry || null;
-        setEntry(nextEntry);
-        setForm(normalizeListEntryForm(nextEntry || DEFAULT_FORM));
-        setEpisodes(Number(data.episodes) || 0);
-        setEntryProvider(syncProvider);
-        setEntryLoaded(true);
-      })
-      .catch((cause) => {
-        if (live) {
-          setEntryLoaded(false);
-          setEntryProvider(syncProvider);
-          setError(cause.message || `Could not load your ${providerName} entry.`);
-        }
-      })
-      .finally(() => {
-        if (live) setEntryLoading(false);
-      });
-    return () => { live = false; };
-  }, [activeMediaId, activeSession.user?.id, waitingForMediaId, revision, syncProvider, anime?.episodes]);
-
   const change = (key, value) => {
+    formTouched.current = true;
     setForm((current) => ({ ...current, [key]: value }));
     setError("");
     setSuccess("");
-    setConfirmRemove(false);
   };
 
-  const selectProvider = (next) => {
-    if (next === syncProvider || busy) return;
-    setSyncProvider(next);
-    onSyncProviderChange?.(next);
+  const saveLocally = (event) => {
+    event?.preventDefault?.();
+    if (busyProvider || !validLocalForm) return;
+    const next = normalizeListEntryForm(form);
+    onSaveLocal?.(anime, next);
+    setForm(next);
+    setLocalSaved(true);
+    setLocalEntryExists(true);
+    setLocalSnapshot(next);
+    formTouched.current = false;
+    remoteSeeded.current = true;
+    setError("");
+    setSuccess("Saved locally on this device.");
+  };
+
+  const removeLocal = () => {
+    if (!localEntryExists || busyProvider) return;
+    onRemoveLocal?.(anime);
+    setLocalSaved(false);
+    setLocalEntryExists(false);
+    setLocalSnapshot(null);
+    formTouched.current = false;
+    setError("");
+    setSuccess("Removed from your local list.");
+  };
+
+  const beginLogin = (provider) => {
+    const providerSession = provider === "mal" ? malSession : session;
+    if (!providerSession.configured || redirectingProvider || busyProvider) return;
+    setRedirectingProvider(provider);
     setError("");
     setSuccess("");
-    setNotice("");
-    setConfirmRemove(false);
-  };
-
-  const beginLogin = (targetProvider = syncProvider) => {
-    const targetSession = targetProvider === "mal" ? malSession : session;
-    if (!targetSession.configured || redirecting) return;
-    if (targetProvider === "mal" && !safeMalId) {
-      if (targetProvider !== syncProvider) selectProvider(targetProvider);
-      setError("MyAnimeList needs a matching MAL anime ID for this title.");
-      return;
-    }
-    if (targetProvider !== syncProvider) selectProvider(targetProvider);
-    setRedirecting(true);
-    setNotice("");
     const params = new URLSearchParams();
-    // Both OAuth flows return to this title and reopen the selected provider's editor.
     if (safeMalId) params.set("animeId", String(safeMalId));
     const query = params.toString();
-    const endpoint = targetProvider === "mal" ? "/api/mal-auth/login" : "/api/auth/login";
+    const endpoint = provider === "mal" ? "/api/mal-auth/login" : "/api/auth/login";
     window.location.assign(`${endpoint}${query ? `?${query}` : ""}`);
   };
 
-  const refreshConnectedProfile = () => {
-    const profile = account?.auth?.user;
-    if (syncProvider === "anilist" && profile?.provider === "anilist" &&
-      String(profile.id) === String(session.user?.id)) account.reloadList?.();
-    if (syncProvider === "mal" && profile?.provider === "mal" &&
-      String(profile.siteUrl || "").toLowerCase() === String(malSession.user?.siteUrl || "").toLowerCase()) account.reloadList?.();
-  };
-
-  const csrfForCurrentViewer = async () => {
-    const isMal = syncProvider === "mal";
+  const csrfForProvider = async (provider) => {
+    const isMal = provider === "mal";
+    const expectedUser = isMal ? malSession.user : session.user;
     const response = await apiFetch(isMal ? "/api/mal-auth/me" : "/api/auth/me", { cache: "no-store" });
-    const providerName = isMal ? "MyAnimeList" : "AniList";
-    const current = await jsonResponse(response, `Your ${providerName} session expired. Sign in again.`);
-    if (!current.user || String(current.user.id) !== String(activeSession.user?.id)) {
-      throw new Error(`Your ${providerName} session changed. Sign in again before saving.`);
+    const current = await jsonResponse(response, `Your ${isMal ? "MyAnimeList" : "AniList"} session expired. Sign in again.`);
+    if (!current.user || String(current.user.id) !== String(expectedUser?.id)) {
+      throw new Error(`Your ${isMal ? "MyAnimeList" : "AniList"} session changed. Sign in again before syncing.`);
     }
     if (!current.csrf) throw new Error("Security check expired. Reload the page and try again.");
     return current.csrf;
   };
 
-  const disconnect = async () => {
-    if (!activeSession.user || busy) return;
-    const isMal = syncProvider === "mal";
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    try {
-      const csrf = await csrfForCurrentViewer();
-      const response = await apiFetch(isMal ? "/api/mal-auth/logout" : "/api/auth/logout", {
-        method: "POST",
-        headers: { "X-CSRF-Token": csrf },
-        body: "{}",
-      });
-      await jsonResponse(response, `Could not disconnect ${isMal ? "MyAnimeList" : "AniList"}.`);
-      const setProviderSession = isMal ? setMalSession : setSession;
-      setProviderSession((current) => ({ ...current, user: null, loading: false }));
-      setEntry(null);
-      setEntryLoaded(false);
-      setForm({ ...DEFAULT_FORM });
-      setConfirmRemove(false);
-      setSuccess(`Disconnected ${isMal ? "MyAnimeList" : "AniList"}.`);
-    } catch (cause) {
-      setError(cause.message || `Could not disconnect ${isMal ? "MyAnimeList" : "AniList"}.`);
-    } finally {
-      setBusy(false);
-    }
+  const refreshConnectedProfile = (provider) => {
+    const profile = account?.auth?.user;
+    if (provider === "anilist" && profile?.provider === "anilist" &&
+      String(profile.id) === String(session.user?.id)) account.reloadList?.();
+    if (provider === "mal" && profile?.provider === "mal" &&
+      String(profile.siteUrl || "").toLowerCase() === String(malSession.user?.siteUrl || "").toLowerCase()) account.reloadList?.();
   };
 
-  const save = async (event) => {
-    event?.preventDefault?.();
-    if (!activeMediaId || busy || entryLoading || !entryReady || !validForm || !hasChanges) return;
-    setBusy(true);
+  const syncToProvider = async (provider) => {
+    if (busyProvider || redirectingProvider) return;
+    const isMal = provider === "mal";
+    const providerSession = isMal ? malSession : session;
+    const mediaId = isMal ? safeMalId : safeAniListId;
+    const providerName = isMal ? "MyAnimeList" : "AniList";
+    if (!providerSession.user) return beginLogin(provider);
+    if (!mediaId) {
+      setError(isMal
+        ? "This title has no matching MyAnimeList ID, so it cannot be synced to MAL."
+        : titleDataLoading ? "Still finding this title on AniList. Try again in a moment." : "This title has no matching AniList ID.");
+      return;
+    }
+    if (!localSaved || hasUnsavedLocalChanges) {
+      setError("Save this entry locally before syncing it.");
+      return;
+    }
+    if (!validListEntryForm(form, episodes, isMal)) {
+      setError(isMal
+        ? "MyAnimeList accepts whole-number scores only; check the score and other fields before syncing."
+        : "Check the status, episode progress, score, rewatches, and note before syncing.");
+      return;
+    }
+
+    setBusyProvider(provider);
     setError("");
     setSuccess("");
-    const isMal = syncProvider === "mal";
-    const providerName = isMal ? "MyAnimeList" : "AniList";
-    const endpoint = isMal ? `/api/mal/list-entry/${activeMediaId}` : `/api/list-entry/${activeMediaId}`;
     try {
-      const csrf = await csrfForCurrentViewer();
-      const response = await apiFetch(endpoint, {
+      const csrf = await csrfForProvider(provider);
+      const getUrl = isMal
+        ? `/api/mal/list-entry/${mediaId}?episodes=${encodeURIComponent(episodes)}`
+        : `/api/list-entry/${mediaId}`;
+      const currentResponse = await apiFetch(getUrl, { cache: "no-store" });
+      const currentData = await jsonResponse(currentResponse, `Could not refresh your ${providerName} entry before syncing.`);
+      const currentEntry = currentData.entry || null;
+      const patch = listEntryChanges(currentEntry, form);
+      if (Object.keys(patch).length === 0) {
+        setRemoteEntries((current) => ({
+          ...current,
+          [provider]: { loading: false, entry: currentEntry, episodes: Number(currentData.episodes) || episodes, error: "" },
+        }));
+        setSuccess(`Already in sync with ${providerName}.`);
+        return;
+      }
+
+      const writeUrl = isMal ? `/api/mal/list-entry/${mediaId}` : `/api/list-entry/${mediaId}`;
+      const response = await apiFetch(writeUrl, {
         method: isMal ? "PUT" : "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
         body: JSON.stringify({
           confirmed: true,
-          changes,
-          expectedUpdatedAt: entry?.updatedAt ?? null,
+          changes: patch,
+          expectedUpdatedAt: currentEntry?.updatedAt ?? null,
         }),
       });
-      const data = await jsonResponse(response, `Could not save your ${providerName} entry.`);
-      setEntry(data.entry || null);
-      setForm(normalizeListEntryForm(data.entry || DEFAULT_FORM));
+      const data = await jsonResponse(response, `Could not sync this entry to ${providerName}.`);
+      setRemoteEntries((current) => ({
+        ...current,
+        [provider]: { loading: false, entry: data.entry || null, episodes: Number(currentData.episodes) || episodes, error: "" },
+      }));
       setSuccess(`Synced to ${providerName}.`);
-      setConfirmRemove(false);
-      refreshConnectedProfile();
+      refreshConnectedProfile(provider);
     } catch (cause) {
-      setError(cause.message || `Could not save your ${providerName} entry.`);
+      setError(cause.message || `Could not sync this entry to ${providerName}.`);
     } finally {
-      setBusy(false);
+      setBusyProvider("");
     }
   };
 
-  const remove = async () => {
-    if (!activeMediaId || !entry?.id || busy || !entryReady) return;
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    const isMal = syncProvider === "mal";
-    const providerName = isMal ? "MyAnimeList" : "AniList";
-    const endpoint = isMal ? `/api/mal/list-entry/${activeMediaId}` : `/api/list-entry/${activeMediaId}`;
-    try {
-      const csrf = await csrfForCurrentViewer();
-      const response = await apiFetch(endpoint, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-        body: JSON.stringify({ confirmed: true, expectedUpdatedAt: entry.updatedAt ?? null }),
-      });
-      await jsonResponse(response, `Could not remove your ${providerName} entry.`);
-      setEntry(null);
-      setForm({ ...DEFAULT_FORM });
-      setSuccess(`Removed from ${providerName}.`);
-      setConfirmRemove(false);
-      refreshConnectedProfile();
-    } catch (cause) {
-      setError(cause.message || `Could not remove your ${providerName} entry.`);
-    } finally {
-      setBusy(false);
-    }
+  const providerState = (provider) => provider === "mal" ? malSession : session;
+  const providerName = (provider) => provider === "mal" ? "MyAnimeList" : "AniList";
+  const providerShort = (provider) => provider === "mal" ? "MAL" : "AniList";
+  const providerAction = (provider) => {
+    const state = providerState(provider);
+    if (redirectingProvider === provider) return "Opening login…";
+    if (busyProvider === provider) return "Syncing…";
+    if (state.loading) return `Checking ${providerShort(provider)}…`;
+    return state.user ? `Sync ${providerShort(provider)}` : `Login ${providerShort(provider)}`;
   };
-
-  const refreshEntry = () => {
-    setError("");
-    setSuccess("");
-    setRevision((current) => current + 1);
+  const providerDisabled = (provider) => {
+    const state = providerState(provider);
+    if (busyProvider || redirectingProvider || state.loading) return true;
+    if (!state.user) return !state.configured;
+    const mediaId = provider === "mal" ? safeMalId : safeAniListId;
+    return !mediaId || !localSaved || hasUnsavedLocalChanges || !validListEntryForm(form, episodes, provider === "mal");
   };
-
-  const providerName = syncProvider === "mal" ? "MyAnimeList" : "AniList";
-  const providerShortName = syncProvider === "mal" ? "MAL" : "AniList";
-  const providerLink = syncProvider === "mal" ? anilistUrl : malUrl;
-  const providerLinkLabel = syncProvider === "mal" ? "Open AniList" : "Open MyAnimeList";
-  const otherProvider = syncProvider === "mal" ? "anilist" : "mal";
-  const otherProviderName = otherProvider === "mal" ? "MyAnimeList" : "AniList";
-  const otherSession = otherProvider === "mal" ? malSession : session;
-  const otherProviderAction = otherSession.loading
-    ? `Checking ${otherProvider === "mal" ? "MAL" : "AniList"}…`
-    : otherSession.user
-      ? `Switch to ${otherProviderName}`
-      : otherProvider === "mal" ? "Login MAL" : "Login AniList";
-  const otherProviderDisabled = busy || redirecting || otherSession.loading ||
-    (!otherSession.user && (!otherSession.configured || (otherProvider === "mal" && !safeMalId)));
+  const setupHints = [
+    !session.loading && !session.user && !session.configured ? "AniList login is not configured on this site yet." : "",
+    !malSession.loading && !malSession.user && !malSession.configured ? "MAL login is not configured on this site yet." : "",
+    malSession.user && !safeMalId ? "This title has no MAL ID, so it can still be saved locally but cannot be synced there." : "",
+    session.user && !safeAniListId && !titleDataLoading ? "An AniList match was not found for this title." : "",
+  ].filter(Boolean);
 
   const content = (
     <div
@@ -420,216 +416,146 @@ export default function ListEditor({
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
             <div className="title-sync-brand">
-              <span className="title-sync-brand-mark" aria-hidden="true">CT</span>
               <div className="title-sync-heading">
-                <small>ANIME LIST · TITLE SYNC</small>
+                <small>MY ANIME LIST</small>
                 <h2 id="title-sync-heading">{title}</h2>
               </div>
             </div>
             <button className="title-sync-close" type="button" aria-label="Close list editor" onClick={() => closeRef.current?.()}>
-              <X size={18} aria-hidden="true" />
+              <X size={19} aria-hidden="true" />
             </button>
           </div>
           <div className="title-sync-hero-bottom">
             <div className="title-sync-badges">
-              <span>{format}</span>
+              {format && <span>{format}</span>}
               {year && <span>{year}</span>}
-              <span>{providerShortName}</span>
+              {safeMalId && <a href={malUrl} target="_blank" rel="noreferrer">MAL #{safeMalId}</a>}
             </div>
           </div>
         </header>
 
         <div className="title-sync-content">
           <p id="title-sync-description" className="title-sync-note">
-            Edit this title's list entry here. Changes are sent only to the account shown below.
+            Save your rating and progress on this device, then sync it to either service.
+          </p>
+          {notice && <p className="title-sync-alert" role="status">{notice}</p>}
+          {error && <p className="title-sync-alert" role="alert">{error}</p>}
+          {success && <p className="title-sync-success" role="status"><Check size={14} aria-hidden="true" />{success}</p>}
+
+          <form className="title-sync-form" onSubmit={saveLocally}>
+            <fieldset disabled={Boolean(busyProvider)}>
+              <label className="title-sync-field title-sync-field-status">
+                Status
+                <select value={form.status} onChange={(event) => change("status", event.target.value)} aria-label="List status">
+                  {STATUSES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                </select>
+              </label>
+              <label className="title-sync-field">
+                Progress
+                <input
+                  type="number"
+                  min="0"
+                  max={maxProgress}
+                  step="1"
+                  value={form.progress}
+                  onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
+                  aria-label="Watched episodes"
+                  inputMode="numeric"
+                />
+                <small className="title-sync-field-hint">{episodes ? `${episodes} episode${episodes === 1 ? "" : "s"} total` : "Episodes watched"}</small>
+              </label>
+              <label className="title-sync-field">
+                Score / 10
+                <input
+                  type="text"
+                  value={form.score}
+                  onChange={(event) => change("score", event.target.value)}
+                  aria-label="Score out of 10"
+                  inputMode="decimal"
+                  placeholder="0–10"
+                  autoComplete="off"
+                />
+                <small className="title-sync-field-hint">AniList supports tenths; MAL uses whole points</small>
+              </label>
+              <label className="title-sync-field">
+                Rewatches
+                <input
+                  type="number"
+                  min="0"
+                  max="10000"
+                  step="1"
+                  value={form.repeat}
+                  onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
+                  aria-label="Rewatch count"
+                  inputMode="numeric"
+                />
+                <small className="title-sync-field-hint">Completed rewatches</small>
+              </label>
+              <label className="title-sync-field title-sync-field-notes">
+                Note <span className="title-sync-field-hint">(optional)</span>
+                <textarea
+                  value={form.notes}
+                  maxLength={10_000}
+                  onChange={(event) => change("notes", event.target.value)}
+                  placeholder="Add a note…"
+                  aria-label="List note"
+                />
+              </label>
+            </fieldset>
+            {!validLocalForm && (
+              <p className="title-sync-validation-hint" role="status">
+                Use whole-number episode and rewatch counts, with a score from 0 to 10 in tenths.
+              </p>
+            )}
+            <div className="title-sync-form-actions">
+              <button className="title-sync-save-button" type="submit" disabled={Boolean(busyProvider) || !validLocalForm || !hasUnsavedLocalChanges}>
+                {busyProvider ? <LoaderCircle className="title-sync-spinner" size={16} /> : <Save size={15} aria-hidden="true" />}
+                {localSaved && !hasUnsavedLocalChanges ? "Saved" : "Save"}
+              </button>
+              <button
+                className="title-sync-delete-button"
+                type="button"
+                aria-label="Remove local entry"
+                title="Remove from this device's My List"
+                disabled={!localEntryExists || Boolean(busyProvider)}
+                onClick={removeLocal}
+              >
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </form>
+
+          <p className={`title-sync-local-hint ${localSaved && !hasUnsavedLocalChanges ? "saved" : ""}`}>
+            {localSaved && !hasUnsavedLocalChanges
+              ? "Saved on this device · ready to sync"
+              : "Save locally before syncing"}
           </p>
 
-          <div className="title-sync-provider-bar" role="group" aria-label="List account">
-            <div className="title-sync-provider-current">
-              <small>Editing on</small>
-              <strong>{providerName}</strong>
-            </div>
-            <button
-              className="title-sync-provider-action"
-              type="button"
-              onClick={() => otherSession.user ? selectProvider(otherProvider) : beginLogin(otherProvider)}
-              disabled={otherProviderDisabled}
-              title={!otherSession.configured && !otherSession.loading ? `${otherProviderName} sync is not configured for this site.` : otherProvider === "mal" && !safeMalId ? "This title has no MAL ID." : undefined}
-            >
-              {otherProviderAction}
-            </button>
+          <div className="title-sync-provider-actions" role="group" aria-label="Sync this local entry">
+            {["mal", "anilist"].map((provider) => {
+              const state = providerState(provider);
+              const configured = state.configured;
+              const label = providerAction(provider);
+              const isLogin = !state.user && !state.loading;
+              return (
+                <button
+                  key={provider}
+                  className={`title-sync-provider-button ${provider}`}
+                  type="button"
+                  disabled={providerDisabled(provider)}
+                  onClick={() => state.user ? syncToProvider(provider) : beginLogin(provider)}
+                  title={state.user ? `Sync this saved entry to ${providerName(provider)}` : configured ? `Login to ${providerName(provider)}` : `${providerName(provider)} OAuth is not configured`}
+                >
+                  {busyProvider === provider || redirectingProvider === provider
+                    ? <LoaderCircle className="title-sync-spinner" size={16} aria-hidden="true" />
+                    : isLogin ? <LogIn size={16} aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
+                  {label}
+                </button>
+              );
+            })}
           </div>
-          {notice && <p className="title-sync-alert" role="status">{notice}</p>}
-
-          {activeSession.loading ? (
-            <div className="title-sync-status" role="status">
-              <p><LoaderCircle className="title-sync-spinner" size={18} /> Checking your {providerName} connection…</p>
-            </div>
-          ) : activeSession.user ? (
-            <>
-              <div className="title-sync-account">
-                <div className="title-sync-account-name">
-                  <span className="title-sync-account-dot" aria-hidden="true" />
-                  <span>Connected to {providerName} as <strong>{activeSession.user.name}</strong></span>
-                </div>
-                <div className="title-sync-account-actions">
-                  <button className="title-sync-refresh" type="button" onClick={refreshEntry} disabled={busy || entryPending}>
-                    <RefreshCw size={13} className={entryPending ? "title-sync-spinner" : ""} aria-hidden="true" />
-                    Refresh
-                  </button>
-                  <button className="title-sync-disconnect" type="button" onClick={disconnect} disabled={busy}>
-                    Disconnect
-                  </button>
-                </div>
-              </div>
-
-              {error && <p className="title-sync-alert" role="alert">{error}</p>}
-              {success && <p className="title-sync-success" role="status">{success}</p>}
-
-              {entryPending ? (
-                <div className="title-sync-status" role="status">
-                  <p><LoaderCircle className="title-sync-spinner" size={18} /> {waitingForMediaId ? "Finding this title on AniList…" : `Loading your ${providerName} entry…`}</p>
-                </div>
-              ) : !activeMediaId ? (
-                <div className="title-sync-status" role="status">
-                  <p>{waitingForMediaId ? "Finding this title on AniList…" : `${providerName} could not find a matching anime record for this title.`}</p>
-                </div>
-              ) : !entryReady ? (
-                <div className="title-sync-status" role="status">
-                  <p>Your {providerName} entry could not be loaded, so editing is paused.</p>
-                  <button className="title-sync-refresh" type="button" onClick={refreshEntry}>Retry</button>
-                </div>
-              ) : (
-                <>
-                  <form className="title-sync-form" onSubmit={save}>
-                    <fieldset disabled={busy || entryLoading}>
-                      <label className="title-sync-field title-sync-field-status">
-                        Status
-                        <select value={form.status} onChange={(event) => change("status", event.target.value)} aria-label={`${providerName} status`}>
-                          {STATUSES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                        </select>
-                      </label>
-                      <label className="title-sync-field">
-                        Progress
-                        <input
-                          type="number"
-                          min="0"
-                          max={maxProgress}
-                          step="1"
-                          value={form.progress}
-                          onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
-                          aria-label="Watched episodes"
-                          inputMode="numeric"
-                        />
-                        <small className="title-sync-field-hint">{episodes ? `${episodes} episode${episodes === 1 ? "" : "s"} total` : "Episodes watched"}</small>
-                      </label>
-                      <label className="title-sync-field">
-                        Score / 10
-                        <input
-                          type="number"
-                          min="0"
-                          max="10"
-                          step={syncProvider === "mal" ? "1" : "0.1"}
-                          value={form.score}
-                          onChange={(event) => change("score", event.target.value === "" ? "" : Number(event.target.value))}
-                          aria-label="Score out of 10"
-                          inputMode="decimal"
-                        />
-                        <small className="title-sync-field-hint">{syncProvider === "mal" ? "MyAnimeList uses whole points" : "0 means not rated; AniList allows tenths"}</small>
-                      </label>
-                      <label className="title-sync-field">
-                        Rewatches
-                        <input
-                          type="number"
-                          min="0"
-                          max="10000"
-                          step="1"
-                          value={form.repeat}
-                          onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
-                          aria-label="Rewatch count"
-                          inputMode="numeric"
-                        />
-                        <small className="title-sync-field-hint">Completed rewatches</small>
-                      </label>
-                      <label className="title-sync-field title-sync-field-notes">
-                        Note <span className="title-sync-field-hint">(optional)</span>
-                        <textarea
-                          value={form.notes}
-                          maxLength={10_000}
-                          onChange={(event) => change("notes", event.target.value)}
-                          placeholder="Add a note for future you…"
-                          aria-label={`${providerName} note`}
-                        />
-                      </label>
-                    </fieldset>
-                    <div className="title-sync-form-actions">
-                      <button className="title-sync-save-button" type="submit" disabled={busy || entryLoading || !entryReady || !validForm || !hasChanges}>
-                        {busy ? <LoaderCircle className="title-sync-spinner" size={16} /> : <Save size={15} aria-hidden="true" />}
-                        {busy ? "Saving…" : entry ? `Save to ${providerName}` : `Add to ${providerName}`}
-                      </button>
-                      <button
-                        className="title-sync-delete-button"
-                        type="button"
-                        aria-label={`Remove anime from ${providerName}`}
-                        title={entry ? `Remove from ${providerName}` : `No ${providerName} entry to remove`}
-                        disabled={!entry?.id || busy}
-                        onClick={() => setConfirmRemove(true)}
-                      >
-                        <Trash2 size={17} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </form>
-
-                  {confirmRemove && entry?.id && (
-                    <div className="title-sync-confirm-remove" role="group" aria-label="Confirm removal">
-                      <p>Remove <strong>{title}</strong> from your {providerName} list?</p>
-                      <div className="title-sync-confirm-actions">
-                        <button type="button" disabled={busy} onClick={() => setConfirmRemove(false)}>Keep it</button>
-                        <button type="button" disabled={busy} onClick={remove}>{busy ? "Removing…" : "Remove"}</button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-
-              <p className="title-sync-footer-note">
-                This writes to {providerName} only. {providerLink ? <a href={providerLink} target="_blank" rel="noreferrer">{providerLinkLabel} <ExternalLink size={10} aria-hidden="true" /></a> : `${otherProviderName} remains a separate list.`}
-              </p>
-            </>
-          ) : (
-            <>
-              {activeSession.error && <p className="title-sync-alert" role="alert">{activeSession.error}</p>}
-              {error && <p className="title-sync-alert" role="alert">{error}</p>}
-              <section className="title-sync-connect" aria-label={`Connect ${providerName}`}>
-                <div className="title-sync-connect-top">
-                  <span className="title-sync-connect-icon"><LogIn size={19} aria-hidden="true" /></span>
-                  <div>
-                    <h3>Connect {providerName} to edit your list</h3>
-                    <p>Sign in securely with {providerName}. A public profile username is read-only; only this OAuth connection can save changes to your list.</p>
-                  </div>
-                </div>
-                <div className="title-sync-connect-actions">
-                  <button className="title-sync-connect-button" type="button" onClick={beginLogin} disabled={!activeSession.configured || redirecting || (syncProvider === "mal" && !safeMalId)}>
-                    {redirecting ? <LoaderCircle className="title-sync-spinner" size={15} /> : <LogIn size={15} aria-hidden="true" />}
-                    {redirecting ? "Connecting…" : !activeSession.configured ? `${providerName} sync unavailable` : syncProvider === "mal" && !safeMalId ? "MAL title ID unavailable" : syncProvider === "mal" ? "Login MAL" : "Connect AniList"}
-                  </button>
-                  {providerLink ? (
-                    <a className="title-sync-connect-link" href={providerLink} target="_blank" rel="noreferrer">
-                      {providerLinkLabel} <ExternalLink size={13} aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <button className="title-sync-connect-link" type="button" disabled>{otherProviderName} title link unavailable</button>
-                  )}
-                </div>
-                {!activeSession.configured && !activeSession.error && (
-                  <p className="title-sync-footer-note">{providerName} OAuth is not configured for this site yet. Add its client ID and register the callback shown in the setup guide.</p>
-                )}
-                {syncProvider === "mal" && safeMalId === 0 && (
-                  <p className="title-sync-footer-note">This title has no MyAnimeList ID, so it cannot be edited on MAL.</p>
-                )}
-              </section>
-            </>
-          )}
+          {setupHints.length > 0 && <p className="title-sync-setup-hint">{setupHints.join(" ")}</p>}
+          {hasUnsavedLocalChanges && <p className="title-sync-save-hint">Provider sync stays disabled until these changes are saved locally.</p>}
         </div>
       </section>
     </div>

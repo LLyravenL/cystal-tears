@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "lucide-react";
 import "./revision.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
 import { artMemory, artOrder } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
@@ -175,6 +175,9 @@ export default function TitlePage({
   menuControl,
   onWatch,
   onSave,
+  onSaveLocal,
+  onRemoveLocal,
+  localEntry = null,
   saved,
   onBack,
   onOpen,
@@ -197,7 +200,7 @@ export default function TitlePage({
   const [shareNote, setShareNote] = useState("");
   const [editorsChoice, setEditorsChoice] = useState(false);
   const [syncOpen, setSyncOpen] = useState(initialSyncOpen);
-  const [syncProvider, setSyncProvider] = useState(initialSyncOpen && initialSyncProvider === "mal" ? "mal" : "anilist");
+  const [tmdbBanner, setTmdbBanner] = useState("");
   const [titleBannerData, setTitleBannerData] = useState(null);
   const [titleBannerLoading, setTitleBannerLoading] = useState(false);
   useEffect(() => {
@@ -210,6 +213,21 @@ export default function TitlePage({
     });
     return () => { cancel = true; };
   }, [anime.id]);
+
+  // Start the cached TMDB backdrop lookup as soon as the title opens, in parallel with Jikan and
+  // AniList. Search results are session/local-storage cached, and artOrder adds the same-origin
+  // image proxy so slow third-party image hosts do not leave the title without its banner.
+  useEffect(() => {
+    let cancel = false;
+    const name = anime.title?.english || anime.title?.romaji || "";
+    setTmdbBanner("");
+    if (name) {
+      fetchTMDbBannerCached(name)
+        .then((url) => { if (!cancel) setTmdbBanner(url || ""); })
+        .catch(() => { if (!cancel) setTmdbBanner(""); });
+    }
+    return () => { cancel = true; };
+  }, [anime.id, anime.idMal, anime.idAniList, anime.title?.english, anime.title?.romaji]);
 
   // Native share sheet where it exists (WhatsApp is in it on phones); otherwise copy the link.
   async function shareTitle(d) {
@@ -314,11 +332,11 @@ export default function TitlePage({
   const d = detail;
   const description = clean(d.description);
 
-  // Only the selected title's actual AniList landscape banner feeds the page backdrop. If the
-  // catalogue has no banner, the page stays on its gradient instead of borrowing a poster or TMDB art.
+  // A cached TMDB landscape backdrop is the fast preferred artwork, followed by this title's
+  // actual AniList banner. Neither source falls back to a cover or poster.
   const bannerSources = useMemo(
-    () => artOrder(titleBannerData?.current?.bannerImage),
-    [titleBannerData?.current?.bannerImage],
+    () => artOrder(tmdbBanner, titleBannerData?.current?.bannerImage),
+    [tmdbBanner, titleBannerData?.current?.bannerImage],
   );
   const bannerUrl = useBackdrop(bannerSources);
 
@@ -679,11 +697,13 @@ export default function TitlePage({
           account={account}
           aniListId={titleBannerData?.mediaId || alId}
           malId={malId}
-          bannerImage={titleBannerData?.current?.bannerImage || ""}
+          bannerImage={tmdbBanner || titleBannerData?.current?.bannerImage || ""}
           titleDataLoading={titleBannerLoading}
-          initialSyncProvider={syncProvider}
+          localEntry={localEntry}
+          onSaveLocal={onSaveLocal}
+          onRemoveLocal={onRemoveLocal}
+          initialSyncProvider={initialSyncProvider}
           initialSyncNotice={initialSyncNotice}
-          onSyncProviderChange={setSyncProvider}
           onClose={() => setSyncOpen(false)}
         />
       )}
