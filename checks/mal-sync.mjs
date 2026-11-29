@@ -19,6 +19,9 @@ let status = {
 };
 let deleted = false;
 const apiCalls = [];
+let tokenResponseOverride = null;
+let profileResponseOverride = null;
+const oauthLogs = [];
 const jsonResponse = (body, statusCode = 200) => ({
   ok: statusCode >= 200 && statusCode < 300,
   status: statusCode,
@@ -27,10 +30,10 @@ const jsonResponse = (body, statusCode = 200) => ({
 const fetchImpl = async (url, options = {}) => {
   apiCalls.push({ url: String(url), options });
   if (String(url).includes("/v1/oauth2/token")) {
-    return jsonResponse({ access_token: "mal-access", refresh_token: "mal-refresh", expires_in: 3600 });
+    return tokenResponseOverride || jsonResponse({ access_token: "mal-access", refresh_token: "mal-refresh", expires_in: 3600 });
   }
   if (String(url).includes("/users/@me")) {
-    return jsonResponse({ id: 5544, name: "ListWriter", picture: "https://cdn.myanimelist.net/avatar.jpg" });
+    return profileResponseOverride || jsonResponse({ id: 5544, name: "ListWriter", picture: "https://cdn.myanimelist.net/avatar.jpg" });
   }
   if (String(url).endsWith("/my_list_status") && options.method === "PUT") {
     const submitted = new URLSearchParams(options.body);
@@ -67,6 +70,7 @@ installMalSync(app, {
   publicOrigin: "http://localhost:5173",
   fetchImpl,
   rateLimitMiddleware: pass,
+  log: (message) => oauthLogs.push(message),
 });
 
 function makeSession(values = {}) {
@@ -133,6 +137,29 @@ assert.equal(oauthSession.malToken, "mal-access");
 assert.equal(oauthSession.malRefreshToken, "mal-refresh");
 assert.equal(oauthSession.token, "anilist-access", "MAL OAuth preserves the independent AniList session");
 assert.equal(oauthSession.siteAccess, true, "OAuth session rotation preserves the site entrance");
+const tokenCall = apiCalls.findLast((entry) => entry.url.includes("/v1/oauth2/token") && new URLSearchParams(entry.options.body).get("grant_type") === "authorization_code");
+const tokenForm = new URLSearchParams(tokenCall.options.body);
+assert.equal(tokenForm.get("client_id"), "mal-client-id");
+assert.equal(tokenForm.get("client_secret"), "mal-client-secret");
+assert.equal(tokenForm.get("redirect_uri"), "http://localhost:5173/api/mal-auth/callback");
+assert.equal(tokenForm.get("code_verifier"), "saved-verifier");
+
+const tokenFailureSession = makeSession({ malOauth: { state: "token-fail", verifier: "private-verifier", created: Date.now(), animeId: 5114 } });
+tokenResponseOverride = jsonResponse({ error: "invalid_grant" }, 400);
+const tokenFailure = await call("GET /api/mal-auth/callback", { query: { state: "token-fail", code: "private-authorization-code" }, session: tokenFailureSession });
+tokenResponseOverride = null;
+assert.equal(tokenFailure.res.location, "http://localhost:5173/?anime=5114&openSync=1&syncProvider=mal&malAuth=failed&malAuthStep=token");
+assert.equal(oauthLogs.at(-1), "MAL OAuth token failed (HTTP 400; invalid_grant).");
+assert(!oauthLogs.at(-1).includes("private-authorization-code"));
+assert(!oauthLogs.at(-1).includes("private-verifier"));
+assert(!oauthLogs.at(-1).includes("mal-client-secret"));
+
+const profileFailureSession = makeSession({ malOauth: { state: "profile-fail", verifier: "profile-verifier", created: Date.now(), animeId: 5114 } });
+profileResponseOverride = jsonResponse({ error: "invalid_token" }, 401);
+const profileFailure = await call("GET /api/mal-auth/callback", { query: { state: "profile-fail", code: "profile-code" }, session: profileFailureSession });
+profileResponseOverride = null;
+assert.equal(profileFailure.res.location, "http://localhost:5173/?anime=5114&openSync=1&syncProvider=mal&malAuth=failed&malAuthStep=profile");
+assert.equal(oauthLogs.at(-1), "MAL OAuth profile failed (HTTP 401; invalid_token).");
 
 const activeSession = makeSession({
   malToken: "mal-access",
