@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const page = readFileSync(new URL('../src/TitlePage.jsx', import.meta.url), 'utf8');
-assert.ok(page.includes('fetchTMDbBannerCached'), 'title page uses cached TMDB banners');
-assert.ok(!page.includes('loadTitleBanner'), 'no AniList banner request');
+assert.ok(page.includes('fetchTMDbBannerCached'), 'the existing backdrop still uses cached TMDB art');
+assert.ok(page.includes('buildTitleBannerQuery'), 'the title page loads a separate AniList banner shelf');
+assert.ok(page.includes('mapTitleBannerMedia'), 'only AniList title-banner data feeds that shelf');
 assert.ok(!page.includes('Promise.allSettled'), 'characters do not wait for other sections');
 assert.ok(page.indexOf('/characters`') < page.indexOf('/relations`'));
 assert.match(page, /setCharactersLoading\(false\)/);
 assert.match(page, /if \(cancel\) return;/);
 assert.ok(page.indexOf('artOrder(tmdbBanner)') < page.indexOf('artOrder(d.bannerImage)'));
-console.log('title loading: cached TMDB banners and independent character loading passed');
+console.log('title loading: existing backdrop and independent AniList title-banner shelf passed');

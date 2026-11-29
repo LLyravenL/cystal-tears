@@ -116,7 +116,7 @@ const cases = [
     const hook = page.slice(page.indexOf("function usePictureWalk("), page.indexOf("function useBackdrop("));
     assert.ok(/const picture = new Image\(\);/.test(hook), "the page asks first, with something that paints nothing");
     assert.ok(/setShown\(url\)/.test(hook), "and remembers what arrived");
-    const poster = page.slice(page.indexOf("function Poster("), page.indexOf("export default function TitlePage("));
+    const poster = page.slice(page.indexOf("function Poster("), page.indexOf("function AnimeBannerShelf("));
     assert.ok(/if \(!shown\) return null;/.test(poster), "until then there is no element to show a broken frame");
     assert.ok(/src=\{shown\}/.test(poster), "the element only ever holds an address that arrived");
     assert.ok(!/key=\{/.test(poster), "and it is never rebuilt, so the picture does not blank between addresses");
