@@ -36,6 +36,20 @@ function safeEqual(a, b) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+function safeOAuthErrorCode(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(value) ? value : "";
+}
+
+function oauthDiagnostic(step, status, code) {
+  const error = new Error("MyAnimeList OAuth request failed.");
+  error.oauthFailure = {
+    step,
+    status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : 0,
+    code: safeOAuthErrorCode(code) || "request_failed",
+  };
+  return error;
+}
+
 function copyKeys(source, keys) {
   return Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
 }
@@ -102,6 +116,7 @@ export function installMalSync(app, {
   publicOrigin = (process.env.PUBLIC_ORIGIN || "http://localhost:5173").replace(/\/$/, ""),
   fetchImpl = fetch,
   rateLimitMiddleware,
+  log = (message) => console.warn(message),
 }) {
   const configured = Boolean(clientId && redirectUri);
   const limit = rateLimitMiddleware || rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
@@ -117,12 +132,20 @@ export function installMalSync(app, {
         body: form.toString(),
         signal: AbortSignal.timeout(20_000),
       });
-    } catch {
-      throw httpError(502, "MyAnimeList login is temporarily unavailable. Please try again.");
+    } catch (cause) {
+      const failure = httpError(502, "MyAnimeList login is temporarily unavailable. Please try again.");
+      failure.oauthFailure = { step: "token", status: 0, code: cause?.name === "TimeoutError" ? "timeout" : "network_error" };
+      throw failure;
     }
     const data = await readJson(response);
     if (!response.ok || !data.access_token) {
-      throw httpError(502, "MyAnimeList could not complete sign-in. Check the OAuth app configuration and try again.");
+      const failure = httpError(502, "MyAnimeList could not complete sign-in. Check the OAuth app configuration and try again.");
+      failure.oauthFailure = {
+        step: "token",
+        status: response.status,
+        code: safeOAuthErrorCode(data.error) || (response.ok ? "missing_access_token" : "provider_error"),
+      };
+      throw failure;
     }
     return data;
   }
@@ -256,6 +279,7 @@ export function installMalSync(app, {
 
     let tokens;
     let viewer;
+    let failureStep = "token";
     try {
       tokens = await requestToken({
         grant_type: "authorization_code",
@@ -263,14 +287,33 @@ export function installMalSync(app, {
         code_verifier: attempt.verifier,
         redirect_uri: redirectUri,
       });
-      const profileResponse = await fetchImpl(`${MAL_API}/users/@me?fields=id,name,picture`, {
-        headers: { Accept: "application/json", Authorization: `Bearer ${tokens.access_token}` },
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (!profileResponse.ok) throw Error("MyAnimeList profile request failed.");
-      viewer = userFromMal(await readJson(profileResponse));
-    } catch {
-      return res.redirect(publicOrigin + malReturnTarget(attempt, "malAuth=failed"));
+      failureStep = "profile";
+      let profileResponse;
+      try {
+        profileResponse = await fetchImpl(`${MAL_API}/users/@me?fields=id,name,picture`, {
+          headers: { Accept: "application/json", Authorization: `Bearer ${tokens.access_token}` },
+          signal: AbortSignal.timeout(20_000),
+        });
+      } catch (cause) {
+        throw oauthDiagnostic("profile", 0, cause?.name === "TimeoutError" ? "timeout" : "network_error");
+      }
+      const profile = await readJson(profileResponse);
+      if (!profileResponse.ok) {
+        throw oauthDiagnostic("profile", profileResponse.status, safeOAuthErrorCode(profile.error) || "provider_error");
+      }
+      try {
+        viewer = userFromMal(profile);
+      } catch {
+        throw oauthDiagnostic("profile", profileResponse.status, "invalid_profile");
+      }
+    } catch (error) {
+      const details = error?.oauthFailure || { step: failureStep, status: 0, code: "internal_error" };
+      const step = details.step === "profile" ? "profile" : "token";
+      const status = Number.isInteger(details.status) ? details.status : 0;
+      const code = safeOAuthErrorCode(details.code) || "request_failed";
+      const statusText = status ? `HTTP ${status}` : "no HTTP response";
+      try { log(`MAL OAuth ${step} failed (${statusText}; ${code}).`); } catch {}
+      return res.redirect(publicOrigin + malReturnTarget(attempt, `malAuth=failed&malAuthStep=${step}`));
     }
 
     const enteredSite = req.session.siteAccess;
