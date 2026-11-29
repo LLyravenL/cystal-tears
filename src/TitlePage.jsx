@@ -465,11 +465,7 @@ export default function TitlePage({
                   onClick={() => onWatch(d, initialEpisode, variant)}
                 >
                   <Play size={15} fill="currentColor" aria-hidden="true" />
-                  {d.status === "NOT_YET_RELEASED"
-                    ? "Not yet released"
-                    : initialEpisode > 1
-                      ? `Watch episode ${initialEpisode}`
-                      : "Watch now"}
+                  {d.status === "NOT_YET_RELEASED" ? "Not yet released" : "Watch now"}
                 </button>
                 <button
                   className="title-watch-edit"

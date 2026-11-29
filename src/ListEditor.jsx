@@ -270,7 +270,7 @@ export default function ListEditor({
     if (redirectingProvider || busyProvider) return;
     if (!providerSession.configured) {
       const name = provider === "mal" ? "MAL" : "AniList";
-      setError(providerSession.error || `${name} login isn't configured on this site.`);
+      setError(providerSession.error || `${name} OAuth isn't configured on this site.`);
       return;
     }
     setRedirectingProvider(provider);
@@ -469,7 +469,7 @@ export default function ListEditor({
                 />
               </label>
               <label className="title-sync-field title-sync-field-notes">
-                Note
+                <span className="title-sync-label-row">Note <small>(optional)</small></span>
                 <textarea
                   value={form.notes}
                   maxLength={10_000}
