@@ -4,8 +4,8 @@ import { artMemory, artOrder } from "./art.js";
 const IMAGE_TIMEOUT_MS = 4000;
 
 /**
- * Paints only a banner URL supplied by AniList. It walks the direct URL and this site's copy in
- * order, moving on after errors *or stalls* so a CDN that never responds cannot hide the banner.
+ * Paints a title-specific landscape banner from AniList or TMDB. It walks the direct URL and this
+ * site's copy in order, moving on after errors or stalls so a CDN cannot hide the banner.
  */
 export default function AnimeTitleBanner({ src, alt = "", className = "" }) {
   const sources = useMemo(() => (src ? artOrder(src) : []), [src]);
