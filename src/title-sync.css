@@ -41,6 +41,8 @@
   position: fixed;
   z-index: 3000;
   inset: 0;
+  --sync-viewport-height: 100vh;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -56,7 +58,7 @@
   display: flex;
   width: 100%;
   max-width: 560px;
-  max-height: calc(100vh - 16px);
+  max-height: calc(var(--sync-viewport-height) - 16px);
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
@@ -68,15 +70,16 @@
   animation: titleSyncRise 180ms ease-out both;
 }
 @supports (height: 100dvh) {
-  .title-sync-scrim { height: 100dvh; }
-  .title-sync-dialog { max-height: calc(100dvh - 16px); }
+  .title-sync-scrim { --sync-viewport-height: 100dvh; height: 100dvh; }
 }
 .title-sync-hero {
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: 88px;
-  flex: 0 0 88px;
+  /* Leave room for the editor below while giving the complete landscape art space. */
+  height: min(56vw, 260px, max(68px, calc(var(--sync-viewport-height) - 390px)));
+  min-height: 50px;
+  flex: 0 1 auto;
   align-items: center;
   overflow: hidden;
   padding: 9px 15px;
@@ -89,8 +92,8 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 50%;
+  object-fit: contain;
+  object-position: center;
   opacity: 0.82;
   filter: saturate(1.08);
 }
@@ -337,8 +340,8 @@
 
 @media (max-width: 520px) {
   .title-sync-scrim { padding: 5px; }
-  .title-sync-dialog { max-height: calc(100vh - 10px); border-radius: 16px; }
-  .title-sync-hero { min-height: 76px; flex-basis: 76px; padding: 7px 11px; }
+  .title-sync-dialog { max-height: calc(var(--sync-viewport-height) - 10px); border-radius: 16px; }
+  .title-sync-hero { padding: 7px 11px; }
   .title-sync-heading h2 { max-width: calc(100vw - 78px); font-size: 17px; }
   .title-sync-content { padding: 8px 9px 9px; }
   .title-sync-field { font-size: 9px; }
@@ -352,7 +355,6 @@
   .title-sync-provider-button { font-size: 10px; }
 }
 @media (max-width: 350px) {
-  .title-sync-hero { min-height: 68px; flex-basis: 68px; }
   .title-sync-heading > small { font-size: 7px; }
   .title-sync-heading h2 { font-size: 15px; }
   .title-sync-field { font-size: 8px; }
@@ -368,8 +370,8 @@
 }
 @media (max-height: 620px) {
   .title-sync-scrim { padding-top: 4px; padding-bottom: 4px; }
-  .title-sync-dialog { max-height: calc(100vh - 8px); }
-  .title-sync-hero { min-height: 78px; flex-basis: 78px; padding-top: 6px; padding-bottom: 6px; }
+  .title-sync-dialog { max-height: calc(var(--sync-viewport-height) - 8px); }
+  .title-sync-hero { padding-top: 6px; padding-bottom: 6px; }
   .title-sync-content { padding-top: 7px; padding-bottom: 8px; }
   .title-sync-field select,
   .title-sync-field input { height: 33px; }
@@ -381,7 +383,7 @@
   .title-sync-provider-actions { margin-top: 6px; }
 }
 @media (max-height: 430px) {
-  .title-sync-hero { min-height: 50px; flex-basis: 50px; padding-top: 4px; padding-bottom: 4px; }
+  .title-sync-hero { height: min(20vw, 90px); padding-top: 4px; padding-bottom: 4px; }
   .title-sync-heading > small { display: none; }
   .title-sync-heading h2 { font-size: 15px; }
   .title-sync-content { padding: 5px 9px 6px; }
@@ -394,6 +396,12 @@
   .title-sync-save-button,
   .title-sync-delete-button,
   .title-sync-provider-button { height: 31px; }
+}
+/* Short landscape screens need fewer rows so the actions stay in view. */
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  .title-sync-field,
+  .title-sync-field-status,
+  .title-sync-field-notes { width: calc(20% - 6px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .title-sync-scrim,
