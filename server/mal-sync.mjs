@@ -256,6 +256,7 @@ export function installMalSync(app, {
       url.search = new URLSearchParams({
         response_type: "code",
         client_id: clientId,
+        redirect_uri: redirectUri,
         code_challenge: verifier,
         code_challenge_method: "plain",
         state,
