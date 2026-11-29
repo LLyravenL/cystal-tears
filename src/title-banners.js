@@ -1,22 +1,11 @@
-// Title-page artwork is intentionally sourced from AniList's landscape `bannerImage` field.
-// It is separate from the TMDB backdrop and never falls back to a poster/cover.
+// AniList contributes only a title-specific landscape fallback behind the primary TMDB banner.
+// It is deliberately not used to build a recommendation/artwork shelf.
 const MEDIA_FIELDS = `
   id
   idMal
   isAdult
   title { english romaji }
   bannerImage
-  recommendations(sort: RATING_DESC, perPage: 5) {
-    nodes {
-      mediaRecommendation {
-        id
-        idMal
-        isAdult
-        title { english romaji }
-        bannerImage
-      }
-    }
-  }
 `;
 
 const validId = (value) => {
@@ -55,47 +44,17 @@ const safeBanner = (value) => {
   return /^https?:\/\//i.test(url) ? url : "";
 };
 
-/**
- * Keep only actual AniList `bannerImage` URLs. A missing banner stays missing rather than borrowing
- * a TMDB backdrop or cover, which is the point of this small title-art shelf.
- */
-export function mapTitleBannerMedia(media, limit = 4) {
-  if (!media || media.isAdult === true) return { mediaId: 0, current: null, items: [] };
-
-  const toItem = (item, isCurrent = false) => {
-    if (!item || item.isAdult === true) return null;
-    const bannerImage = safeBanner(item.bannerImage);
-    if (!bannerImage) return null;
-    const idAniList = validId(item.id);
-    const idMal = validId(item.idMal);
-    return {
-      id: idMal || idAniList,
-      idAniList,
-      idMal,
-      title: item.title?.english || item.title?.romaji || "Untitled anime",
-      bannerImage,
-      isCurrent,
-    };
-  };
-
-  const current = toItem(media, true);
-  const seen = new Set();
-  const items = [];
-  for (const candidate of [
-    current,
-    ...(media.recommendations?.nodes || []).map((node) => toItem(node?.mediaRecommendation)),
-  ]) {
-    if (!candidate) continue;
-    const key = candidate.idAniList || candidate.idMal || candidate.bannerImage;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    items.push(candidate);
-    if (items.length >= Math.max(1, Number(limit) || 4)) break;
-  }
-
-  return {
-    mediaId: validId(media.id),
-    current,
-    items,
-  };
+/** Map only this title's actual AniList banner; never borrow a poster or a recommendation image. */
+export function mapTitleBannerMedia(media) {
+  if (!media || media.isAdult === true) return { mediaId: 0, current: null };
+  const mediaId = validId(media.id);
+  const bannerImage = safeBanner(media.bannerImage);
+  const current = bannerImage ? {
+    id: validId(media.idMal) || mediaId,
+    idAniList: mediaId,
+    idMal: validId(media.idMal),
+    title: media.title?.english || media.title?.romaji || "Untitled anime",
+    bannerImage,
+  } : null;
+  return { mediaId, current };
 }
