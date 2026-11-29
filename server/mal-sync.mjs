@@ -205,15 +205,24 @@ export function installMalSync(app, {
   }
 
   async function listStatus(req, id) {
-    const { response } = await malApi(req, `/anime/${id}/my_list_status`);
-    if (response.status === 404) return null;
+    // MAL reads list status through anime details; /my_list_status is for updates and deletion.
+    // Request the extra fields explicitly so editing notes and rewatch counts preserves their values.
+    const fields = new URLSearchParams({ fields: "my_list_status{num_times_rewatched,comments}" });
+    const { response } = await malApi(req, `/anime/${id}?${fields}`);
+    if (response.status === 404) throw httpError(404, "This title was not found on MyAnimeList.");
     if (response.status === 401 || response.status === 403) {
       throw httpError(401, "MyAnimeList declined this session. Connect again and retry.");
     }
     if (response.status === 429) throw httpError(429, "MyAnimeList is rate limiting requests. Please wait and retry.");
     if (!response.ok) throw httpError(502, "Could not load this title from MyAnimeList.");
     const data = await readJson(response);
-    return mapMalListEntry(data, id);
+    if (!data || typeof data !== "object" || Array.isArray(data) || Number(data.id) !== id) {
+      throw httpError(502, "MyAnimeList returned an invalid title. Please try again.");
+    }
+    if (data.my_list_status == null) return null;
+    const entry = mapMalListEntry(data.my_list_status, id);
+    if (!entry) throw httpError(502, "MyAnimeList returned an invalid list entry. Please try again.");
+    return entry;
   }
 
   async function currentSession(req, token, userId) {

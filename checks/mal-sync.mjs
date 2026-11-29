@@ -13,14 +13,15 @@ let status = {
   score: 7,
   num_episodes_watched: 4,
   is_rewatching: false,
-  num_times_rewatched: 0,
-  comments: "",
+  num_times_rewatched: 2,
+  comments: "Existing note",
   updated_at: "2026-11-29T12:00:00+00:00",
 };
 let deleted = false;
 const apiCalls = [];
 let tokenResponseOverride = null;
 let profileResponseOverride = null;
+let animeResponseOverride = null;
 const oauthLogs = [];
 const jsonResponse = (body, statusCode = 200) => ({
   ok: statusCode >= 200 && statusCode < 300,
@@ -55,7 +56,12 @@ const fetchImpl = async (url, options = {}) => {
     deleted = true;
     return jsonResponse({ status: "ok" });
   }
-  if (String(url).endsWith("/my_list_status")) return status ? jsonResponse(status) : jsonResponse({ error: "Not found" }, 404);
+  const parsed = new URL(url);
+  if (!options.method && /^\/v2\/anime\/\d+$/.test(parsed.pathname)) {
+    assert.equal(parsed.searchParams.get("fields"), "my_list_status{num_times_rewatched,comments}");
+    const id = Number(parsed.pathname.split("/").at(-1));
+    return animeResponseOverride || jsonResponse({ id, title: "Example anime", ...(status ? { my_list_status: status } : {}) });
+  }
   throw new Error(`Unexpected MAL request: ${options.method || "GET"} ${url}`);
 };
 
@@ -173,6 +179,35 @@ assert.equal(loaded.res.body.entry.status, "CURRENT");
 assert.equal(loaded.res.body.entry.progress, 4);
 assert.equal(loaded.res.body.episodes, 24);
 assert.equal(apiCalls.at(-1).options.headers.Authorization, "Bearer mal-access");
+assert.equal(new URL(apiCalls.at(-1).url).pathname, "/v2/anime/5114");
+assert.equal(loaded.res.body.entry.notes, "Existing note");
+assert.equal(loaded.res.body.entry.repeat, 2);
+assert.equal(loaded.res.body.entry.updatedAt, "2026-11-29T12:00:00+00:00");
+
+// A valid title absent from the list is different from a missing title or a malformed response.
+const existingStatus = status;
+status = null;
+const notOnList = await call("GET /api/mal/list-entry/:id", { session: activeSession });
+assert.equal(notOnList.res.body.entry, null);
+status = existingStatus;
+for (const [upstream, expectedStatus] of [
+  [jsonResponse({ error: "Not found" }, 404), 404],
+  [jsonResponse({ error: "Server error" }, 500), 502],
+  [jsonResponse({}, 200), 502],
+  [jsonResponse({ id: 5114, my_list_status: { status: "unknown" } }, 200), 502],
+]) {
+  animeResponseOverride = upstream;
+  const before = apiCalls.filter((entry) => ["PUT", "DELETE"].includes(entry.options.method)).length;
+  await assert.rejects(() => call("GET /api/mal/list-entry/:id", { session: activeSession }), { status: expectedStatus });
+  await assert.rejects(() => call("PUT /api/mal/list-entry/:id", {
+    session: activeSession, body: { confirmed: true, expectedUpdatedAt: null, changes: { status: "CURRENT" } },
+  }), { status: expectedStatus });
+  await assert.rejects(() => call("DELETE /api/mal/list-entry/:id", {
+    session: activeSession, body: { confirmed: true, expectedUpdatedAt: null },
+  }), { status: expectedStatus });
+  assert.equal(apiCalls.filter((entry) => ["PUT", "DELETE"].includes(entry.options.method)).length, before);
+}
+animeResponseOverride = null;
 
 const saved = await call("PUT /api/mal/list-entry/:id", {
   session: activeSession,
@@ -214,6 +249,13 @@ const removed = await call("DELETE /api/mal/list-entry/:id", {
 });
 assert.deepEqual(removed.res.body, { ok: true, deleted: true });
 assert.equal(deleted, true);
+
+const added = await call("PUT /api/mal/list-entry/:id", {
+  session: activeSession,
+  body: { confirmed: true, expectedUpdatedAt: null, changes: { status: "PLANNING", notes: "New entry" } },
+});
+assert.equal(added.res.body.entry.status, "PLANNING");
+assert.equal(added.res.body.entry.notes, "New entry");
 
 const logout = await call("POST /api/mal-auth/logout", { session: activeSession });
 assert.deepEqual(logout.res.body, { ok: true });
