@@ -861,7 +861,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   }
 
   // Tracking stays in the profile. Only manual favourites and scores of 7–10 enter My List.
-  function saveLocalListEntry(anime, entryForm, { historyUpdatedAt = 0, unknownFields = [], scoreSource = "", repeatSource = "" } = {}) {
+  function saveLocalListEntry(anime, entryForm, { historyUpdatedAt = 0, unknownFields = [], statusSource = "", progressSource = "", scoreSource = "", repeatSource = "" } = {}) {
     setWatchlist((prev) => {
       const { key, idMal, idAniList } = localWatchlistKey(prev, anime);
       if (!key) return prev;
@@ -878,6 +878,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           idMal: idMal || Number(existing.idMal) || null,
           idAniList: idAniList || Number(existing.idAniList) || null,
           unknownFields,
+          statusSource,
+          progressSource,
           scoreSource,
           repeatSource,
         }, entryForm, historyUpdatedAt),
