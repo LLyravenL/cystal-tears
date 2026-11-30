@@ -6,28 +6,19 @@ const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
 const provider = vm.runInNewContext(`(${app.match(/porsche: (\{[^\n]+)/)[1].replace(/,$/, "")})`);
 assert.equal(provider.label, "Porsche", "keep the saved provider and room key");
-assert.equal(provider.variant, false, "AniLet defaults to subtitled audio; do not promise a dub switch");
+assert.equal(provider.variant, false, "do not promise a sub/dub selector that the URL does not support");
 assert.equal(provider.note, "Sub only");
-assert.equal(provider.desktopEmbed, true);
-assert.equal(provider.url(101, 1, "sub"), "https://anilet.fi/anime/101/watch/1");
-assert.equal(provider.url(21, 12, "dub"), "https://anilet.fi/anime/21/watch/12", "the episode changes, not the audio");
-assert.doesNotMatch(app, /nekowatch\.xyz/);
+assert.equal(provider.url(101, 1, "sub"), "https://lunarx.to/anime/101/1/1/tv");
+assert.equal(provider.url(21, 100, "dub"), "https://lunarx.to/anime/21/1/100/tv", "use the selected episode, independently of the prior audio setting");
+assert.doesNotMatch(app, /nekowatch\.xyz|anilet\.fi/);
 
-// The fixed desktop iframe stays in AniLet's <=1100px single-column breakpoint.
-// The published CSS uses 24px side margins, a 66px header, and a 16:9 player.
-const number = (name) => Number(app.match(new RegExp(`const ${name} = ([0-9.]+);`))[1]);
-const width = number("DESKTOP_EMBED_WIDTH");
-const left = number("DESKTOP_PLAYER_LEFT");
-const top = number("DESKTOP_PLAYER_TOP");
-const playerWidth = number("DESKTOP_PLAYER_WIDTH");
-const playerHeight = number("DESKTOP_PLAYER_HEIGHT");
-assert.equal(width, 1080);
-assert.equal(left, 24);
-assert.equal(top, 66);
-assert.equal(playerWidth, width - 2 * left);
-assert.equal(playerHeight, playerWidth * 9 / 16);
-assert.match(css, /\.desktop-embed-clip[\s\S]*?overflow:\s*hidden/);
-assert.equal((app.match(/useDesktopEmbedScale\((?:iframeRef|soloIframeRef), desktopMode\)/g) || []).length, 2, "solo and room players share the crop");
-assert.match(app, /desktopEmbedProps\(desktopMode, embedScale\)/);
+// The /tv route is player-focused: it can fill the ordinary responsive iframe without
+// guessing an offset for another site's page layout. This tests our integration, not its uptime.
+assert.match(css, /\.player-frame\s*\{[^}]*aspect-ratio:\s*16\s*\/\s*9[^}]*width:\s*100%/s);
+assert.match(css, /\.player-frame-inner > iframe[\s\S]*?width:\s*100%;\s*height:\s*100%/);
+assert.ok((app.match(/<div className="player-frame-inner">/g) || []).length >= 2, "solo and room players use the responsive frame");
+assert.match(app, /else src = p\.url\(id, episode, variant\)/, "rooms use the same provider URL");
+assert.match(app, /src = p\.url\(playerId, episode, variant\)/, "solo playback uses the AniList ID");
+assert.doesNotMatch(app, /desktopEmbedProps|desktop-embed-clip/, "no fixed, device-dependent crop remains");
 assert.match(app, /provider === "porsche" && !SPECIAL\[playerId\] \? "sub" : v/, "history reflects the sub-only server without changing special players");
-console.log("Porsche: AniLet episode URL, sub-only UI, crop geometry and solo/room integration passed");
+console.log("Porsche: Lunar TV route, sub-only UI, responsive framing and solo/room integration passed");

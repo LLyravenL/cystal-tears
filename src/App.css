@@ -1253,31 +1253,6 @@ svg {
   border: 0;
   display: block;
 }
-.desktop-embed-clip,
-.room-player > .desktop-embed-clip {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border: 0;
-}
-.desktop-embed-clip > iframe.desktop-embed-frame {
-  position: absolute;
-  top: 0;
-  left: 0;
-  max-width: none !important;
-  max-height: none !important;
-}
-.desktop-embed-frame:fullscreen,
-.desktop-embed-frame:-webkit-full-screen {
-  position: static;
-  left: 0 !important;
-  top: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  transform: none !important;
-  -webkit-transform: none !important;
-}
 .player-frame:fullscreen,
 .player-frame:-webkit-full-screen {
   aspect-ratio: auto;
