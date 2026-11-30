@@ -72,7 +72,6 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   const [query, setQuery] = useState(initialNavigation.query);
   const [searchOpen, setSearchOpen] = useState(initialNavigation.searchOpen);
   const [searchState, setSearchState] = useState("idle"); // idle | reading | found | empty | failed
-  const [found, setFound] = useState(0);
   const bell = useRequestQueue();
   const [bellOpen, setBellOpen] = useState(false);
   const [lens, setLens] = useState(initialNavigation.lens); // home | foryou | popular | beloved
@@ -461,7 +460,6 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     setSearchState("reading");
     searchNovels(text, { signal: controller.signal, limit: 24 })
       .then((results) => {
-        setFound(results.length);
         if (results.length) {
           setItems(results);
           setOrigin("archive");
@@ -553,12 +551,12 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     searchState === "reading"
       ? (lens === "foryou" ? "Analysing your beloved stories…" : "Reading the archive…")
       : searchState === "failed"
-        ? "Archive unreachable · showing the six"
+        ? "Archive unavailable · showing the gallery"
         : searchState === "empty"
-          ? "Nothing matched · showing the six"
+          ? "Nothing matched · showing the gallery"
           : origin === "archive"
-            ? `Archive · ${Math.min(found, SLOTS)} of ${found}`
-            : "Story gallery · 6 novels";
+            ? "Archive results"
+            : "Story gallery";
 
   return (
     <div className={`vn-room${lens !== "home" ? " vn-section-room" : ""}`} role="region" aria-label="Visual Novels">
@@ -751,7 +749,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 : lens === "beloved" ? "All the stories you have kept close to your heart."
                 : origin === "archive"
                   ? "Pulled from the archive. Explicit-rated artwork is filtered out; story content may still be mature."
-                  : "Six stories to explore. Choose a novel to read more and open its walkthrough."}
+                  : "A quiet place for stories."}
             </p>
             <div className="vn-lede-pick" key={showing?.id}>
               <span className="vn-lede-num">{String(hot + 1).padStart(2, "0")}</span>

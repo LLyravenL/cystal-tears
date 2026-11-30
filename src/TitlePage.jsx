@@ -12,6 +12,8 @@ import { loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
 import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
+import TitleNote from "./TitleNote.jsx";
+import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import "./title-sync.css";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
@@ -309,9 +311,21 @@ export default function TitlePage({
   // this title's AniList banner. Perfect Blue keeps its curated TMDB choice rather than the default.
   const customBanner = userTitleBackdrop(malId, alId);
   const selectedTmdbBanner = preferredTitleBackdrop(malId) || tmdbBanner;
+  const validKitsuId = (id) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && Number(id) <= 10_000_000;
+  const kitsuKey = validKitsuId(malId) ? `malId=${Number(malId)}` : validKitsuId(alId) ? `aniListId=${Number(alId)}` : "";
+  const [kitsuBanner, setKitsuBanner] = useState({ key: "", url: "" });
+  useEffect(() => {
+    if (!kitsuKey) return undefined;
+    let cancelled = false;
+    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 10000 })
+      .then((result) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: result.banner || "" }); })
+      .catch(() => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: "" }); });
+    return () => { cancelled = true; };
+  }, [kitsuKey]);
+  const titleKitsuBanner = kitsuBanner.key === kitsuKey ? kitsuBanner.url : "";
   const bannerSources = useMemo(
-    () => artOrder(customBanner, selectedTmdbBanner, titleBannerData?.current?.bannerImage),
-    [customBanner, selectedTmdbBanner, titleBannerData?.current?.bannerImage],
+    () => artOrder(customBanner, selectedTmdbBanner, titleKitsuBanner === KITSU_DEFAULT_BANNER ? "" : titleKitsuBanner, titleBannerData?.current?.bannerImage, titleKitsuBanner === KITSU_DEFAULT_BANNER ? titleKitsuBanner : ""),
+    [customBanner, selectedTmdbBanner, titleKitsuBanner, titleBannerData?.current?.bannerImage],
   );
   const bannerUrl = useBackdrop(bannerSources);
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
@@ -527,6 +541,8 @@ export default function TitlePage({
               </div>
             </div>
           </section>
+
+          <TitleNote note={localEntry?.notes} />
 
           <nav className="simple-title-tabs" aria-label="Anime information">
             {["Characters", "Related", "Recommendations"].map((t) => (
