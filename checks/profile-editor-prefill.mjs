@@ -63,7 +63,49 @@ try {
   assert.equal(value('List status'), 'PLANNING', 'different titles do not share status');
   assert.equal(findProfileEntry([{ media: { id: 101, idMal: 101 } }], 'mal', 999, 101), null, 'MAL IDs never match AniList IDs');
 
-  await render({ testKey: 'local', localEntry: { status: 'DROPPED', progress: 2, score: 3, repeat: 0, notes: 'local' }, account: account('anilist', [profileRow('COMPLETED')]) });
+  // A locally saved form from the old editor could contain Planning even though the
+  // imported profile has a different status. Test every provider/status with real IDs.
+  for (const provider of ['mal', 'anilist']) {
+    for (const status of ['COMPLETED', 'CURRENT', 'PAUSED', 'DROPPED', 'REPEATING', 'PLANNING']) {
+      const row = profileRow(status, provider);
+      const localEntry = { idMal: 101, idAniList: 150, status: 'PLANNING', progress: 0, score: 0, repeat: 0, notes: 'keep my note' };
+      await render({ testKey: `legacy-${provider}-${status}`, account: account(provider, [row]), localEntry });
+      assert.equal(value('List status'), status, `${provider}: legacy Planning yields to profile ${status}`);
+      assert.equal(value('Watched episodes'), '7', 'default progress yields to profile');
+      assert.equal(value('Score out of 10'), '8');
+      assert.equal(value('List note'), 'keep my note');
+      assert.equal(mergeProfileEntries([row], [localEntry], provider)[0].status, status, 'Profile and editor show the same status');
+    }
+  }
+  assert.equal(findProfileEntry([{ media: { id: 150, idMal: 999 } }], 'anilist', 101, 150), null, 'conflicting known MAL ID does not match a different title');
+  assert.equal(findProfileEntry([{ media: { id: 150, idMal: null } }], 'anilist', 101, 150)?.media.id, 150, 'matching AniList ID works when the profile has no MAL ID');
+  let savedStatus;
+  const old = { idMal: 101, idAniList: 150, status: 'PLANNING', progress: 0, notes: 'note' };
+  await render({ testKey: 'status-save', account: account('mal', [profileRow('COMPLETED', 'mal')]), localEntry: old, onSaveLocal: (_anime, form, meta) => { savedStatus = { ...form, ...meta }; } });
+  await act(async () => document.querySelector('.title-sync-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  assert.equal(savedStatus.status, 'COMPLETED');
+  assert.equal(savedStatus.statusSource, 'profile');
+  assert.equal(savedStatus.progressSource, 'profile');
+  assert.equal(savedStatus.notes, 'note');
+  await render({ testKey: 'status-refreshed', account: account('mal', [profileRow('DROPPED', 'mal')]), localEntry: savedStatus, onSaveLocal: (_anime, form, meta) => { savedStatus = { ...form, ...meta }; } });
+  assert.equal(value('List status'), 'DROPPED', 'profile-sourced status follows a later profile update');
+  await change('List status', 'PLANNING', window.HTMLSelectElement.prototype);
+  await act(async () => document.querySelector('.title-sync-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  assert.equal(savedStatus.statusSource, 'local');
+  await render({ testKey: 'status-explicit', account: account('mal', [profileRow('DROPPED', 'mal')]), localEntry: savedStatus });
+  assert.equal(value('List status'), 'PLANNING', 'a deliberate local change remains editable and saved');
+  const lateLocal = { ...old };
+  await render({ testKey: 'status-late', account: account('anilist', [], true), localEntry: lateLocal });
+  await change('List note', 'typing during profile load', window.HTMLTextAreaElement.prototype);
+  await render({ testKey: 'status-late', account: account('anilist', [profileRow('COMPLETED')]), localEntry: lateLocal });
+  assert.equal(value('List status'), 'COMPLETED');
+  assert.equal(value('List note'), 'typing during profile load');
+  await render({ testKey: 'status-touched-late', account: account('anilist', [], true), localEntry: lateLocal });
+  await change('List status', 'PAUSED', window.HTMLSelectElement.prototype);
+  await render({ testKey: 'status-touched-late', account: account('anilist', [profileRow('COMPLETED')]), localEntry: lateLocal });
+  assert.equal(value('List status'), 'PAUSED', 'late profile data never overwrites a status being edited');
+
+  await render({ testKey: 'local', localEntry: { status: 'DROPPED', statusSource: 'local', progress: 2, score: 3, repeat: 0, notes: 'local' }, account: account('anilist', [profileRow('COMPLETED')]) });
   assert.equal(value('List status'), 'DROPPED', 'the locally overlaid Profile value remains authoritative');
   assert.equal(value('List note'), 'local');
   await render({ testKey: 'old-zero', localEntry: { status: 'COMPLETED', score: 0, notes: 'kept' }, account: account('anilist', [profileRow('COMPLETED')]) });
