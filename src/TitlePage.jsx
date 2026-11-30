@@ -10,7 +10,7 @@ import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop } from "./title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
 import "./title-sync.css";
 
@@ -304,12 +304,13 @@ export default function TitlePage({
   // id explicitly rather than sending that number to the MAL-keyed catalogue.
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
 
-  // Perfect Blue has a specifically selected TMDB backdrop; other titles keep the cached search
-  // result. If it cannot load, use this title's AniList banner instead of the rejected backdrop.
+  // User-selected art takes priority, followed by the curated or searched TMDB backdrop and
+  // this title's AniList banner. Perfect Blue keeps its curated TMDB choice rather than the default.
+  const customBanner = userTitleBackdrop(malId, alId);
   const selectedTmdbBanner = preferredTitleBackdrop(malId) || tmdbBanner;
   const bannerSources = useMemo(
-    () => artOrder(selectedTmdbBanner, titleBannerData?.current?.bannerImage),
-    [selectedTmdbBanner, titleBannerData?.current?.bannerImage],
+    () => artOrder(customBanner, selectedTmdbBanner, titleBannerData?.current?.bannerImage),
+    [customBanner, selectedTmdbBanner, titleBannerData?.current?.bannerImage],
   );
   const bannerUrl = useBackdrop(bannerSources);
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
