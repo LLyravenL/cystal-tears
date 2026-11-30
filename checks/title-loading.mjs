@@ -11,9 +11,11 @@ assert.ok(page.includes('buildTitleBannerQuery'), 'the title page loads a fallba
 assert.ok(page.includes('mapTitleBannerMedia'), 'AniList is only used for this title-specific banner fallback');
 assert.doesNotMatch(page, /AnimeBannerShelf|title-banner-shelf|Scenes from these anime|Landscape art · AniList/, 'the recommendation banner shelf is removed');
 assert.doesNotMatch(styles, /\.title-sync-(?:scrim|dialog|content)[^{]*\{[^}]*overflow-y:\s*auto/s, 'the editor has no scrolling pane');
-assert.match(styles, /\.title-sync-hero-image\s*\{[^}]*object-fit:\s*cover[^}]*saturate\(1\.18\)/s, 'the banner fills the width without stretching and has richer colour');
-assert.match(styles, /\.title-sync-hero-backdrop\s*\{[^}]*object-fit:\s*cover[^}]*filter:\s*blur/s, 'a soft backdrop fills the remaining width');
-assert.match(editor, /backdropClassName="title-sync-hero-backdrop"/, 'the backdrop uses the loaded banner');
+assert.match(styles, /\.title-sync-hero-image\s*\{[^}]*width:\s*100%;[^}]*height:\s*auto;[^}]*saturate\(1\.18\)/s, 'the actual image spans the width without stretching or side-cropping');
+assert.match(styles, /aspect-ratio:\s*var\(--sync-banner-ratio/, 'header uses the loaded image proportions');
+assert.match(styles, /\.title-sync-hero\s*\{[^}]*align-items:\s*flex-end/s, 'title and close controls sit at the bottom');
+assert.doesNotMatch(editor, /backdropClassName="title-sync-hero-backdrop"/, 'the editor does not show a blurred duplicate');
+assert.match(editor, /naturalWidth \/ naturalHeight/, 'the header adapts to the loaded banner');
 assert.match(editor, /apiJson\(`\/api\/kitsu\/banner\?\$\{kitsuKey\}`/, 'the sync dialog requests the mapped Kitsu banner');
 assert.match(editor, /const customBanner = userTitleBackdrop\(safeMalId, safeAniListId\)/, 'the editor resolves the custom banner by ID');
 assert.match(editor, /src=\{customBanner \|\| syncBanner \|\| bannerImage\} fallbackSrc=\{customBanner \? syncBanner \|\| bannerImage : syncBanner \? bannerImage : bannerFallbackImage\}/, 'the custom banner comes first and other artwork remains a fallback');
@@ -31,9 +33,11 @@ const backdropEnd = page.indexOf('const bannerUrl = useBackdrop', backdropStart)
 const backdropSources = page.slice(backdropStart, backdropEnd);
 assert.match(page, /const selectedTmdbBanner = preferredTitleBackdrop\(malId\) \|\| tmdbBanner/, 'only curated titles replace the ordinary TMDB banner');
 assert.match(page, /const customBanner = userTitleBackdrop\(malId, alId\)/, 'the title page resolves the custom banner by ID');
-assert.match(backdropSources, /artOrder\(customBanner, selectedTmdbBanner, titleBannerData\?\.current\?\.bannerImage\)/, 'custom artwork comes first, then TMDB and AniList');
+assert.match(backdropSources, /artOrder\(customBanner, selectedTmdbBanner, titleKitsuBanner === KITSU_DEFAULT_BANNER \? "" : titleKitsuBanner, titleBannerData\?\.current\?\.bannerImage,/, 'custom artwork comes first, then TMDB, Kitsu and AniList');
 assert.doesNotMatch(backdropSources, /cover|poster|d\.bannerImage/i, 'no cover or poster is used as banner art');
 assert.match(page, /const bannerUrl = useBackdrop\(bannerSources\)/);
+assert.match(page, /apiJson\(`\/api\/kitsu\/banner\?\$\{kitsuKey\}`/, 'title-page Kitsu lookup uses the mapped ID');
+assert.match(page, /kitsuBanner\.key === kitsuKey/, 'late results cannot leak to another title');
 assert.match(page, /bannerImage=\{selectedTmdbBanner \|\| titleBannerData\?\.current\?\.bannerImage \|\| ""\}/, 'the editor header also receives the selected TMDB banner as a fallback');
 assert.match(banner, /IMAGE_TIMEOUT_MS\s*=\s*4000/);
 assert.match(banner, /picture\.onerror\s*=\s*refuse/);
@@ -57,11 +61,11 @@ assert.match(editor, /window\.location\.assign\(`\$\{endpoint\}/, 'a configured 
 assert.match(page, /: "Watch now"/, 'the watch control keeps a stable short label');
 assert.doesNotMatch(page, /Watch episode \$\{initialEpisode\}/, 'the watch button does not show a resume episode number');
 assert.match(editor, /useState\(hasLocalTracking\(localEntry\)\)/, 'a saved favorite without tracking fields still needs a local Save');
-assert.match(editor, /disabled=\{!localEntryExists \|\| Boolean\(busyProvider\)\}/, 'remove works for any local list entry');
+assert.match(editor, /disabled=\{!localEntryExists \|\| Boolean\(busyProvider\)\}/, 'remove only applies to local tracking');
 for (const field of ['Progress', 'Score', 'Rewatches', 'Note']) assert.ok(editor.includes(field), `the editor keeps the ${field} field`);
 for (const status of ['CURRENT', 'PAUSED', 'COMPLETED', 'PLANNING', 'DROPPED', 'REPEATING']) assert.ok(editor.includes(`"${status}"`), `the editor keeps ${status}`);
 assert.match(editor, /syncToProvider\(provider\)/, 'provider sync is a separate explicit action');
-assert.match(app, /function saveLocalListEntry\(anime, entryForm/, 'local status, progress, score, rewatches, and notes are persisted in My List');
+assert.match(app, /function saveLocalListEntry\(anime, entryForm/, 'local status, progress, score, rewatches, and notes are persisted for profile tracking');
 assert.match(app, /onSaveLocal=\{saveLocalListEntry\}/, 'the title editor uses the local list callback');
 
 console.log('title UI: cached TMDB banner, title-art fallback, local-first tracking and independent provider login/sync passed');
