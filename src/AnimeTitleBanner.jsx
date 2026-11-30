@@ -7,8 +7,9 @@ const IMAGE_TIMEOUT_MS = 4000;
  * Paints a title-specific landscape banner. Try each image and its proxy before the next source,
  * moving on after errors or stalls so an unavailable CDN cannot hide the banner.
  */
-export default function AnimeTitleBanner({ src, fallbackSrc = "", secondFallbackSrc = "", finalFallbackSrc = "", alt = "", className = "", backdropClassName = "", onLoad }) {
-  const sources = useMemo(() => [...new Set([src, fallbackSrc, secondFallbackSrc, finalFallbackSrc].filter(Boolean).flatMap((url) => artOrder(url)))], [src, fallbackSrc, secondFallbackSrc, finalFallbackSrc]);
+export default function AnimeTitleBanner({ src, fallbackSrc = "", secondFallbackSrc = "", finalFallbackSrc = "", alt = "", className = "", backdropClassName = "", onLoad, prioritySrcs = [] }) {
+  const prioritySignature = prioritySrcs.join("|");
+  const sources = useMemo(() => [...new Set([...prioritySrcs, ...[src, fallbackSrc, secondFallbackSrc, finalFallbackSrc].filter(Boolean).flatMap((url) => artOrder(url))])], [src, fallbackSrc, secondFallbackSrc, finalFallbackSrc, prioritySignature]);
   const signature = sources.join("|");
   const [shown, setShown] = useState("");
 
@@ -41,7 +42,7 @@ export default function AnimeTitleBanner({ src, fallbackSrc = "", secondFallback
         tryNext();
       };
 
-      timer = window.setTimeout(refuse, IMAGE_TIMEOUT_MS);
+      timer = window.setTimeout(refuse, prioritySrcs.includes(url) ? 10000 : IMAGE_TIMEOUT_MS);
       picture.onload = () => {
         if (cancelled || pending !== picture) return;
         clearPending();

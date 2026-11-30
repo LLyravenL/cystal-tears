@@ -33,15 +33,15 @@ const backdropEnd = page.indexOf('const bannerUrl = useBackdrop', backdropStart)
 const backdropSources = page.slice(backdropStart, backdropEnd);
 assert.match(page, /const selectedTmdbBanner = preferredTitleBackdrop\(malId\) \|\| tmdbBanner/, 'only curated titles replace the ordinary TMDB banner');
 assert.match(page, /const customBanner = userTitleBackdrop\(malId, alId\)/, 'the title page resolves the custom banner by ID');
-assert.match(backdropSources, /artOrder\(customBanner, selectedTmdbBanner, titleKitsuBanner === KITSU_DEFAULT_BANNER \? "" : titleKitsuBanner, titleBannerData\?\.current\?\.bannerImage,/, 'custom artwork comes first, then TMDB, Kitsu and AniList');
+assert.match(backdropSources, /\.\.\.userTitleBackdropCandidates\(malId, alId\),[\s\S]*\.\.\.artOrder\(selectedTmdbBanner,/, 'the selected artwork stays ahead of TMDB, Kitsu and AniList, even after a previous failure');
 assert.doesNotMatch(backdropSources, /cover|poster|d\.bannerImage/i, 'no cover or poster is used as banner art');
-assert.match(page, /const bannerUrl = useBackdrop\(bannerSources\)/);
+assert.match(page, /const bannerUrl = useBackdrop\(bannerSources, customBanner \? 10000 : 4000\)/);
 assert.match(page, /apiJson\(`\/api\/kitsu\/banner\?\$\{kitsuKey\}`/, 'title-page Kitsu lookup uses the mapped ID');
 assert.match(page, /kitsuBanner\.key === kitsuKey/, 'late results cannot leak to another title');
 assert.match(page, /bannerImage=\{selectedTmdbBanner \|\| titleBannerData\?\.current\?\.bannerImage \|\| ""\}/, 'the editor header also receives the selected TMDB banner as a fallback');
 assert.match(banner, /IMAGE_TIMEOUT_MS\s*=\s*4000/);
 assert.match(banner, /picture\.onerror\s*=\s*refuse/);
-assert.match(banner, /window\.setTimeout\(refuse, IMAGE_TIMEOUT_MS\)/, 'a stalled CDN falls through to the same-origin artwork proxy');
+assert.match(banner, /window\.setTimeout\(refuse, prioritySrcs\.includes\(url\) \? 10000 : IMAGE_TIMEOUT_MS\)/, 'a stalled CDN falls through to the same-origin artwork proxy');
 assert.ok(!page.includes('Promise.allSettled'), 'characters do not wait for other sections');
 assert.ok(page.indexOf('/characters`') < page.indexOf('/relations`'));
 assert.match(page, /setCharactersLoading\(false\)/);
