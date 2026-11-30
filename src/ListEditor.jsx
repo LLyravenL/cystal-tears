@@ -6,6 +6,7 @@ import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import { userTitleBackdrop } from "./title-banners.js";
 import { trackingWithHistory } from "./local-tracking.js";
+import { findProfileEntry, profileEntryFields, useProfileScore, useProfileRepeat, sameProfileAccount } from "./profile-local.js";
 import "./title-sync.css";
 
 const DEFAULT_FORM = Object.freeze({
@@ -69,6 +70,15 @@ export function validListEntryForm(form, episodes = 0, wholeNumberScore = false)
 const hasLocalTracking = (entry) => Boolean(entry &&
   ["status", "progress", "score", "repeat", "notes"].some((key) => Object.prototype.hasOwnProperty.call(entry, key)));
 
+function unknownTrackingFields(entry) {
+  if (!hasLocalTracking(entry)) return new Set(Object.keys(DEFAULT_FORM));
+  const result = new Set(Array.isArray(entry.unknownFields) ? entry.unknownFields : []);
+  // Older saves did not distinguish untouched zeroes from intentional corrections.
+  if (!entry.scoreSource && !(Number(entry.score) > 0)) result.add("score");
+  if (!entry.repeatSource && !(Number(entry.repeat) > 0)) result.add("repeat");
+  return result;
+}
+
 async function jsonResponse(response, fallback) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || fallback);
@@ -114,8 +124,18 @@ export default function ListEditor({
 
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
-  const formTouched = useRef(false);
+  const touchedFields = useRef(new Set());
+  const scoreSource = useRef(localEntry?.scoreSource || "");
+  const repeatSource = useRef(localEntry?.repeatSource || "");
+  const noteRef = useRef(null);
+  const [editingNote, setEditingNote] = useState(false);
+  // A public profile does not expose every field. Never send guessed defaults to a provider.
+  const unknownFields = useRef(unknownTrackingFields(localEntry));
   const remoteSeeded = useRef(hasLocalTracking(localEntry));
+  const profileProvider = account?.auth?.user?.provider;
+  const profileEntry = useMemo(() => findProfileEntry(account?.entries, profileProvider, safeMalId, safeAniListId), [account?.entries, profileProvider, safeMalId, safeAniListId]);
+  const profileEntryRef = useRef(profileEntry);
+  profileEntryRef.current = profileEntry;
   const [session, setSession] = useState({ loading: true, user: null, configured: false, error: "" });
   const [malSession, setMalSession] = useState({ loading: true, user: null, configured: false, error: "" });
   const [remoteEntries, setRemoteEntries] = useState({
@@ -123,7 +143,11 @@ export default function ListEditor({
     mal: { loading: false, entry: null, episodes: 0, error: "" },
   });
   const initialLocalForm = normalizeListEntryForm(localEntry || DEFAULT_FORM);
-  const [form, setForm] = useState(() => normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt)));
+  const [form, setForm] = useState(() => {
+    const next = normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt));
+    if (hasLocalTracking(localEntry) && localEntry.status) next.status = localEntry.status;
+    return next;
+  });
   const [localSaved, setLocalSaved] = useState(hasLocalTracking(localEntry));
   const [localEntryExists, setLocalEntryExists] = useState(hasLocalTracking(localEntry));
   const [localSnapshot, setLocalSnapshot] = useState(hasLocalTracking(localEntry) ? initialLocalForm : null);
@@ -135,8 +159,14 @@ export default function ListEditor({
 
   const episodes = Number(anime?.episodes) || Number(remoteEntries.anilist.episodes) || Number(remoteEntries.mal.episodes) || 0;
   const changes = useMemo(() => listEntryChanges(localSnapshot, form), [localSnapshot, form]);
-  const hasUnsavedLocalChanges = !localSaved || !localSnapshot || Object.keys(changes).length > 0;
+  const hasUnsavedLocalChanges = !localSaved || !localSnapshot || Object.keys(changes).length > 0 ||
+    (touchedFields.current.has("score") && localEntry?.scoreSource !== "local") ||
+    (touchedFields.current.has("repeat") && localEntry?.repeatSource !== "local");
   const validLocalForm = validListEntryForm(form, episodes, false);
+  const profileLoading = Boolean(account?.auth?.loading || account?.listLoading);
+  const entryLoading = !hasLocalTracking(localEntry) && !profileEntry &&
+    Boolean(session.loading || malSession.loading || remoteEntries.anilist.loading || remoteEntries.mal.loading);
+  const prefillLoading = profileLoading || entryLoading;
   const maxProgress = episodes > 0 ? episodes : 100_000;
 
   closeRef.current = onClose;
@@ -182,7 +212,11 @@ export default function ListEditor({
   useEffect(() => {
     const stored = normalizeListEntryForm(localEntry || DEFAULT_FORM);
     const next = normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt));
-    formTouched.current = false;
+    if (hasLocalTracking(localEntry) && localEntry.status) next.status = localEntry.status;
+    if (touchedFields.current.size) return;
+    scoreSource.current = localEntry?.scoreSource || "";
+    repeatSource.current = localEntry?.repeatSource || "";
+    unknownFields.current = unknownTrackingFields(localEntry);
     remoteSeeded.current = hasLocalTracking(localEntry);
     setForm(next);
     const trackingSaved = hasLocalTracking(localEntry);
@@ -191,6 +225,41 @@ export default function ListEditor({
     setLocalSnapshot(trackingSaved ? stored : null);
     setError("");
   }, [localEntry, historyEpisode, historyUpdatedAt]);
+
+  // Profile connections are read-only and do not require an OAuth sync session. Match the
+  // same provider row shown in Profile, while keeping locally saved tracking authoritative.
+  useEffect(() => {
+    if (!profileEntry) return;
+    if (hasLocalTracking(localEntry)) {
+      if (useProfileScore(localEntry, profileEntry) && !touchedFields.current.has("score")) {
+        scoreSource.current = "profile";
+        unknownFields.current.delete("score");
+        setForm((current) => ({ ...current, score: Number(profileEntry.score) }));
+      }
+      if (profileProvider === "anilist" && useProfileRepeat(localEntry, profileEntry) && !touchedFields.current.has("repeat")) {
+        repeatSource.current = "profile";
+        unknownFields.current.delete("repeat");
+        setForm((current) => ({ ...current, repeat: Number(profileEntry.repeat) }));
+      }
+      return;
+    }
+    const fields = profileEntryFields(profileEntry, profileProvider);
+    if (Object.hasOwn(fields, "score") && !touchedFields.current.has("score")) scoreSource.current = "profile";
+    if (Object.hasOwn(fields, "repeat") && !touchedFields.current.has("repeat")) repeatSource.current = "profile";
+    for (const key of Object.keys(DEFAULT_FORM)) {
+      if (touchedFields.current.has(key)) continue;
+      if (Object.hasOwn(fields, key)) unknownFields.current.delete(key);
+      else unknownFields.current.add(key);
+    }
+    setForm((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(DEFAULT_FORM)) {
+        if (!touchedFields.current.has(key)) next[key] = Object.hasOwn(fields, key) ? fields[key] : DEFAULT_FORM[key];
+      }
+      return normalizeListEntryForm(next);
+    });
+    remoteSeeded.current = true;
+  }, [profileEntry, profileProvider, localEntry]);
 
   // Check both independent OAuth sessions once. Read existing provider values only as a starting
   // point when this device has no tracking fields yet.
@@ -224,17 +293,52 @@ export default function ListEditor({
       if (!live) return;
       const next = { anilist, mal };
       setRemoteEntries(next);
-      if (!remoteSeeded.current && !formTouched.current) {
-        const preferred = initialSyncProvider === "mal" ? [mal, anilist] : [anilist, mal];
-        const source = preferred.find((row) => row.entry);
+      const preferred = initialSyncProvider === "mal" ? [mal, anilist] : [anilist, mal];
+      const source = preferred.find((row) => row.entry);
+      if (!profileEntryRef.current && hasLocalTracking(localEntry) && source?.entry &&
+          useProfileScore(localEntry, source.entry) && !touchedFields.current.has("score")) {
+        scoreSource.current = "profile";
+        unknownFields.current.delete("score");
+        setForm((current) => ({ ...current, score: Number(source.entry.score) }));
+      }
+      if (!remoteSeeded.current && !profileEntryRef.current) {
         if (source?.entry) {
-          setForm(normalizeListEntryForm(trackingWithHistory(source.entry, historyEpisode, anime?.episodes || source.episodes, historyUpdatedAt)));
+          if (!touchedFields.current.has("score")) scoreSource.current = "profile";
+          if (!touchedFields.current.has("repeat")) repeatSource.current = "profile";
+          const fields = normalizeListEntryForm(source.entry);
+          for (const key of Object.keys(fields)) if (!touchedFields.current.has(key)) unknownFields.current.delete(key);
+          setForm((current) => {
+            const next = { ...current };
+            for (const [key, value] of Object.entries(fields)) if (!touchedFields.current.has(key)) next[key] = value;
+            return next;
+          });
           remoteSeeded.current = true;
         }
       }
     });
     return () => { live = false; };
   }, [session.loading, session.user?.id, malSession.loading, malSession.user?.id, safeAniListId, safeMalId, anime?.episodes, initialSyncProvider, historyEpisode, historyUpdatedAt]);
+
+  // MAL public list rows contain no rewatch count. Use the authenticated entry only when
+  // it belongs to the profile being viewed, or when there is no profile connection at all.
+  useEffect(() => {
+    if (profileLoading || touchedFields.current.has("repeat")) return;
+    const profileUser = account?.auth?.user;
+    let source;
+    if (profileUser) {
+      if (profileProvider === "anilist" && profileEntry) return; // the public row already supplied it
+      const providerSession = profileProvider === "mal" ? malSession.user : session.user;
+      if (!sameProfileAccount(profileProvider, profileUser, providerSession)) return;
+      source = remoteEntries[profileProvider]?.entry;
+    } else {
+      const preferred = initialSyncProvider === "mal" ? [remoteEntries.mal, remoteEntries.anilist] : [remoteEntries.anilist, remoteEntries.mal];
+      source = preferred.find((row) => row.entry)?.entry;
+    }
+    if (!useProfileRepeat(localEntry, source)) return;
+    repeatSource.current = "profile";
+    unknownFields.current.delete("repeat");
+    setForm((current) => ({ ...current, repeat: Number(source.repeat) }));
+  }, [account?.auth?.user, profileProvider, profileEntry, profileLoading, localEntry, session.user, malSession.user, remoteEntries, initialSyncProvider]);
 
   useEffect(() => {
     let live = true;
@@ -253,27 +357,32 @@ export default function ListEditor({
   }, []);
 
   const change = (key, value) => {
-    formTouched.current = true;
+    touchedFields.current.add(key);
+    if (key === "score") scoreSource.current = "local";
+    if (key === "repeat") repeatSource.current = "local";
+    unknownFields.current.delete(key);
     setForm((current) => ({ ...current, [key]: value }));
     setError("");
     setSuccess("");
   };
 
-  const rememberLocalForm = () => {
-    const next = normalizeListEntryForm(form);
-    onSaveLocal?.(anime, next, { historyUpdatedAt });
+  const rememberLocalForm = (values = form) => {
+    const next = normalizeListEntryForm(values);
+    onSaveLocal?.(anime, next, { historyUpdatedAt, unknownFields: [...unknownFields.current], scoreSource: scoreSource.current, repeatSource: repeatSource.current });
     setForm(next);
     setLocalSaved(true);
     setLocalEntryExists(true);
     setLocalSnapshot(next);
-    formTouched.current = false;
+    touchedFields.current.clear();
     remoteSeeded.current = true;
   };
 
   const saveLocally = (event) => {
     event?.preventDefault?.();
-    if (busyProvider || !validLocalForm) return;
+    if (busyProvider || prefillLoading || !validLocalForm) return;
     rememberLocalForm();
+    noteRef.current?.blur();
+    setEditingNote(false);
     setError("");
     setSuccess("Saved locally.");
   };
@@ -284,7 +393,7 @@ export default function ListEditor({
     setLocalSaved(false);
     setLocalEntryExists(false);
     setLocalSnapshot(null);
-    formTouched.current = false;
+    touchedFields.current.clear();
     setError("");
     setSuccess("Removed.");
   };
@@ -328,7 +437,7 @@ export default function ListEditor({
   };
 
   const syncToProvider = async (provider) => {
-    if (busyProvider || redirectingProvider) return;
+    if (busyProvider || redirectingProvider || prefillLoading) return;
     const isMal = provider === "mal";
     const providerSession = isMal ? malSession : session;
     const mediaId = isMal ? safeMalId : safeAniListId;
@@ -359,12 +468,25 @@ export default function ListEditor({
       const currentData = await jsonResponse(currentResponse, `Could not refresh your ${providerName} entry before syncing.`);
       const currentEntry = currentData.entry || null;
       const patch = listEntryChanges(currentEntry, form);
+      // Existing provider values win for fields a public profile could not supply and the user
+      // did not edit. On a new entry the normal defaults still apply.
+      const remembered = { ...form };
+      if (currentEntry) {
+        const providerForm = normalizeListEntryForm(currentEntry);
+        for (const key of unknownFields.current) {
+          delete patch[key];
+          remembered[key] = providerForm[key];
+          if (key === "score") scoreSource.current = "profile";
+          if (key === "repeat") repeatSource.current = "profile";
+        }
+      }
       if (Object.keys(patch).length === 0) {
         setRemoteEntries((current) => ({
           ...current,
           [provider]: { loading: false, entry: currentEntry, episodes: Number(currentData.episodes) || episodes, error: "" },
         }));
-        rememberLocalForm();
+        unknownFields.current.clear();
+        rememberLocalForm(remembered);
         setSuccess(`Already in sync with ${providerName}.`);
         return;
       }
@@ -384,7 +506,8 @@ export default function ListEditor({
         ...current,
         [provider]: { loading: false, entry: data.entry || null, episodes: Number(currentData.episodes) || episodes, error: "" },
       }));
-      rememberLocalForm();
+      unknownFields.current.clear();
+      rememberLocalForm(remembered);
       setSuccess(`Synced to ${providerName}.`);
       refreshConnectedProfile(provider);
     } catch (cause) {
@@ -408,7 +531,7 @@ export default function ListEditor({
   // on click rather than leaving a grey button that hides why it cannot run yet.
   const providerDisabled = (provider) => {
     const state = providerState(provider);
-    return Boolean(busyProvider || redirectingProvider || state.loading);
+    return Boolean(busyProvider || redirectingProvider || state.loading || (state.user && prefillLoading));
   };
 
   const content = (
@@ -419,7 +542,7 @@ export default function ListEditor({
       }}
     >
       <section
-        className="title-sync-dialog"
+        className={`title-sync-dialog${editingNote ? " is-editing-note" : ""}`}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -448,6 +571,10 @@ export default function ListEditor({
             </p>
           )}
 
+          {prefillLoading && <p className="title-sync-feedback" role="status">Loading your list entry…</p>}
+          {!prefillLoading && !profileEntry && !hasLocalTracking(localEntry) && (account?.listError || remoteEntries.anilist.error || remoteEntries.mal.error) && (
+            <p className="title-sync-feedback error" role="status">Could not load an existing list entry. Check your profile connection and review the fields before saving.</p>
+          )}
           <form className="title-sync-form" onSubmit={saveLocally}>
             <fieldset disabled={Boolean(busyProvider)}>
               <label className="title-sync-field title-sync-field-status">
@@ -482,7 +609,7 @@ export default function ListEditor({
                 />
               </label>
               <label className="title-sync-field">
-                Rewatches
+                <span className="title-sync-label-row">Rewatches {profileProvider === "mal" && profileEntry && !sameProfileAccount("mal", account?.auth?.user, malSession.user) && <small title="Log into this MyAnimeList account to load its rewatch count; the public profile does not expose it.">(login)</small>}</span>
                 <input
                   type="number"
                   min="0"
@@ -497,6 +624,8 @@ export default function ListEditor({
               <label className="title-sync-field title-sync-field-notes">
                 <span className="title-sync-label-row">Note <small>(optional)</small></span>
                 <textarea
+                  ref={noteRef}
+                  onFocus={() => setEditingNote(true)}
                   value={form.notes}
                   maxLength={10_000}
                   onChange={(event) => change("notes", event.target.value)}
@@ -504,10 +633,11 @@ export default function ListEditor({
                   aria-label="List note"
                 />
               </label>
+              <button className="title-sync-note-done" type="button" onClick={() => { noteRef.current?.blur(); setEditingNote(false); }}>Done editing</button>
             </fieldset>
             {!validLocalForm && <p className="title-sync-validation-hint" role="status">Check progress, score or rewatches.</p>}
             <div className="title-sync-form-actions">
-              <button className="title-sync-save-button" type="submit" disabled={Boolean(busyProvider) || !validLocalForm || !hasUnsavedLocalChanges}>
+              <button className="title-sync-save-button" type="submit" disabled={Boolean(busyProvider) || prefillLoading || !validLocalForm || !hasUnsavedLocalChanges}>
                 {busyProvider ? <LoaderCircle className="title-sync-spinner" size={15} /> : <Save size={14} aria-hidden="true" />}
                 {localSaved && !hasUnsavedLocalChanges ? "Saved" : "Save"}
               </button>
