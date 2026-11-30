@@ -44,6 +44,11 @@ globalThis.fetch = async (url, options) => {
       await new Promise(resolve => { releaseProfile = resolve; });
     }
     assert.ok(!JSON.stringify(body).includes('content_rating'));
+    if (body.fields.includes('relations.relation')) {
+      const id = body.filters[2];
+      const relations = id === 'v50' ? [{id:'v51', relation:'seq', relation_official:true}] : id === 'v51' ? [{id:'v50', relation:'preq', relation_official:true}] : [];
+      return {ok:true,json:async()=>({results:[record(id,{relations})]})};
+    }
     if (body.fields.startsWith('id,screenshots.')) return {ok:true,json:async()=>({results:[{id:body.filters[2],screenshots:[
       ...[1,2,3].map(i=>({url:`https://t.vndb.org/sf/${i}.jpg`,dims:[1280,720],sexual:0,violence:0})),
       {url:'https://t.vndb.org/sf/unsafe.jpg',dims:[1280,720],sexual:2,violence:0},
@@ -324,6 +329,13 @@ try {
   await click(document.querySelector('[aria-label="Close similar"]'));
   assert.equal(document.querySelector('.tp.has-notes'), null);
   assert.equal(document.querySelector('#vn-similar-drawer').getAttribute('aria-hidden'), 'true');
+  const relatedButton = document.querySelector('[aria-label="Related series"]');
+  await click(relatedButton);
+  assert.equal(document.querySelector('#vn-related-drawer').getAttribute('aria-hidden'), 'false');
+  assert.equal(document.querySelectorAll('#vn-related-drawer .tp-mini').length, 2, 'Related displays the current story and its sequel');
+  assert.match(document.querySelector('#vn-related-drawer').textContent, /Novel v50[\s\S]*Novel v51/);
+  await act(async()=>{window.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape'}));await flush();});
+  assert.equal(document.querySelector('#vn-related-drawer').getAttribute('aria-hidden'), 'true');
   await act(async()=>{setPhone(true);await flush();});
   assert.ok(document.querySelector('.tp.is-pocket'),'Phone uses the reading folio');
   document.querySelector('.tp-synopsis-open').focus();
