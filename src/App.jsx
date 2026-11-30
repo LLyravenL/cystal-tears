@@ -81,8 +81,8 @@ const PROVIDERS = {
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
-  // AniLet resolves the slug from the AniList ID and redirects to its canonical episode page.
-  porsche: { label: "Porsche", url: (id, ep) => `https://anilet.fi/anime/${id}/watch/${ep}`, variant: false, note: "Sub only", desktopEmbed: true },
+  // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
+  porsche: { label: "Porsche", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Sub only" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
@@ -1407,93 +1407,6 @@ function enterFullscreen(el) {
 const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
-// AniLet uses a single-column watch layout at 1100px and below. At a fixed 1080px desktop
-// viewport, its 24px container margins and 66px header leave a 1032px-wide 16:9 player.
-// Crop the surrounding page while keeping the video and its own controls visible.
-const DESKTOP_EMBED_WIDTH = 1080;
-const DESKTOP_EMBED_HEIGHT = 960;
-const DESKTOP_PLAYER_LEFT = 24;
-const DESKTOP_PLAYER_TOP = 66;
-const DESKTOP_PLAYER_WIDTH = 1032;
-const DESKTOP_PLAYER_HEIGHT = 580.5;
-
-function useDesktopEmbedScale(iframeRef, active) {
-  const [state, setState] = useState({ scale: 1, left: -DESKTOP_PLAYER_LEFT, top: -DESKTOP_PLAYER_TOP, nativeFullscreen: false, clipStyle: undefined });
-  useEffect(() => {
-    if (!active) {
-      setState({ scale: 1, left: -DESKTOP_PLAYER_LEFT, top: -DESKTOP_PLAYER_TOP, nativeFullscreen: false, clipStyle: undefined });
-      return undefined;
-    }
-    const iframe = iframeRef.current;
-    const clip = iframe && iframe.parentElement;
-    const host = clip && clip.parentElement;
-    if (!host) return undefined;
-    const update = () => {
-      const fs = document.fullscreenElement || document.webkitFullscreenElement;
-      const nativeFullscreen = fs === iframe;
-      if (nativeFullscreen) {
-        setState({ scale: 1, left: 0, top: 0, nativeFullscreen: true, clipStyle: { width: "100%", height: "100%" } });
-        return;
-      }
-      const rect = host.getBoundingClientRect();
-      const width = rect.width || host.clientWidth || DESKTOP_PLAYER_WIDTH;
-      const height = rect.height || host.clientHeight || (width * 9) / 16;
-      const hostFullscreen = !!fs && (fs === host || (host.contains && host.contains(fs)));
-      const scale = hostFullscreen
-        ? Math.min(2, Math.max(0.15, Math.min(width / DESKTOP_PLAYER_WIDTH, height / DESKTOP_PLAYER_HEIGHT)))
-        : Math.min(2, Math.max(0.15, Math.max(width / DESKTOP_PLAYER_WIDTH, height / DESKTOP_PLAYER_HEIGHT)));
-      const left = hostFullscreen
-        ? -(DESKTOP_PLAYER_LEFT * scale)
-        : -((DESKTOP_PLAYER_LEFT + (DESKTOP_PLAYER_WIDTH - width / scale) / 2) * scale);
-      const top = -(DESKTOP_PLAYER_TOP * scale);
-      const clipStyle = hostFullscreen
-        ? {
-            position: "absolute",
-            width: Math.round(DESKTOP_PLAYER_WIDTH * scale),
-            height: Math.round(DESKTOP_PLAYER_HEIGHT * scale),
-            left: Math.round((width - DESKTOP_PLAYER_WIDTH * scale) / 2),
-            top: Math.round((height - DESKTOP_PLAYER_HEIGHT * scale) / 2),
-          }
-        : undefined;
-      setState({ scale, left, top, nativeFullscreen: false, clipStyle });
-    };
-    update();
-    let ro;
-    if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(update);
-      ro.observe(host);
-    }
-    window.addEventListener("resize", update);
-    document.addEventListener("fullscreenchange", update);
-    document.addEventListener("webkitfullscreenchange", update);
-    return () => {
-      if (ro) ro.disconnect();
-      window.removeEventListener("resize", update);
-      document.removeEventListener("fullscreenchange", update);
-      document.removeEventListener("webkitfullscreenchange", update);
-    };
-  }, [active, iframeRef]);
-  return state;
-}
-
-function desktopEmbedProps(active, state) {
-  if (!active) return {};
-  if (state.nativeFullscreen) return { className: "desktop-embed-frame" };
-  return {
-    className: "desktop-embed-frame",
-    style: {
-      width: DESKTOP_EMBED_WIDTH,
-      height: DESKTOP_EMBED_HEIGHT,
-      left: state.left,
-      top: state.top,
-      transform: `scale(${state.scale})`,
-      WebkitTransform: `scale(${state.scale})`,
-      transformOrigin: "0 0",
-      WebkitTransformOrigin: "0 0",
-    },
-  };
-}
-
 // TMDB-keyed embed frames: resolve the TMDB TV match and season numbering first.
 function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowEncryptedMedia = false }) {
   const [result, setResult] = useState({ key: "", url: "" });
@@ -1530,9 +1443,6 @@ function BugattiFrame({ title, episode, iframeTitle }) {
 function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
-  const iframeRef = useRef(null);
-  const desktopMode = !special && !p.sdk && !p.ferrari && !p.bugatti && !!p.desktopEmbed;
-  const embedScale = useDesktopEmbedScale(iframeRef, desktopMode);
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
@@ -1546,8 +1456,8 @@ function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   if (!special && provider === "mclaren")
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
-    <div className={desktopMode ? "desktop-embed-clip" : "player-frame-inner"} style={desktopMode ? embedScale.clipStyle : undefined}>
-      <iframe ref={iframeRef} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
+    <div className="player-frame-inner">
+      <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
     </div>
   );
 }
@@ -1916,7 +1826,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "" };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
-  const soloIframeRef = useRef(null);
   // TMDB banner for episodes that have no picture of their own.
   const [tmdbBanner, setTmdbBanner] = useState("");
   useEffect(() => {
@@ -2010,8 +1919,6 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
 
   else if (p.bugatti) src = "";
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
-  const desktopMode = !special && !p.sdk && !p.ferrari && !p.bugatti && !!p.desktopEmbed && detail?.status !== "NOT_YET_RELEASED";
-  const embedScale = useDesktopEmbedScale(soloIframeRef, desktopMode);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
 
@@ -2068,8 +1975,8 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
             ) : !special && p.bugatti ? (
               <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
-              <div className={desktopMode ? "desktop-embed-clip" : "player-frame-inner"} style={desktopMode ? embedScale.clipStyle : undefined}>
-                <iframe ref={soloIframeRef} key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" {...desktopEmbedProps(desktopMode, embedScale)} />
+              <div className="player-frame-inner">
+                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
               </div>
             )}
           </div>
