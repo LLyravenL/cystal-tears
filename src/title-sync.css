@@ -76,8 +76,8 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  /* Keep the header short and leave room for the editor in one viewport. */
-  height: min(30vw, 150px, max(60px, calc(var(--sync-viewport-height) - 390px)));
+  /* Reveal more of the top while leaving room for controls on short screens. */
+  height: min(56.25vw, 315px, max(60px, calc(var(--sync-viewport-height) - 390px)));
   min-height: 50px;
   flex: 0 1 auto;
   align-items: center;
@@ -105,6 +105,7 @@
 }
 .title-sync-hero-image {
   object-fit: cover;
+  object-position: center bottom;
   filter: saturate(1.18);
 }
 .title-sync-hero-shade {

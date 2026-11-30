@@ -1,3 +1,4 @@
+import { historyForAnime } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { paganiHardsub } from "./pagani-subs.js";
@@ -18,6 +19,8 @@ import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
+import { episodeThumbnailSources } from "./episode-art.js";
+import { userTitleBackdrop } from "./title-banners.js";
 import { StatsView } from "./StatsPanel.jsx";
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
@@ -82,7 +85,7 @@ const PROVIDERS = {
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
-  porsche: { label: "Porsche", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Sub only" },
+  porsche: { label: "Porsche", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
@@ -868,7 +871,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
   // The title editor's Save action writes the form into this device's My List first. Provider sync
   // is a separate, explicit action so an offline edit never silently writes to either account.
-  function saveLocalListEntry(anime, entryForm) {
+  function saveLocalListEntry(anime, entryForm, { historyUpdatedAt = 0 } = {}) {
     setWatchlist((prev) => {
       const { key, idMal, idAniList } = localWatchlistKey(prev, anime);
       if (!key) return prev;
@@ -882,10 +885,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           format: anime.format || existing.format || "",
           seasonYear: anime.seasonYear || existing.seasonYear || "",
           bannerImage: anime.bannerImage || existing.bannerImage || "",
+          episodes: anime.episodes || existing.episodes || null,
           idMal: idMal || Number(existing.idMal) || null,
           idAniList: idAniList || Number(existing.idAniList) || null,
           isImported: false,
           ...entryForm,
+          historySeenAt: historyUpdatedAt,
         },
       };
     });
@@ -1201,7 +1206,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
           {view === "stats" && <StatsView account={account} onSignIn={() => nav("profile")} />}
-          {view === "profile" && <AccountPage account={account} onWatch={openTitle} />}
+          {view === "profile" && <AccountPage account={account} localEntries={saved.filter((item) => item.status)} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
           
@@ -1217,7 +1222,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               initialEpisode={episode} 
               variant={variant} 
               saved={!!savedIndex[selected.id]}
-              localEntry={savedIndex[selected.id] || null}
+              localEntry={savedIndex[selected.id] || savedIndex[selected.idAniList] || null}
+              historyEntry={historyForAnime(history, selected)}
               initialSyncOpen={!!titleSyncLaunchId && String(selected.idMal || selected.id) === titleSyncLaunchId}
               initialSyncProvider={titleSyncLaunchProvider}
               initialSyncNotice={titleSyncLaunchNotice}
@@ -1379,15 +1385,10 @@ function FloatingBubbles() {
   );
 }
 
-// Tries, in order and automatically: this server's image proxy, the picture's own address,
-// then the anime's TMDB banner (fallback), then a placeholder.
-function EpisodeThumbnail({ entry, number, animeId, fallback }) {
+// Prefer a user-selected title banner, then the episode image and TMDB fallback.
+function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback }) {
   const [index, setIndex] = useState(0);
-  const sources = [
-    entry?.thumbnail ? `/api/episode-image/${animeId}/${number}?src=${encodeURIComponent(entry.thumbnail)}` : "",
-    entry?.thumbnail || "",
-    fallback || "",
-  ].filter((u, i, all) => u && all.indexOf(u) === i);
+  const sources = episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback });
   const src = sources[index];
   return src ? (
     <img key={src} src={src} alt={`Episode ${number} thumbnail`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setIndex((i) => i + 1)} />
@@ -2034,7 +2035,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   return (
                   <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
-                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
+                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
                       <span className="episode-cover-play">{episode === number ? <span className="playing-bars"><i /><i /><i /></span> : <Play size={17} fill="currentColor" />}</span>
                     </span>
@@ -2047,7 +2048,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   );
                 })}
               </div>
-              <EpisodeSources art={extraArt} />
+              <EpisodeSources art={extraArt} preferredBanner={userTitleBackdrop(malId, anime.idAniList)} />
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
