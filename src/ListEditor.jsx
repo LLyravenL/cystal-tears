@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
-import { apiFetch } from "./network.js";
+import { apiFetch, apiJson } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import "./title-sync.css";
 
@@ -78,6 +78,7 @@ export default function ListEditor({
   aniListId,
   malId,
   bannerImage = "",
+  bannerFallbackImage = "",
   titleDataLoading = false,
   localEntry = null,
   onSaveLocal,
@@ -91,6 +92,17 @@ export default function ListEditor({
   const rawMalId = Number(malId);
   const safeAniListId = Number.isSafeInteger(rawAniListId) && rawAniListId > 0 && rawAniListId <= 10_000_000 ? rawAniListId : 0;
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
+  const kitsuKey = safeMalId ? `malId=${safeMalId}` : safeAniListId ? `aniListId=${safeAniListId}` : "";
+  const [kitsuBanner, setKitsuBanner] = useState({ key: "", url: "" });
+  useEffect(() => {
+    if (!kitsuKey) return undefined;
+    let cancelled = false;
+    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 10000 })
+      .then((result) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: result.banner || "" }); })
+      .catch(() => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: "" }); });
+    return () => { cancelled = true; };
+  }, [kitsuKey]);
+  const syncBanner = kitsuBanner.key === kitsuKey ? kitsuBanner.url : "";
 
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -401,7 +413,7 @@ export default function ListEditor({
       >
         <header className="title-sync-hero">
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner src={bannerImage} alt="" className="title-sync-hero-image" backdropClassName="title-sync-hero-backdrop" />
+            <AnimeTitleBanner src={syncBanner || bannerImage} fallbackSrc={syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={syncBanner ? bannerFallbackImage : ""} alt="" className="title-sync-hero-image" backdropClassName="title-sync-hero-backdrop" />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
