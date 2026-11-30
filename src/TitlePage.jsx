@@ -10,7 +10,7 @@ import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop } from "./title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
@@ -113,8 +113,8 @@ function usePictureWalk(sources, timeoutMs = 8000) {
  * gradient — never a broken frame — when an address fails, so it can take the address being asked
  * for rather than waiting for it.
  */
-function useBackdrop(sources) {
-  return usePictureWalk(sources, 4000).current;
+function useBackdrop(sources, timeoutMs = 4000) {
+  return usePictureWalk(sources, timeoutMs).current;
 }
 
 function Poster({ anime }) {
@@ -324,10 +324,13 @@ export default function TitlePage({
   }, [kitsuKey]);
   const titleKitsuBanner = kitsuBanner.key === kitsuKey ? kitsuBanner.url : "";
   const bannerSources = useMemo(
-    () => artOrder(customBanner, selectedTmdbBanner, titleKitsuBanner === KITSU_DEFAULT_BANNER ? "" : titleKitsuBanner, titleBannerData?.current?.bannerImage, titleKitsuBanner === KITSU_DEFAULT_BANNER ? titleKitsuBanner : ""),
-    [customBanner, selectedTmdbBanner, titleKitsuBanner, titleBannerData?.current?.bannerImage],
+    () => [...new Set([
+      ...userTitleBackdropCandidates(malId, alId),
+      ...artOrder(selectedTmdbBanner, titleKitsuBanner === KITSU_DEFAULT_BANNER ? "" : titleKitsuBanner, titleBannerData?.current?.bannerImage, titleKitsuBanner === KITSU_DEFAULT_BANNER ? titleKitsuBanner : ""),
+    ])],
+    [malId, alId, selectedTmdbBanner, titleKitsuBanner, titleBannerData?.current?.bannerImage],
   );
-  const bannerUrl = useBackdrop(bannerSources);
+  const bannerUrl = useBackdrop(bannerSources, customBanner ? 10000 : 4000);
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
   // Keep one title-specific AniList landscape banner as the TMDB fallback; no recommendation
