@@ -13,6 +13,14 @@ const validId = (value) => {
   return Number.isSafeInteger(id) && id > 0 && id <= 10_000_000 ? id : 0;
 };
 
+// User-selected artwork for Natsuiro no Sunadokei (MAL 622 / AniList 622).
+// Prefer a known MAL ID and only use the AniList ID when the MAL ID is unavailable.
+export function userTitleBackdrop(malId, aniListId) {
+  const mal = validId(malId);
+  const isNatsuiro = mal ? mal === 622 : validId(aniListId) === 622;
+  return isNatsuiro ? "https://files.catbox.moe/uhsqvs.png" : "";
+}
+
 // A curated alternative from TMDB's Perfect Blue (1997) backdrops. Key by MAL ID, not title text,
 // so similarly named titles and unrelated remakes keep their normal artwork.
 export function preferredTitleBackdrop(malId) {
