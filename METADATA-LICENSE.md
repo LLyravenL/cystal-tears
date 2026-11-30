@@ -36,6 +36,10 @@ The six curated VN title pages use published series logos, not newly typeset imi
 
 Local optimized copies are in `public/vn/logos/`. Logos and underlying designs remain the property of their respective rights holders; this attribution does not grant a reuse license.
 
+## User-selected title banner
+
+The Natsuiro no Sunadokei banner is loaded from the [image supplied by the user](https://files.catbox.moe/uhsqvs.png). Its original publication and rights holder have not been independently verified; rights remain with their respective holders and this note does not grant a reuse license.
+
 ## Sync editor fallback banner
 
 `public/art/kitsu-default-cover.webp` is an optimized copy of Kitsu's [default cover image](https://github.com/hummingbird-me/kitsu-web/blob/df0f97cca3bc579002b50660922a81421ec6c3a1/public/images/default_cover.png), used by Kitsu when an anime has no cover. The image is resized by the browser and was converted from PNG to WebP without altering its composition. Kitsu's repository is distributed under the [Apache License 2.0](https://github.com/hummingbird-me/kitsu-web/blob/df0f97cca3bc579002b50660922a81421ec6c3a1/LICENSE); the origin and underlying rights of the artwork itself have not been independently verified. This note does not claim ownership or grant reuse rights to the underlying artwork.
