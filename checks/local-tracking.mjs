@@ -21,7 +21,7 @@ assert.match(app, /historyEntry=\{historyForAnime\(history, selected\)\}/);
 assert.match(app, /entryForm, historyUpdatedAt/);
 assert.match(app, /localEntries=\{allSaved\.filter\(\(item\) => item\.status\)\}/);
 assert.equal((profile.match(/<ProfileLibrary entries=/g) || []).length, 2, 'show the same library while signed in and signed out');
-const local = { id: 101, idMal: 101, idAniList: 150, status: 'PAUSED', progress: 7, score: 8, title: { english: 'Air' } };
+const local = { id: 101, idMal: 101, idAniList: 150, status: 'PAUSED', statusSource: 'local', progress: 7, score: 8, title: { english: 'Air' } };
 const remote = [{ id: 1, status: 'CURRENT', progress: 1, media: { id: 150, idMal: 101, title: { english: 'Air' } } }, { id: 2, status: 'CURRENT', progress: 2, media: { id: 101, idMal: 999 } }];
 const merged = mergeProfileEntries(remote, [local], 'anilist');
 assert.equal(merged.length, 2, 'a local and remote copy of the same title render once');

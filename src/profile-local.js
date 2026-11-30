@@ -1,3 +1,22 @@
+const PROFILE_STATUSES = new Set(['CURRENT', 'PAUSED', 'COMPLETED', 'PLANNING', 'DROPPED', 'REPEATING']);
+
+// Earlier editor saves often captured the default Planning without recording whether it was
+// chosen. Prefer the connected profile for those legacy records; explicit new local edits win.
+export function useProfileStatus(local, entry) {
+  return PROFILE_STATUSES.has(entry?.status) && local?.statusSource !== 'local';
+}
+
+// An untouched zero should not mask watched episodes or be sent over existing progress.
+export function useProfileProgress(local, entry) {
+  if (!entry || entry.progress == null) return false;
+  const progress = Number(entry.progress);
+  if (!Number.isInteger(progress) || progress < 0 || progress > 100_000) return false;
+  if (!local) return true;
+  if (local.progressSource === 'local') return false;
+  if (local.progressSource === 'profile') return true;
+  return !(Number(local.progress) > 0);
+}
+
 // An old editor save often recorded an untouched zero, masking a real profile rating.
 // A deliberate local rating wins; a profile-sourced rating keeps following that profile.
 export function useProfileScore(local, entry) {
@@ -47,7 +66,7 @@ export function mergeProfileEntries(entries = [], localEntries = [], provider = 
       (provider === 'anilist' && Number(media.id) && localByAni.get(Number(media.id)));
     if (!local) return entry;
     used.add(local);
-    return { ...entry, status: local.status, progress: local.progress, score: useProfileScore(local, entry) ? entry.score : local.score, repeat: provider === 'anilist' && useProfileRepeat(local, entry) ? entry.repeat : local.repeat,
+    return { ...entry, status: useProfileStatus(local, entry) ? entry.status : local.status, progress: useProfileProgress(local, entry) ? entry.progress : local.progress, score: useProfileScore(local, entry) ? entry.score : local.score, repeat: provider === 'anilist' && useProfileRepeat(local, entry) ? entry.repeat : local.repeat,
       notes: local.notes, localOverlay: true,
       media: { ...media, idAniList: Number(local.idAniList) || (provider === 'anilist' ? media.id : undefined), idMal: Number(local.idMal) || media.idMal } };
   });
@@ -65,10 +84,15 @@ export function findProfileEntry(entries, provider, malId, aniListId) {
   const mal = Number(malId) || 0;
   const ani = Number(aniListId) || 0;
   if (provider !== 'mal' && provider !== 'anilist') return null;
-  return (entries || []).find(({ media }) => {
-    if (!media) return false;
-    if (mal && Number(media.idMal) === mal) return true;
-    return provider === 'anilist' && ani > 0 && Number(media.id) === ani;
+  const rows = entries || [];
+  if (mal) {
+    const byMal = rows.find((entry) => Number(entry?.media?.idMal) === mal);
+    if (byMal) return byMal;
+  }
+  if (provider !== 'anilist' || !ani) return null;
+  return rows.find((entry) => {
+    const media = entry?.media;
+    return media && Number(media.id) === ani && (!mal || !Number(media.idMal) || Number(media.idMal) === mal);
   }) || null;
 }
 
