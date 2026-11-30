@@ -1,4 +1,4 @@
-// Browser regression: the complete artwork and all editor controls fit without a scrolling pane.
+// Browser regression: the artwork fills the header and all editor controls fit without a scrolling pane.
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
@@ -25,7 +25,7 @@ try {
       const items = [...dialog.querySelectorAll(".title-sync-hero, .title-sync-feedback, select, input, textarea, button")].map(el => ({ name: el.getAttribute("aria-label") || el.textContent.trim() || el.tagName, rect: el.getBoundingClientRect().toJSON() }));
       return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, hero: document.querySelector(".title-sync-hero").getBoundingClientRect().toJSON(), imageFit: getComputedStyle(image).objectFit, backdropFit: getComputedStyle(backdrop).objectFit, backdropFilter: getComputedStyle(backdrop).filter, items };
     });
-    assert.equal(geometry.imageFit, "contain", "the whole banner keeps its natural proportions");
+    assert.equal(geometry.imageFit, "cover", "the banner fills the width while keeping its proportions");
     assert.equal(geometry.backdropFit, "cover", "the backdrop fills the header width");
     assert.match(geometry.backdropFilter, /blur\(/, "the backdrop is softened");
     assert(geometry.hero.height <= 150, "banner stays compact");
@@ -36,7 +36,7 @@ try {
     }
     await page.close();
   }
-  console.log("Title sync layout: complete banner and controls fit desktop, mobile and landscape viewports.");
+  console.log("Title sync layout: full-width banner and controls fit desktop, mobile and landscape viewports.");
 } finally {
   await browser?.close();
   await server.close();
