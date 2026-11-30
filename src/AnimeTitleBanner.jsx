@@ -4,11 +4,11 @@ import { artMemory, artOrder } from "./art.js";
 const IMAGE_TIMEOUT_MS = 4000;
 
 /**
- * Paints a title-specific landscape banner from AniList or TMDB. It walks the direct URL and this
- * site's copy in order, moving on after errors or stalls so a CDN cannot hide the banner.
+ * Paints a title-specific landscape banner. Try each image and its proxy before the next source,
+ * moving on after errors or stalls so an unavailable CDN cannot hide the banner.
  */
-export default function AnimeTitleBanner({ src, alt = "", className = "", backdropClassName = "" }) {
-  const sources = useMemo(() => (src ? artOrder(src) : []), [src]);
+export default function AnimeTitleBanner({ src, fallbackSrc = "", secondFallbackSrc = "", alt = "", className = "", backdropClassName = "" }) {
+  const sources = useMemo(() => [...new Set([src, fallbackSrc, secondFallbackSrc].filter(Boolean).flatMap((url) => artOrder(url)))], [src, fallbackSrc, secondFallbackSrc]);
   const signature = sources.join("|");
   const [shown, setShown] = useState("");
 

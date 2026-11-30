@@ -14,6 +14,9 @@ assert.doesNotMatch(styles, /\.title-sync-(?:scrim|dialog|content)[^{]*\{[^}]*ov
 assert.match(styles, /\.title-sync-hero-image\s*\{[^}]*object-fit:\s*contain/s, 'the whole banner retains its natural proportions');
 assert.match(styles, /\.title-sync-hero-backdrop\s*\{[^}]*object-fit:\s*cover[^}]*filter:\s*blur/s, 'a soft backdrop fills the remaining width');
 assert.match(editor, /backdropClassName="title-sync-hero-backdrop"/, 'the backdrop uses the loaded banner');
+assert.match(editor, /apiJson\(`\/api\/kitsu\/banner\?\$\{kitsuKey\}`/, 'the sync dialog requests the mapped Kitsu banner');
+assert.match(editor, /src=\{syncBanner \|\| bannerImage\} fallbackSrc=\{syncBanner \? bannerImage : bannerFallbackImage\}/, 'the old banners remain image-load fallbacks');
+assert.match(banner, /\[src, fallbackSrc, secondFallbackSrc\]/, 'the image walker tries each provider in order');
 assert.match(styles, /height:\s*min\(30vw,\s*150px/, 'the banner stays compact');
 assert.match(styles, /--sync-viewport-height:\s*100dvh/, 'the dialog adapts to the visible mobile viewport');
 assert.match(styles, /\.title-sync-hero\s*\{[^}]*height:\s*min\(/s, 'the banner leaves room for the editor controls');
