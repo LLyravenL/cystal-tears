@@ -1,3 +1,5 @@
+import { KITSU_DEFAULT_BANNER } from "../src/kitsu-banner-default.js";
+
 // Resolve only exact catalogue mappings: searching by name can pick a different season or remake.
 const KITSU_MAPPINGS = "https://kitsu.app/api/edge/mappings";
 const CDN_HOSTS = new Set(["media.kitsu.app", "media.kitsu.io"]);
@@ -23,8 +25,11 @@ export function extractKitsuBanner(payload, site, id) {
   const anime = Array.isArray(payload.included) && payload.included.find(row => row?.type === "anime" && String(row.id) === String(item.id));
   if (!anime || !anime.attributes) throw new Error("Incomplete Kitsu response");
   if (anime.attributes.nsfw === true || anime.attributes.ageRating === "R18") return null;
+  // Only a positively matched anime with a confirmed missing cover gets Kitsu's default.
+  // Missing mappings and malformed/upstream failures still allow title-specific fallbacks.
   const cover = anime.attributes.coverImage;
-  if (!cover) return null;
+  if (cover === null) return KITSU_DEFAULT_BANNER;
+  if (!cover || typeof cover !== "object" || Array.isArray(cover)) throw new Error("Incomplete Kitsu cover response");
   // Kitsu's small cover is typically 1680px wide: ample for the compact editor and much lighter.
   return coverUrl(cover.small, item.id) || coverUrl(cover.large, item.id) || coverUrl(cover.original, item.id) || null;
 }
@@ -36,7 +41,8 @@ export function installKitsuBanner(app, { cached, asyncRoute, fetchImpl = fetch 
     if ((!!mal === !!ani) || !validId(mal || ani)) return res.status(400).json({ error: "Supply one valid anime ID." });
     const id = String(Number(mal || ani));
     const site = mal ? "myanimelist/anime" : "anilist/anime";
-    const banner = await cached(`kitsu-banner-${site}-${id}`, 24 * 3600_000, async () => {
+    // v2 invalidates cached nulls from before the default-cover behavior existed.
+    const banner = await cached(`kitsu-banner-v2-${site}-${id}`, 24 * 3600_000, async () => {
       const url = new URL(KITSU_MAPPINGS);
       url.searchParams.set("filter[externalSite]", site);
       url.searchParams.set("filter[externalId]", id);

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { extractKitsuBanner, installKitsuBanner } from "../server/kitsu-banner.mjs";
 import { artProxy } from "../src/art.js";
 import { ART_HOSTS } from "../server/music.mjs";
+import { existsSync } from "node:fs";
+import { KITSU_DEFAULT_BANNER } from "../src/kitsu-banner-default.js";
 
 const cover = "https://media.kitsu.app/anime/cover_images/42/original.jpg?123";
 const payload = {
@@ -11,7 +13,9 @@ const payload = {
 assert.equal(extractKitsuBanner(payload, "myanimelist/anime", "189"), cover);
 const small = "https://media.kitsu.app/anime/cover_images/42/small.jpg";
 assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { coverImage: { original: cover, small } } }] }, "myanimelist/anime", "189"), small, "use the efficient landscape size first");
-assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { coverImage: null } }] }, "myanimelist/anime", "189"), null);
+assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { coverImage: null } }] }, "myanimelist/anime", "189"), KITSU_DEFAULT_BANNER, "a matched anime without a Kitsu cover uses Kitsu's default");
+assert(existsSync(new URL(`../public${KITSU_DEFAULT_BANNER}`, import.meta.url)), "the default banner is available locally");
+assert.throws(() => extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: {} }] }, "myanimelist/anime", "189"), /Incomplete/, "a malformed response is not cached as a missing banner");
 assert.equal(extractKitsuBanner(payload, "myanimelist/anime", "190"), null, "never match by a similar title");
 assert.equal(extractKitsuBanner({ data: [] }, "myanimelist/anime", "189"), null);
 assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { ...payload.included[0].attributes, nsfw: true } }] }, "myanimelist/anime", "189"), null);
@@ -53,6 +57,12 @@ assert.equal((await request({})).code, 400);
 upstream = { data: [] };
 assert.equal((await request({ aniListId: "12" })).body.banner, null);
 assert.equal(calls.at(-1).url.searchParams.get("filter[externalSite]"), "anilist/anime");
+upstream = {
+  data: [{ ...payload.data[0], attributes: { externalSite: "myanimelist/anime", externalId: "201" } }],
+  included: [{ ...payload.included[0], attributes: { nsfw: false, coverImage: null } }],
+};
+assert.equal((await request({ malId: "201" })).body.banner, KITSU_DEFAULT_BANNER, "the API returns Kitsu's default for a matched title with no cover");
+upstream = { data: [] };
 failUpstream = true;
 await assert.rejects(() => request({ malId: "200" }), /Kitsu HTTP 503/);
 failUpstream = false;
