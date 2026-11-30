@@ -77,12 +77,14 @@ export function useEpisodeImages(id, meta = {}) {
   };
 }
 
-export function EpisodeSources({ art }) {
+export function EpisodeSources({ art, preferredBanner = "" }) {
   const withPictures = (art.items || []).filter((e) => e.thumbnail).length;
   return (
     <div className="episode-art-source">
       <p>
-        {art.loading ? (
+        {preferredBanner ? (
+          "Using the selected title banner for episode artwork when available."
+        ) : art.loading ? (
           "Loading episode pictures…"
         ) : art.error ? (
           <span role="alert">{art.error}</span>
