@@ -145,6 +145,7 @@ export default function TitlePage({
   onSaveLocal,
   onRemoveLocal,
   localEntry = null,
+  historyEntry = null,
   saved,
   onBack,
   onOpen,
@@ -665,6 +666,7 @@ export default function TitlePage({
           bannerFallbackImage={selectedTmdbBanner ? titleBannerData?.current?.bannerImage || "" : ""}
           titleDataLoading={titleBannerLoading}
           localEntry={localEntry}
+          historyEntry={historyEntry}
           onSaveLocal={onSaveLocal}
           onRemoveLocal={onRemoveLocal}
           initialSyncProvider={initialSyncProvider}

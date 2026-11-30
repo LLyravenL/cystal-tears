@@ -8,6 +8,7 @@ import {
   ShieldCheck, Sparkles, Users, Video, Volume2, X, User, Maximize, Pencil
 } from "lucide-react";
 import "./community.css";
+import { mergeProfileEntries } from "./profile-local.js";
 import VnRoomBrowser from "./VnRoomBrowser.jsx";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
@@ -289,7 +290,7 @@ export function useAnimeAccount() {
 }
 
 // 🟢 UPDATED: Aesthetic Aero Visual Login Page
-export function AccountPage({ account, onWatch }) {
+export function AccountPage({ account, localEntries = [], onWatch }) {
   const {
     auth, entries, listLoading, listError, listUpdated,
     logout, login, refresh, reloadList, changeName
@@ -300,12 +301,6 @@ export function AccountPage({ account, onWatch }) {
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState("");
   const [loginProvider, setLoginProvider] = useState("anilist");
-  const [status, setStatus] = useState("CURRENT");
-  const [filter, setFilter] = useState("");
-
-  const currentList = entries.filter(
-    (e) => e.status === status && title(e.media).toLowerCase().includes(filter.toLowerCase())
-  );
 
   if (auth.loading) return <Loading text="Checking your profile connection…" />;
   
@@ -420,6 +415,7 @@ export function AccountPage({ account, onWatch }) {
           }
         `}</style>
 
+        <ProfileLibrary entries={[]} localEntries={localEntries} providerName="" onWatch={onWatch} />
         <Heading eyebrow="ONE PROFILE. ALL YOUR STORIES." title="A place of your own">
           Connect your AniList or MyAnimeList profile via username.
         </Heading>
@@ -511,6 +507,17 @@ export function AccountPage({ account, onWatch }) {
         </div>
       </section>
 
+      <ProfileLibrary entries={entries} localEntries={localEntries} providerName={providerName} provider={u.provider} listLoading={listLoading} listError={listError} listUpdated={listUpdated} reloadList={reloadList} onWatch={onWatch} />
+    </>
+  );
+}
+
+function ProfileLibrary({ entries, localEntries, providerName, provider, listLoading = false, listError = "", listUpdated, reloadList, onWatch }) {
+  const [status, setStatus] = useState("CURRENT");
+  const [filter, setFilter] = useState("");
+  const combined = useMemo(() => mergeProfileEntries(entries, localEntries, provider), [entries, localEntries, provider]);
+  const currentList = combined.filter((e) => e.status === status && title(e.media).toLowerCase().includes(filter.toLowerCase()));
+  return (<>
       <div className="profile-status-grid">
         {STATUS.map(([key, label]) => (
           <button
@@ -519,7 +526,7 @@ export function AccountPage({ account, onWatch }) {
             onClick={() => setStatus(key)}
           >
             <span>{label}</span>
-            <strong>{!listLoading ? entries.filter((e) => e.status === key).length : "—"}</strong>
+            <strong>{!listLoading ? combined.filter((e) => e.status === key).length : "—"}</strong>
           </button>
         ))}
       </div>
@@ -535,16 +542,14 @@ export function AccountPage({ account, onWatch }) {
             aria-label="Filter imported library"
           />
         </div>
-        <button className="soft-button" onClick={reloadList} disabled={listLoading}>
+        {providerName && <button className="soft-button" onClick={reloadList} disabled={listLoading}>
           <RefreshCw size={14} /> Refresh
-        </button>
+        </button>}
       </div>
 
-      {listLoading ? (
-        <Loading text={`Bringing your ${providerName} library into view…`} />
-      ) : listError ? (
-        <ErrorBox error={listError} retry={reloadList} />
-      ) : currentList.length ? (
+      {listLoading && <Loading text={`Bringing your ${providerName} library into view…`} />}
+      {listError && <ErrorBox error={listError} retry={reloadList} />}
+      {currentList.length ? (
         <div className="profile-library">
           <div className="library-table-head">
             <span>ANIME</span>
@@ -564,6 +569,7 @@ export function AccountPage({ account, onWatch }) {
                   <strong>{title(e.media)}</strong>
                   <small>
                     {e.media.seasonYear || "Year unavailable"}
+                    {e.localOverlay ? " · Saved on this device" : ""}
                     {e.repeat > 0 ? ` · Rewatched ${e.repeat}×` : ""}
                   </small>
                 </span>
@@ -581,10 +587,11 @@ export function AccountPage({ account, onWatch }) {
         <div className="profile-no-import glass">
           <BookIcon />
           <h3>No titles in this list yet.</h3>
-          <p>Your public {providerName} library appears to be empty or private.</p>
+          <p>{providerName ? `No entries in this view. Your ${providerName} library may be empty or private.` : "Use Save in an anime’s list editor to add it here."}</p>
         </div>
       )}
-      {listUpdated && <p className="sync-time">Read from {providerName} · {new Date(listUpdated).toLocaleString()}</p>}
+      {localEntries.length > 0 && <p className="sync-time">Device-saved values are shown in this browser; sync updates your provider separately.</p>}
+      {listUpdated && <p className="sync-time">Provider list read from {providerName} · {new Date(listUpdated).toLocaleString()}</p>}
     </>
   );
 }
