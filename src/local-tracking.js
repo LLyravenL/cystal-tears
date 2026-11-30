@@ -36,7 +36,7 @@ export function inMyList(entry) {
 
 export function removeLocalTracking(entry) {
   if (!entry || !entry.status) return entry;
-  const { status, progress, score, repeat, notes, historySeenAt, ...rest } = entry;
+  const { status, progress, score, repeat, notes, historySeenAt, unknownFields, scoreSource, repeatSource, ...rest } = entry;
   return rest.manualAdded || rest.isImported ? rest : null;
 }
 
