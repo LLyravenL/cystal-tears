@@ -40,7 +40,7 @@ try {
   await act(async () => { root.render(React.createElement(ListEditor, { ...props(), key: 'reopened' })); });
   assert.equal(document.querySelector('[aria-label="Watched episodes"]').value, '5', 'opening again respects a saved correction');
   const { AccountPage } = await vite.ssrLoadModule('/src/Community.jsx');
-  const localEntries = [{ id: 101, idMal: 101, idAniList: 150, title: { english: 'Air' }, status: 'CURRENT', progress: 5, episodes: 12 }];
+  const localEntries = [{ id: 101, idMal: 101, idAniList: 150, title: { english: 'Air' }, status: 'CURRENT', statusSource: 'local', progress: 5, episodes: 12 }];
   const account = { auth: { loading: false, user: null }, entries: [], listLoading: false, listError: '', logout() {}, login() {}, refresh() {}, reloadList() {}, changeName() {} };
   await act(async () => { root.render(React.createElement(AccountPage, { account, localEntries, onWatch() {} })); });
   assert.match(document.querySelector('.profile-library').textContent, /Air/);
