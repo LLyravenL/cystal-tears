@@ -42,7 +42,7 @@ try {
     // Wait for the initial paper reveal to settle before comparing positions.
     await page.waitForTimeout(900);
     const before=await geometry();
-    for(const opener of ['.tp-id','[aria-controls="vn-similar-drawer"].tp-btn']) {
+    for(const opener of ['.tp-id','[aria-controls="vn-similar-drawer"].tp-btn','[aria-controls="vn-related-drawer"].tp-btn']) {
       await page.locator(opener).click();
       await page.waitForTimeout(420);
       const after = await geometry();

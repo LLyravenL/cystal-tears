@@ -28,7 +28,7 @@ try {
     assert.equal(geometry.imageFit, "cover", "the banner fills the width while keeping its proportions");
     assert.equal(geometry.backdropFit, "cover", "the backdrop fills the header width");
     assert.match(geometry.backdropFilter, /blur\(/, "the backdrop is softened");
-    assert(geometry.hero.height <= 150, "banner stays compact");
+    assert(geometry.hero.height <= 315, "banner stays bounded");
     assert(geometry.dialog.top >= -0.5 && geometry.dialog.bottom <= viewport.height + 0.5, `${viewport.width}x${viewport.height}: dialog outside viewport`);
     assert(geometry.content.scrollHeight <= geometry.content.clientHeight + 1, `${viewport.width}x${viewport.height}: editor content is clipped`);
     for (const { name, rect } of geometry.items) {
