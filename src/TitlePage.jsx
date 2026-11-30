@@ -660,6 +660,7 @@ export default function TitlePage({
           aniListId={titleBannerData?.mediaId || alId}
           malId={malId}
           bannerImage={tmdbBanner || titleBannerData?.current?.bannerImage || ""}
+          bannerFallbackImage={tmdbBanner ? titleBannerData?.current?.bannerImage || "" : ""}
           titleDataLoading={titleBannerLoading}
           localEntry={localEntry}
           onSaveLocal={onSaveLocal}
