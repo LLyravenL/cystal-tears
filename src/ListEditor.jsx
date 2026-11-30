@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { apiFetch, apiJson } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
+import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import "./title-sync.css";
 
 const DEFAULT_FORM = Object.freeze({
@@ -413,7 +414,7 @@ export default function ListEditor({
       >
         <header className="title-sync-hero">
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner src={syncBanner || bannerImage} fallbackSrc={syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={syncBanner ? bannerFallbackImage : ""} alt="" className="title-sync-hero-image" backdropClassName="title-sync-hero-backdrop" />
+            <AnimeTitleBanner src={syncBanner || bannerImage} fallbackSrc={syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={syncBanner ? bannerFallbackImage : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" backdropClassName="title-sync-hero-backdrop" />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
