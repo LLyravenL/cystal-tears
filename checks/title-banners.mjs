@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { buildTitleBannerQuery, mapTitleBannerMedia } from "../src/title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop } from "../src/title-banners.js";
+
+assert.equal(preferredTitleBackdrop(437), "/tmdb-img/t/p/w1280/xB25nutjNGH0J4y06HD9V6uoCYt.jpg", "Perfect Blue uses the selected TMDB alternative");
+assert.equal(preferredTitleBackdrop("437"), preferredTitleBackdrop(437));
+for (const id of [null, 0, 438, "Perfect Blue", "437abc"]) assert.equal(preferredTitleBackdrop(id), "", "other titles retain their usual backdrop");
 
 const request = buildTitleBannerQuery({ aniListId: 28851, malId: 28851, search: "ignored" });
 assert.equal(request.variables.id, 28851, "use a known AniList ID before title text or MAL fallback");
