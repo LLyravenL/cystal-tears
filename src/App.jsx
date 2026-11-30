@@ -19,6 +19,8 @@ import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
+import { episodeThumbnailSources } from "./episode-art.js";
+import { userTitleBackdrop } from "./title-banners.js";
 import { StatsView } from "./StatsPanel.jsx";
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
@@ -1383,15 +1385,10 @@ function FloatingBubbles() {
   );
 }
 
-// Tries, in order and automatically: this server's image proxy, the picture's own address,
-// then the anime's TMDB banner (fallback), then a placeholder.
-function EpisodeThumbnail({ entry, number, animeId, fallback }) {
+// Prefer a user-selected title banner, then the episode image and TMDB fallback.
+function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback }) {
   const [index, setIndex] = useState(0);
-  const sources = [
-    entry?.thumbnail ? `/api/episode-image/${animeId}/${number}?src=${encodeURIComponent(entry.thumbnail)}` : "",
-    entry?.thumbnail || "",
-    fallback || "",
-  ].filter((u, i, all) => u && all.indexOf(u) === i);
+  const sources = episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback });
   const src = sources[index];
   return src ? (
     <img key={src} src={src} alt={`Episode ${number} thumbnail`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setIndex((i) => i + 1)} />
@@ -2038,7 +2035,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   return (
                   <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
-                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}`} animeId={anime.id} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
+                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
                       <span className="episode-cover-play">{episode === number ? <span className="playing-bars"><i /><i /><i /></span> : <Play size={17} fill="currentColor" />}</span>
                     </span>
@@ -2051,7 +2048,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   );
                 })}
               </div>
-              <EpisodeSources art={extraArt} />
+              <EpisodeSources art={extraArt} preferredBanner={userTitleBackdrop(malId, anime.idAniList)} />
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
