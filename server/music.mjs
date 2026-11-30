@@ -115,6 +115,8 @@ export const ART_HOSTS = new Set([
   "s4.anilist.co",
   "img.anili.st",
   "cdn.myanimelist.net",
+  "media.kitsu.app",
+  "media.kitsu.io",
   "image.tmdb.org",
   "i.ytimg.com",
   "static.r-a.d.io",
@@ -707,6 +709,8 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
       try {
         const answer = await fetch(url, {
           headers: { Accept: "image/*", "User-Agent": USER_AGENT, Referer: `${url.protocol}//${url.hostname}/` },
+          // The Kitsu CDN is allowlisted, not arbitrary redirect targets.
+          redirect: url.hostname === "media.kitsu.app" || url.hostname === "media.kitsu.io" ? "error" : "follow",
           signal: AbortSignal.timeout(12000),
         });
         // A refused or throttled picture is worth asking for again; a missing one is not.
