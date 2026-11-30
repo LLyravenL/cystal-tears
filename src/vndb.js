@@ -402,3 +402,51 @@ export async function popularNovels({ signal } = {}) {
   ], signal);
   return results.filter(isPresentable).map(normalise);
 }
+
+// Follow VNDB's explicit, official series relations on demand. Story order is constrained only
+// by prequel/sequel and original/fandisc links; otherwise release dates are a fallback, not canon.
+export async function relatedSeries(id, { signal, limit = 15 } = {}) {
+  if (!/^v\d+$/.test(id || '')) return [];
+  const fields = 'id,title,alttitle,released,rating,votecount,developers.id,developers.name,tags.id,tags.name,tags.rating,tags.category,tags.spoiler,image.url,image.dims,image.sexual,image.violence,relations.id,relations.relation,relations.relation_official';
+  const cap = Math.max(1, Math.min(20, Math.floor(Number(limit) || 15)));
+  const allowed = new Set(['preq', 'seq', 'ser', 'side', 'par', 'fan', 'orig', 'alt', 'set', 'char']);
+  const pending = [id], queued = new Set([id]), found = new Map(), links = [];
+  while (pending.length && found.size < cap) {
+    if (signal?.aborted) { const error = new Error('Request aborted'); error.name = 'AbortError'; throw error; }
+    const batch = pending.splice(0, Math.min(3, cap - found.size));
+    const rows = await mapConcurrent(batch, 3, async (key) => {
+      const [row] = await query([{ filters: ['id', '=', key], fields, results: 1 }], signal);
+      return row?.id === key ? row : null;
+    });
+    for (const row of rows) {
+      if (!row) continue;
+      const item = normalise(row);
+      if (!item && row.id !== id) continue; // Keep the same moderation as the VN archive.
+      found.set(row.id, item || { id: row.id, title: row.title || 'Current story', source: 'vndb', released: row.released || '' });
+      for (const rel of row.relations || []) {
+        if (!/^v\d+$/.test(rel.id || '') || rel.relation_official === false || !allowed.has(rel.relation)) continue;
+        links.push({ from: row.id, to: rel.id, type: rel.relation });
+        if (!queued.has(rel.id) && queued.size < cap) { queued.add(rel.id); pending.push(rel.id); }
+      }
+    }
+  }
+  const edges = new Map([...found.keys()].map(key => [key, new Set()]));
+  const indegree = new Map([...found.keys()].map(key => [key, 0]));
+  for (const { from, to, type } of links) {
+    if (!found.has(from) || !found.has(to)) continue;
+    const pair = type === 'preq' || type === 'orig' ? [to, from] : type === 'seq' || type === 'fan' ? [from, to] : null;
+    if (pair && pair[0] !== pair[1] && !edges.get(pair[0]).has(pair[1])) {
+      edges.get(pair[0]).add(pair[1]); indegree.set(pair[1], indegree.get(pair[1]) + 1);
+    }
+  }
+  const compare = (a, b) => (a.released || '9999').localeCompare(b.released || '9999') || a.title.localeCompare(b.title);
+  const ordered = [], remaining = new Set(found.keys());
+  while (remaining.size) {
+    const available = [...remaining].filter(key => indegree.get(key) === 0).map(key => found.get(key)).sort(compare);
+    // Cyclic/inconsistent metadata cannot establish an order; fall back to release date.
+    const next = available[0] || [...remaining].map(key => found.get(key)).sort(compare)[0];
+    remaining.delete(next.id); ordered.push({ ...next, isCurrent: next.id === id });
+    for (const target of edges.get(next.id)) indegree.set(target, indegree.get(target) - 1);
+  }
+  return ordered;
+}

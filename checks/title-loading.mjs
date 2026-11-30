@@ -19,7 +19,7 @@ assert.match(editor, /const customBanner = userTitleBackdrop\(safeMalId, safeAni
 assert.match(editor, /src=\{customBanner \|\| syncBanner \|\| bannerImage\} fallbackSrc=\{customBanner \? syncBanner \|\| bannerImage : syncBanner \? bannerImage : bannerFallbackImage\}/, 'the custom banner comes first and other artwork remains a fallback');
 assert.match(banner, /\[src, fallbackSrc, secondFallbackSrc, finalFallbackSrc\]/, 'the image walker tries each provider in order');
 assert.match(editor, /finalFallbackSrc=\{KITSU_DEFAULT_BANNER\}/, 'the default remains available if other artwork fails');
-assert.match(styles, /height:\s*min\(30vw,\s*150px/, 'the banner stays compact');
+assert.match(styles, /height:\s*min\(56\.25vw,\s*315px/, 'the taller banner stays bounded');
 assert.match(styles, /--sync-viewport-height:\s*100dvh/, 'the dialog adapts to the visible mobile viewport');
 assert.match(styles, /\.title-sync-hero\s*\{[^}]*height:\s*min\(/s, 'the banner leaves room for the editor controls');
 assert.ok(!styles.includes('background: #080808'), 'the editor uses glassy aqua rather than black');
@@ -61,7 +61,7 @@ assert.match(editor, /disabled=\{!localEntryExists \|\| Boolean\(busyProvider\)\
 for (const field of ['Progress', 'Score', 'Rewatches', 'Note']) assert.ok(editor.includes(field), `the editor keeps the ${field} field`);
 for (const status of ['CURRENT', 'PAUSED', 'COMPLETED', 'PLANNING', 'DROPPED', 'REPEATING']) assert.ok(editor.includes(`"${status}"`), `the editor keeps ${status}`);
 assert.match(editor, /syncToProvider\(provider\)/, 'provider sync is a separate explicit action');
-assert.match(app, /function saveLocalListEntry\(anime, entryForm\)/, 'local status, progress, score, rewatches, and notes are persisted in My List');
+assert.match(app, /function saveLocalListEntry\(anime, entryForm/, 'local status, progress, score, rewatches, and notes are persisted in My List');
 assert.match(app, /onSaveLocal=\{saveLocalListEntry\}/, 'the title editor uses the local list callback');
 
 console.log('title UI: cached TMDB banner, title-art fallback, local-first tracking and independent provider login/sync passed');

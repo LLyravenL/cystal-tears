@@ -1,3 +1,4 @@
+import { historyForAnime } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { paganiHardsub } from "./pagani-subs.js";
@@ -82,7 +83,7 @@ const PROVIDERS = {
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
-  porsche: { label: "Porsche", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Sub only" },
+  porsche: { label: "Porsche", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
@@ -868,7 +869,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
   // The title editor's Save action writes the form into this device's My List first. Provider sync
   // is a separate, explicit action so an offline edit never silently writes to either account.
-  function saveLocalListEntry(anime, entryForm) {
+  function saveLocalListEntry(anime, entryForm, { historyUpdatedAt = 0 } = {}) {
     setWatchlist((prev) => {
       const { key, idMal, idAniList } = localWatchlistKey(prev, anime);
       if (!key) return prev;
@@ -882,10 +883,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           format: anime.format || existing.format || "",
           seasonYear: anime.seasonYear || existing.seasonYear || "",
           bannerImage: anime.bannerImage || existing.bannerImage || "",
+          episodes: anime.episodes || existing.episodes || null,
           idMal: idMal || Number(existing.idMal) || null,
           idAniList: idAniList || Number(existing.idAniList) || null,
           isImported: false,
           ...entryForm,
+          historySeenAt: historyUpdatedAt,
         },
       };
     });
@@ -1201,7 +1204,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
           {view === "stats" && <StatsView account={account} onSignIn={() => nav("profile")} />}
-          {view === "profile" && <AccountPage account={account} onWatch={openTitle} />}
+          {view === "profile" && <AccountPage account={account} localEntries={saved.filter((item) => item.status)} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
           
@@ -1217,7 +1220,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               initialEpisode={episode} 
               variant={variant} 
               saved={!!savedIndex[selected.id]}
-              localEntry={savedIndex[selected.id] || null}
+              localEntry={savedIndex[selected.id] || savedIndex[selected.idAniList] || null}
+              historyEntry={historyForAnime(history, selected)}
               initialSyncOpen={!!titleSyncLaunchId && String(selected.idMal || selected.id) === titleSyncLaunchId}
               initialSyncProvider={titleSyncLaunchProvider}
               initialSyncNotice={titleSyncLaunchNotice}

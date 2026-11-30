@@ -5,6 +5,7 @@ import { apiFetch, apiJson } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import { userTitleBackdrop } from "./title-banners.js";
+import { trackingWithHistory } from "./local-tracking.js";
 import "./title-sync.css";
 
 const DEFAULT_FORM = Object.freeze({
@@ -83,12 +84,15 @@ export default function ListEditor({
   bannerFallbackImage = "",
   titleDataLoading = false,
   localEntry = null,
+  historyEntry = null,
   onSaveLocal,
   onRemoveLocal,
   initialSyncProvider = "anilist",
   initialSyncNotice = "",
   onClose,
 }) {
+  const historyEpisode = Number(historyEntry?.episode) || 0;
+  const historyUpdatedAt = historyEpisode ? Number(historyEntry?.updatedAt) || 1 : 0;
   const title = anime?.title?.english || anime?.title?.romaji || "Anime";
   const rawAniListId = Number(aniListId);
   const rawMalId = Number(malId);
@@ -118,7 +122,7 @@ export default function ListEditor({
     mal: { loading: false, entry: null, episodes: 0, error: "" },
   });
   const initialLocalForm = normalizeListEntryForm(localEntry || DEFAULT_FORM);
-  const [form, setForm] = useState(initialLocalForm);
+  const [form, setForm] = useState(() => normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt)));
   const [localSaved, setLocalSaved] = useState(hasLocalTracking(localEntry));
   const [localEntryExists, setLocalEntryExists] = useState(Boolean(localEntry));
   const [localSnapshot, setLocalSnapshot] = useState(hasLocalTracking(localEntry) ? initialLocalForm : null);
@@ -175,17 +179,18 @@ export default function ListEditor({
 
   // The form is always local-first. Updating or removing a local entry never silently writes to a provider.
   useEffect(() => {
-    const next = normalizeListEntryForm(localEntry || DEFAULT_FORM);
+    const stored = normalizeListEntryForm(localEntry || DEFAULT_FORM);
+    const next = normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt));
     formTouched.current = false;
     remoteSeeded.current = hasLocalTracking(localEntry);
     setForm(next);
     const trackingSaved = hasLocalTracking(localEntry);
     setLocalSaved(trackingSaved);
     setLocalEntryExists(Boolean(localEntry));
-    setLocalSnapshot(trackingSaved ? next : null);
+    setLocalSnapshot(trackingSaved ? stored : null);
     setError("");
     setSuccess("");
-  }, [localEntry]);
+  }, [localEntry, historyEpisode, historyUpdatedAt]);
 
   // Check both independent OAuth sessions once. Read existing provider values only as a starting
   // point when this device has no tracking fields yet; the user still saves locally before syncing.
@@ -223,13 +228,13 @@ export default function ListEditor({
         const preferred = initialSyncProvider === "mal" ? [mal, anilist] : [anilist, mal];
         const source = preferred.find((row) => row.entry);
         if (source?.entry) {
-          setForm(normalizeListEntryForm(source.entry));
+          setForm(normalizeListEntryForm(trackingWithHistory(source.entry, historyEpisode, anime?.episodes || source.episodes, historyUpdatedAt)));
           remoteSeeded.current = true;
         }
       }
     });
     return () => { live = false; };
-  }, [session.loading, session.user?.id, malSession.loading, malSession.user?.id, safeAniListId, safeMalId, anime?.episodes, initialSyncProvider]);
+  }, [session.loading, session.user?.id, malSession.loading, malSession.user?.id, safeAniListId, safeMalId, anime?.episodes, initialSyncProvider, historyEpisode, historyUpdatedAt]);
 
   useEffect(() => {
     let live = true;
@@ -258,7 +263,7 @@ export default function ListEditor({
     event?.preventDefault?.();
     if (busyProvider || !validLocalForm) return;
     const next = normalizeListEntryForm(form);
-    onSaveLocal?.(anime, next);
+    onSaveLocal?.(anime, next, { historyUpdatedAt });
     setForm(next);
     setLocalSaved(true);
     setLocalEntryExists(true);
@@ -446,7 +451,7 @@ export default function ListEditor({
                 </select>
               </label>
               <label className="title-sync-field">
-                Progress
+                <span className="title-sync-label-row">Progress {historyEpisode > 0 && <small title="This episode was opened, not necessarily finished. Adjust if needed.">(last opened: {historyEpisode})</small>}</span>
                 <input
                   type="number"
                   min="0"
