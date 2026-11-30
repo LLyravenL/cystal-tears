@@ -630,18 +630,16 @@ export default function NovelTitle({
             )}
 
             {data.firstVideoId && (
-              <button type="button" className="tp-btn" aria-label="Watch2Gether" onClick={() => setRoomLauncherOpen(true)}>
-                <Users size={14} />
-                <span>Watch2Gether</span>
+              <button type="button" className="tp-btn tp-icon-btn" aria-label="Watch2Gether" title="Watch2Gether" onClick={() => setRoomLauncherOpen(true)}>
+                <Users size={16} aria-hidden="true" />
               </button>
             )}
 
-            <button type="button" className="tp-btn" aria-label="Related series" onClick={openRelated} aria-expanded={relatedOpen} aria-controls="vn-related-drawer">
-              <GitBranch size={14} /><span>Related</span>
+            <button type="button" className="tp-btn tp-icon-btn" aria-label="Related series" title="Related series" onClick={openRelated} aria-expanded={relatedOpen} aria-controls="vn-related-drawer">
+              <GitBranch size={16} aria-hidden="true" />
             </button>
-            <button type="button" className="tp-btn" aria-label="Similar stories" onClick={openSimilar} aria-expanded={similarOpen} aria-controls="vn-similar-drawer">
-              <Layers size={14} />
-              <span>Similar</span>
+            <button type="button" className="tp-btn tp-icon-btn" aria-label="Similar stories" title="Similar stories" onClick={openSimilar} aria-expanded={similarOpen} aria-controls="vn-similar-drawer">
+              <Layers size={16} aria-hidden="true" />
             </button>
 
 
