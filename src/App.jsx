@@ -81,7 +81,8 @@ const PROVIDERS = {
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
-  porsche: { label: "Porsche", url: (id, ep, v) => `https://nekowatch.xyz/watch/${id}?episode=${ep}&audio=${v}`, variant: true, desktopEmbed: true },
+  // AniLet resolves the slug from the AniList ID and redirects to its canonical episode page.
+  porsche: { label: "Porsche", url: (id, ep) => `https://anilet.fi/anime/${id}/watch/${ep}`, variant: false, note: "Sub only", desktopEmbed: true },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
@@ -905,7 +906,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   }
   
   function record(anime, ep, v = variant) {
-    setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: v, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
+    const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
+    const recordedVariant = provider === "porsche" && !SPECIAL[playerId] ? "sub" : v;
+    setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: recordedVariant, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
   }
   
   function openTitle(anime, ep = 1, v = "sub") {
@@ -1404,14 +1407,15 @@ function enterFullscreen(el) {
 const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
-// Force a 16:9 horizontal desktop viewport inside watch-page embeds (e.g. NekoWatch) and crop
-// directly to the player box so the navbar/details header above and controls below are hidden.
-const DESKTOP_EMBED_WIDTH = 1280;
+// AniLet uses a single-column watch layout at 1100px and below. At a fixed 1080px desktop
+// viewport, its 24px container margins and 66px header leave a 1032px-wide 16:9 player.
+// Crop the surrounding page while keeping the video and its own controls visible.
+const DESKTOP_EMBED_WIDTH = 1080;
 const DESKTOP_EMBED_HEIGHT = 960;
-const DESKTOP_PLAYER_LEFT = 34;
-const DESKTOP_PLAYER_TOP = 210;
-const DESKTOP_PLAYER_WIDTH = 1212;
-const DESKTOP_PLAYER_HEIGHT = 668;
+const DESKTOP_PLAYER_LEFT = 24;
+const DESKTOP_PLAYER_TOP = 66;
+const DESKTOP_PLAYER_WIDTH = 1032;
+const DESKTOP_PLAYER_HEIGHT = 580.5;
 
 function useDesktopEmbedScale(iframeRef, active) {
   const [state, setState] = useState({ scale: 1, left: -DESKTOP_PLAYER_LEFT, top: -DESKTOP_PLAYER_TOP, nativeFullscreen: false, clipStyle: undefined });
