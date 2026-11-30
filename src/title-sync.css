@@ -95,24 +95,23 @@
   width: 100%;
   height: 100%;
   object-position: center;
-  opacity: 0.82;
+  opacity: 1;
 }
-/* A soft, edge-to-edge backdrop avoids empty sidebars without stretching the actual artwork. */
+/* Keep the artwork's aspect ratio while filling the short header edge to edge. */
 .title-sync-hero-backdrop {
   object-fit: cover;
   filter: blur(16px) saturate(1.08);
   transform: scale(1.12);
 }
 .title-sync-hero-image {
-  object-fit: contain;
-  filter: saturate(1.08);
+  object-fit: cover;
+  filter: saturate(1.18);
 }
 .title-sync-hero-shade {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(90deg, rgba(236, 255, 253, 0.74), rgba(233, 255, 255, 0.42) 56%, rgba(196, 243, 248, 0.18)),
-    linear-gradient(0deg, rgba(80, 202, 212, 0.16), rgba(255, 255, 255, 0.08));
+  background: linear-gradient(90deg, rgba(236, 255, 253, 0.18), rgba(233, 255, 255, 0.04) 56%, rgba(196, 243, 248, 0.02));
 }
 .title-sync-hero-top {
   position: relative;
@@ -123,7 +122,12 @@
   align-items: center;
   justify-content: space-between;
 }
-.title-sync-heading { min-width: 0; }
+.title-sync-heading {
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(240, 255, 254, 0.82);
+}
 .title-sync-heading > small {
   display: block;
   margin: 0 0 2px;
