@@ -28,10 +28,11 @@ assert.match(page, /fetchTMDbBannerCached\(name\)/, 'TMDB lookup starts as the t
 const backdropStart = page.indexOf('const bannerSources = useMemo');
 const backdropEnd = page.indexOf('const bannerUrl = useBackdrop', backdropStart);
 const backdropSources = page.slice(backdropStart, backdropEnd);
-assert.match(backdropSources, /artOrder\(tmdbBanner, titleBannerData\?\.current\?\.bannerImage\)/, 'TMDB is preferred, AniList landscape art is the backup');
+assert.match(page, /const selectedTmdbBanner = preferredTitleBackdrop\(malId\) \|\| tmdbBanner/, 'only curated titles replace the ordinary TMDB banner');
+assert.match(backdropSources, /artOrder\(selectedTmdbBanner, titleBannerData\?\.current\?\.bannerImage\)/, 'TMDB is preferred, AniList landscape art is the backup');
 assert.doesNotMatch(backdropSources, /cover|poster|d\.bannerImage/i, 'no cover or poster is used as banner art');
 assert.match(page, /const bannerUrl = useBackdrop\(bannerSources\)/);
-assert.match(page, /bannerImage=\{tmdbBanner \|\| titleBannerData\?\.current\?\.bannerImage \|\| ""\}/, 'the editor header also receives the TMDB banner');
+assert.match(page, /bannerImage=\{selectedTmdbBanner \|\| titleBannerData\?\.current\?\.bannerImage \|\| ""\}/, 'the editor header also receives the selected TMDB banner as a fallback');
 assert.match(banner, /IMAGE_TIMEOUT_MS\s*=\s*4000/);
 assert.match(banner, /picture\.onerror\s*=\s*refuse/);
 assert.match(banner, /window\.setTimeout\(refuse, IMAGE_TIMEOUT_MS\)/, 'a stalled CDN falls through to the same-origin artwork proxy');
