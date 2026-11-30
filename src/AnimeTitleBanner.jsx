@@ -7,8 +7,8 @@ const IMAGE_TIMEOUT_MS = 4000;
  * Paints a title-specific landscape banner. Try each image and its proxy before the next source,
  * moving on after errors or stalls so an unavailable CDN cannot hide the banner.
  */
-export default function AnimeTitleBanner({ src, fallbackSrc = "", secondFallbackSrc = "", alt = "", className = "", backdropClassName = "" }) {
-  const sources = useMemo(() => [...new Set([src, fallbackSrc, secondFallbackSrc].filter(Boolean).flatMap((url) => artOrder(url)))], [src, fallbackSrc, secondFallbackSrc]);
+export default function AnimeTitleBanner({ src, fallbackSrc = "", secondFallbackSrc = "", finalFallbackSrc = "", alt = "", className = "", backdropClassName = "" }) {
+  const sources = useMemo(() => [...new Set([src, fallbackSrc, secondFallbackSrc, finalFallbackSrc].filter(Boolean).flatMap((url) => artOrder(url)))], [src, fallbackSrc, secondFallbackSrc, finalFallbackSrc]);
   const signature = sources.join("|");
   const [shown, setShown] = useState("");
 
