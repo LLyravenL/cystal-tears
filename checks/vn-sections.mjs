@@ -88,6 +88,8 @@ const click = async el => { assert.ok(el, 'Button exists'); await act(async () =
 try {
   await act(async () => { mount(); await flush(); });
   assert.equal(document.querySelector('.vn-lens i').textContent, '8');
+  assert.equal(document.querySelector('.vn-lede .vn-tag').textContent.trim(), 'Story gallery');
+  assert.equal(document.querySelector('.vn-lede-note').textContent.trim(), 'A quiet place for stories.');
   assert.equal(document.querySelectorAll('[aria-label="Back to Crystal Tears"]').length,1);
   assert.ok(document.querySelector('button.vn-brand'), 'Site icon, not a separate cross, is the home button');
   await click(document.querySelector('button.vn-brand'));
@@ -311,7 +313,9 @@ try {
   await click(document.querySelector('.vn-print'));
   assert.ok(document.querySelector('.vn-pull-art[src]'),'Archive entries also render transition artwork');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
-  const similarButton = [...document.querySelectorAll('button')].find(el => /similar/i.test(el.textContent));
+  const similarButton = document.querySelector('[aria-label="Similar stories"]');
+  assert.equal(similarButton.textContent.trim(), '', 'Similar uses only its icon');
+  assert.equal(document.querySelector('[aria-label="Related series"]').textContent.trim(), '', 'Related uses only its icon');
   await click(similarButton);
   assert.ok(document.querySelectorAll('.tp-mini').length > 0, 'Similar panel displays neighbours');
   assert.ok(document.querySelector('.tp.has-notes'));
@@ -563,6 +567,7 @@ try {
   await click(document.querySelector('[aria-label="Mark as unwatched"]'));
   assert.equal(document.querySelector('.tp-completion-toggle.is-completed'),null);
   await click(document.querySelector('[aria-label="Back to title"]'));
+  assert.equal(document.querySelector('[aria-label="Watch2Gether"]').textContent.trim(), '', 'Watch2Gether uses only its icon');
   await click(document.querySelector('[aria-label="Watch2Gether"]'));
   assert.ok(document.querySelector('[aria-label="Choose where to begin"]'),'VN room handoff opens a start/resume/episode chooser, not a first-video redirect');
   assert.match(document.querySelector('.vn-room-launch-card').textContent,/Start at beginning.*Resume saved place/);
