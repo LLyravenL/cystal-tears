@@ -13,6 +13,12 @@ const validId = (value) => {
   return Number.isSafeInteger(id) && id > 0 && id <= 10_000_000 ? id : 0;
 };
 
+// A curated alternative from TMDB's Perfect Blue (1997) backdrops. Key by MAL ID, not title text,
+// so similarly named titles and unrelated remakes keep their normal artwork.
+export function preferredTitleBackdrop(malId) {
+  return validId(malId) === 437 ? "/tmdb-img/t/p/w1280/xB25nutjNGH0J4y06HD9V6uoCYt.jpg" : "";
+}
+
 /** Build one compact AniList lookup, preferring a known catalogue ID over title search. */
 export function buildTitleBannerQuery({ aniListId, malId, search } = {}) {
   const al = validId(aniListId);
