@@ -13,12 +13,22 @@ const validId = (value) => {
   return Number.isSafeInteger(id) && id > 0 && id <= 10_000_000 ? id : 0;
 };
 
+// The first address serves the exact user-selected Catbox image through this site; the
+// original remains an alternative if the site's image route is temporarily unavailable.
+export const HOURGLASS_BANNER_ORIGINAL = "https://files.catbox.moe/uhsqvs.png";
+const HOURGLASS_BANNER_PROXY = "/api/hourglass-banner";
+
 // User-selected artwork for Natsuiro no Sunadokei (MAL 622 / AniList 622).
 // Prefer a known MAL ID and only use the AniList ID when the MAL ID is unavailable.
 export function userTitleBackdrop(malId, aniListId) {
   const mal = validId(malId);
   const isNatsuiro = mal ? mal === 622 : validId(aniListId) === 622;
-  return isNatsuiro ? "https://files.catbox.moe/uhsqvs.png" : "";
+  return isNatsuiro ? HOURGLASS_BANNER_PROXY : "";
+}
+
+export function userTitleBackdropCandidates(malId, aniListId) {
+  const selected = userTitleBackdrop(malId, aniListId);
+  return selected ? [selected, HOURGLASS_BANNER_ORIGINAL] : [];
 }
 
 // A curated alternative from TMDB's Perfect Blue (1997) backdrops. Key by MAL ID, not title text,

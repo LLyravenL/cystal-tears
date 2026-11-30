@@ -4,7 +4,7 @@ import { LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { apiFetch, apiJson } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
-import { userTitleBackdrop } from "./title-banners.js";
+import { userTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
 import { trackingWithHistory } from "./local-tracking.js";
 import { findProfileEntry, profileEntryFields, useProfileScore, useProfileRepeat, sameProfileAccount } from "./profile-local.js";
 import "./title-sync.css";
@@ -550,7 +550,7 @@ export default function ListEditor({
       >
         <header className="title-sync-hero" style={{ "--sync-banner-ratio": bannerRatio }}>
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner src={customBanner || syncBanner || bannerImage} fallbackSrc={customBanner ? syncBanner || bannerImage : syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={customBanner && syncBanner ? bannerImage : syncBanner ? bannerFallbackImage : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
+            <AnimeTitleBanner prioritySrcs={userTitleBackdropCandidates(safeMalId, safeAniListId)} src={customBanner || syncBanner || bannerImage} fallbackSrc={customBanner ? syncBanner || bannerImage : syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={customBanner && syncBanner ? bannerImage : syncBanner ? bannerFallbackImage : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
