@@ -53,7 +53,7 @@ assert.match(page, /onClick=\{\(\) => setSyncOpen\(true\)\}/, 'the pencil opens 
 assert.ok(!editor.includes('title-sync-provider-switch'), 'providers are not split into tabs or sections');
 assert.match(editor, /return state\.user \? `Sync \$\{providerShort\(provider\)\}` : `Login \$\{providerShort\(provider\)\}`/, 'both disconnected providers offer inline login actions');
 assert.match(editor, /const providerShort = \(provider\) => provider === "mal" \? "MAL" : "AniList"/);
-assert.match(editor, /const providerDisabled = \(provider\) => \{[\s\S]*?return Boolean\(busyProvider \|\| redirectingProvider \|\| state\.loading\);/, 'provider actions are not disabled by the other provider, missing local Save, or missing IDs');
+assert.match(editor, /const providerDisabled = \(provider\) => \{[\s\S]*?return Boolean\(busyProvider \|\| redirectingProvider \|\| state\.loading \|\| \(state\.user && prefillLoading\)\);/, 'provider actions are not disabled by the other provider, missing local Save, or missing IDs');
 assert.match(editor, /if \(!providerSession\.configured\) \{[\s\S]*?setError\(/, 'unconfigured login explains itself rather than silently disabling the action');
 assert.match(editor, /onSubmit=\{saveLocally\}/, 'Save is a local-first action');
 assert.match(editor, /title-sync-label-row">Note <small[^>]*>\(optional\)<\/small>/, 'the note field is marked optional');
