@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop } from "../src/title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop } from "../src/title-banners.js";
+
+const natsuiroBanner = "https://files.catbox.moe/uhsqvs.png";
+assert.equal(userTitleBackdrop(622, 622), natsuiroBanner);
+assert.equal(userTitleBackdrop("622"), natsuiroBanner);
+assert.equal(userTitleBackdrop(null, 622), natsuiroBanner, "AniList-only imports get the same banner");
+assert.equal(userTitleBackdrop(437, 622), "", "a known conflicting MAL ID takes precedence");
+for (const id of [null, 0, 621, 623, "622abc"]) assert.equal(userTitleBackdrop(id), "", "other titles do not receive the custom image");
 
 assert.equal(preferredTitleBackdrop(437), "/tmdb-img/t/p/w1280/xB25nutjNGH0J4y06HD9V6uoCYt.jpg", "Perfect Blue uses the selected TMDB alternative");
 assert.equal(preferredTitleBackdrop("437"), preferredTitleBackdrop(437));
