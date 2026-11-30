@@ -47,7 +47,32 @@ try {
       await page.close();
     }
   }
-  console.log("Title sync layout: full-width original artwork and lower controls fit desktop, mobile and landscape viewports.");
+  // Simulate a soft keyboard shrinking the viewport after focusing a note on a phone.
+  for (const [initial, keyboard] of [
+    [{ width: 390, height: 844 }, { width: 390, height: 300 }],
+    [{ width: 320, height: 568 }, { width: 320, height: 230 }],
+    [{ width: 844, height: 390 }, { width: 844, height: 240 }],
+  ]) {
+    const page = await browser.newPage({ viewport: initial, reducedMotion: "reduce" });
+    await page.route("**/api/**", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ user: null, configured: true }) }));
+    await page.goto(`http://127.0.0.1:${port}/checks/fixtures/title-sync-layout.html`);
+    const note = page.getByLabel("List note");
+    await note.focus();
+    await note.fill("A longer note that should remain comfortable to edit.");
+    await page.setViewportSize(keyboard);
+    await note.scrollIntoViewIfNeeded();
+    const box = await note.boundingBox();
+    const dialog = await page.locator('.title-sync-dialog').boundingBox();
+    assert(box.width > dialog.width * 0.8, 'the note uses almost all available width');
+    assert(box.height >= 68, 'the note stays tall enough to edit with a keyboard');
+    assert.equal(await note.evaluate(el => getComputedStyle(el).fontSize), '16px');
+    assert(await page.getByRole('button', { name: 'Done editing' }).isVisible());
+    await page.getByRole('button', { name: 'Done editing' }).click();
+    assert(!(await page.locator('.title-sync-dialog').evaluate(el => el.classList.contains('is-editing-note'))));
+    assert.equal(await note.inputValue(), 'A longer note that should remain comfortable to edit.');
+    await page.close();
+  }
+  console.log("Title sync layout: original artwork, lower controls and mobile note editing fit desktop, mobile and short viewports.");
 } finally {
   await browser?.close();
   await server.close();
