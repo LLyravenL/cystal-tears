@@ -1,10 +1,10 @@
-import { userTitleBackdrop } from "./title-banners.js";
+import { userTitleBackdropCandidates } from "./title-banners.js";
 
 // The selected title banner takes precedence; keep normal episode art and TMDB as fallbacks.
 export function episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail, fallback }) {
-  const selected = userTitleBackdrop(malId, aniListId);
+  const selected = userTitleBackdropCandidates(malId, aniListId);
   return [
-    selected,
+    ...selected,
     thumbnail ? `/api/episode-image/${animeId}/${number}?src=${encodeURIComponent(thumbnail)}` : "",
     thumbnail || "",
     fallback || "",
