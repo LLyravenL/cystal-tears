@@ -424,3 +424,54 @@
   .title-sync-provider-button,
   .simple-title .simple-title-actions .title-watch-edit { animation: none; transition: none; }
 }
+
+/* When the keyboard is up, devote the small viewport to the note rather than shrinking
+   all five fields into a single row. Done editing brings the rest of the form back. */
+.title-sync-note-done { display: none; }
+@media (max-width: 520px), (max-height: 430px) {
+  .title-sync-dialog.is-editing-note .title-sync-hero {
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    flex: 0 0 48px;
+  }
+  .title-sync-dialog.is-editing-note .title-sync-heading > small { display: none; }
+  .title-sync-dialog.is-editing-note .title-sync-content {
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .title-sync-dialog.is-editing-note .title-sync-field:not(.title-sync-field-notes),
+  .title-sync-dialog.is-editing-note .title-sync-provider-actions,
+  .title-sync-dialog.is-editing-note .title-sync-delete-button { display: none; }
+  .title-sync-dialog.is-editing-note .title-sync-field-notes {
+    width: calc(100% - 6px);
+    font-size: 12px;
+  }
+  .title-sync-dialog.is-editing-note .title-sync-field-notes textarea {
+    height: 96px;
+    min-height: 96px;
+    max-height: 96px;
+    padding: 9px 10px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .title-sync-dialog.is-editing-note .title-sync-note-done {
+    display: block;
+    width: calc(100% - 6px);
+    min-height: 36px;
+    margin: 4px 3px 0;
+    border: 1px solid rgba(95, 174, 188, 0.45);
+    border-radius: 10px;
+    color: #145066;
+    background: rgba(255, 255, 255, 0.85);
+    font: 700 13px "DM Sans", sans-serif;
+    cursor: pointer;
+  }
+}
+@media (max-height: 300px) {
+  .title-sync-dialog.is-editing-note .title-sync-field-notes textarea {
+    height: 68px;
+    min-height: 68px;
+    max-height: 68px;
+  }
+}
