@@ -21,3 +21,52 @@ export function trackingWithHistory(entry, watchedEpisode, episodes = 0, history
   }
   return result;
 }
+
+// Tracking and favourites may share a stored record, but are distinct user actions.
+// Legacy tracking entries have no marker; they were previously added by the editor, so
+// treat them as profile-only unless their score qualifies. Older plain hearts stay saved.
+export function inMyList(entry) {
+  if (!entry) return false;
+  if (typeof entry !== 'object') return true;
+  if (entry.myListExcluded) return false;
+  if (entry.manualAdded) return true;
+  if (entry.status) return Number(entry.score) >= 7 && Number(entry.score) <= 10;
+  return true;
+}
+
+export function removeLocalTracking(entry) {
+  if (!entry || !entry.status) return entry;
+  const { status, progress, score, repeat, notes, historySeenAt, ...rest } = entry;
+  return rest.manualAdded || rest.isImported ? rest : null;
+}
+
+// Adding/removing a heart never deletes the separate tracking form.
+export function toggleMyListEntry(existing, metadata) {
+  if (inMyList(existing)) {
+    return existing?.status
+      ? { ...existing, manualAdded: false, isImported: false, myListExcluded: true }
+      : null;
+  }
+  return { ...existing, ...metadata, isImported: false, manualAdded: true, myListExcluded: false };
+}
+
+export function saveProfileTracking(existing, metadata, form, historyUpdatedAt) {
+  return {
+    ...existing,
+    ...metadata,
+    // Legacy untracked records were hearts. A newly tracked title is not a heart.
+    manualAdded: existing?.manualAdded ?? (Boolean(existing) && !existing.status && !existing.isImported),
+    ...form,
+    historySeenAt: historyUpdatedAt,
+  };
+}
+
+// Prefer typed catalogue IDs; the same number can mean different titles across services.
+export function matchesTrackingIdentity(key, item, idMal, idAniList) {
+  const storedMal = Number(item?.idMal) || 0;
+  const storedAni = Number(item?.idAniList) || 0;
+  if ((idMal > 0 && storedMal === idMal) || (idAniList > 0 && storedAni === idAniList)) return true;
+  if (storedMal || storedAni) return false;
+  return (idMal > 0 && String(key) === String(idMal)) ||
+    (idAniList > 0 && String(key) === String(idAniList));
+}

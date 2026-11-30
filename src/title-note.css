@@ -1,0 +1,25 @@
+/* A quiet strip of this title's own artwork; legible even when no banner loads. */
+.simple-title .title-personal-note {
+  margin: 22px 0 20px;
+  padding: 19px clamp(18px, 4vw, 48px);
+  border: 1px solid rgba(126, 176, 183, 0.4);
+  border-radius: 12px;
+  background-color: #ecf7f6;
+  background-image: linear-gradient(rgba(246, 253, 251, 0.92), rgba(237, 249, 247, 0.94)), var(--title-banner, none);
+  background-position: center;
+  background-size: cover;
+  text-align: center;
+}
+.simple-title .title-personal-note p {
+  margin: 0 auto;
+  max-width: 65ch;
+  color: #315d68;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .simple-title .title-personal-note { margin: 16px 0; padding: 15px 18px; }
+  .simple-title .title-personal-note p { font-size: 13px; }
+}

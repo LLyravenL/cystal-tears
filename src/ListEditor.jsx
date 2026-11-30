@@ -100,6 +100,7 @@ export default function ListEditor({
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
   const kitsuKey = safeMalId ? `malId=${safeMalId}` : safeAniListId ? `aniListId=${safeAniListId}` : "";
   const [kitsuBanner, setKitsuBanner] = useState({ key: "", url: "" });
+  const [bannerRatio, setBannerRatio] = useState(16 / 9);
   useEffect(() => {
     if (!kitsuKey) return undefined;
     let cancelled = false;
@@ -124,7 +125,7 @@ export default function ListEditor({
   const initialLocalForm = normalizeListEntryForm(localEntry || DEFAULT_FORM);
   const [form, setForm] = useState(() => normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt)));
   const [localSaved, setLocalSaved] = useState(hasLocalTracking(localEntry));
-  const [localEntryExists, setLocalEntryExists] = useState(Boolean(localEntry));
+  const [localEntryExists, setLocalEntryExists] = useState(hasLocalTracking(localEntry));
   const [localSnapshot, setLocalSnapshot] = useState(hasLocalTracking(localEntry) ? initialLocalForm : null);
   const [busyProvider, setBusyProvider] = useState("");
   const [redirectingProvider, setRedirectingProvider] = useState("");
@@ -186,14 +187,13 @@ export default function ListEditor({
     setForm(next);
     const trackingSaved = hasLocalTracking(localEntry);
     setLocalSaved(trackingSaved);
-    setLocalEntryExists(Boolean(localEntry));
+    setLocalEntryExists(hasLocalTracking(localEntry));
     setLocalSnapshot(trackingSaved ? stored : null);
     setError("");
-    setSuccess("");
   }, [localEntry, historyEpisode, historyUpdatedAt]);
 
   // Check both independent OAuth sessions once. Read existing provider values only as a starting
-  // point when this device has no tracking fields yet; the user still saves locally before syncing.
+  // point when this device has no tracking fields yet.
   useEffect(() => {
     if (session.loading || malSession.loading) return undefined;
     let live = true;
@@ -259,9 +259,7 @@ export default function ListEditor({
     setSuccess("");
   };
 
-  const saveLocally = (event) => {
-    event?.preventDefault?.();
-    if (busyProvider || !validLocalForm) return;
+  const rememberLocalForm = () => {
     const next = normalizeListEntryForm(form);
     onSaveLocal?.(anime, next, { historyUpdatedAt });
     setForm(next);
@@ -270,6 +268,12 @@ export default function ListEditor({
     setLocalSnapshot(next);
     formTouched.current = false;
     remoteSeeded.current = true;
+  };
+
+  const saveLocally = (event) => {
+    event?.preventDefault?.();
+    if (busyProvider || !validLocalForm) return;
+    rememberLocalForm();
     setError("");
     setSuccess("Saved locally.");
   };
@@ -360,6 +364,7 @@ export default function ListEditor({
           ...current,
           [provider]: { loading: false, entry: currentEntry, episodes: Number(currentData.episodes) || episodes, error: "" },
         }));
+        rememberLocalForm();
         setSuccess(`Already in sync with ${providerName}.`);
         return;
       }
@@ -379,6 +384,7 @@ export default function ListEditor({
         ...current,
         [provider]: { loading: false, entry: data.entry || null, episodes: Number(currentData.episodes) || episodes, error: "" },
       }));
+      rememberLocalForm();
       setSuccess(`Synced to ${providerName}.`);
       refreshConnectedProfile(provider);
     } catch (cause) {
@@ -419,9 +425,9 @@ export default function ListEditor({
         aria-modal="true"
         aria-labelledby="title-sync-heading"
       >
-        <header className="title-sync-hero">
+        <header className="title-sync-hero" style={{ "--sync-banner-ratio": bannerRatio }}>
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner src={customBanner || syncBanner || bannerImage} fallbackSrc={customBanner ? syncBanner || bannerImage : syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={customBanner && syncBanner ? bannerImage : syncBanner ? bannerFallbackImage : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" backdropClassName="title-sync-hero-backdrop" />
+            <AnimeTitleBanner src={customBanner || syncBanner || bannerImage} fallbackSrc={customBanner ? syncBanner || bannerImage : syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={customBanner && syncBanner ? bannerImage : syncBanner ? bannerFallbackImage : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
@@ -509,7 +515,7 @@ export default function ListEditor({
                 className="title-sync-delete-button"
                 type="button"
                 aria-label="Remove local entry"
-                title="Remove from My List"
+                title="Remove local tracking"
                 disabled={!localEntryExists || Boolean(busyProvider)}
                 onClick={removeLocal}
               >

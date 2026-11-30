@@ -1,4 +1,4 @@
-import { historyForAnime } from "./local-tracking.js";
+import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { paganiHardsub } from "./pagani-subs.js";
@@ -286,7 +286,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { document.removeEventListener("keydown", handleKey); menuButton.current?.focus({ preventScroll: true }); };
   }, [menu, compact]);
 
-  const [manualList, setWatchlist] = useState(() => { 
+  const [allEntries, setWatchlist] = useState(() => {
     const x = read("watchlist", {}); 
     return x && typeof x === "object" && !Array.isArray(x) ? x : {}; 
   });
@@ -333,7 +333,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => installHistoryTrace(), []);
   useEffect(() => installBuildCheck({ onChange: setStaleBuild }), []);
   
-  const saved = useMemo(() => Object.entries(manualList).map(([id, item]) => {
+  const manualList = useMemo(() => Object.fromEntries(Object.entries(allEntries).filter(([, item]) => inMyList(item))), [allEntries]);
+  const allSaved = useMemo(() => Object.entries(allEntries).map(([id, item]) => {
     const parsedTitle = typeof item?.title === "string" ? { english: item.title } : item?.title || { english: typeof item === "string" ? item : "Saved anime" };
     // The address as it was stored: the sharper size is derived where it is drawn, so a size that
     // turns out not to exist can fall back to the one we actually had.
@@ -351,7 +352,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       bannerImage: item?.bannerImage || cover,
       importManaged: item?.isImported === true
     };
-  }), [manualList]);
+  }), [allEntries]);
+  const saved = useMemo(() => allSaved.filter((item) => inMyList(item)), [allSaved]);
   
   // The heart on a card asks "is this saved?", and a card can be numbered either way too. One index
   // keyed by every number an entry is known by means a title imported from MyAnimeList shows as saved
@@ -366,7 +368,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return index;
   }, [manualList]);
 
-  useEffect(() => write("watchlist", manualList), [manualList]);
+  useEffect(() => write("watchlist", allEntries), [allEntries]);
   useEffect(() => write("ct-aero-history", history), [history]);
   useEffect(() => write("ct-anilist-sync-enabled", syncEnabled), [syncEnabled]);
   // A card with no picture at all — an import that came back without one, or a save made from a card
@@ -380,7 +382,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // from Discover, For You or the editor's shelf).
   const artRepaired = useRef(new Set());
   useEffect(() => {
-    const missing = Object.entries(manualList)
+    const missing = Object.entries(allEntries)
       .filter(([id, item]) => item && (!/^https?:/i.test(String(item.cover || "")) || !Number(item.idMal)) && !artRepaired.current.has(String(id)))
       .slice(0, 24);
     if (!missing.length) return undefined;
@@ -437,7 +439,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       })
       .catch(() => { for (const [id] of missing) artRepaired.current.delete(String(id)); });
     return () => { cancel = true; };
-  }, [manualList]);
+  }, [allEntries]);
 
   // Keep imported titles in step with the connected provider: progress and score follow
   // that account, and titles no longer rated 7-10 (or removed) leave the list. Manual
@@ -453,12 +455,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         if (!item?.isImported || (item.importProvider || "anilist") !== accountProviderKey) continue;
         const e = byMal.get(Number(id));
         if (!e || !(e.score >= 7 && e.score <= 10)) {
-          delete next[id];
+          if (item.status) next[id] = { ...item, isImported: false };
+          else delete next[id];
           changed = true;
           continue;
         }
-        if (item.progress !== e.progress || item.importedScore !== e.score) {
-          next[id] = { ...item, progress: e.progress, importedScore: e.score };
+        if ((!item.status && item.progress !== e.progress) || item.importedScore !== e.score) {
+          next[id] = { ...item, ...(!item.status ? { progress: e.progress } : {}), importedScore: e.score };
           changed = true;
         }
       }
@@ -491,13 +494,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         return;
       }
 
-      const newItems = { ...manualList };
+      const newItems = { ...allEntries };
       let count = 0;
       let skippedNoMal = 0;
       
       account.entries.forEach(entry => {
         // 🟢 Re-applied the 7-10 rating filter
-        if (entry.score < 7) return;
+        if (!(entry.score >= 7 && entry.score <= 10)) return;
 
         const media = entry.media;
         // Saved titles are keyed by MAL id (Tenrai/Jikan lookups and For You use it).
@@ -530,14 +533,15 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       else setNotice(`No titles rated 7-10 found on your ${accountProvider}.${skippedNote}`);
       
     } else {
-      const newItems = { ...manualList };
+      const newItems = { ...allEntries };
       let count = 0;
       
       Object.keys(newItems).forEach(id => {
         const item = newItems[id];
         const sameProvider = !account.auth.user || (item.importProvider || "anilist") === accountProviderKey;
         if (item.isImported === true && sameProvider) {
-          delete newItems[id];
+          if (item.status) newItems[id] = { ...item, isImported: false };
+          else delete newItems[id];
           count++;
         }
       });
@@ -550,7 +554,9 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
 
   const clearWatchlist = () => {
     if (window.confirm("Are you sure you want to remove ALL anime from your list? This cannot be undone.")) {
-      setWatchlist({});
+      setWatchlist((prev) => Object.fromEntries(Object.entries(prev)
+        .filter(([, item]) => item?.status)
+        .map(([key, item]) => [key, { ...item, manualAdded: false, isImported: false, myListExcluded: true }])));
       setSyncEnabled(false);
       setNotice("Your entire list has been cleared.");
     }
@@ -820,33 +826,20 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function toggleSave(anime) {
     setWatchlist((prev) => {
       const identity = localWatchlistKey(prev, anime);
-      if (identity.found) {
-        const next = { ...prev };
-        for (const [candidate, item] of Object.entries(prev)) {
-          const matches = candidate === identity.key ||
-            (identity.idMal > 0 && (candidate === String(identity.idMal) || Number(item?.idMal) === identity.idMal)) ||
-            (identity.idAniList > 0 && (candidate === String(identity.idAniList) || Number(item?.idAniList) === identity.idAniList));
-          if (matches) delete next[candidate];
-        }
-        return next;
-      }
-
-      // Saved at the upload's own size, so the list is sharp from the first day and not only after
-      // someone re-opens every card. Both catalogue IDs travel with the entry so a title can be
-      // found and synced whichever catalogue supplied the card.
-      return {
-        ...prev,
-        [identity.key]: {
-          title: titleOf(anime),
-          cover: coverOf(anime),
-          format: anime.format || "",
-          seasonYear: anime.seasonYear || "",
-          bannerImage: anime.bannerImage || "",
-          idMal: identity.idMal || null,
-          idAniList: identity.idAniList || null,
-          isImported: false,
-        },
-      };
+      const existing = prev[identity.key];
+      const nextEntry = toggleMyListEntry(existing, {
+        title: titleOf(anime),
+        cover: existing?.cover || coverOf(anime),
+        format: anime.format || existing?.format || "",
+        seasonYear: anime.seasonYear || existing?.seasonYear || "",
+        bannerImage: anime.bannerImage || existing?.bannerImage || "",
+        idMal: identity.idMal || existing?.idMal || null,
+        idAniList: identity.idAniList || existing?.idAniList || null,
+      });
+      if (nextEntry) return { ...prev, [identity.key]: nextEntry };
+      const next = { ...prev };
+      delete next[identity.key];
+      return next;
     });
   }
 
@@ -856,9 +849,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     // Match savedIndex's last-write behavior if an older import left duplicate catalogue keys.
     const entry = Object.entries(list).reduce((found, candidate) => {
       const [key, item] = candidate;
-      const matches =
-        (idMal > 0 && (String(key) === String(idMal) || Number(item?.idMal) === idMal)) ||
-        (idAniList > 0 && (String(key) === String(idAniList) || Number(item?.idAniList) === idAniList));
+      const matches = matchesTrackingIdentity(key, item, idMal, idAniList);
       return matches ? candidate : found;
     }, null);
     return {
@@ -869,8 +860,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     };
   }
 
-  // The title editor's Save action writes the form into this device's My List first. Provider sync
-  // is a separate, explicit action so an offline edit never silently writes to either account.
+  // Tracking stays in the profile. Only manual favourites and scores of 7–10 enter My List.
   function saveLocalListEntry(anime, entryForm, { historyUpdatedAt = 0 } = {}) {
     setWatchlist((prev) => {
       const { key, idMal, idAniList } = localWatchlistKey(prev, anime);
@@ -878,8 +868,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       const existing = prev[key] || {};
       return {
         ...prev,
-        [key]: {
-          ...existing,
+        [key]: saveProfileTracking(prev[key], {
           title: titleOf(anime),
           cover: existing.cover || coverOf(anime),
           format: anime.format || existing.format || "",
@@ -888,10 +877,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           episodes: anime.episodes || existing.episodes || null,
           idMal: idMal || Number(existing.idMal) || null,
           idAniList: idAniList || Number(existing.idAniList) || null,
-          isImported: false,
-          ...entryForm,
-          historySeenAt: historyUpdatedAt,
-        },
+        }, entryForm, historyUpdatedAt),
       };
     });
   }
@@ -904,7 +890,11 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         const matches = candidate === key ||
           (idMal > 0 && (candidate === String(idMal) || Number(item?.idMal) === idMal)) ||
           (idAniList > 0 && (candidate === String(idAniList) || Number(item?.idAniList) === idAniList));
-        if (matches) delete next[candidate];
+        if (matches) {
+          const remainder = removeLocalTracking(item);
+          if (remainder) next[candidate] = remainder;
+          else delete next[candidate];
+        }
       }
       return next;
     });
@@ -1206,7 +1196,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
           {view === "stats" && <StatsView account={account} onSignIn={() => nav("profile")} />}
-          {view === "profile" && <AccountPage account={account} localEntries={saved.filter((item) => item.status)} onWatch={openTitle} />}
+          {view === "profile" && <AccountPage account={account} localEntries={allSaved.filter((item) => item.status)} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
           
@@ -1222,7 +1212,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               initialEpisode={episode} 
               variant={variant} 
               saved={!!savedIndex[selected.id]}
-              localEntry={savedIndex[selected.id] || savedIndex[selected.idAniList] || null}
+              localEntry={allEntries[localWatchlistKey(allEntries, selected).key] || null}
               historyEntry={historyForAnime(history, selected)}
               initialSyncOpen={!!titleSyncLaunchId && String(selected.idMal || selected.id) === titleSyncLaunchId}
               initialSyncProvider={titleSyncLaunchProvider}
@@ -1237,7 +1227,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             />
           )}
           
-          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!manualList[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(prev => ({...a, idAniList: prev.idAniList})); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
+          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!savedIndex[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(prev => ({...a, idAniList: prev.idAniList})); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
           
           <footer className="footer">
             <span className="footer-mark"><Leaf size={15} />Crystal Tears</span>
