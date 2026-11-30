@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop } from "../src/title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop, userTitleBackdropCandidates, HOURGLASS_BANNER_ORIGINAL } from "../src/title-banners.js";
 
-const natsuiroBanner = "https://files.catbox.moe/uhsqvs.png";
+const natsuiroBanner = "/api/hourglass-banner";
+assert.equal(HOURGLASS_BANNER_ORIGINAL, "https://files.catbox.moe/uhsqvs.png");
+assert.deepEqual(userTitleBackdropCandidates(622, 622), [natsuiroBanner, HOURGLASS_BANNER_ORIGINAL]);
+assert.deepEqual(userTitleBackdropCandidates(437, 622), []);
 assert.equal(userTitleBackdrop(622, 622), natsuiroBanner);
 assert.equal(userTitleBackdrop("622"), natsuiroBanner);
 assert.equal(userTitleBackdrop(null, 622), natsuiroBanner, "AniList-only imports get the same banner");

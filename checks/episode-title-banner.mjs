@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { episodeThumbnailSources } from '../src/episode-art.js';
-import { userTitleBackdrop } from '../src/title-banners.js';
+import { userTitleBackdrop, HOURGLASS_BANNER_ORIGINAL } from '../src/title-banners.js';
 
 const thumbnail = 'https://example.com/episode-1.jpg';
 const options = { malId: 622, aniListId: 622, animeId: 622, number: 1, thumbnail, fallback: '/tmdb-img/fallback.jpg' };
 const sources = episodeThumbnailSources(options);
 assert.equal(sources[0], userTitleBackdrop(622, 622), 'the episode and sync editor use the same selected banner');
-assert.equal(sources[1], `/api/episode-image/622/1?src=${encodeURIComponent(thumbnail)}`);
-assert.equal(sources[2], thumbnail);
-assert.equal(sources[3], options.fallback);
+assert.equal(sources[1], HOURGLASS_BANNER_ORIGINAL, 'the original is retried if the same-origin copy fails');
+assert.equal(sources[2], `/api/episode-image/622/1?src=${encodeURIComponent(thumbnail)}`);
+assert.equal(sources[3], thumbnail);
+assert.equal(sources[4], options.fallback);
 assert.equal(episodeThumbnailSources({ ...options, number: 2 })[0], sources[0], 'every episode uses the same artwork');
-assert.equal(episodeThumbnailSources({ ...options, malId: 437 })[0], sources[1], 'other titles keep their normal episode images');
+assert.equal(episodeThumbnailSources({ ...options, malId: 437 })[0], sources[2], 'other titles keep their normal episode images');
 assert.equal(episodeThumbnailSources({ ...options, malId: 0 })[0], sources[0], 'AniList-only ID also works');
 assert.deepEqual(episodeThumbnailSources({ animeId: 5, number: 1 }), [], 'missing artwork preserves placeholder behavior');
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');

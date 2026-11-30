@@ -18,6 +18,7 @@ import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
 import { installMalSync } from "./mal-sync.mjs";
 import { installKitsuBanner } from "./kitsu-banner.mjs";
+import { installHourglassBanner } from "./hourglass-banner.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { createFileSessionStore } from "./session-store.mjs";
@@ -307,6 +308,8 @@ function episodeMeta(query) {
     episodes: num(query.episodes, 100000),
   };
 }
+installHourglassBanner(app);
+
 const getEpisodeArt = (id, meta) =>
   cached("episode-art-anilist-v1-" + id + "-" + JSON.stringify(meta), 3600000, () => episodeArt(id, meta, { anilist }));
 app.get(
