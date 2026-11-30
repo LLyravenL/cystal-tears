@@ -17,6 +17,7 @@ import { episodeArt } from "./episode-art.mjs";
 import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
 import { installMalSync } from "./mal-sync.mjs";
+import { installKitsuBanner } from "./kitsu-banner.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { createFileSessionStore } from "./session-store.mjs";
@@ -256,6 +257,7 @@ installVnWalkthrough(app, { cached, asyncRoute });
 installClannadWalkthrough(app, { cached, asyncRoute });
 installListEditor(app, { csrf, authenticated, anilist, asyncRoute });
 installMalSync(app, { csrf, asyncRoute, redirectUri: malRedirectUri, publicOrigin, log: (message) => console.warn(message) });
+installKitsuBanner(app, { cached, asyncRoute });
 // The music room: one live anime radio, its DJ artwork and the cover art for whatever is playing.
 installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(message) });
 

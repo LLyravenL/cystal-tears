@@ -14,6 +14,8 @@ export const ART_HOSTS = [
   "s4.anilist.co",
   "img.anili.st",
   "cdn.myanimelist.net",
+  "media.kitsu.app",
+  "media.kitsu.io",
   "image.tmdb.org",
   "i.ytimg.com",
   "static.r-a.d.io",
