@@ -10,7 +10,7 @@ import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
-import { buildTitleBannerQuery, mapTitleBannerMedia } from "./title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
 import "./title-sync.css";
 
@@ -299,18 +299,19 @@ export default function TitlePage({
   const d = detail;
   const description = clean(d.description);
 
-  // A cached TMDB landscape backdrop is the fast preferred artwork, followed by this title's
-  // actual AniList banner. Neither source falls back to a cover or poster.
-  const bannerSources = useMemo(
-    () => artOrder(tmdbBanner, titleBannerData?.current?.bannerImage),
-    [tmdbBanner, titleBannerData?.current?.bannerImage],
-  );
-  const bannerUrl = useBackdrop(bannerSources);
-
   const alId = getAniListId(d.id) || d.idAniList;
   // Imported AniList-only titles use their AniList id as `id`; resolve the MAL
   // id explicitly rather than sending that number to the MAL-keyed catalogue.
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
+
+  // Perfect Blue has a specifically selected TMDB backdrop; other titles keep the cached search
+  // result. If it cannot load, use this title's AniList banner instead of the rejected backdrop.
+  const selectedTmdbBanner = preferredTitleBackdrop(malId) || tmdbBanner;
+  const bannerSources = useMemo(
+    () => artOrder(selectedTmdbBanner, titleBannerData?.current?.bannerImage),
+    [selectedTmdbBanner, titleBannerData?.current?.bannerImage],
+  );
+  const bannerUrl = useBackdrop(bannerSources);
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
   // Keep one title-specific AniList landscape banner as the TMDB fallback; no recommendation
@@ -650,7 +651,7 @@ export default function TitlePage({
               </>
             )}
           </section>
-          <p className="simple-title-source">Information & artwork from MyAnimeList (via Tenrai) and AniList.</p>
+          <p className="simple-title-source">Information & artwork from MyAnimeList (via Tenrai), AniList and TMDB.</p>
         </div>
       </div>
       {syncOpen && (
@@ -659,8 +660,8 @@ export default function TitlePage({
           account={account}
           aniListId={titleBannerData?.mediaId || alId}
           malId={malId}
-          bannerImage={tmdbBanner || titleBannerData?.current?.bannerImage || ""}
-          bannerFallbackImage={tmdbBanner ? titleBannerData?.current?.bannerImage || "" : ""}
+          bannerImage={selectedTmdbBanner || titleBannerData?.current?.bannerImage || ""}
+          bannerFallbackImage={selectedTmdbBanner ? titleBannerData?.current?.bannerImage || "" : ""}
           titleDataLoading={titleBannerLoading}
           localEntry={localEntry}
           onSaveLocal={onSaveLocal}
