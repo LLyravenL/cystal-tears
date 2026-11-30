@@ -1534,6 +1534,13 @@
   text-decoration: none;
   transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease;
 }
+.tp-actions .tp-icon-btn {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  justify-content: center;
+  padding: 0;
+}
 .tp-btn:hover { transform: translateY(-1px); background: #fff; color: #0d7e9c; }
 .tp-btn-link { background: rgba(255, 255, 255, 0.46); }
 
