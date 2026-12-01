@@ -49,21 +49,9 @@ import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetc
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
-import { mapSproutRecommendations } from "./sprout.js";
-import {
-  canonicalSavedList, createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds, genreDiscoveryQuery,
-  forYouSubtitle, listFingerprint, loadForYou, profileExclusion, profileSeeds, profileNegativeSeeds, buildAvoidProfile,
-  shelfSeed, tasteBatchQuery, titleKey,
-} from "./forYou.js";
+import { mapSproutRecommendations, sproutListFingerprint } from "./sprout.js";
+import { canonicalSavedList, dailyRandom, dayNumber, profileExclusion, shelfSeed, shuffled, titleKey } from "./forYou.js";
 
-// Per-title recommendation cache (localStorage). Null if storage is unavailable.
-// v5: persist vote counts and candidate features used by the full-list comparison model.
-const forYouCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v5-" }); } catch { return null; } })();
-// v5 refreshes full metadata (including studios) for the feature-weighted list comparison.
-// Once warmed, profiles stay cached for a month so the whole-list crawl remains quick.
-const forYouTasteCache = (() => {
-  try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v5-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; }
-})();
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
@@ -301,10 +289,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [recommendations, setRecommendations] = useState([]);
   const [recLoading, setRecLoading] = useState(false);
   const [recError, setRecError] = useState("");
-  const [sproutEnabled, setSproutEnabled] = useState(() => read("ct-sprout-enabled", false) === true);
-  const [recSource, setRecSource] = useState("");
   const sproutCache = useRef(null);
-  useEffect(() => write("ct-sprout-enabled", sproutEnabled), [sproutEnabled]);
   const [search, setSearch] = useState(initialNavigation.search);
   const [query, setQuery] = useState(initialNavigation.query);
   const [searchResults, setSearchResults] = useState([]);
@@ -481,13 +466,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   // show differently and a suggestion must not come back through the other catalogue's door; the
   // normalised titles catch the rest.
   const profile = useMemo(() => profileExclusion(account.entries), [account.entries]);
-  const profileIds = profile.ids;
-  // What the profile turned away from (dropped, paused, rated badly) — the shelf subtracts it.
-  const avoidProfile = useMemo(() => buildAvoidProfile(account.entries), [account.entries]);
-  // What the profile liked, as seeds: a connected account steers For You even when imports are off.
-  const profileSeedRows = useMemo(() => profileSeeds(account.entries), [account.entries]);
-  const profileNegativeRows = useMemo(() => profileNegativeSeeds(account.entries), [account.entries]);
-  const sproutProfileFingerprint = useMemo(() => JSON.stringify(account.entries.map(row => [row?.media?.idMal, row?.status, row?.score]).sort((a, b) => (Number(a[0]) || 0) - (Number(b[0]) || 0))), [account.entries]);
+  const sproutProfileFingerprint = useMemo(() => sproutListFingerprint(account.entries, {}), [account.entries]);
+  const sproutShuffleFingerprint = useMemo(() => sproutListFingerprint(account.entries, allEntries), [account.entries, allEntries]);
 
   const handleSyncToggle = () => {
     if (!syncEnabled) {
@@ -612,12 +592,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [reload]);
   
-  // For You: the whole list is analysed, not a sample. Every saved/imported title contributes
-  // genres and story tags, with rated imports weighted more strongly. Rec edges load alongside
-  // that analysis; the UI keeps skeletons up until the full, consensus-ranked result is ready.
-  // Existing list/profile titles are excluded, and only the final result is reshuffled daily.
-  const forYouSeen = useRef(null);
-  const recommendationFingerprint = listFingerprint(manualList);
+  // Keep Sprout's candidates, but give the shelf a deterministic new order each day
+  // or when the connected profile / locally saved titles change.
   const [recRetry, setRecRetry] = useState(0);
   const [recommendationDay, setRecommendationDay] = useState(() => dayNumber());
   useEffect(() => {
@@ -627,121 +603,50 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     document.addEventListener("visibilitychange", refreshDay);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshDay); document.removeEventListener("visibilitychange", refreshDay); };
   }, []);
-  // The crawl waits for the very first profile load, so signing in is never queued behind forty
-  // recommendation lookups. Later refreshes of an already-loaded list do not restart the crawl.
   const listStillLoading = account.listLoading && !account.listUpdated;
   useEffect(() => {
-    let cancel = false;
-    if (listStillLoading) return undefined;
-    setRecError("");
-    const myList = canonicalSavedList(manualList, getMalId);
-    const ids = Object.keys(myList);
-    const recent = forYouSeen.current ? ids.filter((id) => !forYouSeen.current.has(id)) : [];
-    forYouSeen.current = new Set(ids);
-    // Seeds keep recently saved titles at the front; every title is still analysed below.
-    const seeds = forYouSeeds(myList, Infinity, { recent, random: dailyRandom(shelfSeed(recommendationDay, listFingerprint(manualList))) });
-    // My List is authoritative. The connected profile seeds only an empty My List;
-    // it still supplies exclusions and negative feedback in either case.
-    const seedSet = new Set(seeds.map(String));
-    for (const row of (seeds.length ? [] : profileSeedRows)) {
-      if (seedSet.has(String(row.id))) continue;
-      seedSet.add(String(row.id));
-      seeds.push(row.id);
+    let cancelled = false;
+    if (listStillLoading || account.auth.loading) {
+      setRecommendations([]); setRecLoading(true); setRecError("");
+      return undefined;
     }
-    const username = account.auth.user?.sourceName || account.auth.user?.name || "";
-    const useSprout = sproutEnabled && username && ["mal", "anilist"].includes(account.auth.user?.provider);
-    if (!seeds.length && !useSprout) { setRecommendations([]); setRecLoading(false); setRecSource(""); return; }
-    setRecLoading(true);
-    setRecSource("");
-    setRecommendations([]);
-    // Nothing already on the profile (any status) or in My List may come back as a suggestion.
-    const excluded = new Set([...ids, ...profileIds]);
-
-    // A title you hearted yourself always weighs a full vote; an imported rating scales from
-    // 0.4 (a 7/10) to 0.95 (a 10/10), so the whole list is read but your strongest picks lead.
-    // A profile title votes by the score it carries there; disliked profile titles are queried
-    // separately and subtract from candidates they recommend.
-    const weights = new Map(ids.map((id) => {
-      const item = myList[id];
-      if (!item?.isImported) return [Number(id), 1];
-      const score = Math.min(10, Math.max(7, Number(item.importedScore) || 7));
-      return [Number(id), 0.4 + 0.55 * ((score - 7) / 3)];
-    }));
-    for (const row of profileSeedRows) {
-      if (!weights.has(row.id)) weights.set(row.id, row.weight);
+    const user = account.auth.user;
+    const username = user?.sourceName || user?.name || "";
+    if (!username || !["mal", "anilist"].includes(user?.provider)) {
+      setRecommendations([]); setRecLoading(false); setRecError(""); sproutCache.current = null;
+      return undefined;
     }
-
+    setRecLoading(true); setRecError(""); setRecommendations([]);
     const run = async () => {
-      if (useSprout) {
-        try {
-          // Only the public username and provider leave Crystal Tears. Do not send local notes,
-          // local edits, OAuth credentials, or display aliases to the external service.
-          const cacheKey = `${account.auth.user.provider}:${username}:${sproutProfileFingerprint}:${recRetry}`;
-          let cached = sproutCache.current;
-          if (!cached || cached.key !== cacheKey || cached.expires <= Date.now()) {
-            const promise = apiJson("/api/sprout-recommendations", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ username, provider: account.auth.user.provider }), timeout: 24000,
-            });
-            cached = { key: cacheKey, promise, expires: Date.now() + 15 * 60 * 1000 };
-            sproutCache.current = cached;
-          }
-          let payload;
-          try { payload = await cached.promise; }
-          catch (error) { if (sproutCache.current === cached) sproutCache.current = null; throw error; }
-          if (cancel) return;
-          const excludedMal = new Set([...Object.keys(canonicalSavedList(allEntries, getMalId)), ...account.entries.map(row => String(row?.media?.idMal || "")).filter(Boolean)]);
-          const excludedTitles = new Set([...profile.titles, ...Object.values(allEntries).flatMap(item => [typeof item === "string" ? item : typeof item?.title === "string" ? item.title : item?.title?.english, item?.title?.romaji]).map(titleKey).filter(Boolean)]);
-          const cards = mapSproutRecommendations(payload, { excludedMal, excludedTitles });
-          if (cards.length) { setRecommendations(cards); setRecSource("sprout"); return; }
-        } catch { /* Keep For You usable if Sprout or a public profile is unavailable. */ }
-        if (cancel) return;
-        setRecSource("fallback");
-      }
-      const result = await loadForYou(seeds, excluded, {
-        // Up to FOR_YOU_CHUNK seeds per AniList request (aliased Media lookups).
-        anilistBatch: (batch) => apiJson("/api/anilist", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
-          body: JSON.stringify({ query: forYouBatchQuery(batch) }),
-          timeout: 60000,
-        }),
-        // Genres for the whole list, 50 titles at a time.
-        taste: (batch) => apiJson("/api/anilist", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
-          body: JSON.stringify({ query: tasteBatchQuery(batch) }),
-          timeout: 60000,
-        }),
-        // Titles from the strongest genres that no single favourite links to.
-        byGenre: (genres, tags) => apiJson("/api/anilist", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
-          body: JSON.stringify({ query: genreDiscoveryQuery(genres, 50, tags) }),
-          timeout: 60000,
-        }),
-        // Fallback when AniList gives nothing usable: Tenrai recommendations for the same seeds.
-        tenrai: (id) => fetchJikan(`anime/${id}/recommendations`),
-        // Titles fetched in the last week are reused, so only new or expired titles cost AniList requests.
-        cache: forYouCache,
-      }, 24, dailyRandom(shelfSeed(recommendationDay, listFingerprint(manualList))), {
-        weights,
-        cancelled: () => cancel,
-        tasteCache: forYouTasteCache,
-        avoid: avoidProfile,
-        negativeSeeds: profileNegativeRows,
-        titles: new Set([...profile.titles, ...Object.values(manualList).flatMap(item => [typeof item === "string" ? item : typeof item?.title === "string" ? item.title : item?.title?.english, item?.title?.romaji]).map(titleKey).filter(Boolean)]),
-      });
-      if (cancel) return;
-      setRecommendations(result.cards);
-      setRecError(result.error);
+      try {
+        // Only a public username and provider are sent; no local notes or credentials.
+        const key = `${user.provider}:${username}:${sproutProfileFingerprint}:${recRetry}`;
+        let cached = sproutCache.current;
+        if (!cached || cached.key !== key || cached.expires <= Date.now()) {
+          const promise = apiJson("/api/sprout-recommendations", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, provider: user.provider }), timeout: 24000,
+          });
+          cached = { key, promise, expires: Date.now() + 15 * 60 * 1000 };
+          sproutCache.current = cached;
+        }
+        let payload;
+        try { payload = await cached.promise; }
+        catch (error) { if (sproutCache.current === cached) sproutCache.current = null; throw error; }
+        if (cancelled) return;
+        const excludedMal = new Set([...Object.keys(canonicalSavedList(allEntries, getMalId)), ...account.entries.map(row => String(row?.media?.idMal || "")).filter(Boolean)]);
+        const excludedTitles = new Set([...profile.titles, ...Object.values(allEntries).flatMap(item => [typeof item === "string" ? item : typeof item?.title === "string" ? item.title : item?.title?.english, item?.title?.romaji]).map(titleKey).filter(Boolean)]);
+        const cards = mapSproutRecommendations(payload, { excludedMal, excludedTitles, limit: 50 });
+        setRecommendations(shuffled(cards, dailyRandom(shelfSeed(recommendationDay, sproutShuffleFingerprint))).slice(0, 24));
+        if (!cards.length) setRecError("No new titles are available for this profile right now.");
+      } catch {
+        if (!cancelled) setRecError("Recommendations are unavailable right now. Please try again.");
+      } finally { if (!cancelled) setRecLoading(false); }
     };
-    run().catch((e) => { if (!cancel) setRecError(e?.message || "Could not load recommendations."); })
-      .finally(() => { if (!cancel) setRecLoading(false); });
+    run();
+    return () => { cancelled = true; };
+  }, [listStillLoading, account.auth.loading, account.auth.user?.provider, account.auth.user?.sourceName, account.auth.user?.name, account.entries, profile.titles, allEntries, sproutProfileFingerprint, sproutShuffleFingerprint, recommendationDay, recRetry]);
 
-    return () => { cancel = true; };
-  }, [recommendationFingerprint, profileIds, listStillLoading, profile.titles, avoidProfile, profileSeedRows, profileNegativeRows, recommendationDay, recRetry, sproutEnabled, account.auth.user?.provider, account.auth.user?.sourceName, account.auth.user?.name, sproutProfileFingerprint, allEntries, account.entries]);
-  
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
     let cancel = false;
@@ -1173,22 +1078,17 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={recLoading ? (sproutEnabled && account.auth.user ? "Finding recommendations for your profile…" : `Comparing all ${Object.keys(manualList).length || profileSeedRows.length} titles with your taste profile…`) : recSource === "sprout" ? "Powered by Sprout · based on your public profile" : recSource === "fallback" ? "Sprout unavailable · showing Crystal Tears recommendations" : forYouSubtitle(manualList, Object.keys(manualList).length ? 0 : profileSeedRows.length)} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf title="For You" subtitle={recLoading ? "Finding recommendations for your profile…" : "A little something for you"} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
-                      <div className="section-heading"><div><h2>For You</h2><p>Save a few favourites and this shelf reads your whole list.</p></div><Sparkles size={20} /></div>
+                      <div className="section-heading"><div><h2>For You</h2><p>A little something for you</p></div><Sparkles size={20} /></div>
                       <div className="home-empty">
                         <span className="home-empty-icon"><Heart size={22} /></span>
-                        <div><h3>{(saved.length || profileSeedRows.length || recSource === "fallback") ? "Recommendations unavailable" : "Tell us what you love"}</h3><p>{recSource === "fallback" ? "Sprout returned no usable recommendations, and the Crystal Tears fallback found none either. Please try again." : recError || ((saved.length || profileSeedRows.length) ? "We couldn’t find recommendations for your list right now. Please try again." : "Save a few favourites using the heart. Your recommendations will live right here.")}</p></div>
-                        {(saved.length || profileSeedRows.length || recSource === "fallback") ? <button className="text-link" onClick={() => setRecRetry(x => x + 1)}>Try again</button> : <button className="text-link" onClick={() => nav("discover")}>Find a favourite <ChevronRight size={15} /></button>}
+                        <div><h3>{account.auth.user ? "Recommendations unavailable" : "Connect your profile"}</h3><p>{account.auth.user ? recError || "No recommendations are available right now." : "Connect a public MyAnimeList or AniList profile to find stories for you."}</p></div>
+                        {account.auth.user ? <button className="text-link" onClick={() => setRecRetry(x => x + 1)}>Try again</button> : <button className="text-link" onClick={() => nav("profile")}>Go to Profile <ChevronRight size={15} /></button>}
                       </div>
                     </>
                   )}
-                  <div className="sprout-choice">
-                    <p>{sproutEnabled ? "Sprout uses your public profile. Local notes and edits are not sent." : "Sprout can personalize this shelf using your public MAL or AniList profile. Your username is sent to Sprout; local notes and edits stay here."}</p>
-                    <button type="button" className="text-link" onClick={() => { if (sproutEnabled) sproutCache.current = null; setSproutEnabled(value => !value); }}>{sproutEnabled ? "Use Crystal Tears recommendations" : "Use Sprout recommendations"}</button>
-                    {sproutEnabled && !account.auth.user && <span>Connect a public profile in Profile to use Sprout.</span>}
-                  </div>
                 </section>
                 {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
@@ -1242,7 +1142,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
-          {view === "stats" && <StatsView account={account} onSignIn={() => nav("profile")} />}
+          {view === "stats" && <StatsView account={account} onSignIn={() => nav("profile")} onWatch={openTitle} />}
           {view === "profile" && <AccountPage account={account} localEntries={allSaved.filter((item) => item.status)} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
@@ -1742,6 +1642,7 @@ function AnimeCard({ anime, saved, onWatch, onSave }) {
       <button className="card-name" onClick={() => onWatch(anime)}>{titleOf(anime)}</button>
       {anime.importManaged && <span className="import-rating">{anime.importProvider === "mal" ? "MyAnimeList" : "AniList"} · {anime.importedScore}/10</span>}
       <div className="card-meta">{cardMeta(anime)}{anime.seasonYear && <><span>·</span> {anime.seasonYear}</>}</div>
+      {Number.isFinite(anime.predictedRating) && <div className="card-prediction" aria-label={`Predicted rating: ${anime.predictedRating.toFixed(1)} out of 10`}><span aria-hidden="true">✧</span> {anime.predictedRating.toFixed(1)} <small>predicted</small></div>}
     </article>
   );
 }

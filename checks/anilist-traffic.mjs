@@ -11,17 +11,17 @@ const server = readFileSync(new URL("../server/index.mjs", import.meta.url), "ut
 const gate = (options) => createAnilistGate({ windowMs: 60000, maxWaitMs: 60, ...options });
 
 const cases = [
-  ["For You prefetches on the background lane", () => {
-    const forYou = app.slice(app.indexOf("loadForYou(seeds, excluded"), app.indexOf("}, [manualList, profileIds"));
-    const lanes = (forYou.match(/X-Anilist-Lane": "background"/g) || []).length;
-    assert.ok(lanes >= 3, `every For You loader must say it is background (found ${lanes})`);
-    // The one other background read is the artwork repair, which is a prefetch as well; every other
-    // request up to that point must stay on the interactive lane.
-    const beforeForYou = app.slice(0, app.indexOf("loadForYou(seeds, excluded"));
-    const at = beforeForYou.indexOf("const artRepaired");
-    const repair = beforeForYou.slice(at, beforeForYou.indexOf("}, [manualList]);", at));
-    assert.ok(/X-Anilist-Lane": "background"/.test(repair), "the artwork repair is a prefetch and says so");
-    assert.ok(!/X-Anilist-Lane/.test(beforeForYou.replace(repair, "")), "nothing else is downgraded");
+  ["For You uses Sprout without an AniList recommendation crawl", () => {
+    const start = app.indexOf("// Keep Sprout's candidates");
+    const end = app.indexOf('  useEffect(() => {\n    if (!query)', start);
+    const forYou = app.slice(start, end);
+    assert.ok(forYou.includes('/api/sprout-recommendations'), 'For You uses the Sprout gateway');
+    assert.ok(!forYou.includes('/api/anilist'), 'For You does not consume AniList background slots');
+    const beforeForYou = app.slice(0, start);
+    const at = beforeForYou.indexOf('const artRepaired');
+    const repair = beforeForYou.slice(at, beforeForYou.indexOf('}, [manualList]);', at));
+    assert.ok(/X-Anilist-Lane": "background"/.test(repair), 'artwork repair is a background prefetch');
+    assert.ok(!/X-Anilist-Lane/.test(beforeForYou.replace(repair, '')), 'nothing else is downgraded');
   }],
   ["sign-in does not force a new upstream read on every page load", () => {
     assert.ok(/fresh = false/.test(community), "the loader takes a fresh flag that defaults to false");

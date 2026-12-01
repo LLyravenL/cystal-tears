@@ -1024,9 +1024,9 @@ const signalCases = [
   ["daily refresh is scheduled and old generation stops crawling", async () => {
     const app=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
     assert.ok(app.includes('setInterval(refreshDay, 60000)'));
-    assert.ok(app.includes('Comparing all ${Object.keys(manualList).length || profileSeedRows.length} titles'));
+    assert.ok(app.includes('Finding recommendations for your profile'));
     assert.ok(app.includes('loading={recLoading}'), 'the shelf shows skeletons, not provisional cards, until analysis completes');
-    assert.ok(app.includes('profileSeedRows, profileNegativeRows, recommendationDay, recRetry,'));
+    assert.ok(app.includes('sproutShuffleFingerprint, recommendationDay, recRetry]'));
     let calls=0;
     await loadForYou([1,2],new Set(),{taste:async()=>({}),anilistBatch:async()=>{calls++;return{};}},24,null,{cancelled:()=>true});
     assert.equal(calls,0);
