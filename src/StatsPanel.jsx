@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { buildProfileStats, selectProfileStatsEntries } from "./profile-stats.js";
 import { accountProviderName } from "./account-provider.js";
 import "./stats.css";
@@ -133,16 +134,21 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
         </p>
       </div>
       <div className="stats-controls">
-        <div className="stats-scope" role="group" aria-label="Titles included in statistics">
-          <button type="button" aria-pressed={scope === "watched"} onClick={() => setScope("watched")}>Watched</button>
-          <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>Entire list</button>
-        </div>
-        <p>
-          {scope === "watched"
-            ? "Only completed or rewatching titles and titles with episode progress. Planning is excluded."
-            : "Every status, including Planning and titles with no episode progress."}
-        </p>
-        {accountUser && <button type="button" className="stats-analytics-toggle" aria-pressed={analyticsOpen} onClick={() => setAnalyticsOpen(value => !value)}>{analyticsOpen ? "Back to statistics" : "For You analytics"}</button>}
+        {!analyticsOpen && <>
+          <div className="stats-scope" role="group" aria-label="Titles included in statistics">
+            <button type="button" aria-pressed={scope === "watched"} onClick={() => setScope("watched")}>Watched</button>
+            <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>Entire list</button>
+          </div>
+          <p>
+            {scope === "watched"
+              ? "Only completed or rewatching titles and titles with episode progress. Planning is excluded."
+              : "Every status, including Planning and titles with no episode progress."}
+          </p>
+        </>}
+        {accountUser && <button type="button" className="stats-analytics-toggle" aria-pressed={analyticsOpen} onClick={() => setAnalyticsOpen(value => !value)}>
+          {analyticsOpen ? <ArrowLeft size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
+          {analyticsOpen ? "Back to statistics" : "For You analytics"}
+        </button>}
       </div>
       {s.hasData && !analyticsOpen && (
         <div className="stats-kpis glass">
