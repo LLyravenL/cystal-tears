@@ -143,6 +143,50 @@
   .topbar .header-tools {
     margin-left: auto;
   }
+  /* On pages with a heading, use the otherwise empty header row for the heading
+     and keep the profile shortcut in its own reserved space on the right. */
+  .view-stats > .topbar,
+  .view-list > .topbar,
+  .view-search > .topbar,
+  .view-news > .topbar,
+  .view-schedule > .topbar,
+  .view-together > .topbar,
+  .view-discover > .topbar {
+    position: absolute;
+    top: 14px;
+    right: 0;
+    z-index: 4;
+    width: auto;
+  }
+  .view-stats .page-title,
+  .view-list > .page-title,
+  .view-search > .page-title,
+  .view-news > .page-title,
+  .view-schedule > .page-title,
+  .view-together > .page-title {
+    padding-top: 0;
+    padding-right: 190px;
+  }
+  .view-stats .page-title h1,
+  .view-list > .page-title h1,
+  .view-search > .page-title h1,
+  .view-news > .page-title h1,
+  .view-schedule > .page-title h1,
+  .view-together > .page-title h1 {
+    overflow-wrap: anywhere;
+  }
+  /* Discover starts with a filter panel rather than a page title. */
+  .view-discover .discover-filters { margin-top: 0; }
+  .view-discover .discover-filters > h2 {
+    min-height: 42px;
+    padding-right: 190px;
+    display: flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+  /* A signed-out or loading Statistics page has no heading to reserve the row. */
+  .view-stats > .stats-state,
+  .view-stats .stats-page > .stats-state:first-child { margin-top: 64px; }
   .view-title > .topbar {
     position: absolute;
     top: 112px;
