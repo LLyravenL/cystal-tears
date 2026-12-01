@@ -1678,9 +1678,13 @@ function cardMeta(anime) {
   return "ANIME";
 }
 
-function AnimeCard({ anime, saved, onWatch, onSave }) {
+function AnimeCard({ anime, saved, onWatch, onSave, showPredictionSpace = false }) {
+  const hasPrediction = Number.isFinite(anime.predictedRating);
   return (
     <article className="anime-card">
+      {(hasPrediction || showPredictionSpace) && <div className="card-prediction" aria-label={hasPrediction ? `Predicted rating: ${anime.predictedRating.toFixed(1)} out of 10` : undefined} aria-hidden={hasPrediction ? undefined : true}>
+        {hasPrediction && <><span aria-hidden="true">✧</span> {anime.predictedRating.toFixed(1)} <small>predicted</small></>}
+      </div>}
       <div className="poster">
         <button className="poster-link" onClick={() => onWatch(anime)} aria-label={`Open ${titleOf(anime)}`}>
           <Thumb anime={anime} />
@@ -1695,7 +1699,6 @@ function AnimeCard({ anime, saved, onWatch, onSave }) {
       <button className="card-name" onClick={() => onWatch(anime)}>{titleOf(anime)}</button>
       {anime.importManaged && <span className="import-rating">{anime.importProvider === "mal" ? "MyAnimeList" : "AniList"} · {anime.importedScore}/10</span>}
       <div className="card-meta">{cardMeta(anime)}{anime.seasonYear && <><span>·</span> {anime.seasonYear}</>}</div>
-      {Number.isFinite(anime.predictedRating) && <div className="card-prediction" aria-label={`Predicted rating: ${anime.predictedRating.toFixed(1)} out of 10`}><span aria-hidden="true">✧</span> {anime.predictedRating.toFixed(1)} <small>predicted</small></div>}
     </article>
   );
 }
@@ -1733,6 +1736,7 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll 
   // A television draws a shelf in one row and scrolls it sideways, so cards beyond the first
   // sixteen are never on screen at once. Not building them is the cheapest frame the stick can get.
   const shown = isTv() && items.length > 16 ? items.slice(0, 16) : items;
+  const showPredictionSpace = shown.some(anime => Number.isFinite(anime.predictedRating));
   return (
     <section className="shelf">
       <div className="section-heading">
@@ -1744,7 +1748,7 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll 
         </div>
       </div>
       <div className="shelf-row" ref={ref}>
-        {loading ? Array.from({ length: 5 }, (_, i) => <div className="skeleton-card" key={i}><div /><span /><small /></div>) : shown.map((a) => <AnimeCard key={a.id} anime={a} saved={!!saved[a.id]} onWatch={onWatch} onSave={onSave} />)}
+        {loading ? Array.from({ length: 5 }, (_, i) => <div className="skeleton-card" key={i}><div /><span /><small /></div>) : shown.map((a) => <AnimeCard key={a.id} anime={a} saved={!!saved[a.id]} onWatch={onWatch} onSave={onSave} showPredictionSpace={showPredictionSpace} />)}
       </div>
       {!loading && !items.length && <p className="muted">No titles available right now.</p>}
     </section>
