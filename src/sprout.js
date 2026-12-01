@@ -33,3 +33,14 @@ export function mapSproutRecommendations(payload, { excludedMal = new Set(), exc
   }
   return cards;
 }
+
+// A stable seed which changes when profile opinions or browser-local titles change,
+// but not for incidental changes such as opening a note or editing progress.
+export function sproutListFingerprint(entries, local) {
+  const remote = (Array.isArray(entries) ? entries : []).map(row => [row?.media?.idMal || '', row?.media?.id || '', row?.status || '', Number(row?.score) || 0].join(':')).sort();
+  const saved = Object.entries(local || {}).map(([key, item]) => [key, item?.idMal || '', item?.idAniList || '', item?.status || '', Number(item?.score ?? item?.importedScore) || 0, item?.manualAdded ? 1 : 0, item?.myListExcluded ? 1 : 0].join(':')).sort();
+  const input = JSON.stringify([remote, saved]);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) { hash ^= input.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
+  return hash >>> 0;
+}
