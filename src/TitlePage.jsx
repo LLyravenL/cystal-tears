@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "lucide-react";
 import "./revision.css";
+import "./title-characters.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
 import { artMemory, artOrder } from "./art.js";
@@ -455,7 +456,7 @@ export default function TitlePage({
           </dl>
         </aside>
 
-        <div className="simple-title-main">
+        <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>
           <section className="simple-title-summary">
             {editorsChoice && (
               <span className="editors-choice" title="Editor's choice: rated 8 to 10 by the site's curator">
@@ -571,65 +572,16 @@ export default function TitlePage({
                 {characters.length === 0 && !charactersLoading && !charactersError ? (
                   <p className="muted">No characters listed yet.</p>
                 ) : (
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(85px, 1fr))',
-                    gap: '10px',
-                    marginTop: '10px'
-                  }}>
+                  <div className="simple-character-grid">
                     {characters.map((edge) => (
-                      <div key={edge.node.id} style={{
-                        background: 'rgba(255, 255, 255, 0.6)',
-                        backdropFilter: 'blur(10px)',
-                        WebkitBackdropFilter: 'blur(10px)',
-                        borderRadius: '12px',
-                        padding: '10px 5px',
-                        border: '1px solid rgba(255, 255, 255, 0.9)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        textAlign: 'center',
-                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)'
-                      }}>
+                      <div key={edge.node.id} className="simple-character-card">
                         <img
                           src={edge.node.image?.large || "/site-icon.jpg"}
-                          loading="lazy" decoding="async"
+                          loading="lazy" decoding="async" width="45" height="45"
                           alt={edge.node.name.full}
-                          style={{
-                            width: '45px',
-                            height: '45px',
-                            borderRadius: '50%',
-                            objectFit: 'cover',
-                            border: '2px solid white',
-                            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
-                            marginBottom: '8px'
-                          }}
                         />
-                        <strong style={{
-                          fontSize: '10px',
-                          color: '#164858',
-                          lineHeight: '1.2',
-                          fontFamily: '"Manrope", sans-serif',
-                          marginBottom: '4px',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden'
-                        }}>
-                          {edge.node.name.full}
-                        </strong>
-                        <span style={{
-                          fontSize: '7px',
-                          color: '#00a8ce',
-                          fontWeight: '700',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.5px',
-                          background: 'rgba(0, 168, 206, 0.1)',
-                          padding: '2px 5px',
-                          borderRadius: '8px'
-                        }}>
-                          {edge.role}
-                        </span>
+                        <strong>{edge.node.name.full}</strong>
+                        <span>{edge.role}</span>
                       </div>
                     ))}
                   </div>
