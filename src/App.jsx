@@ -50,7 +50,15 @@ import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
 import { mapSproutRecommendations, sproutListFingerprint } from "./sprout.js";
-import { canonicalSavedList, dailyRandom, dayNumber, profileExclusion, shelfSeed, shuffled, titleKey } from "./forYou.js";
+import {
+  canonicalSavedList, createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds,
+  genreDiscoveryQuery, listFingerprint, loadForYou, profileExclusion, shelfSeed, shuffled,
+  tasteBatchQuery, titleKey,
+} from "./forYou.js";
+
+// Reuse the original browser-local caches for signed-out recommendations.
+const guestRecommendationCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-v5-" }); } catch { return null; } })();
+const guestTasteCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v5-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; } })();
 
 import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
@@ -594,6 +602,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   
   // Keep Sprout's candidates, but give the shelf a deterministic new order each day
   // or when the connected profile / locally saved titles change.
+  const guestForYouSeen = useRef(null);
   const [recRetry, setRecRetry] = useState(0);
   const [recommendationDay, setRecommendationDay] = useState(() => dayNumber());
   useEffect(() => {
@@ -611,9 +620,53 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       return undefined;
     }
     const user = account.auth.user;
-    const username = user?.sourceName || user?.name || "";
-    if (!username || !["mal", "anilist"].includes(user?.provider)) {
-      setRecommendations([]); setRecLoading(false); setRecError(""); sproutCache.current = null;
+    if (!user) {
+      sproutCache.current = null;
+      const myList = canonicalSavedList(manualList, getMalId);
+      const ids = Object.keys(myList);
+      const recent = guestForYouSeen.current ? ids.filter(id => !guestForYouSeen.current.has(id)) : [];
+      guestForYouSeen.current = new Set(ids);
+      const fingerprint = listFingerprint(manualList);
+      const seeds = forYouSeeds(myList, Infinity, { recent, random: dailyRandom(shelfSeed(recommendationDay, fingerprint)) });
+      setRecError("");
+      if (!seeds.length) { setRecommendations([]); setRecLoading(false); return undefined; }
+      setRecLoading(true); setRecommendations([]);
+      const weights = new Map(ids.map(id => {
+        const item = myList[id];
+        if (!item?.isImported) return [Number(id), 1];
+        const score = Math.min(10, Math.max(7, Number(item.importedScore) || 7));
+        return [Number(id), 0.4 + 0.55 * ((score - 7) / 3)];
+      }));
+      // Also exclude tracked titles that are not favorites; local profile data remains local.
+      const excluded = new Set(Object.keys(canonicalSavedList(allEntries, getMalId)));
+      const titles = new Set(Object.values(allEntries).flatMap(item => [typeof item === "string" ? item : typeof item?.title === "string" ? item.title : item?.title?.english, item?.title?.romaji]).map(titleKey).filter(Boolean));
+      loadForYou(seeds, excluded, {
+        anilistBatch: batch => apiJson("/api/anilist", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
+          body: JSON.stringify({ query: forYouBatchQuery(batch) }), timeout: 60000,
+        }),
+        taste: batch => apiJson("/api/anilist", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
+          body: JSON.stringify({ query: tasteBatchQuery(batch) }), timeout: 60000,
+        }),
+        byGenre: (genres, tags) => apiJson("/api/anilist", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
+          body: JSON.stringify({ query: genreDiscoveryQuery(genres, 50, tags) }), timeout: 60000,
+        }),
+        tenrai: id => fetchJikan(`anime/${id}/recommendations`),
+        cache: guestRecommendationCache,
+      }, 24, dailyRandom(shelfSeed(recommendationDay, fingerprint)), {
+        weights, titles, tasteCache: guestTasteCache, cancelled: () => cancelled,
+      }).then(result => {
+        if (!cancelled) { setRecommendations(result.cards); setRecError(result.error); }
+      }).catch(() => {
+        if (!cancelled) setRecError("Recommendations are unavailable right now. Please try again.");
+      }).finally(() => { if (!cancelled) setRecLoading(false); });
+      return () => { cancelled = true; };
+    }
+    const username = user.sourceName || user.name || "";
+    if (!username || !["mal", "anilist"].includes(user.provider)) {
+      setRecommendations([]); setRecLoading(false); setRecError("Recommendations are unavailable right now. Please try again."); sproutCache.current = null;
       return undefined;
     }
     setRecLoading(true); setRecError(""); setRecommendations([]);
@@ -645,7 +698,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     };
     run();
     return () => { cancelled = true; };
-  }, [listStillLoading, account.auth.loading, account.auth.user?.provider, account.auth.user?.sourceName, account.auth.user?.name, account.entries, profile.titles, allEntries, sproutProfileFingerprint, sproutShuffleFingerprint, recommendationDay, recRetry]);
+  }, [listStillLoading, account.auth.loading, account.auth.user?.provider, account.auth.user?.sourceName, account.auth.user?.name, account.entries, profile.titles, allEntries, manualList, sproutProfileFingerprint, sproutShuffleFingerprint, recommendationDay, recRetry]);
 
   useEffect(() => {
     if (!query) { setSearchResults([]); return; }
@@ -1084,8 +1137,8 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                       <div className="section-heading"><div><h2>For You</h2><p>A little something for you</p></div><Sparkles size={20} /></div>
                       <div className="home-empty">
                         <span className="home-empty-icon"><Heart size={22} /></span>
-                        <div><h3>{account.auth.user ? "Recommendations unavailable" : "Connect your profile"}</h3><p>{account.auth.user ? recError || "No recommendations are available right now." : "Connect a public MyAnimeList or AniList profile to find stories for you."}</p></div>
-                        {account.auth.user ? <button className="text-link" onClick={() => setRecRetry(x => x + 1)}>Try again</button> : <button className="text-link" onClick={() => nav("profile")}>Go to Profile <ChevronRight size={15} /></button>}
+                        <div><h3>{account.auth.user || saved.length ? "Recommendations unavailable" : "Tell us what you love"}</h3><p>{account.auth.user || saved.length ? recError || "We couldn’t find recommendations right now. Please try again." : "Save a few favourites using the heart to find stories for you."}</p></div>
+                        {account.auth.user || saved.length ? <button className="text-link" onClick={() => setRecRetry(x => x + 1)}>Try again</button> : <button className="text-link" onClick={() => nav("discover")}>Find a favourite <ChevronRight size={15} /></button>}
                       </div>
                     </>
                   )}
