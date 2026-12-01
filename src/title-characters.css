@@ -1,9 +1,35 @@
-/* Many titles have hundreds of characters. Avoid blurring a panel that grows
-   with the whole list, as well as a separate blur layer for every card. */
+/* Keep the original translucent panel, but only blur the bounded title and
+   synopsis area rather than a panel that grows with hundreds of characters. */
 .simple-title .simple-title-main.characters-visible {
-  background: rgba(246, 255, 255, 0.92) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+.simple-title .characters-visible .simple-title-glass-header {
+  position: relative;
+  isolation: isolate;
+}
+.simple-title .characters-visible .simple-title-glass-header::before {
+  content: "";
+  position: absolute;
+  top: -35px;
+  left: -35px;
+  right: -35px;
+  bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 23px 23px 0 0;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+@media (max-width: 760px) {
+  .simple-title .characters-visible .simple-title-glass-header::before {
+    top: -18px;
+    left: -16px;
+    right: -16px;
+    border-radius: 17px 17px 0 0;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }
 .simple-character-grid {
   display: grid;
