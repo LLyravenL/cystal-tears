@@ -18,6 +18,7 @@ import { episodeImage } from "./episode-images.mjs";
 import { installListEditor } from "./list-editor.mjs";
 import { installMalSync } from "./mal-sync.mjs";
 import { installKitsuBanner } from "./kitsu-banner.mjs";
+import { installSproutAnalytics } from "./sprout-analytics.mjs";
 import { installSproutRecommendations } from "./sprout-recommendations.mjs";
 import { installHourglassBanner } from "./hourglass-banner.mjs";
 import { installAccess } from "./access.mjs";
@@ -311,6 +312,7 @@ function episodeMeta(query) {
 }
 installHourglassBanner(app);
 installSproutRecommendations(app);
+installSproutAnalytics(app);
 
 const getEpisodeArt = (id, meta) =>
   cached("episode-art-anilist-v1-" + id + "-" + JSON.stringify(meta), 3600000, () => episodeArt(id, meta, { anilist }));
