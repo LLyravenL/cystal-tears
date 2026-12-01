@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { ArrowLeft, Sparkles } from "lucide-react";
 import { buildProfileStats, selectProfileStatsEntries } from "./profile-stats.js";
 import { accountProviderName } from "./account-provider.js";
 import "./stats.css";
@@ -146,7 +145,6 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
           </p>
         </>}
         {accountUser && <button type="button" className="stats-analytics-toggle" aria-pressed={analyticsOpen} onClick={() => setAnalyticsOpen(value => !value)}>
-          {analyticsOpen ? <ArrowLeft size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
           {analyticsOpen ? "Back to statistics" : "For You analytics"}
         </button>}
       </div>
