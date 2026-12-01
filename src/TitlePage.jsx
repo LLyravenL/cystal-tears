@@ -457,109 +457,111 @@ export default function TitlePage({
         </aside>
 
         <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>
-          <section className="simple-title-summary">
-            {editorsChoice && (
-              <span className="editors-choice" title="Editor's choice: rated 8 to 10 by the site's curator">
-                <Award size={12} aria-hidden="true" />
-                Editor’s choice
-              </span>
-            )}
-            <h1>{title(d)}</h1>
-            <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
-              {description || "No synopsis has been supplied yet."}
-            </p>
-            {description.length > 300 && (
-              <button className="read-more" onClick={() => setExpanded(!expanded)}>
-                {expanded ? "Read less" : "Read more"}
-              </button>
-            )}
-            <div className="simple-genres">
-              {d.genres?.map((g) => (
-                <span key={g}>{g}</span>
-              ))}
-            </div>
-            <div className="simple-title-actions">
-              <div className="title-watch-group" role="group" aria-label={`Watch or edit ${title(d)}`}>
-                <button
-                  className="primary title-watch-button"
-                  disabled={d.status === "NOT_YET_RELEASED"}
-                  onClick={() => onWatch(d, initialEpisode, variant)}
-                >
-                  <Play size={15} fill="currentColor" aria-hidden="true" />
-                  {d.status === "NOT_YET_RELEASED" ? "Not yet released" : "Watch now"}
-                </button>
-                <button
-                  className="title-watch-edit"
-                  type="button"
-                  onClick={() => setSyncOpen(true)}
-                  aria-label={`Edit ${title(d)} on AniList or MyAnimeList`}
-                  title="Edit list entry"
-                >
-                  <Pencil size={14} aria-hidden="true" />
-                </button>
-              </div>
-              <button className="soft-button" onClick={() => onSave(d)}>
-                {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
-                {saved ? "In My List" : "Add to list"}
-              </button>
-              <button className="soft-button" onClick={() => shareTitle(d)}>
-                {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
-                {shareNote || "Share"}
-              </button>
-              {download && (
-                <a
-                  className="soft-button tokyoinsider-download"
-                  href={download.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Download ${title(d)} (opens in a new tab)`}
-                  title={`Download ${download.title}`}
-                >
-                  <Download size={15} aria-hidden="true" />
-                  <span>Download</span>
-                </a>
+          <div className="simple-title-glass-header">
+            <section className="simple-title-summary">
+              {editorsChoice && (
+                <span className="editors-choice" title="Editor's choice: rated 8 to 10 by the site's curator">
+                  <Award size={12} aria-hidden="true" />
+                  Editor’s choice
+                </span>
               )}
-              <div className="minimal-database-links">
-                <a href={`https://myanimelist.net/anime/${d.id}`} target="_blank" rel="noreferrer">
-                  MyAnimeList
-                </a>
-                {alId && (
-                  <a href={`https://anilist.co/anime/${alId}`} target="_blank" rel="noreferrer" style={{ marginLeft: '12px' }}>
-                    AniList
+              <h1>{title(d)}</h1>
+              <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
+                {description || "No synopsis has been supplied yet."}
+              </p>
+              {description.length > 300 && (
+                <button className="read-more" onClick={() => setExpanded(!expanded)}>
+                  {expanded ? "Read less" : "Read more"}
+                </button>
+              )}
+              <div className="simple-genres">
+                {d.genres?.map((g) => (
+                  <span key={g}>{g}</span>
+                ))}
+              </div>
+              <div className="simple-title-actions">
+                <div className="title-watch-group" role="group" aria-label={`Watch or edit ${title(d)}`}>
+                  <button
+                    className="primary title-watch-button"
+                    disabled={d.status === "NOT_YET_RELEASED"}
+                    onClick={() => onWatch(d, initialEpisode, variant)}
+                  >
+                    <Play size={15} fill="currentColor" aria-hidden="true" />
+                    {d.status === "NOT_YET_RELEASED" ? "Not yet released" : "Watch now"}
+                  </button>
+                  <button
+                    className="title-watch-edit"
+                    type="button"
+                    onClick={() => setSyncOpen(true)}
+                    aria-label={`Edit ${title(d)} on AniList or MyAnimeList`}
+                    title="Edit list entry"
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                  </button>
+                </div>
+                <button className="soft-button" onClick={() => onSave(d)}>
+                  {saved ? <Check size={15} /> : <Heart size={15} />}{" "}
+                  {saved ? "In My List" : "Add to list"}
+                </button>
+                <button className="soft-button" onClick={() => shareTitle(d)}>
+                  {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
+                  {shareNote || "Share"}
+                </button>
+                {download && (
+                  <a
+                    className="soft-button tokyoinsider-download"
+                    href={download.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Download ${title(d)} (opens in a new tab)`}
+                    title={`Download ${download.title}`}
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    <span>Download</span>
                   </a>
                 )}
+                <div className="minimal-database-links">
+                  <a href={`https://myanimelist.net/anime/${d.id}`} target="_blank" rel="noreferrer">
+                    MyAnimeList
+                  </a>
+                  {alId && (
+                    <a href={`https://anilist.co/anime/${alId}`} target="_blank" rel="noreferrer" style={{ marginLeft: '12px' }}>
+                      AniList
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="simple-title-chips">
-              <div className="chips-start">
-                <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
-                {d.duration && <span>{d.duration} min</span>}
+              <div className="simple-title-chips">
+                <div className="chips-start">
+                  <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
+                  {d.duration && <span>{d.duration} min</span>}
+                </div>
+                <div className="chips-end">
+                  <span>{nice(d.status)}</span>
+                  {d.seasonYear && (
+                    <span>
+                      {nice(d.season)} {d.seasonYear}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="chips-end">
-                <span>{nice(d.status)}</span>
-                {d.seasonYear && (
-                  <span>
-                    {nice(d.season)} {d.seasonYear}
-                  </span>
-                )}
-              </div>
-            </div>
-          </section>
+            </section>
 
-          <TitleNote note={localEntry?.notes} />
+            <TitleNote note={localEntry?.notes} />
 
-          <nav className="simple-title-tabs" aria-label="Anime information">
-            {["Characters", "Related", "Recommendations"].map((t) => (
-              <button
-                key={t}
-                aria-pressed={tab === t}
-                className={tab === t ? "active" : ""}
-                onClick={() => setTab(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </nav>
+            <nav className="simple-title-tabs" aria-label="Anime information">
+              {["Characters", "Related", "Recommendations"].map((t) => (
+                <button
+                  key={t}
+                  aria-pressed={tab === t}
+                  className={tab === t ? "active" : ""}
+                  onClick={() => setTab(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </nav>
+          </div>
 
           <section className="simple-title-panel">
             {loading && <p role="status" className="muted">Loading anime information…</p>}
