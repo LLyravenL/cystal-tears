@@ -472,14 +472,23 @@
   .stats-bar { grid-template-columns: minmax(80px, 120px) 1fr auto; gap: 10px; }
 }
 
-/* For You lives opposite the list-scope controls, without moving them. */
+/* A clear, crystal-blue action opposite the statistics scope controls. */
 .stats-analytics-toggle {
-  margin-left: auto; flex: 0 0 auto; min-height: 40px; padding: 8px 16px;
-  border: 1px solid rgba(89, 160, 153, .3); border-radius: 12px;
-  background: linear-gradient(135deg, rgba(225, 247, 239, .8), rgba(235, 249, 250, .8));
-  color: #477c76; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  margin-left: auto; flex: 0 0 auto; min-height: 42px; padding: 9px 16px;
+  border: 1px solid #83d7e5; border-radius: 12px;
+  background: linear-gradient(135deg, #effcff, #c9eff6);
+  color: #075a70; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 14px rgba(0, 122, 150, .12);
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
-.stats-analytics-toggle:hover, .stats-analytics-toggle[aria-pressed="true"] { background: rgba(184, 225, 216, .6); color: #255e5c; }
+.stats-analytics-toggle svg { color: #008da8; flex: 0 0 auto; }
+.stats-analytics-toggle:hover {
+  border-color: #47bdd0;
+  background: linear-gradient(135deg, #e3faff, #aee7f1);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px rgba(0, 122, 150, .18);
+}
+.stats-analytics-toggle:active { box-shadow: inset 0 1px 3px rgba(0, 91, 112, .15); }
 .stats-analytics-toggle:focus-visible, .analysis-title:focus-visible { outline: 2px solid #00aaca; outline-offset: 2px; }
 .for-you-analytics {
   padding: 25px; min-width: 0; border: 1px solid var(--line); border-radius: 22px;
