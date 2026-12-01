@@ -56,6 +56,7 @@ export async function askForNovel({ id, title }) {
     error.code = data?.code;
     throw error;
   }
+  rememberRequested(id);
   return data;
 }
 
@@ -82,6 +83,7 @@ const EMPTY = {
   opensOn: "",
   count: 0,
   requests: [],
+  requestedIds: [],
   ready: false,
 };
 
@@ -89,8 +91,20 @@ let state = EMPTY;
 const listeners = new Set();
 let poller = null;
 let inFlight = null;
+let requestRevision = 0;
+const confirmedPending = new Set();
 
 const snapshot = () => state;
+
+// Publish successful submissions immediately, including if the title was closed
+// while the POST was in flight. A fresh server read later remains authoritative.
+function rememberRequested(id) {
+  if (!/^v\d+$/.test(id || "")) return;
+  confirmedPending.add(id);
+  requestRevision++;
+  state = { ...state, requestedIds: [...new Set([...state.requestedIds, id])] };
+  for (const listener of listeners) listener(state);
+}
 
 export function subscribeRequests(listener) {
   listeners.add(listener);
@@ -165,8 +179,19 @@ function announce(next) {
 
 export function refreshRequests() {
   if (inFlight) return inFlight;
+  const startedRevision = requestRevision;
+  let followUp = false;
   inFlight = readRequests()
     .then((data) => {
+      const ids = Array.isArray(data.requestedIds) ? data.requestedIds : [
+        ...(Array.isArray(data.requests) ? data.requests.map((entry) => entry?.vndbId) : []),
+        ...(Array.isArray(data.mine) ? data.mine : []),
+      ];
+      // A poll started before a successful POST can return an older queue.
+      // Keep confirmed IDs until another poll started after that POST completes.
+      followUp = startedRevision !== requestRevision;
+      if (!followUp) confirmedPending.clear();
+      const requestedIds = [...new Set([...ids, ...confirmedPending].filter((id) => typeof id === "string" && /^v\d+$/.test(id)))];
       const next = {
         owner: !!data.owner,
         signedIn: !!data.signedIn,
@@ -178,7 +203,8 @@ export function refreshRequests() {
         full: data.full === true,
         opensOn: typeof data.opensOn === "string" ? data.opensOn : "",
         count: data.count || 0,
-        requests: data.requests || [],
+        requests: Array.isArray(data.requests) ? data.requests : [],
+        requestedIds,
         ready: true,
       };
       announce(next);
@@ -188,7 +214,7 @@ export function refreshRequests() {
     })
     .catch(() => {
       // Keep the last good answer; a dropped poll is not "no requests".
-      if (!state.ready) {
+      if (!state.ready && !confirmedPending.size) {
         state = EMPTY;
         for (const listener of listeners) listener(state);
       }
@@ -196,6 +222,7 @@ export function refreshRequests() {
     })
     .finally(() => {
       inFlight = null;
+      if (followUp) refreshRequests();
     });
   return inFlight;
 }

@@ -103,6 +103,8 @@ try {
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,750));});
   assert.equal(document.querySelector('.tp-title > span').textContent,'Queued story');
   assert.match(document.querySelector('.tp-eyebrow').textContent,/v901/,'Queue opens the requested catalogue ID');
+  assert.match(document.querySelector('.tp-request').textContent, /Requested/, 'the gallery passes queue status to the opened title');
+  assert(document.querySelector('.tp-request').disabled, 'an existing request cannot be submitted again');
   await click(document.querySelector('[aria-label="Back to the story gallery"]'));
   await act(flush);
   await click(document.querySelector('.vn-queue'));
