@@ -134,6 +134,9 @@ export function installVnRequests(app, { log, csrf } = {}) {
       owner: isOwner(req),
       count: state.requests.length,
       requests: state.requests.slice(0, 60),
+      // The display queue is capped at 60, but title pages need duplicate status
+      // for the whole active queue (up to MAX), without exposing more metadata.
+      requestedIds: [...new Set(state.requests.map((r) => r.vndbId).filter((id) => /^v\d+$/.test(id)))],
       mine: state.requests.filter((r) => r.session === req.sessionID).map((r) => r.vndbId),
     });
   });

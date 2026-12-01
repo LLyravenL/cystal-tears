@@ -55,7 +55,7 @@ const IMG = (url) => (url ? `url("${url}")` : "none");
 
 export default function NovelTitle({
   novel, index, total, onBack, onPick, onWatchTogether, onRequested, queueFull = false,
-  beloved = [], onBeloved, similarPool = [], entering = false,
+  requestedIds = [], beloved = [], onBeloved, similarPool = [], entering = false,
 }) {
   const page = useRef(null);
   const phoneNotes = usePhoneNotes();
@@ -292,12 +292,13 @@ export default function NovelTitle({
     return () => controller.abort();
   }, [relatedOpen, data.vndbId]);
 
+  const requested = Boolean(data.vndbId && requestedIds.includes(data.vndbId));
   const sendRequest = () => {
-    if (ask === "sending" || ask === "sent" || ask === "already" || full || !data.vndbId) return;
+    if (ask === "sending" || requested || full || !data.vndbId) return;
     setAsk("sending");
     askForNovel({ id: data.vndbId, title: data.title })
-      .then((result) => {
-        setAsk(result.already ? "already" : "sent");
+      .then(() => {
+        setAsk("idle");
         onRequested?.();
       })
       .catch((err) => {
@@ -381,7 +382,7 @@ export default function NovelTitle({
   const number = index ? String(index).padStart(2, "0") : "";
 
   const status =
-    ask === "sent" || ask === "already"
+    requested
       ? "Requested"
       : full
         ? "Queue full"
@@ -603,28 +604,26 @@ export default function NovelTitle({
             ) : (
               <button
                 type="button"
-                className={`tp-request${ask === "sent" || ask === "already" ? " is-asked" : ""}`}
+                className={`tp-request${requested ? " is-asked" : ""}`}
                 onClick={sendRequest}
-                disabled={ask === "sending" || ask === "sent" || ask === "already" || full || !data.vndbId}
+                disabled={ask === "sending" || requested || full || !data.vndbId}
               >
-                {ask === "sent" || ask === "already" ? <Check size={14} /> : <Plus size={14} />}
+                {requested ? <Check size={14} /> : <Plus size={14} />}
                 <span>
-                  {ask === "sent" || ask === "already"
+                  {requested
                     ? "Requested"
                     : full
                       ? "Queue full"
                       : ask === "sending" ? "Sending…" : "Request to add"}
                 </span>
                 <small>
-                  {ask === "already"
-                    ? "already on the list"
-                    : ask === "sent"
-                      ? "it’s on the list"
-                      : full
-                        ? askNote || "five asked for this month"
-                        : ask === "failed"
-                          ? askNote || "couldn’t send"
-                          : "ask for a walkthrough"}
+                  {requested
+                    ? "on the list"
+                    : full
+                      ? askNote || "five asked for this month"
+                      : ask === "failed"
+                        ? askNote || "couldn’t send"
+                        : "ask for a walkthrough"}
                 </small>
               </button>
             )}
