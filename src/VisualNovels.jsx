@@ -870,6 +870,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
           onPick={openNovel}
           onWatchTogether={onWatchTogether}
           onRequested={refreshRequests}
+          requestedIds={bell.requestedIds}
           queueFull={bell.full}
           beloved={beloved}
           onBeloved={(novel) => setBeloved(toggleBeloved(keyOf(novel), novel))}

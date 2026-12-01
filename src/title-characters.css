@@ -1,0 +1,53 @@
+/* Many titles have hundreds of characters. Avoid blurring a panel that grows
+   with the whole list, as well as a separate blur layer for every card. */
+.simple-title .simple-title-main.characters-visible {
+  background: rgba(246, 255, 255, 0.92) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.simple-character-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(85px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.simple-character-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 116px;
+  min-height: 116px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  padding: 10px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.simple-character-card img {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid white;
+  margin-bottom: 8px;
+}
+.simple-character-card strong {
+  font: 700 10px/1.2 "Manrope", sans-serif;
+  color: #164858;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.simple-character-card span {
+  font-size: 7px;
+  color: #00a8ce;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(0, 168, 206, 0.1);
+  padding: 2px 5px;
+  border-radius: 8px;
+}
