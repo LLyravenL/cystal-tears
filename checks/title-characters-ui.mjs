@@ -7,7 +7,11 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const styles = readFileSync(new URL('../src/title-characters.css', import.meta.url), 'utf8');
-assert.match(styles, /\.simple-title-main\.characters-visible\s*\{[^}]*backdrop-filter:\s*none\s*!important/s);
+const mainRule = styles.match(/\.simple-title-main\.characters-visible\s*\{[^}]*\}/s)[0];
+assert.match(mainRule, /backdrop-filter:\s*none\s*!important/);
+assert.doesNotMatch(mainRule, /background\s*:/, 'retain the original transparent desktop and mobile backgrounds');
+assert.match(styles, /\.simple-title-glass-header::before\s*\{[^}]*backdrop-filter:\s*blur\(16px\)/s, 'only the bounded title header restores its glass blur');
+assert.match(styles, /@media \(max-width:\s*760px\)[\s\S]*?\.simple-title-glass-header::before\s*\{[^}]*backdrop-filter:\s*blur\(12px\)/s, 'phone glass uses its original blur');
 assert.match(styles, /\.simple-character-card\s*\{[^}]*content-visibility:\s*auto/s);
 assert.doesNotMatch(styles.match(/\.simple-character-card\s*\{[^}]*\}/s)[0], /backdrop-filter|box-shadow/);
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
@@ -44,6 +48,10 @@ try {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)); });
   assert.equal(document.querySelectorAll('.simple-character-card').length, 200, 'every character remains available');
   assert(document.querySelector('.simple-title-main.characters-visible'));
+  const header = document.querySelector('.simple-title-glass-header');
+  assert(header.querySelector('.simple-title-summary'), 'title and synopsis sit in the bounded glass area');
+  assert(header.querySelector('.simple-title-tabs'), 'tabs remain with the title');
+  assert(!header.querySelector('.simple-character-grid'), 'the long character list stays outside the blur');
   const image = document.querySelector('.simple-character-card img');
   assert.equal(image.getAttribute('loading'), 'lazy');
   assert.equal(image.getAttribute('width'), '45');
