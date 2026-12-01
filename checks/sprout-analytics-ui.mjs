@@ -33,6 +33,7 @@ try {
   assert.equal(controls.firstElementChild.getAttribute('aria-label'), 'Titles included in statistics');
   assert.equal(controls.lastElementChild, toggle, 'analytics control is after the left-hand scope controls');
   assert.equal(toggle.textContent.trim(), 'For You analytics');
+  assert.equal(toggle.querySelector('svg'), null, 'analytics control matches the plain scope buttons');
   const entireList = [...controls.querySelectorAll('.stats-scope button')].find(button => button.textContent === 'Entire list');
   await act(async () => entireList.click());
   assert.equal(entireList.getAttribute('aria-pressed'), 'true');
