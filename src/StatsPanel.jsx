@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { buildProfileStats, selectProfileStatsEntries } from "./profile-stats.js";
 import { accountProviderName } from "./account-provider.js";
 import "./stats.css";
+import ForYouAnalytics from "./ForYouAnalytics.jsx";
 
 const SHADES = ["#00aaca", "#164858", "#5fc8dc", "#2b7f93", "#9be3ee", "#3c6e7a", "#c9f1f7"];
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
@@ -109,8 +110,9 @@ function Donut({ rows }) {
 
 // Statistics for the signed-in user's titles. Watched activity is the default;
 // the Entire list option also includes Planning and entries with no viewing progress.
-export function StatsPanel({ entries = [], loading, listError, profileName, provider = "anilist" }) {
+export function StatsPanel({ entries = [], loading, listError, profileName, provider = "anilist", accountUser, onWatch }) {
   const [scope, setScope] = useState("watched");
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const providerName = accountProviderName(provider);
   const sourceEntries = Array.isArray(entries) ? entries : [];
   if (loading && !sourceEntries.length) {
@@ -140,8 +142,9 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
             ? "Only completed or rewatching titles and titles with episode progress. Planning is excluded."
             : "Every status, including Planning and titles with no episode progress."}
         </p>
+        {accountUser && <button type="button" className="stats-analytics-toggle" aria-pressed={analyticsOpen} onClick={() => setAnalyticsOpen(value => !value)}>{analyticsOpen ? "Back to statistics" : "For You analytics"}</button>}
       </div>
-      {s.hasData && (
+      {s.hasData && !analyticsOpen && (
         <div className="stats-kpis glass">
           <div className="stats-kpi">
             <span>Titles</span>
@@ -177,7 +180,7 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
   if (listError && !sourceEntries.length) {
     return <div className="stats-page">{header}<div className="stats-state" role="alert"><p>{listError}</p></div></div>;
   }
-  if (!s.hasData) {
+  if (!s.hasData && !analyticsOpen) {
     const message = scope === "watched" && sourceEntries.length
       ? "No watched titles yet. Choose Entire list to include Planning and titles without episode progress."
       : `Statistics appear here once your ${providerName} list has titles.`;
@@ -187,7 +190,7 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
   return (
     <div className="stats-page" aria-label="Your statistics">
       {header}
-      <div className="stats-grid">
+      {analyticsOpen ? <ForYouAnalytics user={accountUser} entries={sourceEntries} onWatch={onWatch} /> : <div className="stats-grid">
         <Card index={1} title="Status" hint={scope === "watched" ? "Where your watched titles sit right now." : "Where every title on your list sits right now."} span={4}>
           <Donut rows={s.statuses} />
         </Card>
@@ -245,13 +248,13 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
         <Card index={9} title="Top studios" hint={`Studios behind the most ${scope === "watched" ? "watched" : "listed"} titles.`} span={4} className="tablet-full">
           <Bars rows={s.studios} />
         </Card>
-      </div>
+      </div>}
     </div>
   );
 }
 
 // Sidebar page. Signed-out visitors can connect either supported provider on Profile.
-export function StatsView({ account, onSignIn }) {
+export function StatsView({ account, onSignIn, onWatch }) {
   const { auth, entries, listLoading, listError } = account;
   if (auth.loading) return <div className="stats-page"><div className="stats-state" role="status">Checking your profile connection…</div></div>;
   if (!auth.user) {
@@ -264,5 +267,5 @@ export function StatsView({ account, onSignIn }) {
       </div>
     );
   }
-  return <StatsPanel entries={entries} loading={listLoading} listError={listError} profileName={auth.user.name} provider={auth.user.provider} />;
+  return <StatsPanel entries={entries} loading={listLoading} listError={listError} profileName={auth.user.name} provider={auth.user.provider} accountUser={auth.user} onWatch={onWatch} />;
 }
