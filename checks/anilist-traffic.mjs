@@ -11,12 +11,16 @@ const server = readFileSync(new URL("../server/index.mjs", import.meta.url), "ut
 const gate = (options) => createAnilistGate({ windowMs: 60000, maxWaitMs: 60, ...options });
 
 const cases = [
-  ["For You uses Sprout without an AniList recommendation crawl", () => {
+  ["For You keeps guest recommendation lookups on the background lane", () => {
     const start = app.indexOf("// Keep Sprout's candidates");
     const end = app.indexOf('  useEffect(() => {\n    if (!query)', start);
     const forYou = app.slice(start, end);
     assert.ok(forYou.includes('/api/sprout-recommendations'), 'For You uses the Sprout gateway');
-    assert.ok(!forYou.includes('/api/anilist'), 'For You does not consume AniList background slots');
+    const guest = forYou.slice(forYou.indexOf('if (!user) {'), forYou.indexOf('const username = user.sourceName'));
+    const connected = forYou.slice(forYou.indexOf('const username = user.sourceName'));
+    assert.ok(guest.includes('loadForYou(seeds, excluded'), 'signed-out users get local recommendations');
+    assert.equal((guest.match(/X-Anilist-Lane": "background"/g) || []).length, 3, 'all three guest AniList lookups are background requests');
+    assert.ok(!connected.includes('/api/anilist'), 'connected profiles do not start the guest crawl');
     const beforeForYou = app.slice(0, start);
     const at = beforeForYou.indexOf('const artRepaired');
     const repair = beforeForYou.slice(at, beforeForYou.indexOf('}, [manualList]);', at));
