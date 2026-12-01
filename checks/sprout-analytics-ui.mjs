@@ -32,7 +32,14 @@ try {
   const toggle = controls.querySelector('.stats-analytics-toggle');
   assert.equal(controls.firstElementChild.getAttribute('aria-label'), 'Titles included in statistics');
   assert.equal(controls.lastElementChild, toggle, 'analytics control is after the left-hand scope controls');
+  assert.equal(toggle.textContent.trim(), 'For You analytics');
+  const entireList = [...controls.querySelectorAll('.stats-scope button')].find(button => button.textContent === 'Entire list');
+  await act(async () => entireList.click());
+  assert.equal(entireList.getAttribute('aria-pressed'), 'true');
   await act(async () => { toggle.click(); await new Promise(resolve => setTimeout(resolve, 10)); });
+  assert.equal(controls.querySelector('.stats-scope'), null, 'scope controls are hidden in analytics');
+  assert.equal(controls.querySelector('p'), null, 'scope description is hidden in analytics');
+  assert.equal(toggle.textContent.trim(), 'Back to statistics');
   assert.deepEqual(calls, [{ url: '/api/sprout-analytics', body: { username: 'leloill1', provider: 'anilist' } }]);
   assert.match(document.querySelector('.for-you-analytics').textContent, /91%/);
   assert.match(document.querySelector('.for-you-analytics').textContent, /78 of 86/);
@@ -47,7 +54,10 @@ try {
   assert.equal(opened.title.english, 'K-On!');
   await act(async () => toggle.click());
   assert(document.querySelector('.stats-grid'), 'back to ordinary statistics');
-  console.log('Sprout analytics UI: right-hand control, real model values, MAL mapping and return navigation passed');
+  assert.equal(controls.querySelector('[aria-label="Titles included in statistics"]'), controls.firstElementChild);
+  assert.equal([...controls.querySelectorAll('.stats-scope button')].find(button => button.textContent === 'Entire list').getAttribute('aria-pressed'), 'true', 'previous statistics scope is preserved');
+  assert.match(controls.querySelector('p').textContent, /Every status/);
+  console.log('Sprout analytics UI: right-hand control, hidden scope, preserved selection, real model values and navigation passed');
 } finally {
   if (root) await act(async () => root.unmount());
   await vite.close(); dom.window.close();
