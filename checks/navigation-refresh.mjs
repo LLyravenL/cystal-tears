@@ -57,7 +57,7 @@ try {
   for (const novel of [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS]) {
     const shared = await browser.newPage();
     await shared.route('**/api/**',route=>route.request().url().endsWith('/api/access')?route.fulfill({json:{allowed:true}}):route.fulfill({status:503,json:{}}));
-    await shared.goto(`${base}/?vn=${novel.id}`);
+    await shared.goto(`${base}/share/vn/${novel.id}`);
     await shared.locator('.tp-title').waitFor();
     assert.equal(await shared.evaluate(()=>history.state.vnState.novel.id),novel.id);
     await shared.reload();

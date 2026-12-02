@@ -46,7 +46,7 @@ try {
       assert.ok(b.width>=44 && b.height>=44 && b.left>=b.parentLeft-1 && b.right<=b.parentRight+1 && b.top>=0 && b.bottom<=height && b.reachable,`${id} ${width}x${height}: title actions remain visible and tappable`);
     }
     await share.click();
-    assert.equal(await page.evaluate(()=>window.__copied),`${base}/?vn=${id}`);
+    assert.equal(await page.evaluate(()=>window.__copied),`${base}/share/vn/${id}`);
     assert.equal(await page.locator('.tp-share-note').textContent(),'Link copied','Copy remains announced');
     assert.equal(await share.textContent(),'','Copy confirmation uses an icon rather than visible text');
     assert.ok(await share.locator('.lucide-check').count(),'Copy success shows a check icon');

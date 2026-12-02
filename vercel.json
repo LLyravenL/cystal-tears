@@ -10,6 +10,10 @@
       "destination": "/api/share-anime?id=:id"
     },
     {
+      "source": "/share/vn/:id",
+      "destination": "/api/share-vn?id=:id"
+    },
+    {
       "source": "/catbox/:path*",
       "destination": "https://files.catbox.moe/:path*"
     },

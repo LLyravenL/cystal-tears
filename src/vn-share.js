@@ -7,7 +7,6 @@ export function sharedVn(id) {
 }
 export function vnShareUrl(id, origin) {
   if (!sharedVn(id)) return null;
-  const url = new URL('/', origin);
-  url.searchParams.set('vn', id);
+  const url = new URL(`/share/vn/${id}`, origin);
   return url.toString();
 }
