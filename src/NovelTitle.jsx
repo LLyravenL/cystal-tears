@@ -492,7 +492,7 @@ export default function NovelTitle({
       if (!event.target.closest('.tp-drawer, .tp-id, .tp-synopsis-open, [aria-controls="vn-similar-drawer"], [aria-controls="vn-related-drawer"]')) {
         setSynopsisOpen(false); setSimilarOpen(false); setRelatedOpen(false);
       }
-    }} aria-hidden={entering || undefined} className={`tp${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || relatedOpen || synopsisOpen) ? " has-notes" : ""}`} role="region" aria-label={`${data.title} — title page`}>
+    }} aria-hidden={entering || undefined} className={`tp${shareUrl ? " has-share" : ""}${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || relatedOpen || synopsisOpen) ? " has-notes" : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -526,7 +526,15 @@ export default function NovelTitle({
           >
             <Heart size={15} fill={beloved.includes(keyOf(novel)) ? "currentColor" : "none"} />
           </button>
-          <button className="tp-id" type="button" onClick={() => { setSimilarOpen(false); setRelatedOpen(false); setSynopsisOpen(!synopsisOpen); }} aria-label="Read story notes" aria-controls="vn-synopsis-drawer"><BookOpen size={14} /> Story notes</button>
+          <div className="tp-notes-anchor">
+            <button className="tp-id" type="button" onClick={() => { setSimilarOpen(false); setRelatedOpen(false); setSynopsisOpen(!synopsisOpen); }} aria-label="Read story notes" aria-controls="vn-synopsis-drawer"><BookOpen size={14} /> Story notes</button>
+            {shareUrl && <div className="tp-notes-share">
+              <button type="button" className="tp-btn tp-share" aria-label="Share visual novel" title="Share visual novel" onClick={shareNovel}>
+                {shareNote ? <Check size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />}
+              </button>
+              <span className="tp-share-note" role="status">{shareNote}</span>
+            </div>}
+          </div>
         </div>
       </header>
 
@@ -658,10 +666,6 @@ export default function NovelTitle({
               </button>
             )}
 
-            {shareUrl && <button type="button" className="tp-btn tp-icon-btn tp-share" aria-label="Share visual novel" title="Share visual novel" onClick={shareNovel}>
-              {shareNote ? <Check size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />}
-            </button>}
-
             <button type="button" className="tp-btn tp-icon-btn" aria-label="Related series" title="Related series" onClick={openRelated} aria-expanded={relatedOpen} aria-controls="vn-related-drawer">
               <GitBranch size={16} aria-hidden="true" />
             </button>
@@ -671,7 +675,6 @@ export default function NovelTitle({
 
 
           </div>
-          <span className="tp-share-note" role="status">{shareNote}</span>
         </div>
       </div>
 
