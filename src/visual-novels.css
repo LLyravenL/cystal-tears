@@ -2404,9 +2404,9 @@
   gap: 8px;
 }
 .tp-bar-right .tp-id { margin-left: 0; }
-/* Share hangs from the left edge of Story notes without moving the top bar. */
+/* Align Share’s visible right edge with Story notes without moving the top bar. */
 .tp-notes-anchor { position:relative; }
-.tp-notes-share { position:absolute; top:calc(100% + 1px); left:-5px; }
+.tp-notes-share { position:absolute; top:calc(100% + 1px); right:-5px; }
 /* Match the heart's 34px appearance inside a 44px touch target. */
 .tp-share { position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:transparent; color:#8aa6ad; }
 .tp-share::before { content:""; position:absolute; inset:5px; box-sizing:border-box; border-radius:11px; border:1px solid rgba(255,255,255,.9); background:rgba(255,255,255,.6); box-shadow:inset 0 1px 0 #fff9, 0 8px 18px -10px rgba(18,62,82,.4); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
