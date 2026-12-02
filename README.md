@@ -141,7 +141,7 @@ blank cards with a red number on each.
 
 Set `PUBLIC_ORIGIN`, `SITE_PASSWORD`, `SESSION_SECRET`, then run `npm run build` and `npm start`. Unless `SERVE_FRONTEND=false`, the Node process serves the built frontend too. For Netlify, use the separate instructions; a normal Vite build alone does not generate its required API rewrite.
 
-Rooms, sessions and caches are in memory, single-instance and lost on restart. Persistent deployment/scaling needs further infrastructure. No complete security, accessibility or physical-device performance audit is claimed.
+Rooms and realtime tickets are in memory and single-instance. Sessions use a local file by default, which may be ephemeral on hosted platforms. A private, authenticated, persistent Redis/Valkey service configured with `REDIS_URL` can keep sessions across backend replacements; see SETUP.md. Scaling rooms still needs further infrastructure. No complete security, accessibility or physical-device performance audit is claimed.
 
 VN Story Notes and Similar use right-side overlay drawers at every supported viewport size. They do not resize or translate the desk; only background text is blurred, not the cover or screenshot prints. Escape, outside tap and close buttons dismiss the drawer, and keyboard focus stays inside while open.
 
