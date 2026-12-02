@@ -155,7 +155,9 @@ function mountFrame(videoId, { autoplay }) {
   node.appendChild(frame);
   frame.addEventListener("load", () => {
     try {
-      frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: TAPE_HOST_ID }), "*");
+      frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: TAPE_HOST_ID }), "https://www.youtube.com");
+      // Keep a newly loaded player at the current level, including a fade already in progress.
+      command("setVolume", [Math.round(level)]);
     } catch { /* a frame that will not talk is still a frame that may play */ }
   });
   frameTrack = id;
@@ -166,7 +168,7 @@ function mountFrame(videoId, { autoplay }) {
 /** The player's own command channel — the protocol its API script uses, posted by hand. */
 function command(func, args = []) {
   try {
-    frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+    frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
     return true;
   } catch { return false; }
 }
@@ -181,10 +183,12 @@ function unmountEmbed() {
 // The embed's own report, over postMessage. Nothing here loads a player script.
 if (typeof window !== "undefined") {
   window.addEventListener("message", (event) => {
-    if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin)) return;
+    if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin) || !frame || event.source !== frame.contentWindow) return;
     let data;
     try { data = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return }
     if (!data || typeof data !== "object") return;
+    // Commands sent before the iframe is ready can be lost; reapply the current gain once ready.
+    if (data.event === "onReady" || data.event === "initialDelivery") command("setVolume", [Math.round(level)]);
     // A video that has finished is reported as playerState 0 — in `infoDelivery` on the plain
     // embed, and as `onStateChange` on the older player. Either one moves the tape on, the way a
     // CD changer drops to the next disc.
@@ -250,6 +254,7 @@ if (typeof window !== "undefined") {
 function startFrame(token, id) {
   if (token !== playToken || frameWon || mode === "audio") return;
   if (frame && frameTrack === id) {
+    command("setVolume", [Math.round(level)]);
     command("playVideo");
     // A prewarmed frame that ignores the command still gets replaced, just later.
     clearTimeout(playCheck);
@@ -680,6 +685,8 @@ export const tape = {
     level = Math.min(100, Math.max(0, Number(percent) || 0));
     const audio = element();
     if (audio) audio.volume = level / 100;
+    // YouTube's iframe is an independent player; changing the HTML audio element does not fade it.
+    if (frame) command("setVolume", [Math.round(level)]);
   },
   level: () => level,
   error: () => error,

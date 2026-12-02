@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
+import {readFileSync} from 'node:fs';
 const dom=new JSDOM('<button id="opener">Watch together</button><div id="root"></div>',{url:'https://example.test/'});
 for(const key of ['window','document','HTMLElement','HTMLInputElement','localStorage','sessionStorage','location','history'])globalThis[key]=dom.window[key];
 Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});
@@ -59,6 +60,23 @@ try{
   assert.equal(choices.at(-1).startTime,67);assert.equal(choices.at(-1).vn.episode,7);
   await act(async()=>document.querySelector('.vn-room-launch-card').dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
   assert.equal(closed,1);
+  const launcherCss=readFileSync(new URL('../src/vn-room.css',import.meta.url),'utf8');
+  // Each of the eight titles gets its own artwork, motif and compact launcher,
+  // without duplicating the room browser's header inside the chooser.
+  for (const [id, emblem] of [['air','.lucide-feather'],['clannad','.tp-dango-emblem'],['kanon','.lucide-snowflake'],['little-busters','.tp-baseball-emblem'],['hourglass-of-summer','.lucide-hourglass'],['higurashi','.tp-completion-cicada'],['corpse-party','.tp-completion-blood'],['narcissu','.tp-narcissus-emblem']]) {
+    await mount(Launcher,{vnId:id,placeBase:`test-${id}`,onChoose:choose,onClose:()=>{}});
+    assert.ok(document.querySelector(`.vn-room-launch.vn-room-${id}`),`${id} has its own theme`);
+    assert.ok(launcherCss.includes(`.vn-room-launch.vn-room-${id} {`),`${id} has a scoped launcher palette`);
+    assert.ok(document.querySelector(`.vn-room-launch-header ${emblem}`),`${id} has its story motif`);
+    assert.match(document.querySelector('.vn-room-launch-header').style.backgroundImage,/url\(/,`${id} has story artwork`);
+    assert.equal(document.querySelector('.vn-room-browser header'),null,'The chooser does not repeat the heading');
+    assert.equal(document.querySelectorAll('.vn-room-launch-actions button').length,3);
+    const nav=document.querySelector('.vn-room-browser nav');
+    assert.ok(nav,'Route and episode browser stays available');
+    if (id==='narcissu'||id==='corpse-party') assert.match(nav.textContent,/Walkthrough.*Video/);
+    if (id==='hourglass-of-summer') assert.match(nav.textContent,/Walkthrough.*Parts/);
+    if (id==='higurashi') assert.match(nav.textContent,/Chapters.*Episodes/);
+  }
   // A stub official IFrame API verifies we stop retrying blocked autoplay and
   // require the guest's explicit join action; it does not emulate live YouTube.
   let events,plays=0,paused=0,destroyed=0;
