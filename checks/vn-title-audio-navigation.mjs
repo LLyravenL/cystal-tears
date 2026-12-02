@@ -41,6 +41,10 @@ try {
   for(const novel of entries){
     await act(async()=>mount(novel));
     assert.ok(document.querySelector('[aria-label="Share visual novel"]'),`${novel.title}: supported title has share control`);
+    const share=document.querySelector('[aria-label="Share visual novel"]');
+    const notes=document.querySelector('[aria-label="Read story notes"]');
+    assert.equal(share.closest('.tp-notes-anchor'),notes.parentElement,`${novel.title}: share is anchored under story notes`);
+    assert.equal(share.closest('.tp-actions'),null,`${novel.title}: share is no longer in the action row`);
     await click(document.querySelector('[aria-label="Share visual novel"]'));
     assert.equal(shared.url,`https://example.test/?vn=${novel.id}`,`${novel.title}: canonical share link`);
     window.__fadeCalls.length=0;
