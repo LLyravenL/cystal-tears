@@ -1,4 +1,4 @@
-import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from './visual-novels.js';
+import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS, walkthroughDuration, formatWalkthroughDuration } from './visual-novels.js';
 import { AIR_ROUTES } from './air-walkthrough.js';
 import { KANON_ROUTES } from './kanon-walkthrough.js';
 import { LITTLE_BUSTERS_ROUTES } from './little-busters-walkthrough.js';
@@ -17,7 +17,7 @@ export function vnRoomRoutes(id, higurashiParts=[]) {
     return chapters;
   }
   const vn=vnRoomTitle(id);
-  return vn?[{id:'walkthrough',title:'Walkthrough',parts:vn.walkthroughParts||[{videoId:vn.firstVideoId,title:vn.title,duration:''}]}]:[];
+  return vn?[{id:'walkthrough',title:'Walkthrough',parts:vn.walkthroughParts||[{videoId:vn.firstVideoId,title:vn.title,duration:formatWalkthroughDuration(walkthroughDuration(vn))}]}]:[];
 }
 // Only small, bounded catalogue references travel over the socket, never client
 // supplied artwork URLs, HTML, playlist URLs, or hundreds of episode records.
