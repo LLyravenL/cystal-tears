@@ -58,10 +58,10 @@ try {
     const shared = await browser.newPage();
     await shared.route('**/api/**',route=>route.request().url().endsWith('/api/access')?route.fulfill({json:{allowed:true}}):route.fulfill({status:503,json:{}}));
     await shared.goto(`${base}/?vn=${novel.id}`);
-    await shared.locator('.tp-wordmark, .tp-title-name').first().waitFor();
+    await shared.locator('.tp-title').waitFor();
     assert.equal(await shared.evaluate(()=>history.state.vnState.novel.id),novel.id);
     await shared.reload();
-    await shared.locator('.tp-wordmark, .tp-title-name').first().waitFor();
+    await shared.locator('.tp-title').waitFor();
     await shared.goBack();
     await shared.locator('.vn-print').first().waitFor();
     await shared.goForward();
@@ -79,11 +79,15 @@ try {
       const r=button.getBoundingClientRect(), parent=button.closest('.tp-column').getBoundingClientRect();
       return {label:button.getAttribute('aria-label'),width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,parentLeft:parent.left,parentRight:parent.right};
     }));
-    assert.equal(sizes.length,5);
+    assert.equal(sizes.length,4);
     for (const rect of sizes) {
       assert.ok(rect.width>=44 && rect.height>=44, `${rect.label}: touch target at ${viewport.width}x${viewport.height}`);
       assert.ok(rect.left>=rect.parentLeft-1 && rect.right<=rect.parentRight+1 && rect.top>=0 && rect.bottom<=viewport.height, `${rect.label}: visible at ${viewport.width}x${viewport.height}`);
     }
+    const share = await phone.getByRole('button',{name:'Share visual novel'}).boundingBox();
+    const notes = await phone.getByRole('button',{name:'Read story notes'}).boundingBox();
+    assert.ok(share && notes && Math.abs(share.x-notes.x)<1 && share.y>=notes.y+notes.height, `Share is directly below the left edge of Story notes at ${viewport.width}x${viewport.height}`);
+    assert.ok(share.width>=44 && share.height>=44 && share.x+share.width<=viewport.width, 'Share remains a visible touch target');
     await phone.close();
   }
   const fresh = await browser.newPage();
