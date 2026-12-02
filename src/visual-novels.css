@@ -2779,7 +2779,7 @@
 .tp.is-entering { visibility: hidden; pointer-events: none; }
 .tp.is-entering *, .tp.is-entering *::before, .tp.is-entering *::after { animation-play-state: paused !important; }
 
-/* Original series wordmarks belong to the title-page heading only. */
+/* Original series wordmarks in the title-page heading. */
 .tp-title.has-wordmark { max-width: 100%; width: 300px; }
 .tp-title .tp-wordmark {
   display: block;
@@ -3772,6 +3772,8 @@
 .tp-player-narcissu .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #aab99b; }
 .tp-player-narcissu .tp-watch-heading > small { color: #6e786c; }
 .tp-player-narcissu .tp-watch-heading h2 { margin: 5px 0 0; color: #505e50; font: 24px/1.2 Georgia, serif; letter-spacing: .5px; }
+/* The original mark is very wide; give it room to remain legible. */
+.tp-player-narcissu .tp-themed-wordmark { width: 220px; height: 34px; }
 .tp-player-narcissu .tp-watch-head > .tp-narcissu-header-art { background-image: var(--narcissu-art, none); background-position: center 38%; background-size: cover; background-repeat: no-repeat; clip-path: polygon(20% 0,100% 0,100% 100%,0 100%); }
 .tp-player-narcissu .tp-back,
 .tp-player-narcissu .tp-watch-tools .tp-btn { background: #f8f9f3; color: #505e50; border: 1px solid #c5ccc0; border-left: 3px solid #aab99b; }
@@ -3785,6 +3787,7 @@
 .tp-player-narcissu .tp-screening-footer.is-completed { background: #e1eadb; color: #495f48; border-color: #aab99b; }
 @media (max-width: 700px), (max-height: 440px) {
   .tp-player-narcissu .tp-watch-heading h2 { font-size: 18px; }
+  .tp-player-narcissu .tp-themed-wordmark { width: 160px; height: 26px; }
 }
 
 /* Keep every action visible and comfortably tappable on narrow phones. The
