@@ -112,9 +112,13 @@ export const SHORT_TITLES = {
   "corpse-party": "Corpse Party",
 };
 
-// Retained for saved entries, but no longer one of the six home prints.
+// Additional walkthroughs available through the archive without changing the six home prints.
 export const EXTRA_WALKTHROUGHS = [{ id: "little-busters", title: "Little Busters!", developer: "Key", year: 2007,
-  cover: "/vn-little-busters-2k.jpg", playlistId: "PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm", firstVideoId: "4iaplz-w0U8" }];
+  cover: "/vn-little-busters-2k.jpg", playlistId: "PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm", firstVideoId: "4iaplz-w0U8" },
+  { id: "narcissu", vndbId: "v10", title: "narcissu", aliases: ["ナルキッソス"], developer: "Stage-nana", year: 2005,
+    cover: "/api/vndb/img?u=https%3A%2F%2Ft.vndb.org%2Fcv%2F13%2F93313.jpg", firstVideoId: "DejEb0dVYkE",
+    // Verified against the user-selected upload, 2026-11-29.
+    walkthroughSeconds: 3 * 3600 + 8 * 60 + 47 }];
 
 // Total the actual uploaded parts, not the VN's estimated gameplay length.
 // Incomplete/malformed part metadata must not produce a misleading partial total.
@@ -129,6 +133,14 @@ export function walkthroughDuration(novel) {
     return total > 0 ? total : null;
   }
   return Number.isSafeInteger(novel.walkthroughSeconds) && novel.walkthroughSeconds > 0 ? novel.walkthroughSeconds : null;
+}
+
+// Format verified uploaded runtime consistently in the player and shared room.
+export function formatWalkthroughDuration(seconds) {
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return "";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 export function walkthroughEmbed(novel) {
@@ -148,8 +160,15 @@ const titleKey = title => String(title || "").toLowerCase().replace(/[\s\-_:!.,~
 // merely because it contains a familiar name.
 export function walkthroughFor(novel) {
   const names = [novel?.title, novel?.alttitle, ...(novel?.aliases || []), ...(novel?.titles || []).map(t => t.title)].filter(Boolean).map(titleKey);
-  return [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS].find(entry =>
-    [entry.title, entry.archiveTitle, ...(entry.aliases || [])].filter(Boolean).some(name => names.includes(titleKey(name)))) || null;
+  const catalogueId = novel?.vndbId || (/^v\d+$/.test(novel?.id || "") ? novel.id : "");
+  const entries = [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS];
+  const identified = catalogueId && entries.find(entry => entry.vndbId === catalogueId);
+  if (identified) return identified;
+  return entries.find(entry => {
+    // An explicit VNDB identity takes precedence over names for specifically mapped works.
+    if (entry.vndbId && catalogueId) return entry.vndbId === catalogueId;
+    return [entry.title, entry.archiveTitle, ...(entry.aliases || [])].filter(Boolean).some(name => names.includes(titleKey(name)));
+  }) || null;
 }
 
 // User-selected soundtracks. YouTube URLs use the isolated VN iframe transport,

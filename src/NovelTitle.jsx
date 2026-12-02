@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels, relatedSeries } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
-import { walkthroughEmbed, walkthroughFor, walkthroughDuration, soundtrackFor } from "./visual-novels.js";
+import { walkthroughEmbed, walkthroughFor, walkthroughDuration, formatWalkthroughDuration, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import { cachedHigurashiWalkthrough, loadHigurashiWalkthrough } from "./vn-walkthrough.js";
@@ -13,7 +13,7 @@ import { KANON_ROUTES, KANON_TOTAL_SECONDS } from "./kanon-walkthrough.js";
 import { AIR_ROUTES, AIR_TOTAL_SECONDS } from "./air-walkthrough.js";
 import { CLANNAD_ROUTES, clannadCollectionSeconds } from "./clannad-routes.js";
 import { cachedClannadRoutes, loadClannadRoute } from "./clannad-walkthrough.js";
-import {CicadaEmblem,DangoEmblem,BaseballEmblem,CompletionEmblem} from "./VnEmblems.jsx";
+import {CicadaEmblem,DangoEmblem,BaseballEmblem,NarcissusEmblem,CompletionEmblem} from "./VnEmblems.jsx";
 import VnRoomLauncher from "./VnRoomLauncher.jsx";
 import Cover from "./Cover.jsx";
 import { keyOf } from "./vn-shelf.js";
@@ -321,7 +321,9 @@ export default function NovelTitle({
   const exactWatchTime = watchSeconds ? `${Math.floor(watchSeconds / 3600)}h ${Math.floor(watchSeconds % 3600 / 60)}m ${watchSeconds % 60}s${isClannad ? ` · All ${CLANNAD_ROUTES.length} supplied routes; shared videos counted once; includes After Story; excludes Tomoyo After` : isAir ? " · All 6 routes · 136 unique videos; shared footage counted once" : data.walkthroughParts.length ? ` · All ${data.walkthroughParts.length} parts` : ""}` : undefined;
   const isHourglass = walkthroughFor(novel)?.id === "hourglass-of-summer";
   const isCorpseParty = walkthroughFor(novel)?.id === "corpse-party";
-  const hasThemedPlayer = isHourglass || isCorpseParty || isHigurashi || isAir || isClannad || isKanon || isLittleBusters;
+  const resolvedWalkthrough = walkthroughFor(novel) || walkthroughFor(detail);
+  const isNarcissu = resolvedWalkthrough?.id === "narcissu";
+  const hasThemedPlayer = isHourglass || isCorpseParty || isHigurashi || isAir || isClannad || isKanon || isLittleBusters || isNarcissu;
   const [higurashiChapterId, setHigurashiChapterId] = useState(null);
   const higurashiChapters = useMemo(() => {
     const chapters = [];
@@ -458,7 +460,7 @@ export default function NovelTitle({
       } catch { setPlaceNote("No saved place available."); }
     }}><span>Resume saved place</span></button>
     {hasThemedPlayer && <button type="button" className={`tp-btn tp-completion-toggle${currentCompleted ? " is-completed" : ""}`} aria-label={currentCompleted ? "Mark as unwatched" : "Mark as completed"} aria-pressed={currentCompleted} onClick={() => markCompleted(activeVideoId, !currentCompleted)}>
-      <CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} clannad={isClannad} kanon={isKanon} littleBusters={isLittleBusters} /><span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
+      <CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} clannad={isClannad} kanon={isKanon} littleBusters={isLittleBusters} narcissu={isNarcissu} /><span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
     </button>}
 
   </div>);
@@ -628,7 +630,7 @@ export default function NovelTitle({
               </button>
             )}
 
-            {data.firstVideoId && (
+            {data.firstVideoId && resolvedWalkthrough && (
               <button type="button" className="tp-btn tp-icon-btn" aria-label="Watch2Gether" title="Watch2Gether" onClick={() => setRoomLauncherOpen(true)}>
                 <Users size={16} aria-hidden="true" />
               </button>
@@ -733,22 +735,22 @@ export default function NovelTitle({
       </aside>
 
       {/* ------------------------------------------------------------ the walkthrough */}
-      {roomLauncherOpen && <VnRoomLauncher vnId={walkthroughFor(novel).id} placeBase={placeBase} onClose={()=>setRoomLauncherOpen(false)} onChoose={selection=>afterSoundtrack(()=>{setRoomLauncherOpen(false);setPlaying(false);onWatchTogether?.(selection);})} />}
+      {roomLauncherOpen && resolvedWalkthrough && <VnRoomLauncher vnId={resolvedWalkthrough.id} placeBase={placeBase} onClose={()=>setRoomLauncherOpen(false)} onChoose={selection=>afterSoundtrack(()=>{setRoomLauncherOpen(false);setPlaying(false);onWatchTogether?.(selection);})} />}
       {playing && hasWalkthrough && (
-        <div className={`tp-player-wrap${hasThemedPlayer ? " tp-player-responsive" : ""}${isLittleBusters ? " tp-player-little-busters" : isKanon ? " tp-player-kanon" : isClannad ? " tp-player-clannad" : isAir ? " tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : ""}`} role="dialog" aria-label="Walkthrough player">
+        <div className={`tp-player-wrap${hasThemedPlayer ? " tp-player-responsive" : ""}${isLittleBusters ? " tp-player-little-busters" : isKanon ? " tp-player-kanon" : isClannad ? " tp-player-clannad" : isAir ? " tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : isNarcissu ? " tp-player-narcissu" : ""}`} role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
-            <header className="tp-watch-head">
+            <header className="tp-watch-head" style={isNarcissu ? {"--narcissu-art": IMG(data.cover || resolvedWalkthrough.cover)} : undefined}>
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
-                <h2>{isLittleBusters ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
-                {isClannad || isKanon || isLittleBusters ? null : hasRoutes ? <span className="tp-watch-meta tp-air-imprint">{airRoute.title} · Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length}</span> : isHigurashi ? (
+                <h2>{isLittleBusters || isNarcissu ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
+                {hasRoutes || isNarcissu ? null : isHigurashi ? (
                   <span className="tp-watch-meta tp-hinamizawa-mark">
                     <CicadaEmblem />
                     <span>Hinamizawa <i aria-hidden="true">·</i> June 1983</span>
                   </span>
                 ) : <span className="tp-watch-meta">{data.playlistId ? "Series walkthrough" : "Video walkthrough"}</span>}
               </div>
-              {hasThemedPlayer && (isLittleBusters ? <span className="tp-watch-art tp-lb-header-art" aria-hidden="true" /> : isKanon ? <span className="tp-watch-art tp-kanon-header-art" aria-hidden="true" /> : isClannad ? <span className="tp-watch-art tp-clannad-header-art" aria-hidden="true" /> : isAir ? <span className="tp-watch-art tp-air-header-art" aria-hidden="true" /> : <span className="tp-watch-art" aria-hidden="true" />)}
+              {hasThemedPlayer && (isNarcissu ? <span className="tp-watch-art tp-narcissu-header-art" aria-hidden="true" /> : isLittleBusters ? <span className="tp-watch-art tp-lb-header-art" aria-hidden="true" /> : isKanon ? <span className="tp-watch-art tp-kanon-header-art" aria-hidden="true" /> : isClannad ? <span className="tp-watch-art tp-clannad-header-art" aria-hidden="true" /> : isAir ? <span className="tp-watch-art tp-air-header-art" aria-hidden="true" /> : <span className="tp-watch-art" aria-hidden="true" />)}
               {isCorpseParty && <span className="tp-blood-mark" aria-hidden="true" />}
             </header>
             <div className={`tp-watch-layout${activePart || hasRoutes ? " has-parts" : ""}`}>
@@ -794,8 +796,9 @@ export default function NovelTitle({
             </aside>}
             </div>
             <div className={`${hasThemedPlayer ? "tp-screening-footer" : ""}${hasThemedPlayer && !hasRoutes && walkthroughCompleted ? " is-completed" : ""}`}>
-            {hasThemedPlayer && !hasRoutes && walkthroughCompleted && <p className="tp-walkthrough-completed" role="status"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} /><span>Walkthrough completed</span></p>}
-            {hasRoutes && <p className="tp-air-caption">{isLittleBusters && <span className="tp-lb-team-mark"><BaseballEmblem /> Little Busters!</span>}{isKanon && <span className="tp-kanon-winter-mark"><Snowflake size={18} aria-hidden="true" /> Winter memories</span>}{isClannad && <span className="tp-clannad-family-mark"><DangoEmblem family /><span>Dango Daikazoku</span></span>}<span>{airRoute.title}</span><span>Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length} · {activePart?.duration || "Playlist playback"}</span></p>}
+            {hasThemedPlayer && !hasRoutes && walkthroughCompleted && <p className="tp-walkthrough-completed" role="status"><CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} narcissu={isNarcissu} /><span>Walkthrough completed</span></p>}
+            {hasRoutes && <p className="tp-air-caption">{isAir && <Feather className="tp-air-feather" size={18} aria-hidden="true" />}{isLittleBusters && <span className="tp-lb-team-mark"><BaseballEmblem /> Little Busters!</span>}{isKanon && <span className="tp-kanon-winter-mark"><Snowflake size={18} aria-hidden="true" /> Winter memories</span>}{isClannad && <span className="tp-clannad-family-mark"><DangoEmblem family /><span>Dango Daikazoku</span></span>}<span>{airRoute.title}</span><span>Episode {partIndex + 1} / {airRoute.count || airRoute.parts.length} · {activePart?.duration || "Playlist playback"}</span></p>}
+            {isNarcissu && <p className="tp-narcissu-caption"><NarcissusEmblem /><span>Narcissu 1st</span><span>{formatWalkthroughDuration(data.walkthroughSeconds)}</span></p>}
             {(isHourglass || isHigurashi) && activePart && <p className="tp-summer-caption" aria-live="polite">{isHigurashi ? <BookOpen size={16} aria-hidden="true" /> : <Hourglass size={16} aria-hidden="true" />}<span>{isHigurashi ? "HINAMIZAWA" : "NOW SHOWING"}</span> Part {String(partIndex + 1).padStart(2, "0")} <i>/ {String(data.walkthroughParts.length).padStart(2, "0")}</i><span>{activePart.duration}</span></p>}
             {isHigurashi && !activePart && <p role="status">{playlistError || "Loading all playlist episodes and total runtime…"}</p>}
             {!hasThemedPlayer && watchTools}
