@@ -470,6 +470,7 @@ try {
   await act(async () => { mountNarcissu(); await flush(); });
   assert.ok(document.querySelector('.tp-go'),'VNDB v10 has the requested walkthrough');
   assert.equal(document.querySelector('.tp-request'),null);
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈3 hours','Narcissu has a visible estimated watch time');
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').title,'3h 8m 47s');
   await click(document.querySelector('[aria-label="Watch2Gether"]'));
   assert.ok(document.querySelector('.vn-room-narcissu .tp-narcissus-emblem'),'Shared room uses the Narcissu motif');
