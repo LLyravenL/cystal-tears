@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Snowflake, ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, Hourglass, Paperclip, Heart, Feather, GitBranch,
+  Snowflake, ChevronLeft, Users, Play, X, Loader2, Layers, Check, Plus, BookOpen, Hourglass, Paperclip, Heart, Feather, GitBranch, Share2,
 } from "lucide-react";
 import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels, relatedSeries } from "./vndb.js";
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor, walkthroughDuration, formatWalkthroughDuration, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
 import { prepareVnAudio } from "./vn-youtube-audio.js";
+import { vnShareUrl } from "./vn-share.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import { cachedHigurashiWalkthrough, loadHigurashiWalkthrough } from "./vn-walkthrough.js";
 import { LITTLE_BUSTERS_ROUTES, LITTLE_BUSTERS_TOTAL_SECONDS } from "./little-busters-walkthrough.js";
@@ -78,6 +79,9 @@ export default function NovelTitle({
   const [similarState, setSimilarState] = useState("idle");
   const [ask, setAsk] = useState("idle");
   const [askNote, setAskNote] = useState("");
+  const [shareNote, setShareNote] = useState("");
+  const shareTimer = useRef(null);
+  useEffect(() => () => clearTimeout(shareTimer.current), []);
 
   const soundtrackUrl = soundtrackFor(novel);
   const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing);
@@ -324,6 +328,23 @@ export default function NovelTitle({
   const isCorpseParty = walkthroughFor(novel)?.id === "corpse-party";
   const resolvedWalkthrough = walkthroughFor(novel) || walkthroughFor(detail);
   const isNarcissu = resolvedWalkthrough?.id === "narcissu";
+  const shareUrl = hasWalkthrough && resolvedWalkthrough ? vnShareUrl(resolvedWalkthrough.id, window.location.origin) : null;
+  const shareNovel = async () => {
+    if (!shareUrl) return;
+    clearTimeout(shareTimer.current);
+    setShareNote("");
+    if (navigator.share) {
+      try { await navigator.share({ title: data.title, text: `${data.title} on Crystal Tears`, url: shareUrl }); return; }
+      catch (error) { if (error?.name === "AbortError") return; }
+    }
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(shareUrl);
+      setShareNote("Link copied");
+      clearTimeout(shareTimer.current);
+      shareTimer.current = setTimeout(() => setShareNote(""), 2500);
+    } catch { window.prompt("Copy this link", shareUrl); }
+  };
   const hasThemedPlayer = isHourglass || isCorpseParty || isHigurashi || isAir || isClannad || isKanon || isLittleBusters || isNarcissu;
   const [higurashiChapterId, setHigurashiChapterId] = useState(null);
   const higurashiChapters = useMemo(() => {
@@ -637,6 +658,10 @@ export default function NovelTitle({
               </button>
             )}
 
+            {shareUrl && <button type="button" className="tp-btn tp-icon-btn tp-share" aria-label="Share visual novel" title="Share visual novel" onClick={shareNovel}>
+              {shareNote ? <Check size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />}
+            </button>}
+
             <button type="button" className="tp-btn tp-icon-btn" aria-label="Related series" title="Related series" onClick={openRelated} aria-expanded={relatedOpen} aria-controls="vn-related-drawer">
               <GitBranch size={16} aria-hidden="true" />
             </button>
@@ -646,6 +671,7 @@ export default function NovelTitle({
 
 
           </div>
+          <span className="tp-share-note" role="status">{shareNote}</span>
         </div>
       </div>
 
