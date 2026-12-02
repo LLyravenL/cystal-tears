@@ -34,3 +34,4 @@
 .vn-room-screening .room-player > .synced-youtube { position:absolute; inset:0; }
 .vn-room-screening .room-player:fullscreen,
 .vn-room-screening .room-player:-webkit-full-screen { height:100%; padding-bottom:0; }
+.vn-room-narcissu { --vn-room-paper:#f4f6ed; --vn-room-ink:#505e50; --vn-room-line:#b6c0a5; }

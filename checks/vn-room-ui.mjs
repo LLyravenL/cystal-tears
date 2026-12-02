@@ -74,6 +74,19 @@ try{
   assert.ok(plays>before);
   assert.equal(document.querySelector('.join-playback'),null);
   assert.equal(choices.length,count+3,'No episode auto-advance was triggered by end state');
+  // Single-video Narcissu supports the same room start and saved-place flow.
+  await mount(Launcher,{vnId:'narcissu',placeBase:'test-narcissu',onChoose:choose,onClose:()=>{}});
+  assert.ok(document.querySelector('.vn-room-narcissu .tp-narcissus-emblem'));
+  await click(document.querySelectorAll('.vn-room-launch-actions button')[0]);
+  assert.equal(choices.at(-1).videoId,'DejEb0dVYkE');
+  assert.deepEqual(choices.at(-1).vn,{vnId:'narcissu',routeId:'walkthrough',episode:0});
+  localStorage.setItem('test-narcissu:latest',JSON.stringify({videoId:'DejEb0dVYkE',seconds:125}));
+  await click(document.querySelectorAll('.vn-room-launch-actions button')[1]);
+  assert.equal(choices.at(-1).startTime,125);
+  await click(document.querySelector('.vn-room-browser ol button'));
+  assert.match(document.querySelector('.vn-room-browser ol').textContent,/3:08:47/);
+  await click(document.querySelector('.vn-room-browser ol button'));
+  assert.equal(choices.at(-1).videoId,'DejEb0dVYkE');
   console.log('VN room UI: host next, final section, guest browsing, chapter grouping, metadata retry, start/resume and blocked-autoplay join passed');
 }finally{await act(async()=>root.unmount());dom.window.close();}
 process.exit(0);
