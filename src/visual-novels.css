@@ -3780,3 +3780,11 @@
 @media (max-width: 700px), (max-height: 440px) {
   .tp-player-narcissu .tp-watch-heading h2 { font-size: 18px; }
 }
+
+/* Keep every action visible and comfortably tappable on narrow phones. The
+   information pane can shrink independently if the controls need two rows. */
+.tp-share-note { display:block; color:#49717c; font-size:10px; line-height:1.3; }
+.tp-share-note:empty { display:none; }
+@media (max-height:520px) and (max-width:560px) and (orientation:landscape) {
+  .tp-actions { max-width:100%; flex-wrap:wrap; gap:4px; }
+}
