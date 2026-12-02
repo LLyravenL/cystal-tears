@@ -3766,9 +3766,13 @@
 .tp-player-air .tp-air-feather { flex: 0 0 18px; color: #668fa5; }
 .tp-player-air .tp-air-caption > span:last-child { margin-left: auto; }
 
-/* Narcissu: muted blue-grey with warm, paper-brown accents. The cover remains
-   in the header; the playback surface itself stays dark and unobstructed. */
-.tp-player-wrap.tp-player-narcissu { background: #dce6e9; color: #354e59; }
+/* Narcissu: a warm paper-to-sky background, with a brown frame around the
+   unobstructed playback surface. The cover remains in the header. */
+.tp-player-wrap.tp-player-narcissu {
+  background-color: #f8f7f2;
+  background-image: linear-gradient(125deg, #e7d5c4 0%, #faf9f5 47%, #c8e3f0 100%);
+  color: #354e59;
+}
 .tp-player-narcissu .tp-watch-head {
   background-color: #f1e8dc;
   background-image: linear-gradient(90deg, #f1e8dc 0%, #f1e8dce0 45%, #f1e8dce0 100%), var(--narcissu-art, none);
@@ -3787,7 +3791,7 @@
 .tp-player-narcissu .tp-watch-tools .tp-btn:hover { background: #eadfd1; }
 .tp-player-narcissu .tp-watch-tools .tp-btn:focus-visible,
 .tp-player-narcissu .tp-back:focus-visible { outline: 2px solid #486a7a; outline-offset: 2px; }
-.tp-player-narcissu .tp-player-frame { border: 1px solid #869da6; background: #141f24; box-shadow: none; }
+.tp-player-narcissu .tp-player-frame { border: 3px solid #98725a; border-radius: 3px; background: #141f24; box-shadow: 0 0 0 1px #f8eee3, 0 5px 16px #5e493526; }
 .tp-player-narcissu .tp-screening-footer { border-top: 1px solid #a7b6ba; padding-top: 8px; }
 .tp-narcissu-caption { display: flex; align-items: center; gap: 8px; margin: 0; color: #405965; font-size: 11px; }
 .tp-narcissu-caption > span:last-child { margin-left: auto; }
