@@ -508,6 +508,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
   /* A novel picked out of the similar panel opens like any other print. */
   const openNovel = useCallback((novel) => {
     if (!novel) return;
+    prepareVnAudio(soundtrackFor(novel));
     noteSeen(keyOf(novel));
     rememberBelovedNovel(novel);
     setHeldNovel(novel);
