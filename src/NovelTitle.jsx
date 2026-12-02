@@ -35,6 +35,13 @@ function NovelWordmark({ title, logo }) {
   </h1>;
 }
 
+// Keep the player heading readable even if its local wordmark cannot load.
+function PlayerWordmark({ title, logo }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [logo]);
+  return failed || !logo ? title : <img className="tp-themed-wordmark" src={logo} alt={title} onError={() => setFailed(true)} />;
+}
+
 // titlevnpage — the desk the print landed on.
 //
 // The sheet is a table of prints; opening one drops you at the desk where that print has been
@@ -492,7 +499,7 @@ export default function NovelTitle({
       if (!event.target.closest('.tp-drawer, .tp-id, .tp-synopsis-open, [aria-controls="vn-similar-drawer"], [aria-controls="vn-related-drawer"]')) {
         setSynopsisOpen(false); setSimilarOpen(false); setRelatedOpen(false);
       }
-    }} aria-hidden={entering || undefined} className={`tp${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || relatedOpen || synopsisOpen) ? " has-notes" : ""}`} role="region" aria-label={`${data.title} — title page`}>
+    }} aria-hidden={entering || undefined} className={`tp${shareUrl ? " has-share" : ""}${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || relatedOpen || synopsisOpen) ? " has-notes" : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
@@ -526,7 +533,15 @@ export default function NovelTitle({
           >
             <Heart size={15} fill={beloved.includes(keyOf(novel)) ? "currentColor" : "none"} />
           </button>
-          <button className="tp-id" type="button" onClick={() => { setSimilarOpen(false); setRelatedOpen(false); setSynopsisOpen(!synopsisOpen); }} aria-label="Read story notes" aria-controls="vn-synopsis-drawer"><BookOpen size={14} /> Story notes</button>
+          <div className="tp-notes-anchor">
+            <button className="tp-id" type="button" onClick={() => { setSimilarOpen(false); setRelatedOpen(false); setSynopsisOpen(!synopsisOpen); }} aria-label="Read story notes" aria-controls="vn-synopsis-drawer"><BookOpen size={14} /> Story notes</button>
+            {shareUrl && <div className="tp-notes-share">
+              <button type="button" className="tp-share" aria-label="Share visual novel" title="Share visual novel" onClick={shareNovel}>
+                {shareNote ? <Check size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
+              </button>
+              <span className="tp-share-note" role="status">{shareNote}</span>
+            </div>}
+          </div>
         </div>
       </header>
 
@@ -658,10 +673,6 @@ export default function NovelTitle({
               </button>
             )}
 
-            {shareUrl && <button type="button" className="tp-btn tp-icon-btn tp-share" aria-label="Share visual novel" title="Share visual novel" onClick={shareNovel}>
-              {shareNote ? <Check size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />}
-            </button>}
-
             <button type="button" className="tp-btn tp-icon-btn" aria-label="Related series" title="Related series" onClick={openRelated} aria-expanded={relatedOpen} aria-controls="vn-related-drawer">
               <GitBranch size={16} aria-hidden="true" />
             </button>
@@ -671,7 +682,6 @@ export default function NovelTitle({
 
 
           </div>
-          <span className="tp-share-note" role="status">{shareNote}</span>
         </div>
       </div>
 
@@ -770,7 +780,7 @@ export default function NovelTitle({
             <header className="tp-watch-head" style={isNarcissu ? {"--narcissu-art": IMG(data.cover || resolvedWalkthrough.cover)} : undefined}>
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
-                <h2>{isLittleBusters || isNarcissu ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
+                <h2>{isNarcissu ? <PlayerWordmark title={data.title} logo={resolvedWalkthrough.logo} /> : isLittleBusters ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
                 {hasRoutes || isNarcissu ? null : isHigurashi ? (
                   <span className="tp-watch-meta tp-hinamizawa-mark">
                     <CicadaEmblem />

@@ -27,7 +27,8 @@ const child = spawnSync(
 if (child.status !== 0) process.exit(child.status || 1);
 fs.writeFileSync(
   "dist/_redirects",
-  `/api/*  ${origin}/api/:splat  200!\n` +
+  `/share/vn/:id  ${origin}/share/vn/:id  200!\n` +
+    `/api/*  ${origin}/api/:splat  200!\n` +
     `/tenrai-api/*  https://api.tenrai.org/v1/:splat  200\n` +
     `/klipy-api/*  https://api.klipy.com/:splat  200\n` +
     `/tmdb-api/*  https://api.themoviedb.org/3/:splat  200\n` +

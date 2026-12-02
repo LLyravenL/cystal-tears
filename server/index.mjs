@@ -1,3 +1,4 @@
+import { sendVnShare } from "../api/share-vn.js";
 import { validateVnRoomVideo, vnRoomTitle } from '../src/vn-room-catalog.js';
 import { resolveVnRoomSelection } from "./vn-room.mjs";
 import { loadHigurashiWalkthrough } from "./vn-walkthrough.mjs";
@@ -1035,6 +1036,9 @@ for (const [prefix, upstream] of [["/tmdb-img", "https://image.tmdb.org"]]) {
     }),
   );
 }
+// Link-preview crawlers do not have a site session; serve public metadata first.
+app.get("/share/vn/:id", (req, res) => sendVnShare(req, res, publicOrigin));
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (production && process.env.SERVE_FRONTEND !== "false") {
   app.use(express.static(path.join(root, "dist")));

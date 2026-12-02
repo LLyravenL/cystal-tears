@@ -47,6 +47,10 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/tenrai-api/, ''),
         secure: true,
       },
+      "/share/vn": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
       "/api": {
         target: "http://localhost:3001",
         changeOrigin: true,

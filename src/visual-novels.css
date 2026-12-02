@@ -2404,7 +2404,19 @@
   gap: 8px;
 }
 .tp-bar-right .tp-id { margin-left: 0; }
+/* Share hangs from the left edge of Story notes without moving the top bar. */
+.tp-notes-anchor { position:relative; }
+.tp-notes-share { position:absolute; top:calc(100% + 1px); left:-5px; }
+/* Match the heart's 34px appearance inside a 44px touch target. */
+.tp-share { position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:transparent; color:#8aa6ad; }
+.tp-share::before { content:""; position:absolute; inset:5px; box-sizing:border-box; border-radius:11px; border:1px solid rgba(255,255,255,.9); background:rgba(255,255,255,.6); box-shadow:inset 0 1px 0 #fff9, 0 8px 18px -10px rgba(18,62,82,.4); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+.tp-share svg { position:relative; }
+.tp-share:hover::before { background:#fff; }
+.tp-share:hover { color:#2f6b7c; }
+.tp-share:focus-visible { outline:2px solid #2f6b7c; outline-offset:-3px; border-radius:11px; }
+
 .tp-heart {
+  flex: 0 0 34px;
   width: 34px;
   height: 34px;
   display: grid;
@@ -2774,7 +2786,7 @@
 .tp.is-entering { visibility: hidden; pointer-events: none; }
 .tp.is-entering *, .tp.is-entering *::before, .tp.is-entering *::after { animation-play-state: paused !important; }
 
-/* Original series wordmarks belong to the title-page heading only. */
+/* Original series wordmarks in the title-page heading. */
 .tp-title.has-wordmark { max-width: 100%; width: 300px; }
 .tp-title .tp-wordmark {
   display: block;
@@ -2851,6 +2863,7 @@
   .tp-scenes { left: 66%; width: 14vw; gap: 6px; }
   .tp-scene { height: 13vh; }
   .tp-column { display: flex; flex-direction: column; justify-content: center; height: 100%; min-height: 0; padding-right: 0; overflow: hidden; }
+  .tp.has-share .tp-column { padding-top: 44px; }
   /* Do not grow into empty space: keep actions beside the details, not at
      the viewport floor. Only overflowing information should shrink/scroll. */
   .tp-info { display: block; flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
@@ -3753,38 +3766,43 @@
 .tp-player-air .tp-air-feather { flex: 0 0 18px; color: #668fa5; }
 .tp-player-air .tp-air-caption > span:last-child { margin-left: auto; }
 
-/* Narcissu: quiet ivory paper, grey-green ink and a single white narcissus.
-   The archive cover remains in the header; the video stays unobstructed. */
-.tp-player-wrap.tp-player-narcissu { background: #e9ebe5; color: #505b52; }
+/* Narcissu: muted blue-grey with warm, paper-brown accents. The cover remains
+   in the header; the playback surface itself stays dark and unobstructed. */
+.tp-player-wrap.tp-player-narcissu { background: #dce6e9; color: #354e59; }
 .tp-player-narcissu .tp-watch-head {
-  background-color: #f7f8f1;
-  background-image: linear-gradient(90deg, #f7f8f1 0%, #f7f8f1d9 45%, #f7f8f1d9 100%), var(--narcissu-art, none);
+  background-color: #f1e8dc;
+  background-image: linear-gradient(90deg, #f1e8dc 0%, #f1e8dce0 45%, #f1e8dce0 100%), var(--narcissu-art, none);
   background-size: 100% 100%, 38% auto; background-position: center, right center; background-repeat: no-repeat;
-  border: 1px solid #c5ccc0; border-bottom: 3px solid #b6c0a5;
+  border: 1px solid #bda996; border-bottom: 3px solid #a7846c;
 }
 .tp-player-narcissu .tp-watch-heading { position: relative; }
-.tp-player-narcissu .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #aab99b; }
-.tp-player-narcissu .tp-watch-heading > small { color: #6e786c; }
-.tp-player-narcissu .tp-watch-heading h2 { margin: 5px 0 0; color: #505e50; font: 24px/1.2 Georgia, serif; letter-spacing: .5px; }
+.tp-player-narcissu .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #a7846c; }
+.tp-player-narcissu .tp-watch-heading > small { color: #62564e; }
+.tp-player-narcissu .tp-watch-heading h2 { margin: 5px 0 0; color: #354e59; font: 24px/1.2 Georgia, serif; letter-spacing: .5px; }
+/* The original mark is very wide; give it room to remain legible. */
+.tp-player-narcissu .tp-themed-wordmark { width: 220px; height: 34px; }
 .tp-player-narcissu .tp-watch-head > .tp-narcissu-header-art { background-image: var(--narcissu-art, none); background-position: center 38%; background-size: cover; background-repeat: no-repeat; clip-path: polygon(20% 0,100% 0,100% 100%,0 100%); }
 .tp-player-narcissu .tp-back,
-.tp-player-narcissu .tp-watch-tools .tp-btn { background: #f8f9f3; color: #505e50; border: 1px solid #c5ccc0; border-left: 3px solid #aab99b; }
-.tp-player-narcissu .tp-watch-tools .tp-btn:hover { background: #edf1e5; }
-.tp-player-narcissu .tp-player-frame { border: 1px solid #aeb8aa; background: #151b17; box-shadow: none; }
-.tp-player-narcissu .tp-screening-footer { border-top: 1px solid #c5ccc0; padding-top: 8px; }
-.tp-narcissu-caption { display: flex; align-items: center; gap: 8px; margin: 0; color: #626f60; font-size: 11px; }
+.tp-player-narcissu .tp-watch-tools .tp-btn { background: #f7efe6; color: #354e59; border: 1px solid #baa694; border-left: 3px solid #a7846c; }
+.tp-player-narcissu .tp-watch-tools .tp-btn:hover { background: #eadfd1; }
+.tp-player-narcissu .tp-watch-tools .tp-btn:focus-visible,
+.tp-player-narcissu .tp-back:focus-visible { outline: 2px solid #486a7a; outline-offset: 2px; }
+.tp-player-narcissu .tp-player-frame { border: 1px solid #869da6; background: #141f24; box-shadow: none; }
+.tp-player-narcissu .tp-screening-footer { border-top: 1px solid #a7b6ba; padding-top: 8px; }
+.tp-narcissu-caption { display: flex; align-items: center; gap: 8px; margin: 0; color: #405965; font-size: 11px; }
 .tp-narcissu-caption > span:last-child { margin-left: auto; }
 .tp-narcissus-emblem { flex: 0 0 auto; width: 18px; height: 18px; }
 .tp-player-narcissu .tp-completion-toggle.is-completed,
-.tp-player-narcissu .tp-screening-footer.is-completed { background: #e1eadb; color: #495f48; border-color: #aab99b; }
+.tp-player-narcissu .tp-screening-footer.is-completed { background: #e8dccf; color: #4f443c; border-color: #a7846c; }
 @media (max-width: 700px), (max-height: 440px) {
   .tp-player-narcissu .tp-watch-heading h2 { font-size: 18px; }
+  .tp-player-narcissu .tp-themed-wordmark { width: 160px; height: 26px; }
 }
 
 /* Keep every action visible and comfortably tappable on narrow phones. The
    information pane can shrink independently if the controls need two rows. */
-.tp-share-note { display:block; color:#49717c; font-size:10px; line-height:1.3; }
-.tp-share-note:empty { display:none; }
+/* Confirmation is announced, not shown as text beside the icon. */
+.tp-share-note { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; border:0; }
 @media (max-height:520px) and (max-width:560px) and (orientation:landscape) {
   .tp-actions { max-width:100%; flex-wrap:wrap; gap:4px; }
 }
