@@ -36,8 +36,13 @@ const {root,act,mount,entries}=await import(`data:text/javascript;base64,${Buffe
 const click=async el=>{assert.ok(el);await act(async()=>el.click());};
 try {
   assert.equal(entries.length,8);
+  let shared;
+  navigator.share=async data=>{shared=data;};
   for(const novel of entries){
     await act(async()=>mount(novel));
+    assert.ok(document.querySelector('[aria-label="Share visual novel"]'),`${novel.title}: supported title has share control`);
+    await click(document.querySelector('[aria-label="Share visual novel"]'));
+    assert.equal(shared.url,`https://example.test/?vn=${novel.id}`,`${novel.title}: canonical share link`);
     window.__fadeCalls.length=0;
     await click(document.querySelector('.tp-go'));
     assert.ok(document.querySelector('.tp-player-wrap'),`${novel.title}: GO enters the player without waiting for audio`);
@@ -46,8 +51,23 @@ try {
     await click(document.querySelector('[aria-label="Back to the story gallery"]'));
     assert.equal(window.__fadeCalls.at(-1),undefined,`${novel.title}: leaving uses the default five-second fade`);
   }
+  await act(async()=>mount({id:'v70',title:'Archive only'}));
+  assert.equal(document.querySelector('[aria-label="Share visual novel"]'),null,'Archive-only titles have no share control');
   assert.equal(window.__back,8,'Back navigates immediately for every title');
   await act(async()=>mount(entries.find(n=>n.id==='narcissu')));
+  await click(document.querySelector('[aria-label="Share visual novel"]'));
+  assert.equal(shared.url,'https://example.test/?vn=narcissu','Native share opens the canonical title');
+  delete navigator.share;
+  let copied;
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url=>{copied=url;}}});
+  await click(document.querySelector('[aria-label="Share visual novel"]'));
+  assert.equal(copied,'https://example.test/?vn=narcissu');
+  assert.equal(document.querySelector('[role="status"]').textContent,'Link copied');
+  navigator.clipboard.writeText=async()=>{throw new Error('denied');};
+  let prompted;
+  window.prompt=(label,url)=>{prompted=url;};
+  await click(document.querySelector('[aria-label="Share visual novel"]'));
+  assert.equal(prompted,'https://example.test/?vn=narcissu','Manual copy is offered when the clipboard is unavailable');
   await click(document.querySelector('[aria-label="Similar stories"]'));
   await click(document.querySelector('#vn-similar-drawer .tp-mini'));
   assert.equal(window.__picks.at(-1)?.id,'v70','Similar title navigation does not wait for the fade');
