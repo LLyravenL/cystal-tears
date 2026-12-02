@@ -23,11 +23,24 @@
 .vn-room-launch-card { max-width:620px; width:100%; max-height:90%; overflow:auto; background:#f8fafb; border-radius:10px; padding:14px; color:#344e62; box-shadow:0 12px 40px #0004; }
 .vn-room-launch-actions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
 .vn-room-launch-actions button { padding:8px 12px; border:1px solid #b2c4d1; border-radius:5px; background:#edf3f7; color:inherit; cursor:pointer; }
-.vn-room-screening { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,29%); gap:12px; align-items:start; }
+.vn-room-screening { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; }
 .vn-room-screening .room-player { min-width:0; }
 .vn-room-screening .vn-room-browser ol { max-height:300px; }
 .vn-room-browser h3 svg { display:inline-block; width:18px; height:18px; vertical-align:middle; }
-@media(max-width:850px) { .vn-room-screening { grid-template-columns:minmax(0,1fr); } .vn-room-screening .vn-room-browser ol { max-height:220px; } }
+/* The existing story header is the disclosure control, not a separate button.
+   Closed rooms keep the current episode visible beneath the full-width player. */
+.vn-room-collapsible > summary { display:block; list-style:none; cursor:pointer; }
+.vn-room-collapsible > summary::-webkit-details-marker { display:none; }
+.vn-room-collapsible > summary:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+.vn-room-collapsible > summary header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.vn-room-collapsible > summary header > div { min-width:0; }
+.vn-room-collapsible > summary p { margin:0; }
+.vn-room-collapsible .vn-room-chevron { flex:none; transition:transform .2s ease; }
+.vn-room-collapsible[open] .vn-room-chevron { transform:rotate(180deg); }
+.vn-room-collapsible .vn-room-now { border-top:1px solid var(--vn-room-line); }
+@media (prefers-reduced-motion:reduce) { .vn-room-collapsible .vn-room-chevron { transition:none; } }
+
+@media(max-width:850px) { .vn-room-screening .vn-room-browser ol { max-height:220px; } }
 /* Percentage padding keeps the video usable on older mobile engines without
    aspect-ratio support, without imposing an intrinsic height on the browser. */
 .vn-room-screening .room-player { height:0; padding-bottom:56.25%; aspect-ratio:auto; }
