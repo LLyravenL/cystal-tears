@@ -9,8 +9,9 @@ const entries = [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS];
 assert.equal(entries.length, 8);
 for (const novel of entries) {
   const url = vnShareUrl(novel.id, 'https://example.test');
-  assert.equal(sharedVn(new URL(url).searchParams.get('vn')).id, novel.id);
-  assert.equal(readNavigation(null, new URL(url).search).view, 'visual-novels');
+  assert.equal(new URL(url).pathname, `/share/vn/${novel.id}`);
+  assert.equal(sharedVn(new URL(url).pathname.split('/').at(-1)).id, novel.id);
+  assert.equal(readNavigation(null, `?vn=${novel.id}`).view, 'visual-novels');
 }
 for (const id of ['v70', 'missing', '../air', '', 'AIR']) {
   assert.equal(sharedVn(id), null);
