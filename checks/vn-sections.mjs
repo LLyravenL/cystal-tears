@@ -469,6 +469,8 @@ try {
 
   await act(async () => { mountNarcissu(); await flush(); });
   assert.ok(document.querySelector('.tp-go'),'VNDB v10 has the requested walkthrough');
+  assert.equal(document.querySelector('.tp-title .tp-wordmark').getAttribute('src'),'/vn/logos/narcissu.webp','VNDB v10 uses the original Narcissu wordmark on the title page');
+  assert.equal(document.querySelector('.tp-title-name').textContent,'narcissu','Title remains accessible to assistive technology');
   assert.equal(document.querySelector('.tp-request'),null);
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').textContent,'≈3 hours','Narcissu has a visible estimated watch time');
   assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').title,'3h 8m 47s');
@@ -477,6 +479,10 @@ try {
   await click([...document.querySelectorAll('.vn-room-launch-actions button')].find(el=>el.textContent==='Cancel'));
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-player-narcissu.tp-player-responsive'));
+  assert.equal(document.querySelector('.tp-player-narcissu .tp-themed-wordmark').getAttribute('src'),'/vn/logos/narcissu.webp','Player uses the same original Narcissu wordmark');
+  assert.equal(document.querySelector('.tp-player-narcissu .tp-themed-wordmark').alt,'narcissu');
+  await act(async()=>{document.querySelector('.tp-player-narcissu .tp-themed-wordmark').dispatchEvent(new window.Event('error'));await flush();});
+  assert.equal(document.querySelector('.tp-player-narcissu .tp-watch-heading h2').textContent,'narcissu','Player falls back to the title if the logo cannot load');
   assert.match(document.querySelector('.tp-player-narcissu .tp-watch-head').style.getPropertyValue('--narcissu-art'), /cover/, 'Sharp artwork and faded header share the title cover');
   assert.ok(document.querySelector('.tp-narcissu-header-art'),'Narcissu retains its sharp foreground artwork');
   assert.match(document.querySelector('.tp-player-frame iframe').src,/DejEb0dVYkE/);
@@ -497,6 +503,8 @@ try {
   await act(async()=>{window.dispatchEvent(new window.MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:document.querySelector('.tp-player-frame iframe').contentWindow,data:JSON.stringify({info:{currentTime:11000,duration:11327}})}));await flush();});
   assert.ok(document.querySelector('.tp-completion-toggle.is-completed .tp-narcissus-emblem'),'Near-end playback marks the verified Narcissu video complete');
   await click(document.querySelector('[aria-label="Back to title"]'));
+  await act(async()=>{document.querySelector('.tp-title .tp-wordmark').dispatchEvent(new window.Event('error'));await flush();});
+  assert.equal(document.querySelector('.tp-title').textContent.trim(),'narcissu','Title page falls back to text if the logo cannot load');
 
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });
   const expectedClannadEntries = Object.fromEntries(CLANNAD_ROUTES.map(route=>[route.id,JSON.parse(localStorage.getItem(`ct-clannad-${route.id}-v1`)).data]));

@@ -35,6 +35,13 @@ function NovelWordmark({ title, logo }) {
   </h1>;
 }
 
+// Keep the player heading readable even if its local wordmark cannot load.
+function PlayerWordmark({ title, logo }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [logo]);
+  return failed || !logo ? title : <img className="tp-themed-wordmark" src={logo} alt={title} onError={() => setFailed(true)} />;
+}
+
 // titlevnpage — the desk the print landed on.
 //
 // The sheet is a table of prints; opening one drops you at the desk where that print has been
@@ -773,7 +780,7 @@ export default function NovelTitle({
             <header className="tp-watch-head" style={isNarcissu ? {"--narcissu-art": IMG(data.cover || resolvedWalkthrough.cover)} : undefined}>
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
-                <h2>{isLittleBusters || isNarcissu ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
+                <h2>{isNarcissu ? <PlayerWordmark title={data.title} logo={resolvedWalkthrough.logo} /> : isLittleBusters ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
                 {hasRoutes || isNarcissu ? null : isHigurashi ? (
                   <span className="tp-watch-meta tp-hinamizawa-mark">
                     <CicadaEmblem />

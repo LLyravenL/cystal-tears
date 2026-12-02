@@ -115,7 +115,9 @@ export const SHORT_TITLES = {
 // Additional walkthroughs available through the archive without changing the six home prints.
 export const EXTRA_WALKTHROUGHS = [{ id: "little-busters", title: "Little Busters!", developer: "Key", year: 2007,
   cover: "/vn-little-busters-2k.jpg", playlistId: "PLDhu-FAjc0t437h9yLFZMXP4Dvt5TcRjm", firstVideoId: "4iaplz-w0U8" },
-  { id: "narcissu", vndbId: "v10", title: "narcissu", aliases: ["ナルキッソス"], developer: "Stage-nana", year: 2005,
+  // Wordmark cropped from the original Narcissu title screen:
+  // https://github.com/YuanlinLi/Project-Narcissu/blob/main/title_off_2.png
+  { id: "narcissu", vndbId: "v10", logo: "/vn/logos/narcissu.webp", title: "narcissu", aliases: ["ナルキッソス"], developer: "Stage-nana", year: 2005,
     cover: "/api/vndb/img?u=https%3A%2F%2Ft.vndb.org%2Fcv%2F13%2F93313.jpg", firstVideoId: "DejEb0dVYkE",
     // Verified against the user-selected upload, 2026-11-29.
     walkthroughSeconds: 3 * 3600 + 8 * 60 + 47 }];
