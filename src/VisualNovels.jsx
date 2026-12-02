@@ -58,7 +58,7 @@ const SLOTS = PRINTS.length;
 const PULL_MS = 700;
 
 export default function VisualNovels({ onClose, onWatchTogether }) {
-  const [initialNavigation] = useState(() => readVnNavigation(window.history.state));
+  const [initialNavigation] = useState(() => readVnNavigation(window.history.state, window.location.search));
   const [screen, setScreen] = useState(initialNavigation.screen); // sheet | pulling | title
   const [items, setItems] = useState(VISUAL_NOVELS);
   const [homeNovels, setHomeNovels] = useState(VISUAL_NOVELS);
@@ -314,6 +314,22 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
     }
   };
 
+  // A shared link starts with a real sheet entry beneath the title so Back is
+  // useful even in a fresh tab. Consume only our parameter, preserving others.
+  useEffect(() => {
+    if (!initialNavigation.shared) return;
+    try {
+      const base = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+      const url = new URL(window.location.href);
+      url.searchParams.delete("vn");
+      const ctNav = { ...(base.ctNav || {}), view: "visual-novels" };
+      const sheet = { ...base, ctNav, vn: "sheet", vnLens: "home", vnState: { novel: null } };
+      const title = { ...sheet, vn: "title", vnState: { novel: initialNavigation.novel } };
+      window.history.replaceState(sheet, "", url.pathname + url.search + url.hash);
+      window.history.pushState(title, "");
+    } catch { /* The in-memory shared title remains usable without history. */ }
+  }, []);
+
   useEffect(() => {
     const base = window.history.state;
     if (base?.ctNav?.view !== "visual-novels" || base.vn !== (screen === "sheet" ? "sheet" : "title")) return;
@@ -422,12 +438,14 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
   // Focus/hover may preview a print, but only activation arms its second tap.
   const previewPrint = (i) => {
+    prepareVnAudio(soundtrackFor(prints[i]));
     setHot(i);
     if (i !== hot) setSelectedPrint(null);
   };
   const activatePrint = useCallback((novel, i) => {
     if (!novel || screen !== "sheet") return;
     const key = keyOf(novel);
+    prepareVnAudio(soundtrackFor(novel));
     if (selectedPrint === key) pull(novel);
     else {
       setHot(i);

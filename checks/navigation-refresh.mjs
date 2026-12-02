@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
-import { VISUAL_NOVELS } from '../src/visual-novels.js';
+import { VISUAL_NOVELS, EXTRA_WALKTHROUGHS } from '../src/visual-novels.js';
 const base = process.env.CT_BASE_URL || 'http://localhost:5173';
 const anime = JSON.parse(readFileSync(new URL('../src/featured.json',import.meta.url)))[0];
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']});
@@ -54,6 +54,38 @@ try {
   await page.locator('.vn-section-sheet h1').waitFor();
   assert.match(await page.locator('.vn-section-sheet h1').textContent(),/Most popular/);
   assert.deepEqual(errors,[],'Restored screens render without page errors');
+  for (const novel of [...VISUAL_NOVELS, ...EXTRA_WALKTHROUGHS]) {
+    const shared = await browser.newPage();
+    await shared.route('**/api/**',route=>route.request().url().endsWith('/api/access')?route.fulfill({json:{allowed:true}}):route.fulfill({status:503,json:{}}));
+    await shared.goto(`${base}/?vn=${novel.id}`);
+    await shared.locator('.tp-wordmark, .tp-title-name').first().waitFor();
+    assert.equal(await shared.evaluate(()=>history.state.vnState.novel.id),novel.id);
+    await shared.reload();
+    await shared.locator('.tp-wordmark, .tp-title-name').first().waitFor();
+    await shared.goBack();
+    await shared.locator('.vn-print').first().waitFor();
+    await shared.goForward();
+    assert.equal(await shared.evaluate(()=>history.state.vnState.novel.id),novel.id);
+    await shared.close();
+  }
+  // Short landscape phones retain visible 44px targets even if the row wraps.
+  for (const viewport of [{width:480,height:320},{width:568,height:320},{width:667,height:375}]) {
+    const phone = await browser.newPage({viewport});
+    await phone.route('**/api/**',route=>route.request().url().endsWith('/api/access')?route.fulfill({json:{allowed:true}}):route.fulfill({status:503,json:{}}));
+    await phone.goto(`${base}/?vn=narcissu`);
+    await phone.locator('.tp-actions').waitFor();
+    await phone.emulateMedia({reducedMotion:'reduce'});
+    const sizes = await phone.locator('.tp-actions > button').evaluateAll(buttons => buttons.map(button => {
+      const r=button.getBoundingClientRect(), parent=button.closest('.tp-column').getBoundingClientRect();
+      return {label:button.getAttribute('aria-label'),width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,parentLeft:parent.left,parentRight:parent.right};
+    }));
+    assert.equal(sizes.length,5);
+    for (const rect of sizes) {
+      assert.ok(rect.width>=44 && rect.height>=44, `${rect.label}: touch target at ${viewport.width}x${viewport.height}`);
+      assert.ok(rect.left>=rect.parentLeft-1 && rect.right<=rect.parentRight+1 && rect.top>=0 && rect.bottom<=viewport.height, `${rect.label}: visible at ${viewport.width}x${viewport.height}`);
+    }
+    await phone.close();
+  }
   const fresh = await browser.newPage();
   await fresh.route('**/api/**',route=>route.request().url().endsWith('/api/access')?route.fulfill({json:{allowed:true}}):route.fulfill({status:503,json:{}}));
   await fresh.goto(base);await fresh.locator('.view-home').waitFor();

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
+import {VN_SOUNDTRACK_REFERENCES} from '../src/visual-novels.js';
 const dom = new JSDOM('<div id="root"></div>', {url:'https://example.test'});
 for (const name of ['window','document','HTMLElement']) globalThis[name] = dom.window[name];
 Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});
@@ -136,6 +137,27 @@ assert.ok(retryCommands.some(c=>c.func==='playVideo'),'A user interaction retrie
 assert.ok(retryCommands.some(c=>c.func==='setVolume' && c.args[0]===35));
 window.dispatchEvent(new window.MessageEvent('message',{source:blockedFrame.contentWindow,origin:'https://www.youtube.com',data:JSON.stringify({event:'onStateChange',info:1})}));
 await wait(20);
+await app.stop(1);
+await app.act(async()=>app.mount(null));
+// Every supported title adopts its prewarmed player and requests sound immediately.
+for (const [title,url] of Object.entries(VN_SOUNDTRACK_REFERENCES)) {
+  app.prepareVnAudio(url);
+  const id=url.split('/').at(-1);
+  const warm=document.querySelector(`[data-vn-soundtrack="${id}"]`);
+  const yt=warm.querySelector('iframe'), sent=[];
+  yt.contentWindow.postMessage=body=>sent.push(JSON.parse(body));
+  const message=data=>window.dispatchEvent(new window.MessageEvent('message',{source:yt.contentWindow,origin:'https://www.youtube.com',data:JSON.stringify(data)}));
+  message({event:'onReady'});
+  assert.ok(!sent.some(c=>c.func==='playVideo'),`${title}: prewarming is silent`);
+  await app.act(async()=>{app.mount(url);await wait(20);});
+  assert.equal(document.querySelector(`[data-vn-soundtrack="${id}"]`),warm,`${title}: the prepared iframe is reused`);
+  assert.ok(sent.some(c=>c.func==='setVolume' && c.args[0]===35),`${title}: no delayed fade-in`);
+  assert.ok(sent.some(c=>c.func==='playVideo'),`${title}: playback is requested immediately when ready`);
+  message({event:'onStateChange',info:1});
+  await wait(20);
+  await app.stop(1);
+  await app.act(async()=>app.mount(null));
+}
 window.removeEventListener('message',musicListener);
 await app.act(async()=>{app.root.unmount();});
 console.log('Invisible VN audio: immediate start, detached fades, autoplay retry and media-error recovery passed');
