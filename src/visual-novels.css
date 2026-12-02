@@ -2406,10 +2406,17 @@
 .tp-bar-right .tp-id { margin-left: 0; }
 /* Share hangs from the left edge of Story notes without moving the top bar. */
 .tp-notes-anchor { position:relative; }
-.tp-notes-share { position:absolute; top:calc(100% + 6px); left:0; display:flex; align-items:center; gap:8px; white-space:nowrap; }
-.tp-notes-share .tp-share { width:44px; height:44px; flex:0 0 44px; justify-content:center; padding:0; }
+.tp-notes-share { position:absolute; top:calc(100% + 1px); left:-5px; }
+/* Match the heart's 34px appearance inside a 44px touch target. */
+.tp-share { position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:transparent; color:#8aa6ad; }
+.tp-share::before { content:""; position:absolute; inset:5px; box-sizing:border-box; border-radius:11px; border:1px solid rgba(255,255,255,.9); background:rgba(255,255,255,.6); box-shadow:inset 0 1px 0 #fff9, 0 8px 18px -10px rgba(18,62,82,.4); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+.tp-share svg { position:relative; }
+.tp-share:hover::before { background:#fff; }
+.tp-share:hover { color:#2f6b7c; }
+.tp-share:focus-visible { outline:2px solid #2f6b7c; outline-offset:-3px; border-radius:11px; }
 
 .tp-heart {
+  flex: 0 0 34px;
   width: 34px;
   height: 34px;
   display: grid;
@@ -3794,8 +3801,8 @@
 
 /* Keep every action visible and comfortably tappable on narrow phones. The
    information pane can shrink independently if the controls need two rows. */
-.tp-share-note { display:block; color:#49717c; font-size:10px; line-height:1.3; }
-.tp-share-note:empty { display:none; }
+/* Confirmation is announced, not shown as text beside the icon. */
+.tp-share-note { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; border:0; }
 @media (max-height:520px) and (max-width:560px) and (orientation:landscape) {
   .tp-actions { max-width:100%; flex-wrap:wrap; gap:4px; }
 }
