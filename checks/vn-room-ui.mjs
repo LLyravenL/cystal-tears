@@ -105,6 +105,37 @@ try{
   assert.match(document.querySelector('.vn-room-browser ol').textContent,/3:08:47/);
   await click(document.querySelector('.vn-room-browser ol button'));
   assert.equal(choices.at(-1).videoId,'DejEb0dVYkE');
-  console.log('VN room UI: host next, final section, guest browsing, chapter grouping, metadata retry, start/resume and blocked-autoplay join passed');
+  // The in-room header itself is a native disclosure; launcher's browser remains expanded.
+  for (const id of ['air','clannad','kanon','little-busters','hourglass-of-summer','higurashi','corpse-party','narcissu']) {
+    await mount(Browser,{key:id,vnId:id,onChoose:choose,collapsible:true});
+    const details=document.querySelector('details.vn-room-browser');
+    assert.ok(details,`${id}: room chooser is a disclosure`);
+    assert.equal(details.open,false,`${id}: player is prioritized initially`);
+    assert.ok(details.querySelector('summary header'),`${id}: story header opens the chooser`);
+    assert.equal(details.querySelector('summary button'),null,`${id}: no separate expand button`);
+    await click(details.querySelector('summary'));
+    assert.equal(details.open,true,`${id}: header expands the chooser`);
+    await click(details.querySelector('summary'));
+    assert.equal(details.open,false,`${id}: header collapses the chooser`);
+  }
+  await mount(Browser,{key:'host',vnId:'kanon',current:{routeId:'nayuki',episode:0},onChoose:choose,collapsible:true});
+  const details=document.querySelector('details.vn-room-browser');
+  assert.match(details.querySelector('summary .vn-room-now').textContent,/Nayuki.*Episode 1/,'Current episode remains visible when collapsed');
+  await click(details.querySelector('summary'));
+  await click(details.querySelector('nav button'));
+  await click(details.querySelectorAll('ol button')[6]);
+  const selectedRoute=details.querySelector('ol').textContent;
+  await click(details.querySelector('summary'));
+  await click(details.querySelector('summary'));
+  assert.equal(details.querySelector('ol').textContent,selectedRoute,'Collapsing preserves the browsing position');
+  await click(details.querySelector('ol button'));
+  assert.equal(choices.at(-1).vn.routeId,'ayu','Host can still select episodes after reopening');
+  await mount(Browser,{key:'guest',vnId:'kanon',current:{routeId:'nayuki',episode:0},onChoose:choose,collapsible:true,isHost:false});
+  assert.match(document.querySelector('summary').textContent,/Following the host/);
+  await click(document.querySelector('summary'));
+  assert.ok(document.querySelector('ol button').disabled,'Guests still cannot change playback');
+  assert.ok(/\.vn-room-screening \{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(launcherCss),'Player and chooser stack at every viewport width');
+  assert.ok(readFileSync(new URL('../src/Community.jsx',import.meta.url),'utf8').includes('<VnRoomBrowser collapsible '),'Room uses the collapsible chooser');
+  console.log('VN room UI: disclosure, host/guest controls, episode navigation, launcher and blocked-autoplay join passed');
 }finally{await act(async()=>root.unmount());dom.window.close();}
 process.exit(0);
