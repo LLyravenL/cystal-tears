@@ -7,6 +7,7 @@ const base = process.env.CT_BASE_URL || 'http://127.0.0.1:5173';
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']});
 const cases = [
   ...[...VISUAL_NOVELS,...EXTRA_WALKTHROUGHS].map(novel=>({id:novel.id,width:480,height:320})),
+  {id:'kanon',width:1340,height:800}, // Screenshot-sized tablet in landscape.
   ...[{width:320,height:240},{width:568,height:320},{width:667,height:375},{width:1340,height:800}].map(size=>({id:'hourglass-of-summer',...size})),
 ];
 try {
@@ -28,7 +29,7 @@ try {
     const share=page.getByRole('button',{name:'Share visual novel'});
     const notes=page.getByRole('button',{name:'Read story notes'});
     const s=await share.boundingBox(), n=await notes.boundingBox(), heart=await page.locator('.tp-heart').boundingBox();
-    assert.ok(s && n && Math.abs(s.x+5-n.x)<1 && s.y+5>=n.y+n.height,`${id} ${width}x${height}: Share is directly beneath the left edge of Story notes`);
+    assert.ok(s && n && Math.abs(s.x+s.width-5-(n.x+n.width))<1 && s.y+5>=n.y+n.height,`${id} ${width}x${height}: Share is directly beneath the right edge of Story notes`);
     const drawn=await share.evaluate(el=>{const css=getComputedStyle(el,'::before');return {width:parseFloat(css.width),height:parseFloat(css.height)};});
     assert.ok(heart && drawn.width===heart.width && drawn.height===heart.height,`${id}: Share matches the heart's visual size`);
     assert.ok(s.width>=44 && s.height>=44,`${id}: Share has a 44px touch target`);
@@ -52,5 +53,5 @@ try {
     assert.ok(await share.locator('.lucide-check').count(),'Copy success shows a check icon');
     await page.close();
   }
-  console.log('VN share: left-aligned below Story notes and tappable on small landscape phones and desktop for all eight titles');
+  console.log('VN share: right-aligned below Story notes and tappable on small landscape phones and desktop for all eight titles');
 } finally { await browser.close(); }
