@@ -181,6 +181,7 @@ export const VN_SOUNDTRACK_REFERENCES = {
   "hourglass-of-summer": "https://youtu.be/OBmgdSLI0JY",
   higurashi: "https://youtu.be/xtVg3QlNZuE",
   "corpse-party": "https://youtu.be/XOzJ56yihVQ",
+  narcissu: "https://youtu.be/zaRRIhLAcy4",
 };
 
 export function soundtrackFor(novel) {
