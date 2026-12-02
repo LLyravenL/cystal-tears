@@ -23,7 +23,7 @@ import { installSproutRecommendations } from "./sprout-recommendations.mjs";
 import { installHourglassBanner } from "./hourglass-banner.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
-import { createFileSessionStore } from "./session-store.mjs";
+import { openSessionStore } from "./durable-sessions.mjs";
 import { installVnWalkthrough } from "./vn-walkthrough.mjs";
 import { installMusic } from "./music.mjs";
 import { installVndbGateway } from "./vndb-gateway.mjs";
@@ -88,10 +88,10 @@ app.use(
     legacyHeaders: false,
   }),
 );
-// Sessions outlive the process: deploys and idle sleeps must not sign anyone out.
-const sessionStore = createFileSessionStore({
-  log: (message) => console.warn(message),
-});
+// A configured durable Redis/Valkey store survives instance replacement; the
+// local file remains a development fallback, not durable on ephemeral hosts.
+const sessions = await openSessionStore({ production, log: (message) => console.warn(message) });
+const sessionStore = sessions.store;
 const sessionMiddleware = session({
   store: sessionStore,
   name: "ct.sid",
@@ -109,11 +109,20 @@ const sessionMiddleware = session({
   },
 });
 app.use(sessionMiddleware);
-// Last writes (a fresh login, a rotated session) must reach the file before the process stops.
+// Finish accepting requests before closing the configured session store.
+let shuttingDown = false;
 for (const signal of ["SIGTERM", "SIGINT"]) {
   process.on(signal, () => {
-    try { sessionStore.close(); } catch {}
-    process.exit(0);
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const deadline = setTimeout(() => process.exit(1), 10000);
+    deadline.unref();
+    http.close(async () => {
+      try { await sessions.close(); } catch { process.exitCode = 1; }
+      clearTimeout(deadline);
+      process.exit(process.exitCode || 0);
+    });
+    http.closeIdleConnections?.();
   });
 }
 app.use("/api", (_req, res, next) => {
@@ -1060,6 +1069,6 @@ http.listen(
   process.env.HOST || (production ? "0.0.0.0" : "127.0.0.1"),
   () =>
     console.log(
-      `Crystal Tears API on ${port}; AniList OAuth ${configured ? "configured" : "not configured"}; MAL OAuth ${malOAuthConfigured ? "configured" : "not configured"}; rooms and sessions are in-memory.`,
+      `Crystal Tears API on ${port}; AniList OAuth ${configured ? "configured" : "not configured"}; MAL OAuth ${malOAuthConfigured ? "configured" : "not configured"}; sessions: ${sessions.kind}; rooms are in-memory.`,
     ),
 );

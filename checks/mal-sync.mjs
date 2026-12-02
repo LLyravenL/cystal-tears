@@ -174,6 +174,20 @@ const activeSession = makeSession({
   malTokenExpiresAt: Date.now() + 60_000,
   malViewer: { id: 5544, provider: "mal", name: "ListWriter" },
 });
+// A transient refresh failure must not silently delete the saved login.
+const refreshSession = makeSession({ malToken: "expired-access", malRefreshToken: "saved-refresh", malTokenExpiresAt: Date.now() - 1, malViewer: { id: 5544, name: "ListWriter" } });
+tokenResponseOverride = jsonResponse({ error: "server_error" }, 503);
+await assert.rejects(() => call("GET /api/mal/list-entry/:id", { session: refreshSession }), { status: 502 });
+assert.equal(refreshSession.malRefreshToken, "saved-refresh");
+assert.equal(refreshSession.malViewer.name, "ListWriter");
+tokenResponseOverride = null;
+assert.equal((await call("GET /api/mal/list-entry/:id", { session: refreshSession })).res.body.entry.status, "CURRENT", "retry refreshes without reconnecting");
+const revokedSession = makeSession({ malToken: "expired-access", malRefreshToken: "revoked-refresh", malTokenExpiresAt: Date.now() - 1, malViewer: { id: 5544, name: "ListWriter" } });
+tokenResponseOverride = jsonResponse({ error: "invalid_grant" }, 400);
+await assert.rejects(() => call("GET /api/mal/list-entry/:id", { session: revokedSession }), { status: 401 });
+assert.equal(revokedSession.malRefreshToken, undefined, "an explicitly revoked refresh token is cleared");
+tokenResponseOverride = null;
+
 const loaded = await call("GET /api/mal/list-entry/:id", { query: { episodes: "24" }, session: activeSession });
 assert.equal(loaded.res.body.entry.status, "CURRENT");
 assert.equal(loaded.res.body.entry.progress, 4);
