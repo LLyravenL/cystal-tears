@@ -168,8 +168,12 @@ assert.match(css,/\.tp \.tp-drawer, \.tp\.is-pocket \.tp-drawer \{[^}]*translate
 assert.doesNotMatch(css,/\.tp\.has-similar \.tp-stage/, 'No drawer-driven stage shift');
 assert.match(css,/\.vn-own-copy \{ bottom: 5px; font-size: 8px;/,'Compact mobile link sizing retained');
 
-const {VN_SOUNDTRACK_REFERENCES}=await import('../src/visual-novels.js');
-assert.equal(Object.keys(VN_SOUNDTRACK_REFERENCES).length,7);
+const {VN_SOUNDTRACK_REFERENCES,soundtrackFor}=await import('../src/visual-novels.js');
+assert.equal(Object.keys(VN_SOUNDTRACK_REFERENCES).length,8);
+assert.equal(VN_SOUNDTRACK_REFERENCES.narcissu,'https://youtu.be/zaRRIhLAcy4');
+assert.equal(soundtrackFor({id:'v10',title:'narcissu',source:'vndb'}),'https://youtu.be/zaRRIhLAcy4');
+assert.equal(soundtrackFor({id:'v70',title:'narcissu -SIDE 2nd-',source:'vndb'}),null,'The soundtrack is not applied to a different VNDB work');
+for (const entry of [...curated,...extras]) assert.ok(soundtrackFor(entry),`${entry.title} has its own soundtrack`);
 assert.equal(VN_SOUNDTRACK_REFERENCES.air,'https://youtu.be/X9diLclWJVg');
 assert.equal(VN_SOUNDTRACK_REFERENCES.kanon,'https://youtu.be/HrD-Ue318v0');
 assert.equal(VN_SOUNDTRACK_REFERENCES['little-busters'],'https://youtu.be/UppbLQI562s');

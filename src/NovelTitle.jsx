@@ -6,6 +6,7 @@ import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels, rela
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor, walkthroughDuration, formatWalkthroughDuration, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
+import { prepareVnAudio } from "./vn-youtube-audio.js";
 import { usePhoneNotes } from "./vn-responsive.js";
 import { cachedHigurashiWalkthrough, loadHigurashiWalkthrough } from "./vn-walkthrough.js";
 import { LITTLE_BUSTERS_ROUTES, LITTLE_BUSTERS_TOTAL_SECONDS } from "./little-busters-walkthrough.js";
@@ -80,7 +81,7 @@ export default function NovelTitle({
 
   const soundtrackUrl = soundtrackFor(novel);
   const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing);
-  const afterSoundtrack = (action, duration) => stopSoundtrack(duration).then(action);
+  const afterSoundtrack = (action, duration) => navigateWithAudioFade(stopSoundtrack, action, duration);
 
   useEffect(() => {
     setPlaying(false);
@@ -703,6 +704,7 @@ export default function NovelTitle({
                     key={n.id}
                     type="button"
                     className="tp-mini"
+                    onPointerDown={() => prepareVnAudio(soundtrackFor(n))}
                     style={{ "--cover": IMG(n.cover) }}
                     onClick={() => {
                       setSimilarOpen(false);
@@ -728,7 +730,7 @@ export default function NovelTitle({
           {relatedState === "reading" && <p className="tp-modal-note"><Loader2 className="tp-spin" size={13} /> Reading the archive…</p>}
           {relatedState === "empty" && <p className="tp-modal-note">No related stories were found.</p>}
           {relatedState === "failed" && <p className="tp-modal-note">The archive isn't answering. Try again later.</p>}
-          {relatedState === "ready" && <div className="tp-similar-grid">{related.map((item, i) => <button key={item.id} type="button" className="tp-mini" aria-current={item.isCurrent ? "true" : undefined} onClick={() => { if (!item.isCurrent) { setRelatedOpen(false); afterSoundtrack(() => onPick?.(item)); } }}>
+          {relatedState === "ready" && <div className="tp-similar-grid">{related.map((item, i) => <button key={item.id} type="button" className="tp-mini" aria-current={item.isCurrent ? "true" : undefined} onPointerDown={() => { if (!item.isCurrent) prepareVnAudio(soundtrackFor(item)); }} onClick={() => { if (!item.isCurrent) { setRelatedOpen(false); afterSoundtrack(() => onPick?.(item)); } }}>
             <Cover className="tp-mini-img" src={item.cover} alt="" /><span className="tp-mini-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><strong>{item.title}</strong><small>{item.isCurrent ? "Current story" : item.released || "Date unknown"}</small>
           </button>)}</div>}
         </div>
