@@ -1,6 +1,6 @@
 # Host Crystal Tears v5 on Netlify + Render
 
-This is the two-service setup you chose. **Netlify serves the website; Render runs the Node API, password/session checks, AniList OAuth, image delivery and live rooms.** No Netlify Functions or extra database account is needed for this small single-instance version.
+This setup uses Netlify for the website and Render for the Node API, password/session checks, AniList OAuth, image delivery and live rooms. A separately configured Redis/Valkey service is needed if sync logins should survive backend replacement; without one the local session file may be lost.
 
 The project has been adapted for this architecture and tested locally, but **it has not been deployed to your Netlify/Render accounts**. You must complete the following steps.
 
@@ -137,8 +137,8 @@ The title editor offers separate AniList and MyAnimeList choices. MAL entries us
 
 ## Important operational limits
 
-- **Single backend instance only.** Sessions, access tickets, imports, caches, rooms and chat are in memory. Restart/sleep/deploy logs visitors out and loses rooms. This is not a persistent multi-instance production service.
-- For a durable or larger deployment, add a persistent session store and shared room state/Socket.IO adapter. Do not scale replicas with the current in-memory design.
+- **Durable logins require setup.** Set `REDIS_URL` on the Render backend to a private, authenticated Redis/Valkey service with persistence enabled and a no-eviction policy suitable for sessions. Use TLS (`rediss://`) where the network is not already protected. This service stores OAuth tokens; protect its access and backups. Keep the same `SESSION_SECRET` across deploys. The existing file store on Render's ephemeral filesystem is not durable, and changing to Redis requires users to sign in again once. The server refuses to start if a configured Redis is unreachable instead of silently reverting to temporary sessions.
+- **Single backend instance only.** Rooms, chat and access tickets still live in memory and are lost on restart. Shared room state and a Socket.IO adapter are needed before scaling replicas; durable sessions alone do not make rooms multi-instance safe. Browser cookie deletion, provider revocation and token expiry can still require a fresh sign-in.
 - A shared password can be shared by friends; it is not per-person authorization. Change `SITE_PASSWORD` and restart Render to rotate it.
 - The gate protects the app's API/data and room connection. Netlify still serves the static app shell, JavaScript, background and icon publicly; it is not whole-deployment edge authentication or DRM.
 - Third-party streaming availability, ads, region restrictions and licenses are outside this app. Use media you are authorized to view.
