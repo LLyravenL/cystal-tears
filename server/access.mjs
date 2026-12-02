@@ -86,16 +86,18 @@ export function installAccess(
         tickets.delete(token);
         if (!t || t.expires < Date.now())
           return next(Error("Enter the site and request a fresh room ticket."));
-        sessionStore.get(t.sid, (err, s) => {
-          if (
-            err ||
-            !s?.siteAccess ||
-            new Date(s.cookie?.expires || 0).getTime() < Date.now()
-          )
-            return next(Error("Site access expired."));
+        sessionStore.get(t.sid, async (err, s) => {
+          if (err || !s?.siteAccess) return next(Error("Site access expired."));
+          let expires;
+          try {
+            expires = sessionStore.getLiveExpiry
+              ? await sessionStore.getLiveExpiry(t.sid)
+              : new Date(s.cookie?.expires || 0).getTime();
+          } catch { return next(Error("Site access temporarily unavailable.")); }
+          if (!Number.isFinite(expires) || expires <= Date.now()) return next(Error("Site access expired."));
           socket.request.session = s;
           socket.data.accessSession = t.sid;
-          socket.data.accessExpiry = new Date(s.cookie.expires).getTime();
+          socket.data.accessExpiry = expires;
           next();
         });
       });
