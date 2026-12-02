@@ -1,6 +1,8 @@
 import React,{useState,useEffect,useRef} from 'react';
 import VnRoomBrowser from './VnRoomBrowser.jsx';
-import {vnRoomRoutes,vnRoomSelection,vnRoomTitle} from './vn-room-catalog.js';
+import {vnRoomRoutes,vnRoomSelection,vnRoomTitle,vnRoomArtwork} from './vn-room-catalog.js';
+import {CompletionEmblem} from './VnEmblems.jsx';
+import {Play, BookOpen, X} from 'lucide-react';
 import {loadClannadRoute} from './clannad-walkthrough.js';
 import {loadHigurashiWalkthrough} from './vn-walkthrough.js';
 export default function VnRoomLauncher({vnId,placeBase,onChoose,onClose}){
@@ -45,11 +47,25 @@ export default function VnRoomLauncher({vnId,placeBase,onChoose,onClose}){
       if(live.current&&ticket===action.current)await deliver(selection);
     }catch(e){if(live.current&&ticket===action.current)setError(e.message||'Episode list unavailable. Please retry.');}finally{if(live.current&&!locked.current)setBusy(false);}
   }
-  return <div className="vn-room-launch" role="dialog" aria-modal="true" aria-label="Choose where to begin">
-    <div ref={card} className="vn-room-launch-card"><h3>Watch together · {vnRoomTitle(vnId)?.title}</h3><p>Choose where to begin. The room host advances each episode.</p>
-      <div className="vn-room-launch-actions"><button autoFocus type="button" disabled={busy} onClick={()=>start(false)}>Start at beginning</button><button type="button" disabled={busy} onClick={()=>start(true)}>Resume saved place</button><button type="button" disabled={busy} onClick={onClose}>Cancel</button></div>
-      {busy&&<p role="status">Preparing shared screening…</p>}{error&&<p role="alert">{error}</p>}
-      <VnRoomBrowser vnId={vnId} onChoose={deliver} />
+  const art=vnRoomArtwork(vnId);
+  return <div className={`vn-room-launch vn-room-${vnId}`} role="dialog" aria-modal="true" aria-label="Choose where to begin">
+    <div ref={card} className="vn-room-launch-card">
+      <header className="vn-room-launch-header" style={art ? {backgroundImage:`linear-gradient(90deg,var(--vn-room-paper) 35%,var(--vn-room-veil) 70%,transparent), url('${art}')`} : undefined}>
+        <small>CRYSTAL TEARS / WATCH2GETHER</small>
+        <h3><CompletionEmblem hourglass={vnId==='hourglass-of-summer'} higurashi={vnId==='higurashi'} corpse={vnId==='corpse-party'} air={vnId==='air'} clannad={vnId==='clannad'} kanon={vnId==='kanon'} littleBusters={vnId==='little-busters'} narcissu={vnId==='narcissu'} /> <span>{vnRoomTitle(vnId)?.title}</span></h3>
+        <p>Choose where to begin. The host advances playback.</p>
+      </header>
+      <div className="vn-room-launch-content">
+        <div className="vn-room-launch-label">START WATCHING</div>
+        <div className="vn-room-launch-actions">
+          <button autoFocus type="button" disabled={busy} onClick={()=>start(false)}><Play size={15} aria-hidden="true" />Start at beginning</button>
+          <button type="button" disabled={busy} onClick={()=>start(true)}><BookOpen size={15} aria-hidden="true" />Resume saved place</button>
+          <button type="button" disabled={busy} onClick={onClose}><X size={15} aria-hidden="true" />Cancel</button>
+        </div>
+        {busy&&<p className="vn-room-launch-message" role="status">Preparing shared screening…</p>}{error&&<p className="vn-room-launch-message" role="alert">{error}</p>}
+        <div className="vn-room-launch-label vn-room-browse-label">{vnId==='higurashi'?'OR CHOOSE A CHAPTER':vnId==='hourglass-of-summer'?'OR CHOOSE A PART':vnId==='narcissu'||vnId==='corpse-party'?'OR CHOOSE THE VIDEO':'OR CHOOSE A ROUTE'}</div>
+        <VnRoomBrowser vnId={vnId} onChoose={deliver} showHeader={false} />
+      </div>
     </div>
   </div>;
 }

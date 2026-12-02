@@ -12,12 +12,15 @@ assert.ok(normalise(record('v3')).cover, 'Portrait artwork is not discarded');
 const {VISUAL_NOVELS: curated, EXTRA_WALKTHROUGHS: extras}=await import('../src/visual-novels.js');
 for (const entry of [...curated,...extras]) {
   for (const title of [entry.title,entry.archiveTitle,...(entry.aliases || [])].filter(Boolean)) {
-    const result=normalise(record('v990',{title}));
+    const result=normalise(record(entry.vndbId || 'v990',{title}));
     assert.equal(result.firstVideoId,entry.firstVideoId || null,title);
     assert.equal(result.playlistId,entry.playlistId || null,title);
   }
 }
 assert.equal(normalise(record('v991',{title:'AIR sequel'})).firstVideoId,null,'No substring matching');
+assert.equal(normalise(record('v10',{title:'An alternate localized title'})).firstVideoId,'DejEb0dVYkE','VNDB v10 maps regardless of localized name');
+assert.equal(normalise(record('v70',{title:'narcissu -SIDE 2nd-'})).firstVideoId,null,'The prequel does not inherit the first game video');
+assert.equal(normalise(record('v70',{title:'narcissu'})).firstVideoId,null,'A conflicting VNDB ID cannot take v10’s video by name');
 assert.equal(normalise(record('v992',{title:'Localized title',titles:[{title:'CLANNAD'}]})).playlistId,curated[1].playlistId);
 
 assert.ok(normalise(record('v3', {image:art({dims:[900,900]})})).cover, 'Keep original cover art rather than requiring landscape dimensions');
@@ -112,6 +115,7 @@ for(const novel of VISUAL_NOVELS){
   assert.ok(existsSync(new URL(`../public${novel.cover}`,import.meta.url)),novel.cover);
 }
 const css=readFileSync(new URL('../src/visual-novels.css',import.meta.url),'utf8');
+assert.match(css,/\.tp-player-narcissu \.tp-watch-head \{[\s\S]*?linear-gradient\([^;]+var\(--narcissu-art, none\)/, 'Narcissu header has a faded echo of its cover');
 assert.match(css,/\.vn-pencil \{ width: calc\(100% \+ 46px\); height: calc\(100% \+ 52px\);/);
 assert.match(css,/\.tp-ring \{ width: calc\(100% \+ 24px\); height: calc\(100% \+ 28px\);/);
 assert.match(css,/animation: tp-ring-draw/);
@@ -195,6 +199,7 @@ console.log('Beloved identity exclusion, collection-wide affinity and logo under
 
 const {walkthroughDuration} = await import('../src/visual-novels.js');
 assert.equal(walkthroughDuration(curated.find(n => n.id === 'hourglass-of-summer')), 81633, 'Seven parts total 22:40:33');
+assert.equal(walkthroughDuration(extras.find(n => n.id === 'narcissu')), 11327, 'Verified Narcissu video is 3:08:47');
 assert.equal(walkthroughDuration(curated.find(n => n.id === 'corpse-party')), 37299, 'Verified Corpse Party video is 10:21:39');
 assert.equal(walkthroughDuration(curated.find(n => n.id === 'clannad')), null, 'Unknown playlists remain unknown');
 assert.equal(walkthroughDuration({walkthroughParts:[{duration:'1:00:00'},{}]}), null, 'Never show a partial playlist total');
