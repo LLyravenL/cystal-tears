@@ -3747,3 +3747,36 @@
   .tp-player-little-busters .tp-watch-heading h2 { font-size: 17px; }
   .tp-player-little-busters .tp-air-panel-nav button { font-size: 10px; }
 }
+
+/* AIR's feather sits in the footer, alongside (not on top of) the video. */
+.tp-player-air .tp-air-caption { align-items: center; justify-content: flex-start; gap: 8px; }
+.tp-player-air .tp-air-feather { flex: 0 0 18px; color: #668fa5; }
+.tp-player-air .tp-air-caption > span:last-child { margin-left: auto; }
+
+/* Narcissu: quiet ivory paper, grey-green ink and a single white narcissus.
+   The archive cover remains in the header; the video stays unobstructed. */
+.tp-player-wrap.tp-player-narcissu { background: #e9ebe5; color: #505b52; }
+.tp-player-narcissu .tp-watch-head {
+  background-color: #f7f8f1;
+  background-image: linear-gradient(90deg, #f7f8f1 0%, #f7f8f1d9 45%, #f7f8f1d9 100%), var(--narcissu-art, none);
+  background-size: 100% 100%, 38% auto; background-position: center, right center; background-repeat: no-repeat;
+  border: 1px solid #c5ccc0; border-bottom: 3px solid #b6c0a5;
+}
+.tp-player-narcissu .tp-watch-heading { position: relative; }
+.tp-player-narcissu .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #aab99b; }
+.tp-player-narcissu .tp-watch-heading > small { color: #6e786c; }
+.tp-player-narcissu .tp-watch-heading h2 { margin: 5px 0 0; color: #505e50; font: 24px/1.2 Georgia, serif; letter-spacing: .5px; }
+.tp-player-narcissu .tp-watch-head > .tp-narcissu-header-art { background-image: var(--narcissu-art, none); background-position: center 38%; background-size: cover; background-repeat: no-repeat; clip-path: polygon(20% 0,100% 0,100% 100%,0 100%); }
+.tp-player-narcissu .tp-back,
+.tp-player-narcissu .tp-watch-tools .tp-btn { background: #f8f9f3; color: #505e50; border: 1px solid #c5ccc0; border-left: 3px solid #aab99b; }
+.tp-player-narcissu .tp-watch-tools .tp-btn:hover { background: #edf1e5; }
+.tp-player-narcissu .tp-player-frame { border: 1px solid #aeb8aa; background: #151b17; box-shadow: none; }
+.tp-player-narcissu .tp-screening-footer { border-top: 1px solid #c5ccc0; padding-top: 8px; }
+.tp-narcissu-caption { display: flex; align-items: center; gap: 8px; margin: 0; color: #626f60; font-size: 11px; }
+.tp-narcissu-caption > span:last-child { margin-left: auto; }
+.tp-narcissus-emblem { flex: 0 0 auto; width: 18px; height: 18px; }
+.tp-player-narcissu .tp-completion-toggle.is-completed,
+.tp-player-narcissu .tp-screening-footer.is-completed { background: #e1eadb; color: #495f48; border-color: #aab99b; }
+@media (max-width: 700px), (max-height: 440px) {
+  .tp-player-narcissu .tp-watch-heading h2 { font-size: 18px; }
+}

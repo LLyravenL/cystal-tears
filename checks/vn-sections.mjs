@@ -73,6 +73,7 @@ const { outputFiles } = await build({
       const [novel]=await searchNovels(title);
       root.render(React.createElement(NovelTitle,{novel,onBack(){}}));
     }
+    export function mountNarcissu() { root.render(React.createElement(NovelTitle,{novel:{id:'v10',source:'vndb',title:'narcissu',description:'A quiet journey.',cover:'/api/vndb/img?u=cover'},onBack(){}})); }
     export {act};
     export const root = createRoot(document.getElementById('root'));
     export function mount() { root.render(React.createElement(VisualNovels, {onClose(){window.__homeClicks=(window.__homeClicks||0)+1;}})); }`,
@@ -81,7 +82,7 @@ const { outputFiles } = await build({
   define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
   loader: { '.css': 'empty' },
 });
-const { act, mount, mountArchive, root } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+const { act, mount, mountArchive, mountNarcissu, root } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
 const flush = () => new Promise(resolve => setTimeout(resolve, 20));
 const button = text => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === text);
 const click = async el => { assert.ok(el, 'Button exists'); await act(async () => { el.click(); await flush(); }); };
@@ -426,6 +427,10 @@ try {
   assert.equal(document.querySelector('.tp-air-collection'), null, 'AIR sidebar contains only the route/episode tabs');
   assert.ok(document.querySelector('.tp-player-air.tp-player-responsive'));
   assert.ok(document.querySelector('.tp-player-air .tp-watch-head > .tp-air-header-art'));
+  assert.equal(document.querySelector('.tp-player-air .tp-watch-heading .tp-watch-meta'),null,'Route and episode are not repeated in the header');
+  assert.ok(document.querySelector('.tp-player-air .tp-screening-footer .tp-air-feather'),'AIR has a feather beneath the player');
+  assert.match(document.querySelector('.tp-player-air .tp-air-caption').textContent,/Misuzu route.*Episode 1/);
+  assert.equal(document.querySelector('.tp-player-frame .lucide-feather'),null,'The feather does not overlay playback');
   assert.equal(document.querySelector('.tp-air-banner'), null, 'AIR art is integrated into the header, not a thumbnail');
   assert.equal(document.querySelector('.tp-air-cover'), null);
   assert.equal(document.querySelector('.tp-player-air select'), null);
@@ -460,6 +465,36 @@ try {
 
   await chooseRoute('summer');
   assert.equal(document.querySelector('.tp-completion-toggle').getAttribute('aria-pressed'),'false');
+  await click(document.querySelector('[aria-label="Back to title"]'));
+
+  await act(async () => { mountNarcissu(); await flush(); });
+  assert.ok(document.querySelector('.tp-go'),'VNDB v10 has the requested walkthrough');
+  assert.equal(document.querySelector('.tp-request'),null);
+  assert.equal(document.querySelector('.tp-facts > div:nth-child(2) strong').title,'3h 8m 47s');
+  await click(document.querySelector('[aria-label="Watch2Gether"]'));
+  assert.ok(document.querySelector('.vn-room-narcissu .tp-narcissus-emblem'),'Shared room uses the Narcissu motif');
+  await click([...document.querySelectorAll('.vn-room-launch-actions button')].find(el=>el.textContent==='Cancel'));
+  await click(document.querySelector('.tp-go'));
+  assert.ok(document.querySelector('.tp-player-narcissu.tp-player-responsive'));
+  assert.match(document.querySelector('.tp-player-narcissu .tp-watch-head').style.getPropertyValue('--narcissu-art'), /cover/, 'Sharp artwork and faded header share the title cover');
+  assert.ok(document.querySelector('.tp-narcissu-header-art'),'Narcissu retains its sharp foreground artwork');
+  assert.match(document.querySelector('.tp-player-frame iframe').src,/DejEb0dVYkE/);
+  assert.equal(document.querySelector('.tp-watch-parts'),null,'A single video does not invent parts');
+  assert.equal(document.querySelector('.tp-player-narcissu .tp-watch-heading .tp-watch-meta'),null);
+  assert.ok(document.querySelector('.tp-narcissu-caption .tp-narcissus-emblem'));
+  assert.match(document.querySelector('.tp-narcissu-caption').textContent,/Narcissu 1st.*3:08:47/);
+  assert.equal(document.querySelector('.tp-player-frame .tp-narcissus-emblem'),null);
+  await act(async()=>{window.dispatchEvent(new window.MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:document.querySelector('.tp-player-frame iframe').contentWindow,data:JSON.stringify({info:{currentTime:125,duration:11327}})}));await flush();});
+  await click(button('Save my place'));
+  assert.equal(JSON.parse(localStorage.getItem('ct-vn-place:v10')).seconds,125);
+  await click(button('Resume saved place'));
+  assert.equal(new URL(document.querySelector('.tp-player-frame iframe').src).searchParams.get('start'),'125');
+  await click(document.querySelector('[aria-label="Mark as completed"]'));
+  assert.ok(document.querySelector('.tp-screening-footer.is-completed .tp-narcissus-emblem'));
+  await click(document.querySelector('[aria-label="Mark as unwatched"]'));
+  assert.equal(document.querySelector('.tp-screening-footer.is-completed'),null);
+  await act(async()=>{window.dispatchEvent(new window.MessageEvent('message',{origin:'https://www.youtube-nocookie.com',source:document.querySelector('.tp-player-frame iframe').contentWindow,data:JSON.stringify({info:{currentTime:11000,duration:11327}})}));await flush();});
+  assert.ok(document.querySelector('.tp-completion-toggle.is-completed .tp-narcissus-emblem'),'Near-end playback marks the verified Narcissu video complete');
   await click(document.querySelector('[aria-label="Back to title"]'));
 
   await act(async () => { await mountArchive('CLANNAD'); await flush(); });
@@ -510,6 +545,7 @@ try {
   assert.match(document.querySelector('.tp-facts').textContent, new RegExp(`≈${Math.round(KANON_TOTAL_SECONDS/3600)} hours`));
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-player-kanon.tp-player-responsive'));
+  assert.equal(document.querySelector('.tp-player-kanon .tp-watch-heading .tp-watch-meta'),null,'Kanon does not duplicate route information');
   assert.equal(document.querySelectorAll('.tp-air-routes li').length,7);
   assert.ok(document.querySelector('.tp-kanon-winter-mark .lucide-snowflake'));
   assert.match(document.querySelector('.tp-player-frame iframe').src,/zx9h5hZyjt4/);
@@ -542,6 +578,7 @@ try {
   await click(document.querySelector('.tp-go'));
   assert.ok(document.querySelector('.tp-player-little-busters.tp-player-responsive'));
   assert.equal(document.querySelectorAll('.tp-air-routes li').length,13);
+  assert.equal(document.querySelector('.tp-player-little-busters .tp-watch-heading .tp-watch-meta'),null,'Little Busters does not duplicate route information');
   assert.ok(document.querySelector('.tp-lb-team-mark .tp-baseball-emblem'));
   const chooseLB = async id => {
     await click(document.querySelectorAll('.tp-air-panel-nav button')[0]);
