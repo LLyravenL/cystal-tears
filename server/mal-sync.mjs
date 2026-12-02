@@ -169,10 +169,16 @@ export function installMalSync(app, {
     let tokens;
     try {
       tokens = await requestToken({ grant_type: "refresh_token", refresh_token: req.session.malRefreshToken });
-    } catch {
-      clearMalSession(req.session);
-      await saveSession(req).catch(() => {});
-      throw httpError(401, "Your MyAnimeList session expired. Connect again to continue.");
+    } catch (error) {
+      const failure = error?.oauthFailure;
+      if (failure?.code === "invalid_grant" && [400, 401].includes(failure.status)) {
+        clearMalSession(req.session);
+        await saveSession(req).catch(() => {});
+        throw httpError(401, "Your MyAnimeList session expired. Connect again to continue.");
+      }
+      // Network outages, rate limits and service errors are not evidence that
+      // the refresh token was revoked. Keep it so a retry can recover.
+      throw httpError(502, "MyAnimeList is temporarily unavailable. Please try again.");
     }
     applyTokens(req, tokens);
     await saveSession(req);
