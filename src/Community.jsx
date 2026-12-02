@@ -1371,7 +1371,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                   <div className="party-player-overlay"><Users size={43} /><h2>{isHost ? "What are we watching?" : "Your host is choosing a story."}</h2><p>{isHost ? "Add a YouTube video or select an anime below." : "Stay here. The selection will appear for everyone."}</p></div>
                 )}
               </div>
-              {selection?.vn && <VnRoomBrowser key={selection.vn.vnId} vnId={selection.vn.vnId} current={selection.vn} ended={room.playback?.ended} isHost={isHost} onChoose={async data=>{await send("room:select",data);setError("");}} />}
+              {selection?.vn && <VnRoomBrowser collapsible key={selection.vn.vnId} vnId={selection.vn.vnId} current={selection.vn} ended={room.playback?.ended} isHost={isHost} onChoose={async data=>{await send("room:select",data);setError("");}} />}
               </div>
               <div className="room-mode">
                 <span>
