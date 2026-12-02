@@ -4,10 +4,24 @@ import { takeVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
 // Independent VN audio, with the same iframe command technique as the collection.
 export const VN_AUDIO_FADE_MS = 5000;
 export const VN_GO_FADE_MS = 2500;
-let current = null;
-// Start the existing detached fade, but never make navigation wait for its promise.
-export function navigateWithAudioFade(stop, navigate) {
-  void stop();
+const VN_AUDIO_VOLUME = .35;
+// Several titles can overlap briefly while the previous one fades. Keep the
+// site's background music held until the last pending or fading soundtrack ends.
+const holders = new Set();
+function holdAudio(handle) {
+  if (holders.has(handle)) return;
+  const wasEmpty = holders.size === 0;
+  holders.add(handle);
+  if (wasEmpty) window.dispatchEvent(new window.CustomEvent("ct-vn-audio", { detail: true }));
+}
+function releaseAudio(handle) {
+  if (holders.delete(handle) && holders.size === 0) {
+    window.dispatchEvent(new window.CustomEvent("ct-vn-audio", { detail: false }));
+  }
+}
+// Start the detached fade, but never make navigation wait for its promise.
+export function navigateWithAudioFade(stop, navigate, duration) {
+  void stop(duration);
   navigate();
 }
 export function useNovelAudio(url, enabled) {
@@ -15,13 +29,12 @@ export function useNovelAudio(url, enabled) {
   const stop = useCallback((duration) => active.current?.fadeOut(duration) || Promise.resolve(), []);
   useEffect(() => {
     if (!url || !enabled) return undefined;
-    current?.finish();
     const videoId = youtubeVideoId(url);
     const audio = videoId ? takeVnYouTubeAudio(videoId) : new Audio(url);
     audio.loop = true;
-    audio.volume = 0;
-    let timer, startTimer, finished = false, outgoing = null, resolveStop;
-    const hold = value => window.dispatchEvent(new window.CustomEvent("ct-vn-audio", { detail: value }));
+    // Ask for sound as soon as the player is ready; don't add a five-second fade-in.
+    audio.volume = VN_AUDIO_VOLUME;
+    let timer, finished = false, started = false, outgoing = null, resolveStop;
     const fade = (end, done, duration = VN_AUDIO_FADE_MS) => {
       clearInterval(timer);
       const start = audio.volume, at = Date.now();
@@ -34,13 +47,13 @@ export function useNovelAudio(url, enabled) {
     const handle = {
       finish() {
         if (finished) return;
-        finished = true; clearInterval(timer); clearTimeout(startTimer);
+        finished = true; clearInterval(timer);
         document.removeEventListener("pointerdown", retry);
         document.removeEventListener("keydown", retry);
         audio.removeEventListener("error", failed);
         audio.pause();
         audio.destroy?.();
-        if (current === handle) { current = null; hold(false); }
+        releaseAudio(handle);
         if (active.current === handle) active.current = null;
         resolveStop?.();
       },
@@ -48,10 +61,10 @@ export function useNovelAudio(url, enabled) {
         if (finished) return Promise.resolve();
         if (outgoing) return outgoing;
         outgoing = new Promise(resolve => { resolveStop = resolve; });
-        clearTimeout(startTimer);
         document.removeEventListener("pointerdown", retry);
         document.removeEventListener("keydown", retry);
-        if (audio.volume <= 0) handle.finish();
+        // Don't let an unstarted, loading or autoplay-blocked iframe begin after leaving.
+        if (!started || audio.volume <= 0) handle.finish();
         else fade(0, () => handle.finish(), duration);
         return outgoing;
       },
@@ -59,26 +72,21 @@ export function useNovelAudio(url, enabled) {
     const failed = () => handle.finish();
     const play = () => {
       if (finished || outgoing) return;
-      const heldAt = Date.now();
-      hold(true);
+      holdAudio(handle);
       audio.play().then(() => {
-        if (finished || outgoing) { audio.pause(); return; }
+        if (finished) { audio.pause(); return; }
+        started = true;
         document.removeEventListener("pointerdown", retry);
         document.removeEventListener("keydown", retry);
-        // Count loading time toward the site-music handoff rather than adding
-        // another fixed pause after YouTube finally confirms playback.
-        const remaining = Math.max(0, 450 - (Date.now() - heldAt));
-        if (remaining) startTimer = setTimeout(() => fade(.35), remaining);
-        else fade(.35);
       }).catch(() => {
         if (finished || outgoing) return;
-        hold(false);
+        releaseAudio(handle);
         document.addEventListener("pointerdown", retry);
         document.addEventListener("keydown", retry);
       });
     };
     function retry() { play(); }
-    current = handle; active.current = handle;
+    active.current = handle;
     audio.addEventListener("error", failed);
     play();
     return () => { handle.fadeOut(); };
