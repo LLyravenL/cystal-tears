@@ -26,7 +26,19 @@ export function BaseballEmblem() {
   </svg>;
 }
 
-export function CompletionEmblem({ hourglass, higurashi, corpse, air, clannad, kanon, littleBusters }) {
+// A small white narcissus with a warm yellow centre, kept outside the video.
+export function NarcissusEmblem() {
+  return <svg className="tp-narcissus-emblem" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <g fill="#fffef6" stroke="#a8aa94" strokeWidth=".8">
+      <ellipse cx="12" cy="6.3" rx="2.7" ry="5" /><ellipse cx="12" cy="17.7" rx="2.7" ry="5" />
+      <ellipse cx="12" cy="6.3" rx="2.7" ry="5" transform="rotate(60 12 12)" /><ellipse cx="12" cy="17.7" rx="2.7" ry="5" transform="rotate(60 12 12)" />
+      <ellipse cx="12" cy="6.3" rx="2.7" ry="5" transform="rotate(120 12 12)" /><ellipse cx="12" cy="17.7" rx="2.7" ry="5" transform="rotate(120 12 12)" />
+    </g><circle cx="12" cy="12" r="3" fill="#d9bd68" stroke="#ad9552" strokeWidth=".7" />
+  </svg>;
+}
+
+export function CompletionEmblem({ hourglass, higurashi, corpse, air, clannad, kanon, littleBusters, narcissu }) {
+  if (narcissu) return <NarcissusEmblem />;
   if (littleBusters) return <BaseballEmblem />;
   if (kanon) return <Snowflake size={15} aria-hidden="true" />;
   if (clannad) return <DangoEmblem />;

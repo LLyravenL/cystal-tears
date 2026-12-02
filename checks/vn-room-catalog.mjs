@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {vnRoomRoutes,vnRoomSelection,normalizeVnRoomContext,validateVnRoomVideo} from '../src/vn-room-catalog.js';
 import {resolveVnRoomSelection} from '../server/vn-room.mjs';
-for(const id of ['air','kanon','little-busters','hourglass-of-summer','corpse-party']){
+for(const id of ['air','kanon','little-busters','hourglass-of-summer','corpse-party','narcissu']){
   for(const route of vnRoomRoutes(id))for(let i=0;i<route.parts.length;i++){
     const selection=vnRoomSelection(id,route,i);
     assert.equal(validateVnRoomVideo(selection.vn,selection.videoId).episode,i);
@@ -9,6 +9,10 @@ for(const id of ['air','kanon','little-busters','hourglass-of-summer','corpse-pa
   }
 }
 assert.equal(vnRoomRoutes('hourglass-of-summer')[0].parts.length,7);
+assert.equal(vnRoomRoutes('narcissu')[0].parts[0].videoId,'DejEb0dVYkE');
+assert.equal(vnRoomRoutes('narcissu')[0].parts[0].duration,'3:08:47');
+assert.throws(()=>validateVnRoomVideo({vnId:'narcissu',routeId:'walkthrough',episode:0},'wrong000000'));
+assert.throws(()=>normalizeVnRoomContext({vnId:'narcissu',routeId:'walkthrough',episode:1}));
 assert.equal(vnRoomRoutes('clannad').length,18);
 const tomoyo=vnRoomRoutes('clannad').find(r=>r.id==='tomoyo');
 assert.equal(tomoyo.parts.length,34);
