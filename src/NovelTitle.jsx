@@ -536,8 +536,8 @@ export default function NovelTitle({
           <div className="tp-notes-anchor">
             <button className="tp-id" type="button" onClick={() => { setSimilarOpen(false); setRelatedOpen(false); setSynopsisOpen(!synopsisOpen); }} aria-label="Read story notes" aria-controls="vn-synopsis-drawer"><BookOpen size={14} /> Story notes</button>
             {shareUrl && <div className="tp-notes-share">
-              <button type="button" className="tp-btn tp-share" aria-label="Share visual novel" title="Share visual novel" onClick={shareNovel}>
-                {shareNote ? <Check size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />}
+              <button type="button" className="tp-share" aria-label="Share visual novel" title="Share visual novel" onClick={shareNovel}>
+                {shareNote ? <Check size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
               </button>
               <span className="tp-share-note" role="status">{shareNote}</span>
             </div>}

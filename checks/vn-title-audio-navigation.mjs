@@ -67,6 +67,8 @@ try {
   await click(document.querySelector('[aria-label="Share visual novel"]'));
   assert.equal(copied,'https://example.test/?vn=narcissu');
   assert.equal(document.querySelector('[role="status"]').textContent,'Link copied');
+  assert.equal(document.querySelector('[aria-label="Share visual novel"]').textContent,'','Share confirmation stays icon-only');
+  assert.ok(document.querySelector('[aria-label="Share visual novel"] .lucide-check'),'Copy confirmation is conveyed with the check icon');
   navigator.clipboard.writeText=async()=>{throw new Error('denied');};
   let prompted;
   window.prompt=(label,url)=>{prompted=url;};

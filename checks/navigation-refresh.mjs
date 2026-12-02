@@ -86,8 +86,10 @@ try {
     }
     const share = await phone.getByRole('button',{name:'Share visual novel'}).boundingBox();
     const notes = await phone.getByRole('button',{name:'Read story notes'}).boundingBox();
-    assert.ok(share && notes && Math.abs(share.x-notes.x)<1 && share.y>=notes.y+notes.height, `Share is directly below the left edge of Story notes at ${viewport.width}x${viewport.height}`);
-    assert.ok(share.width>=44 && share.height>=44 && share.x+share.width<=viewport.width, 'Share remains a visible touch target');
+    assert.ok(share && notes && Math.abs(share.x+5-notes.x)<1 && share.y+5>=notes.y+notes.height, `Share is directly below the left edge of Story notes at ${viewport.width}x${viewport.height}`);
+    const heart = await phone.locator('.tp-heart').boundingBox();
+    const drawn=await phone.locator('.tp-share').evaluate(el=>{const css=getComputedStyle(el,'::before');return {width:parseFloat(css.width),height:parseFloat(css.height)};});
+    assert.ok(heart && drawn.width===heart.width && drawn.height===heart.height && share.x+share.width<=viewport.width, 'Share matches the heart and remains visible');
     await phone.close();
   }
   const fresh = await browser.newPage();

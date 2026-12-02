@@ -27,9 +27,15 @@ try {
     await page.locator('.tp-actions').waitFor();
     const share=page.getByRole('button',{name:'Share visual novel'});
     const notes=page.getByRole('button',{name:'Read story notes'});
-    const s=await share.boundingBox(), n=await notes.boundingBox();
-    assert.ok(s && n && Math.abs(s.x-n.x)<1 && s.y>=n.y+n.height,`${id} ${width}x${height}: Share is directly beneath the left edge of Story notes`);
-    assert.ok(s.width>=44 && s.height>=44 && s.x>=0 && s.x+s.width<=width && s.y+s.height<=height,`${id}: Share has a visible 44px touch target`);
+    const s=await share.boundingBox(), n=await notes.boundingBox(), heart=await page.locator('.tp-heart').boundingBox();
+    assert.ok(s && n && Math.abs(s.x+5-n.x)<1 && s.y+5>=n.y+n.height,`${id} ${width}x${height}: Share is directly beneath the left edge of Story notes`);
+    const drawn=await share.evaluate(el=>{const css=getComputedStyle(el,'::before');return {width:parseFloat(css.width),height:parseFloat(css.height)};});
+    assert.ok(heart && drawn.width===heart.width && drawn.height===heart.height,`${id}: Share matches the heart's visual size`);
+    assert.ok(s.width>=44 && s.height>=44,`${id}: Share has a 44px touch target`);
+    assert.ok(s.x>=0 && s.x+s.width<=width && s.y+s.height<=height,`${id}: Share stays visible`);
+    const hit=await share.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+1,r.top+r.height/2)) && el.contains(document.elementFromPoint(r.right-1,r.top+r.height/2));});
+    assert.ok(hit,`${id}: Share retains a 44px touch area`);
+    assert.equal(await share.textContent(),'','Share is icon-only');
     const buttons=await page.locator('.tp-actions > button').evaluateAll(elements=>elements.map(el=>{
       const r=el.getBoundingClientRect(), p=el.closest('.tp-column').getBoundingClientRect();
       const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
@@ -41,8 +47,9 @@ try {
     }
     await share.click();
     assert.equal(await page.evaluate(()=>window.__copied),`${base}/?vn=${id}`);
-    const status=await page.locator('.tp-share-note').boundingBox();
-    assert.ok(status && status.x+status.width<=width,`${id}: copy confirmation stays on screen`);
+    assert.equal(await page.locator('.tp-share-note').textContent(),'Link copied','Copy remains announced');
+    assert.equal(await share.textContent(),'','Copy confirmation uses an icon rather than visible text');
+    assert.ok(await share.locator('.lucide-check').count(),'Copy success shows a check icon');
     await page.close();
   }
   console.log('VN share: left-aligned below Story notes and tappable on small landscape phones and desktop for all eight titles');
