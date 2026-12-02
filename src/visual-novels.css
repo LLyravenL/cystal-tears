@@ -3759,32 +3759,34 @@
 .tp-player-air .tp-air-feather { flex: 0 0 18px; color: #668fa5; }
 .tp-player-air .tp-air-caption > span:last-child { margin-left: auto; }
 
-/* Narcissu: quiet ivory paper, grey-green ink and a single white narcissus.
-   The archive cover remains in the header; the video stays unobstructed. */
-.tp-player-wrap.tp-player-narcissu { background: #e9ebe5; color: #505b52; }
+/* Narcissu: muted blue-grey with warm, paper-brown accents. The cover remains
+   in the header; the playback surface itself stays dark and unobstructed. */
+.tp-player-wrap.tp-player-narcissu { background: #dce6e9; color: #354e59; }
 .tp-player-narcissu .tp-watch-head {
-  background-color: #f7f8f1;
-  background-image: linear-gradient(90deg, #f7f8f1 0%, #f7f8f1d9 45%, #f7f8f1d9 100%), var(--narcissu-art, none);
+  background-color: #f1e8dc;
+  background-image: linear-gradient(90deg, #f1e8dc 0%, #f1e8dce0 45%, #f1e8dce0 100%), var(--narcissu-art, none);
   background-size: 100% 100%, 38% auto; background-position: center, right center; background-repeat: no-repeat;
-  border: 1px solid #c5ccc0; border-bottom: 3px solid #b6c0a5;
+  border: 1px solid #bda996; border-bottom: 3px solid #a7846c;
 }
 .tp-player-narcissu .tp-watch-heading { position: relative; }
-.tp-player-narcissu .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #aab99b; }
-.tp-player-narcissu .tp-watch-heading > small { color: #6e786c; }
-.tp-player-narcissu .tp-watch-heading h2 { margin: 5px 0 0; color: #505e50; font: 24px/1.2 Georgia, serif; letter-spacing: .5px; }
+.tp-player-narcissu .tp-watch-heading::after { content: ""; position: absolute; right: 18px; bottom: 10px; width: 32px; height: 2px; background: #a7846c; }
+.tp-player-narcissu .tp-watch-heading > small { color: #62564e; }
+.tp-player-narcissu .tp-watch-heading h2 { margin: 5px 0 0; color: #354e59; font: 24px/1.2 Georgia, serif; letter-spacing: .5px; }
 /* The original mark is very wide; give it room to remain legible. */
 .tp-player-narcissu .tp-themed-wordmark { width: 220px; height: 34px; }
 .tp-player-narcissu .tp-watch-head > .tp-narcissu-header-art { background-image: var(--narcissu-art, none); background-position: center 38%; background-size: cover; background-repeat: no-repeat; clip-path: polygon(20% 0,100% 0,100% 100%,0 100%); }
 .tp-player-narcissu .tp-back,
-.tp-player-narcissu .tp-watch-tools .tp-btn { background: #f8f9f3; color: #505e50; border: 1px solid #c5ccc0; border-left: 3px solid #aab99b; }
-.tp-player-narcissu .tp-watch-tools .tp-btn:hover { background: #edf1e5; }
-.tp-player-narcissu .tp-player-frame { border: 1px solid #aeb8aa; background: #151b17; box-shadow: none; }
-.tp-player-narcissu .tp-screening-footer { border-top: 1px solid #c5ccc0; padding-top: 8px; }
-.tp-narcissu-caption { display: flex; align-items: center; gap: 8px; margin: 0; color: #626f60; font-size: 11px; }
+.tp-player-narcissu .tp-watch-tools .tp-btn { background: #f7efe6; color: #354e59; border: 1px solid #baa694; border-left: 3px solid #a7846c; }
+.tp-player-narcissu .tp-watch-tools .tp-btn:hover { background: #eadfd1; }
+.tp-player-narcissu .tp-watch-tools .tp-btn:focus-visible,
+.tp-player-narcissu .tp-back:focus-visible { outline: 2px solid #486a7a; outline-offset: 2px; }
+.tp-player-narcissu .tp-player-frame { border: 1px solid #869da6; background: #141f24; box-shadow: none; }
+.tp-player-narcissu .tp-screening-footer { border-top: 1px solid #a7b6ba; padding-top: 8px; }
+.tp-narcissu-caption { display: flex; align-items: center; gap: 8px; margin: 0; color: #405965; font-size: 11px; }
 .tp-narcissu-caption > span:last-child { margin-left: auto; }
 .tp-narcissus-emblem { flex: 0 0 auto; width: 18px; height: 18px; }
 .tp-player-narcissu .tp-completion-toggle.is-completed,
-.tp-player-narcissu .tp-screening-footer.is-completed { background: #e1eadb; color: #495f48; border-color: #aab99b; }
+.tp-player-narcissu .tp-screening-footer.is-completed { background: #e8dccf; color: #4f443c; border-color: #a7846c; }
 @media (max-width: 700px), (max-height: 440px) {
   .tp-player-narcissu .tp-watch-heading h2 { font-size: 18px; }
   .tp-player-narcissu .tp-themed-wordmark { width: 160px; height: 26px; }
