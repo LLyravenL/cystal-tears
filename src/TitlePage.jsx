@@ -11,7 +11,7 @@ import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop } from "./title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates, HOURGLASS_BANNER_ORIGINAL } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
@@ -112,11 +112,12 @@ function usePictureWalk(sources, timeoutMs = 8000) {
 /** Walk the banner ladder independently of posters. A new ladder starts at its
  * first URL immediately, even before effects run, so navigation or a late TMDB
  * result can never inherit the old ladder's step. */
-function useBackdrop(sources, identity, timeoutMs = 4000) {
+function useBackdrop(sources, identity, timeoutMs = 4000, prioritySources = []) {
   const signature = JSON.stringify([identity, sources]);
   const [walk, setWalk] = useState({ signature: "", step: 0 });
   const step = walk.signature === signature ? walk.step : 0;
   const current = sources[step] || "";
+  const currentTimeout = prioritySources.includes(current) ? 10000 : timeoutMs;
   useEffect(() => {
     if (!current) return undefined;
     let finished = false;
@@ -126,7 +127,7 @@ function useBackdrop(sources, identity, timeoutMs = 4000) {
       finished = true;
       setWalk({ signature, step: step + 1 });
     };
-    const timer = setTimeout(fail, timeoutMs);
+    const timer = setTimeout(fail, currentTimeout);
     picture.onload = () => {
       if (finished) return;
       finished = true;
@@ -136,7 +137,7 @@ function useBackdrop(sources, identity, timeoutMs = 4000) {
     picture.onerror = fail;
     picture.src = current;
     return () => { finished = true; clearTimeout(timer); };
-  }, [signature, step, current, timeoutMs]);
+  }, [signature, step, current, currentTimeout]);
   return { current, loaded: walk.signature === signature && walk.step === step && walk.loaded === true };
 }
 
@@ -342,9 +343,10 @@ export default function TitlePage({
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
 
   // Banner identity comes from the current title, not the previous detail while
-  // navigation is in progress. TMDB and Kitsu are the only title backdrop sources.
+  // navigation is in progress. Hourglass has one explicitly selected exception.
   const backdropMalId = currentMalId;
   const backdropAniId = anime.idAniList || (backdropMalId ? getAniListId(Number(backdropMalId)) : null);
+  const customBannerSources = userTitleBackdropCandidates(backdropMalId, backdropAniId);
   const selectedTmdbBanner = preferredTitleBackdrop(backdropMalId) || (tmdbBanner.key === tmdbKey ? tmdbBanner.url : "");
   const validKitsuId = (id) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && Number(id) <= 10_000_000;
   const kitsuKey = validKitsuId(backdropMalId) ? `malId=${Number(backdropMalId)}` : validKitsuId(backdropAniId) ? `aniListId=${Number(backdropAniId)}` : "";
@@ -358,15 +360,15 @@ export default function TitlePage({
     return () => { cancelled = true; };
   }, [kitsuKey]);
   const titleKitsuBanner = (selectedTmdbBanner || tmdbBanner.key === tmdbKey) && kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : "";
-  // Finish both direct and proxied TMDB attempts before trying Kitsu. Never use
-  // a generic default, AniList artwork or a poster as a title-page banner.
+  // The user-selected Hourglass image is the sole exception. Otherwise, finish
+  // all TMDB routes before Kitsu; never use a generic default, AniList or a poster.
   const bannerSources = useMemo(
-    () => [...new Set([...artPicture(selectedTmdbBanner), ...artPicture(titleKitsuBanner)])],
-    [selectedTmdbBanner, titleKitsuBanner],
+    () => [...new Set([...customBannerSources, ...artPicture(selectedTmdbBanner), ...artPicture(titleKitsuBanner)])],
+    [backdropMalId, backdropAniId, selectedTmdbBanner, titleKitsuBanner],
   );
-  const { current: bannerUrl, loaded: bannerLoaded } = useBackdrop(bannerSources, tmdbKey, 4000);
-  const bannerProvider = bannerLoaded ? (artPicture(selectedTmdbBanner).includes(bannerUrl) ? "TMDB" : artPicture(titleKitsuBanner).includes(bannerUrl) ? "Kitsu" : "") : "";
-  const bannerProviderUrl = bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
+  const { current: bannerUrl, loaded: bannerLoaded } = useBackdrop(bannerSources, tmdbKey, 4000, customBannerSources);
+  const bannerProvider = !bannerLoaded ? "" : customBannerSources.includes(bannerUrl) ? "Catbox" : artPicture(selectedTmdbBanner).includes(bannerUrl) ? "TMDB" : artPicture(titleKitsuBanner).includes(bannerUrl) ? "Kitsu" : "";
+  const bannerProviderUrl = bannerProvider === "Catbox" ? HOURGLASS_BANNER_ORIGINAL : bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
   // AniList still supplies identity and artwork to the separate list editor; it is
