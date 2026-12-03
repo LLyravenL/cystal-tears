@@ -1,6 +1,6 @@
 // src/catalogue.js
 import { xhrJson } from "./xhr.js";
-import { pickTmdbBackdrop, pickTmdbMatch } from "./tmdb-match.js";
+import { pickTmdbBackdrop, pickTmdbMatch, pickTitleTmdbBackdrop } from "./tmdb-match.js";
 import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
 
 const memory = new Map();
@@ -145,6 +145,17 @@ export async function fetchTMDbBanner(title) {
   } catch (error) {
     return null;
   }
+}
+
+/** Title pages require the correct adaptation, not merely a similarly named hit.
+ * Search all known names together; the existing search cache deduplicates calls. */
+export async function fetchTMDbTitleBanner({ names = [], format, year } = {}) {
+  const terms = [...new Set(names.filter(name => typeof name === "string" && name.trim()))];
+  if (!terms.length) return null;
+  const responses = await Promise.all(terms.map(name => searchTMDb(name).catch(() => ({ tv: [], movie: [] }))));
+  const found = { tv: responses.flatMap(result => result.tv), movie: responses.flatMap(result => result.movie) };
+  const backdrop = pickTitleTmdbBackdrop(found, { names: terms, format, year });
+  return backdrop ? `${TMDB_IMG}/t/p/w1280${backdrop}` : null;
 }
 
 /** Vertical TMDB poster for the anime title (used behind the player when TVMaze has no match). */
