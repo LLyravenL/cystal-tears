@@ -1,3 +1,4 @@
+import { HOURGLASS_SOUNDTRACK } from "./vn-hourglass-soundtrack.js";
 import { AIR_ROUTES, AIR_TOTAL_SECONDS } from "./air-walkthrough.js";
 // Visual Novels — the six prints on the table.
 // Cover art lives in public/ (served from the site root). The walkthroughs are
@@ -180,12 +181,12 @@ export const VN_SOUNDTRACK_REFERENCES = {
   kanon: "https://youtu.be/HrD-Ue318v0",
   "little-busters": "https://youtu.be/UppbLQI562s",
   clannad: "https://youtu.be/uSp52w0y3Xg",
-  "hourglass-of-summer": "https://youtu.be/OBmgdSLI0JY",
   higurashi: "https://youtu.be/xtVg3QlNZuE",
   "corpse-party": "https://youtu.be/XOzJ56yihVQ",
   narcissu: "https://youtu.be/zaRRIhLAcy4",
 };
 
 export function soundtrackFor(novel) {
-  return novel?.soundtrackUrl || VN_SOUNDTRACK_REFERENCES[walkthroughFor(novel)?.id] || null;
+  const id = walkthroughFor(novel)?.id;
+  return novel?.soundtrackUrl || (id === "hourglass-of-summer" ? HOURGLASS_SOUNDTRACK : VN_SOUNDTRACK_REFERENCES[id]) || null;
 }
