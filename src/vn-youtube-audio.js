@@ -1,6 +1,7 @@
 // VN-only transport using the collection's iframe/postMessage technique, but
 // deliberately NOT its shared tape singleton, host, queue, or event handlers.
 export function youtubeVideoId(url) {
+  if (typeof url !== "string") return null;
   try {
     const parsed = new URL(url);
     const id = parsed.hostname === "youtu.be" ? parsed.pathname.slice(1)
