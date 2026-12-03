@@ -1,38 +1,37 @@
 // TMDB matching, shared by the app and the share-link function (api/share-anime.js).
 // Pure functions, no imports, so they run in the browser and on Vercel.
 
-// Lowercase letters and digits only, so "Perfect Blue" and "perfect-blue" compare equal.
-// No Unicode regex classes: older Android WebViews do not support them.
+// Case, spacing and common punctuation differences are harmless; keep non-Latin
+// letters so Japanese originals can be matched too. Avoid Unicode-property regexes
+// for older Android WebViews.
 export function sameName(a, b) {
-  const x = String(a || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-  const y = String(b || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const clean = value => {
+    let text = String(value || "").toLowerCase();
+    if (typeof text.normalize === "function") text = text.normalize("NFKC");
+    return text.replace(/[\s!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~・：！？。、「」『』（）［］〜～]+/g, "");
+  };
+  const x = clean(a), y = clean(b);
   return x !== "" && x === y;
 }
 
-/**
- * Picks the TMDB result for an anime title from TMDB search results (tv and/or movie).
- * Only results with a backdrop are considered.
- * 1) Japanese animation (the usual match).
- * 2) Otherwise a Japanese title whose name is exactly the anime's name.
- *    TMDB often lists older films without the Animation genre.
- * Returns the TMDB result object, or null.
- */
+/** Only accept an exact title match. A TMDB search can include unrelated anime;
+ * being Japanese animation alone is not proof that it is this title. */
+export function pickTmdbBannerMatch(results, title) {
+  const matches = (results || []).filter(item => item && item.backdrop_path && item.original_language === "ja" &&
+    [item.title, item.name, item.original_title, item.original_name].some(name => sameName(name, title)));
+  return matches.find(item => item.genre_ids && item.genre_ids.indexOf(16) !== -1) || matches[0] || null;
+}
+
+// Preserve the broader matcher used for player and artwork lookup.
 export function pickTmdbMatch(results, title) {
-  const withBackdrop = (results || []).filter((item) => item && item.backdrop_path);
-  const animation = withBackdrop.find((item) =>
-    item.original_language === "ja" &&
-    item.genre_ids && item.genre_ids.indexOf(16) !== -1 // 16 is Animation
-  );
-  if (animation) return animation;
-  const exact = withBackdrop.find((item) =>
-    item.original_language === "ja" &&
-    [item.title, item.name, item.original_title, item.original_name].some((n) => sameName(n, title))
-  );
-  return exact || null;
+  const withBackdrop = (results || []).filter(item => item && item.backdrop_path);
+  return withBackdrop.find(item => item.original_language === "ja" && item.genre_ids && item.genre_ids.indexOf(16) !== -1) ||
+    withBackdrop.find(item => item.original_language === "ja" &&
+      [item.title, item.name, item.original_title, item.original_name].some(name => sameName(name, title))) || null;
 }
 
 /** Backdrop path for the anime title, or null. */
 export function pickTmdbBackdrop(results, title) {
-  const match = pickTmdbMatch(results, title);
+  const match = pickTmdbBannerMatch(results, title);
   return match ? match.backdrop_path : null;
 }
