@@ -123,12 +123,12 @@ const cases = [
   }],
   ["the backdrop is one address at a time too", () => {
     assert.ok(/function useBackdrop\(/.test(page), "the style rule gets a walker of its own");
-    assert.ok(/picture\.onerror = \(\) => \{[\s\S]*noteRefused\(src\)/.test(page), "a refused backdrop moves on");
-    assert.ok(/const bannerUrl = useBackdrop\(bannerSources, customBanner \? 10000 : 4000\)/.test(page), "and the stylesheet follows it");
+    assert.ok(/picture\.onerror = fail/.test(page), "a refused backdrop moves on");
+    assert.ok(/const bannerUrl = useBackdrop\(bannerSources, tmdbKey, 4000\)/.test(page), "and the stylesheet follows it");
     assert.ok(/"--title-banner": bannerUrl \? /.test(page), "with the gradient alone when there is nothing at all");
   }],
   ["the page and the cards share one memory of what works", () => {
-    assert.ok(/import \{ artMemory, artOrder \} from "\.\/art\.js"/.test(page), "the title page uses it");
+    assert.ok(/import \{ artMemory, artOrder, artPicture \} from "\.\/art\.js"/.test(page), "the title page uses it");
     assert.ok(/artMemory\.refused\(url\)/.test(app), "the cards skip what it remembers as dead");
     assert.ok(/artMemory\.note\(src, true\)/.test(app), "and record what does arrive");
     assert.ok(/artMemory\.note\(src, false\)/.test(app), "and what does not");

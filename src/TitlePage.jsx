@@ -4,14 +4,14 @@ import "./revision.css";
 import "./title-characters.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
-import { artMemory, artOrder } from "./art.js";
+import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
@@ -109,13 +109,30 @@ function usePictureWalk(sources, timeoutMs = 8000) {
   return { current, shown, loaded, noteRefused };
 }
 
-/**
- * The backdrop is a style rule. It paints whatever it is given as it arrives and shows the soft
- * gradient — never a broken frame — when an address fails, so it can take the address being asked
- * for rather than waiting for it.
- */
-function useBackdrop(sources, timeoutMs = 4000) {
-  return usePictureWalk(sources, timeoutMs).current;
+/** Walk the banner ladder independently of posters. A new ladder starts at its
+ * first URL immediately, even before effects run, so navigation or a late TMDB
+ * result can never inherit the old ladder's step. */
+function useBackdrop(sources, identity, timeoutMs = 4000) {
+  const signature = JSON.stringify([identity, sources]);
+  const [walk, setWalk] = useState({ signature: "", step: 0 });
+  const step = walk.signature === signature ? walk.step : 0;
+  const current = sources[step] || "";
+  useEffect(() => {
+    if (!current) return undefined;
+    let finished = false;
+    const picture = new Image();
+    const fail = () => {
+      if (finished) return;
+      finished = true;
+      setWalk({ signature, step: step + 1 });
+    };
+    const timer = setTimeout(fail, timeoutMs);
+    picture.onload = () => { finished = true; clearTimeout(timer); };
+    picture.onerror = fail;
+    picture.src = current;
+    return () => { finished = true; clearTimeout(timer); };
+  }, [signature, step, current, timeoutMs]);
+  return current;
 }
 
 function Poster({ anime }) {
@@ -172,7 +189,9 @@ export default function TitlePage({
   const [editorsChoiceIds, setEditorsChoiceIds] = useState(null);
   const editorsChoice = isEditorsChoice(editorsChoiceIds, anime);
   const [syncOpen, setSyncOpen] = useState(initialSyncOpen);
-  const [tmdbBanner, setTmdbBanner] = useState("");
+  const [tmdbBanner, setTmdbBanner] = useState({ key: "", url: "" });
+  const tmdbNames = [anime.title?.english, anime.title?.romaji, anime.title?.native].filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
+  const tmdbKey = JSON.stringify([anime.id, anime.idMal, anime.idAniList, ...tmdbNames]);
   const [titleBannerData, setTitleBannerData] = useState(null);
   const [titleBannerLoading, setTitleBannerLoading] = useState(false);
   useEffect(() => {
@@ -188,20 +207,21 @@ export default function TitlePage({
     return () => { cancel = true; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [anime.id, anime.idMal, anime.idAniList]);
 
-  // Start the cached TMDB backdrop lookup as soon as the title opens, in parallel with Jikan and
-  // AniList. Search results are session/local-storage cached, and artOrder adds the same-origin
-  // image proxy so slow third-party image hosts do not leave the title without its banner.
+  // Search alternate names only when the previous exact-name search has no match.
+  // A key prevents the previous anime's result from flashing during navigation.
   useEffect(() => {
     let cancel = false;
-    const name = anime.title?.english || anime.title?.romaji || "";
-    setTmdbBanner("");
-    if (name) {
-      fetchTMDbBannerCached(name)
-        .then((url) => { if (!cancel) setTmdbBanner(url || ""); })
-        .catch(() => { if (!cancel) setTmdbBanner(""); });
-    }
+    const names = JSON.parse(tmdbKey).slice(3);
+    (async () => {
+      for (const name of names) {
+        const url = await fetchTMDbBannerCached(name).catch(() => null);
+        if (cancel) return;
+        if (url) { setTmdbBanner({ key: tmdbKey, url }); return; }
+      }
+      if (!cancel) setTmdbBanner({ key: tmdbKey, url: "" });
+    })();
     return () => { cancel = true; };
-  }, [anime.id, anime.idMal, anime.idAniList, anime.title?.english, anime.title?.romaji]);
+  }, [tmdbKey]);
 
   // Native share sheet where it exists (WhatsApp is in it on phones); otherwise copy the link.
   async function shareTitle(d) {
@@ -311,12 +331,13 @@ export default function TitlePage({
   // id explicitly rather than sending that number to the MAL-keyed catalogue.
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
 
-  // User-selected art takes priority, followed by the curated or searched TMDB backdrop and
-  // this title's AniList banner. Perfect Blue keeps its curated TMDB choice rather than the default.
-  const customBanner = userTitleBackdrop(malId, alId);
-  const selectedTmdbBanner = preferredTitleBackdrop(malId) || tmdbBanner;
+  // Banner identity comes from the current title, not the previous detail while
+  // navigation is in progress. TMDB and Kitsu are the only title backdrop sources.
+  const backdropMalId = anime.idMal || (anime.idAniList ? getMalId(anime.idAniList) : anime.id);
+  const backdropAniId = anime.idAniList || (backdropMalId ? getAniListId(Number(backdropMalId)) : null);
+  const selectedTmdbBanner = preferredTitleBackdrop(backdropMalId) || (tmdbBanner.key === tmdbKey ? tmdbBanner.url : "");
   const validKitsuId = (id) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && Number(id) <= 10_000_000;
-  const kitsuKey = validKitsuId(malId) ? `malId=${Number(malId)}` : validKitsuId(alId) ? `aniListId=${Number(alId)}` : "";
+  const kitsuKey = validKitsuId(backdropMalId) ? `malId=${Number(backdropMalId)}` : validKitsuId(backdropAniId) ? `aniListId=${Number(backdropAniId)}` : "";
   const [kitsuBanner, setKitsuBanner] = useState({ key: "", url: "" });
   useEffect(() => {
     if (!kitsuKey) return undefined;
@@ -326,19 +347,18 @@ export default function TitlePage({
       .catch(() => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: "" }); });
     return () => { cancelled = true; };
   }, [kitsuKey]);
-  const titleKitsuBanner = kitsuBanner.key === kitsuKey ? kitsuBanner.url : "";
+  const titleKitsuBanner = (selectedTmdbBanner || tmdbBanner.key === tmdbKey) && kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : "";
+  // Finish both direct and proxied TMDB attempts before trying Kitsu. Never use
+  // a generic default, AniList artwork or a poster as a title-page banner.
   const bannerSources = useMemo(
-    () => [...new Set([
-      ...userTitleBackdropCandidates(malId, alId),
-      ...artOrder(selectedTmdbBanner, titleKitsuBanner === KITSU_DEFAULT_BANNER ? "" : titleKitsuBanner, titleBannerData?.current?.bannerImage, titleKitsuBanner === KITSU_DEFAULT_BANNER ? titleKitsuBanner : ""),
-    ])],
-    [malId, alId, selectedTmdbBanner, titleKitsuBanner, titleBannerData?.current?.bannerImage],
+    () => [...new Set([...artPicture(selectedTmdbBanner), ...artPicture(titleKitsuBanner)])],
+    [selectedTmdbBanner, titleKitsuBanner],
   );
-  const bannerUrl = useBackdrop(bannerSources, customBanner ? 10000 : 4000);
+  const bannerUrl = useBackdrop(bannerSources, tmdbKey, 4000);
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
-  // Keep one title-specific AniList landscape banner as the TMDB fallback; no recommendation
-  // banner strip is rendered on the title page.
+  // AniList still supplies identity and artwork to the separate list editor; it is
+  // not used as a title-page background.
   useEffect(() => {
     const request = buildTitleBannerQuery({ aniListId: alId, malId, search: bannerSearch });
     if (!request) {
