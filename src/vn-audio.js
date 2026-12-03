@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { takeVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
+import { discardPreparedVnAudio, takeVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
+import { createVnPlaylistAudio } from "./vn-playlist-audio.js";
 
 // Independent VN audio, with the same iframe command technique as the collection.
 export const VN_AUDIO_FADE_MS = 5000;
@@ -29,8 +30,9 @@ export function useNovelAudio(url, enabled) {
   const stop = useCallback((duration) => active.current?.fadeOut(duration) || Promise.resolve(), []);
   useEffect(() => {
     if (!url || !enabled) return undefined;
-    const videoId = youtubeVideoId(url);
-    const audio = videoId ? takeVnYouTubeAudio(videoId) : new Audio(url);
+    const videoId = Array.isArray(url) ? null : youtubeVideoId(url);
+    if (!videoId) discardPreparedVnAudio();
+    const audio = videoId ? takeVnYouTubeAudio(videoId) : Array.isArray(url) ? createVnPlaylistAudio(url) : new Audio(url);
     audio.loop = true;
     // Ask for sound as soon as the player is ready; don't add a five-second fade-in.
     audio.volume = VN_AUDIO_VOLUME;

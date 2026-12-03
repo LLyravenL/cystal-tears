@@ -21,6 +21,8 @@ for (const id of ['v70', 'missing', '../air', '', 'AIR']) {
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
 for (const name of ['window','document','HTMLElement','HTMLInputElement','localStorage','history']) globalThis[name] = dom.window[name];
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
+// jsdom does not implement media playback; title audio is exercised separately.
+globalThis.Audio = class extends dom.window.EventTarget { constructor(src) { super(); this.src=src; this.volume=1; } play() { return Promise.resolve(); } pause() {} load() {} removeAttribute() {} };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 window.matchMedia = () => ({matches:false,addEventListener(){},removeEventListener(){}});
 globalThis.fetch = async () => ({ok:false,json:async()=>({})});

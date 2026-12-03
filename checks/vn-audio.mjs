@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
-import {VN_SOUNDTRACK_REFERENCES} from '../src/visual-novels.js';
+import {VN_SOUNDTRACK_REFERENCES, soundtrackFor, VISUAL_NOVELS} from '../src/visual-novels.js';
 const dom = new JSDOM('<div id="root"></div>', {url:'https://example.test'});
 for (const name of ['window','document','HTMLElement']) globalThis[name] = dom.window[name];
 Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});
@@ -139,7 +139,20 @@ window.dispatchEvent(new window.MessageEvent('message',{source:blockedFrame.cont
 await wait(20);
 await app.stop(1);
 await app.act(async()=>app.mount(null));
-// Every supported title adopts its prewarmed player and requests sound immediately.
+// The Hourglass album uses native audio, advances as one player and fades on GO.
+const hourglass = soundtrackFor(VISUAL_NOVELS.find(n=>n.id==='hourglass-of-summer'));
+await app.act(async()=>{app.mount(hourglass);await wait(20);});
+const albumAudio=instances.at(-1);
+assert.equal(albumAudio.url,hourglass[0]);
+assert.equal(albumAudio.paused,false,'Hourglass album starts on its title page');
+assert.equal(holds.at(-1),true,'The album holds other background music');
+albumAudio.dispatchEvent(new window.Event('ended')); await wait(20);
+assert.equal(albumAudio.src,hourglass[1],'The next track starts automatically');
+await app.stop(1);
+assert.equal(albumAudio.paused,true,'Leaving fades and stops the album');
+assert.equal(holds.at(-1),false);
+await app.act(async()=>app.mount(null));
+// Every remaining YouTube title adopts its prewarmed player and requests sound immediately.
 for (const [title,url] of Object.entries(VN_SOUNDTRACK_REFERENCES)) {
   app.prepareVnAudio(url);
   const id=url.split('/').at(-1);
