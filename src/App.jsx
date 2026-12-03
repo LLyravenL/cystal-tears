@@ -1376,7 +1376,7 @@ function FloatingBubbles() {
 }
 
 // Prefer a user-selected title banner, then the episode image and TMDB fallback.
-function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback }) {
+export function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback }) {
   const [index, setIndex] = useState(0);
   const sources = episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback });
   const src = sources[index];
