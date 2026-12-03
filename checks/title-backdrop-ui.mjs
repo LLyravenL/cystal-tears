@@ -27,7 +27,7 @@ class FakeXHR {
   setRequestHeader() {}
   send() {
     requests.push(this.url);
-    if (this.url.startsWith('/tmdb-api/') || this.url.startsWith('/api/kitsu/banner?')) { pending.push(this); return; }
+    if (this.url.startsWith('/tmdb-api/') || this.url.startsWith('/api/kitsu/banner?') || this.url === '/tenrai-api/anime/43/full') { pending.push(this); return; }
     let data = { data: {} };
     if (/\/characters$|\/relations$|\/recommendations$/.test(this.url)) data = { data: [] };
     queueMicrotask(() => this.respond(data));
@@ -62,6 +62,8 @@ try {
   assert.equal(banner(), 'none', 'Kitsu waits for the TMDB lookup');
   await resolveTmdb('First title', [hit('Unrelated', '/wrong.jpg'), hit('First title', '/first.jpg')]);
   assert.match(banner(), /first\.jpg/);
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: TMDB\./);
+  assert.equal(document.querySelector('.simple-title-source a').href, 'https://image.tmdb.org/t/p/w1280/first.jpg');
   assert(!imageAttempts.includes(kitsu(1001)), 'Kitsu does not preempt a working TMDB image');
 
   // When the TMDB route fails, try the mapped Kitsu direct address then its proxy.
@@ -75,6 +77,8 @@ try {
   assert.match(banner(), /\/api\/art/);
   assert(imageAttempts.indexOf('/tmdb-img/t/p/w1280/fail.jpg') < imageAttempts.indexOf(kitsu(1002)));
   assert(imageAttempts.includes(artProxy(kitsu(1002))));
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: Kitsu\./);
+  assert.equal(document.querySelector('.simple-title-source a').href, kitsu(1002));
 
   // A failed English search can match the original name instead; unrelated results are rejected.
   await render(anime(1003, 'English name', { romaji: 'Original name' }));
@@ -85,12 +89,60 @@ try {
   await resolveTmdb('Original name', [hit('Original name', '/original.jpg')]);
   assert.match(banner(), /original\.jpg/);
 
-  // No real art means gradient only, even for Hourglass and Kitsu's generic placeholder.
+  // Hourglass is an explicit exception even when a TMDB banner exists. The
+  // sync dialog uses the exact same selected Catbox image.
+  const hourglassProxy = '/api/hourglass-banner';
+  const hourglassDirect = 'https://files.catbox.moe/uhsqvs.png';
   await render(anime(622, 'Hourglass test'));
-  await resolveKitsu(622, '/art/kitsu-default-cover.webp');
-  await resolveTmdb('Hourglass test', []);
+  assert.match(banner(), /hourglass-banner/);
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass test', [hit('Hourglass test', '/hourglass-tmdb.jpg')]);
+  assert.match(banner(), /hourglass-banner/, 'the user-selected image beats TMDB and Kitsu');
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: Catbox\./);
+  assert.equal(document.querySelector('.simple-title-source a').href, hourglassDirect);
+  await act(async () => document.querySelector('.title-watch-edit').click());
+  await flush();
+  assert.equal(document.querySelector('.title-sync-hero-image').getAttribute('src'), hourglassProxy, 'the actual sync dialog uses the same image');
+  await act(async () => document.querySelector('.title-sync-close').click());
+
+  // If the proxy fails, try the Catbox original before TMDB or Kitsu.
+  outcomes.set(hourglassProxy, 'fail');
+  await render(anime(1009, 'Other title'));
+  await render(anime(622, 'Hourglass proxy failure'));
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass proxy failure', [hit('Hourglass proxy failure', '/hourglass-backup.jpg')]);
+  assert.match(banner(), /files\.catbox\.moe/);
+  assert.equal(document.querySelector('.simple-title-source a').href, hourglassDirect);
+
+  // Both Catbox routes failing falls through to TMDB, then Kitsu normally.
+  outcomes.set(hourglassDirect, 'fail');
+  await render(anime(1010, 'Another title'));
+  await render(anime(622, 'Hourglass both failures'));
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass both failures', [hit('Hourglass both failures', '/hourglass-fallback.jpg')]);
+  assert.match(banner(), /hourglass-fallback\.jpg/);
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: TMDB\./);
+  // If TMDB has no match, the same failure path reaches mapped Kitsu.
+  await render(anime(1012, 'Different title'));
+  await render(anime(622, 'Hourglass Kitsu fallback'));
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass Kitsu fallback', []);
+  assert.match(banner(), /anime\/622\/cover_image/);
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: Kitsu\./);
+  outcomes.delete(hourglassProxy);
+  outcomes.delete(hourglassDirect);
+
+  // AniList-only imports still get the exception, but a conflicting MAL ID does not.
+  await render({ id: 622, idAniList: 622, title: { english: 'AniList Hourglass' }, genres: [], studios: { nodes: [] } });
+  assert.match(banner(), /hourglass-banner/);
+  await render({ ...anime(437, 'Conflicting title'), idAniList: 622 });
+  assert.doesNotMatch(banner(), /hourglass-banner|catbox/);
+
+  // Kitsu's generic placeholder is not used as a title backdrop.
+  await render(anime(1011, 'No art'));
+  await resolveKitsu(1011, '/art/kitsu-default-cover.webp');
+  await resolveTmdb('No art', []);
   assert.equal(banner(), 'none');
-  assert(!imageAttempts.includes('/api/hourglass-banner'));
 
   // Exhausted real URLs return to the gradient, not a generic or unrelated image.
   outcomes.set('/tmdb-img/t/p/w1280/broken.jpg', 'fail');
@@ -101,6 +153,7 @@ try {
   await resolveTmdb('Broken images', [hit('Broken images', '/broken.jpg')]);
   await flush();
   assert.equal(banner(), 'none', 'all failures leave the gradient');
+  assert.doesNotMatch(document.querySelector('.simple-title-source').textContent, /Backdrop:/);
 
   // A new provider list must restart at TMDB after the previous list exhausted.
   await render(anime(1007, 'Late Kitsu'));
@@ -117,6 +170,32 @@ try {
   assert.match(banner(), /stalled\.jpg/);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 4100)); });
   assert.match(banner(), /1008/);
+
+  // Both Ah! My Goddess adaptations share the same Japanese original title.
+  const goddess = { ...anime(9901, 'Ah! My Goddess', { native: 'ああっ女神さまっ' }), format: 'OVA', seasonYear: 1993 };
+  await render(goddess);
+  await resolveKitsu(9901, kitsu(9901));
+  const goddessResults = [
+    { ...hit('Ah! My Goddess', '/goddess-2005.jpg'), id: 912, original_name: 'ああっ女神さまっ', first_air_date: '2005-01-06' },
+    { ...hit('Oh! My Goddess', '/goddess-1993.jpg'), id: 29117, original_name: 'ああっ女神さまっ', first_air_date: '1993-02-21' },
+  ];
+  await resolveRequests(u => u.startsWith('/tmdb-api/') && ['Ah! My Goddess', 'ああっ女神さまっ'].includes(new URL(u, 'http://localhost').searchParams.get('query')), u => ({ results: u.includes('/search/tv?') ? goddessResults : [] }));
+  assert.match(banner(), /goddess-1993\.jpg/);
+  assert(!imageAttempts.includes('/tmdb-img/t/p/w1280/goddess-2005.jpg'));
+
+  // Realistic title collision: wait for the film's details before searching,
+  // rather than accepting a similarly named TV adaptation with incomplete data.
+  await render(anime(43, 'Ghost in the Shell'));
+  await resolveKitsu(43, kitsu(43));
+  assert.equal(banner(), 'none');
+  assert(!requests.some(u => u.includes('query=Ghost%20in%20the%20Shell')), 'wait for the movie identity');
+  await resolveRequests(u => u === '/tenrai-api/anime/43/full', { data: { mal_id: 43, title: 'Ghost in the Shell', title_english: 'Ghost in the Shell', title_japanese: 'Ghost in the Shell', type: 'Movie', year: 1995 } });
+  await resolveRequests(u => u.startsWith('/tmdb-api/') && new URL(u, 'http://localhost').searchParams.get('query') === 'Ghost in the Shell', u => ({ results: u.includes('/search/tv?')
+    ? [{ ...hit('Ghost in the Shell', '/ghost-tv.jpg'), id: 5, first_air_date: '2026-04-01' }]
+    : [{ id: 9323, title: 'Ghost in the Shell', original_language: 'ja', genre_ids: [16], release_date: '1995-11-18', backdrop_path: '/ghost-film.jpg' }] }));
+  assert.match(banner(), /ghost-film\.jpg/, 'the 1995 film wins');
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: TMDB\./);
+  assert(!imageAttempts.includes('/tmdb-img/t/p/w1280/ghost-tv.jpg'), 'never draw the wrong adaptation');
 
   // Late responses from the prior title must never change the current one.
   await render(anime(1004, 'Slow old title'));
