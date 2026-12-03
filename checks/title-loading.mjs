@@ -7,8 +7,8 @@ const banner = readFileSync(new URL('../src/AnimeTitleBanner.jsx', import.meta.u
 const styles = readFileSync(new URL('../src/title-sync.css', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 
-assert.ok(page.includes('buildTitleBannerQuery'), 'the title page loads a fallback banner for this title');
-assert.ok(page.includes('mapTitleBannerMedia'), 'AniList is only used for this title-specific banner fallback');
+assert.ok(page.includes('buildTitleBannerQuery'), 'the title page loads artwork for the sync editor');
+assert.ok(page.includes('mapTitleBannerMedia'), 'AniList is used for the title-specific editor artwork');
 assert.doesNotMatch(page, /AnimeBannerShelf|title-banner-shelf|Scenes from these anime|Landscape art · AniList/, 'the recommendation banner shelf is removed');
 assert.doesNotMatch(styles, /\.title-sync-(?:scrim|dialog|content)[^{]*\{[^}]*overflow-y:\s*auto/s, 'the editor has no scrolling pane');
 assert.match(styles, /\.title-sync-hero-image\s*\{[^}]*width:\s*100%;[^}]*height:\s*auto;[^}]*saturate\(1\.18\)/s, 'the actual image spans the width without stretching or side-cropping');
@@ -31,11 +31,10 @@ assert.match(page, /fetchTMDbBannerCached\(name\)/, 'TMDB lookup starts as the t
 const backdropStart = page.indexOf('const bannerSources = useMemo');
 const backdropEnd = page.indexOf('const bannerUrl = useBackdrop', backdropStart);
 const backdropSources = page.slice(backdropStart, backdropEnd);
-assert.match(page, /const selectedTmdbBanner = preferredTitleBackdrop\(malId\) \|\| tmdbBanner/, 'only curated titles replace the ordinary TMDB banner');
-assert.match(page, /const customBanner = userTitleBackdrop\(malId, alId\)/, 'the title page resolves the custom banner by ID');
-assert.match(backdropSources, /\.\.\.userTitleBackdropCandidates\(malId, alId\),[\s\S]*\.\.\.artOrder\(selectedTmdbBanner,/, 'the selected artwork stays ahead of TMDB, Kitsu and AniList, even after a previous failure');
-assert.doesNotMatch(backdropSources, /cover|poster|d\.bannerImage/i, 'no cover or poster is used as banner art');
-assert.match(page, /const bannerUrl = useBackdrop\(bannerSources, customBanner \? 10000 : 4000\)/);
+assert.match(page, /preferredTitleBackdrop\(backdropMalId\)/, 'the curated TMDB image remains title-specific');
+assert.match(backdropSources, /artPicture\(selectedTmdbBanner\)[\s\S]*artPicture\(titleKitsuBanner\)/, 'all TMDB routes precede Kitsu routes');
+assert.doesNotMatch(backdropSources, /userTitleBackdrop|bannerImage|cover|poster/i, 'no third-party or poster art is used as the title-page backdrop');
+assert.match(page, /const bannerUrl = useBackdrop\(bannerSources, tmdbKey, 4000\)/);
 assert.match(page, /apiJson\(`\/api\/kitsu\/banner\?\$\{kitsuKey\}`/, 'title-page Kitsu lookup uses the mapped ID');
 assert.match(page, /kitsuBanner\.key === kitsuKey/, 'late results cannot leak to another title');
 assert.match(page, /bannerImage=\{selectedTmdbBanner \|\| titleBannerData\?\.current\?\.bannerImage \|\| ""\}/, 'the editor header also receives the selected TMDB banner as a fallback');

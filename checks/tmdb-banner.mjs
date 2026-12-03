@@ -40,6 +40,17 @@ const cases = [
     assert.equal(pickTmdbBackdrop([{ title: "Other", original_language: "ja", genre_ids: [53], backdrop_path: "/o.jpg" }], "Perfect Blue"), null);
     assert.equal(pickTmdbBackdrop([{ title: "Perfect Blue", original_language: "ja", genre_ids: [16], backdrop_path: null }], "Perfect Blue"), null);
   }],
+  ["ignores unrelated Japanese animation ahead of an exact match", () => {
+    const other = { name: "Other anime", original_language: "ja", genre_ids: [16], backdrop_path: "/wrong.jpg" };
+    const exact = { name: "Perfect Blue", original_language: "ja", genre_ids: [16], backdrop_path: "/right.jpg" };
+    assert.equal(pickTmdbBackdrop([other, exact], "Perfect Blue"), "/right.jpg");
+    assert.equal(pickTmdbBackdrop([other], "Perfect Blue"), null);
+  }],
+  ["compares native titles without erasing their characters", () => {
+    const japanese = { name: "涼宮ハルヒの憂鬱", original_language: "ja", genre_ids: [16], backdrop_path: "/j.jpg" };
+    assert.equal(pickTmdbBackdrop([japanese], "涼宮ハルヒの憂鬱"), "/j.jpg");
+    assert.equal(pickTmdbBackdrop([japanese], "千と千尋の神隠し"), null);
+  }],
   ["an empty title never matches by name", () => {
     const results = [{ title: "", original_language: "ja", genre_ids: [53], backdrop_path: "/e.jpg" }];
     assert.equal(pickTmdbBackdrop(results, ""), null);
