@@ -9,7 +9,7 @@ import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
-import { loadEditorsChoice } from "./editors-choice.js";
+import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
 import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
@@ -169,7 +169,8 @@ export default function TitlePage({
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState("Characters");
   const [shareNote, setShareNote] = useState("");
-  const [editorsChoice, setEditorsChoice] = useState(false);
+  const [editorsChoiceIds, setEditorsChoiceIds] = useState(null);
+  const editorsChoice = isEditorsChoice(editorsChoiceIds, anime);
   const [syncOpen, setSyncOpen] = useState(initialSyncOpen);
   const [tmdbBanner, setTmdbBanner] = useState("");
   const [titleBannerData, setTitleBannerData] = useState(null);
@@ -179,11 +180,13 @@ export default function TitlePage({
   }, [initialSyncOpen]);
   useEffect(() => {
     let cancel = false;
-    loadEditorsChoice().then((ids) => {
-      if (!cancel) setEditorsChoice(ids.has(anime.id));
-    });
-    return () => { cancel = true; };
-  }, [anime.id]);
+    const refresh = () => loadEditorsChoice().then(ids => { if (!cancel) setEditorsChoiceIds(ids); });
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    refresh();
+    const timer = setInterval(onVisible, EDITORS_CHOICE_TTL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { cancel = true; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [anime.id, anime.idMal, anime.idAniList]);
 
   // Start the cached TMDB backdrop lookup as soon as the title opens, in parallel with Jikan and
   // AniList. Search results are session/local-storage cached, and artOrder adds the same-origin

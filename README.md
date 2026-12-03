@@ -95,6 +95,16 @@ npm run update:tokyoinsider -- ./tokyoinsider-index.html
 
 This writes `data/tokyoinsider-catalog.json` with `complete: true`; the backend then uses that bundled catalogue authoritatively. `npm run update:tokyoinsider -- --live` refreshes from TokyoInsider when the host is reachable. The file must contain the actual series links; title text alone is not enough to guarantee correct URLs.
 
+## Editor’s choice
+
+The title-page badge represents scores of 8–10 on the **public AniList anime list** of the
+site curator (`Leloill1`), not a visitor’s own scores. Visitors see the same choices without
+signing in or providing a username. To publish a new choice, save or sync the score to that
+AniList account and keep the list public; a local-only Crystal Tears rating is not shared.
+The browser and server each cache the list for three minutes, so updates normally appear
+within a few minutes (up to roughly six); an open title refreshes while visible and when
+returning to its tab. During an AniList outage the last successful list is retained.
+
 ## "Request to add"
 
 The Visual Novels sheet keeps a public wish list of archive titles people want a walkthrough for.
