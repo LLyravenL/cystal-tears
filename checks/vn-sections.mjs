@@ -15,6 +15,9 @@ for (const novel of VISUAL_NOVELS) {
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
 for (const name of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'localStorage', 'history']) globalThis[name] = dom.window[name];
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
+// jsdom does not implement media playback; title audio is exercised separately.
+const audioInstances=[];
+globalThis.Audio = class extends dom.window.EventTarget { constructor(src) { super(); this.src=src; this.volume=1; audioInstances.push(this); } play() { return Promise.resolve(); } pause() {} load() {} removeAttribute() {} };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const phoneListeners = new Set();
 const phoneMedia = { matches:false, addEventListener:(_event,fn)=>phoneListeners.add(fn), removeEventListener:(_event,fn)=>phoneListeners.delete(fn) };
@@ -158,7 +161,7 @@ try {
   assert.equal(document.querySelector('.tp-wordmark'), null, 'Broken wordmark falls back to text');
   assert.equal(document.querySelector('h1.tp-title').classList.contains('has-wordmark'), false, 'Fallback text is visible');
   assert.equal(document.querySelector('.tp.is-entering').getAttribute('aria-hidden'),'true');
-  assert.ok(document.querySelector('[data-vn-soundtrack="OBmgdSLI0JY"]'),'Selected OST is prepared before the title appears');
+  assert.ok(audioInstances.some(audio=>audio.src.includes('/cbypdyhr/01.mp3')),'Hourglass album starts when its title appears');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
   await act(flush);
