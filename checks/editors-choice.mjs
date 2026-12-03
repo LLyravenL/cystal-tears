@@ -1,103 +1,60 @@
-// Checks for src/editors-choice.js with an injected fetcher and an in-memory storage. No network.
-import assert from "node:assert/strict";
-import { createEditorsChoiceLoader, EDITORS_CHOICE_STORE, EDITORS_CHOICE_TTL_MS } from "../src/editors-choice.js";
+// No network: public curator data, pagination, browser cache and identity checks.
+import assert from 'node:assert/strict';
+import { createEditorsChoiceLoader, isEditorsChoice, EDITORS_CHOICE_STORE, EDITORS_CHOICE_TTL_MS, EDITORS_CHOICE_USER } from '../src/editors-choice.js';
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
-const memoryStorage = () => {
+const storage = () => {
   const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
+  return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v))};
 };
-
-let clock = 1_000_000;
-let calls = 0;
-let score = 9;
-let failNext = false;
-const fetcher = async () => {
+const page = (entries, hasNextChunk = false) => ({data:{MediaListCollection:{hasNextChunk,lists:[{entries}]}}});
+const entry = (score,idMal,id) => ({score,media:{idMal,id}});
+let clock=1_000_000, calls=0, rating=8, failChunk=0, badChunk=0;
+const store=storage();
+const fetcher=async ({query,variables}) => {
+  assert.equal(variables.name,EDITORS_CHOICE_USER,'always query the curator, not the viewer');
+  assert.match(query,/hasNextChunk/); assert.match(query,/perChunk:\s*500/);
   calls++;
-  if (failNext) {
-    failNext = false;
-    throw Error("AniList down");
-  }
-  return { data: { MediaListCollection: { lists: [{ entries: [
-    { score, media: { idMal: 1 } },
-    { score: 7.5, media: { idMal: 2 } },
-    { score: 0, media: { idMal: 3 } },
-    { score: 10, media: null },
-  ] }] } } };
+  const chunk=variables.chunk;
+  if (failChunk===chunk) throw Error('offline');
+  if (badChunk===chunk) return {data:{MediaListCollection:null}};
+  if (chunk===1) return page([entry(rating,10,110),entry(7.9,20,120),entry(10,null,130),entry(11,99,199)],true);
+  if (chunk===2) return page([entry(9,30,140),entry(0,40,150),{score:10,media:null}]);
+  throw Error('unexpected chunk');
 };
-// A "reload" is a new loader on the same storage, which is what a new page load does.
-const storage = memoryStorage();
-const reload = () => createEditorsChoiceLoader({ fetcher, storage, now: () => clock });
-let load = reload();
-
-const cases = [
-  ["the TTL is one week", () => {
-    assert.equal(EDITORS_CHOICE_TTL_MS, WEEK);
-  }],
-  ["keeps scores of 8 to 10 only, by MAL id", async () => {
-    assert.deepEqual([...(await load())], [1]);
-    assert.equal(calls, 1);
-  }],
-  ["a page reload within the week does not ask AniList again", async () => {
-    clock += 3 * 24 * 60 * 60 * 1000;
-    score = 10;
-    load = reload();
-    assert.deepEqual([...(await load())], [1]);
-    assert.equal(calls, 1);
-  }],
-  ["a rating change shows only after the week has passed", async () => {
-    clock += 5 * 24 * 60 * 60 * 1000; // 8 days after the first fetch
-    load = reload();
-    const ids = await load();
-    assert.equal(calls, 2);
-    assert.deepEqual([...ids], [1]);
-  }],
-  ["a rating that falls below 8 removes the badge at the weekly refresh", async () => {
-    score = 7;
-    clock += WEEK + 1;
-    load = reload();
-    assert.equal((await load()).size, 0);
-    assert.equal(calls, 3);
-  }],
-  ["a failed weekly refresh keeps the stored list and tries again next visit", async () => {
-    score = 9;
-    clock += WEEK + 1;
-    load = reload();
-    assert.deepEqual([...(await load())], [1], "a good refresh stores title 1");
-    clock += WEEK + 1;
-    failNext = true;
-    load = reload();
-    assert.deepEqual([...(await load())], [1], "the failed refresh falls back to the stored list");
-    const callsAfterFail = calls;
-    load = reload();
-    assert.deepEqual([...(await load())], [1]);
-    assert.equal(calls, callsAfterFail + 1, "the failed refresh was not stored, so the next visit asks again");
-  }],
-  ["with nothing stored and AniList down, the result is empty and not kept", async () => {
-    const fresh = memoryStorage();
-    failNext = true;
-    const l = createEditorsChoiceLoader({ fetcher, storage: fresh, now: () => clock });
-    assert.equal((await l()).size, 0);
-    assert.equal(fresh.getItem(EDITORS_CHOICE_STORE), null);
-  }],
-  ["concurrent title pages share one request", async () => {
-    const fresh = memoryStorage();
-    const before = calls;
-    const l = createEditorsChoiceLoader({ fetcher, storage: fresh, now: () => clock });
-    await Promise.all([l(), l(), l()]);
-    assert.equal(calls, before + 1);
-  }],
-];
-
-let failed = 0;
-for (const [name, fn] of cases) {
-  try {
-    await fn();
-    console.log("ok   -", name);
-  } catch (e) {
-    failed++;
-    console.log("FAIL -", name, "\n     ", e.message);
-  }
-}
-console.log(`${cases.length - failed}/${cases.length} passed`);
-process.exit(failed ? 1 : 0);
+const reload = () => createEditorsChoiceLoader({fetcher,storage:store,now:()=>clock});
+let load=reload();
+assert.equal(EDITORS_CHOICE_TTL_MS,180000);
+let ids=await load();
+assert.equal(calls,2,'complete curator list is fetched in chunks');
+assert.deepEqual([...ids],[10,'anilist:110','anilist:130',30,'anilist:140']);
+assert.equal(isEditorsChoice(ids,{id:10}),true,'MAL-keyed title');
+assert.equal(isEditorsChoice(ids,{id:'30',idMal:'30',idAniList:140}),true,'string IDs');
+assert.equal(isEditorsChoice(ids,{id:130,idAniList:130,idMal:null}),true,'AniList-only title');
+assert.equal(isEditorsChoice(ids,{id:10,idAniList:10,idMal:null}),false,'AniList-only ID must not collide with MAL');
+assert.equal(isEditorsChoice(ids,{id:20}),false,'score below 8 is not editorial choice');
+assert.equal(isEditorsChoice(ids,{id:99}),false,'invalid score above 10 is excluded');
+assert.equal(isEditorsChoice(ids,null),false);
+assert.equal(isEditorsChoice(null,{id:10}),false);
+clock+=EDITORS_CHOICE_TTL_MS-1;
+load=reload(); await load(); assert.equal(calls,2,'short cache shared across reloads');
+rating=7; clock+=2; load=reload(); ids=await load();
+assert.equal(calls,4); assert.equal(isEditorsChoice(ids,{id:10}),false,'lower rating removes the badge after refresh');
+rating=10; clock+=EDITORS_CHOICE_TTL_MS; ids=await reload()();
+assert.equal(isEditorsChoice(ids,{id:10}),true,'new qualifying rating appears after refresh');
+const good=store.getItem(EDITORS_CHOICE_STORE);
+clock+=EDITORS_CHOICE_TTL_MS; failChunk=2; ids=await reload()();
+assert.equal(isEditorsChoice(ids,{id:10}),true,'failed later chunk keeps full stale list');
+assert.equal(isEditorsChoice(ids,{id:30}),true,'failed later chunk never publishes partial list');
+assert.equal(store.getItem(EDITORS_CHOICE_STORE),good,'failed refresh never extends stale cache');
+failChunk=0; badChunk=1; await reload()(); assert.equal(store.getItem(EDITORS_CHOICE_STORE),good,'malformed response cannot erase choices');
+badChunk=0;
+const noStorage=createEditorsChoiceLoader({fetcher,now:()=>clock});
+const before=calls; await Promise.all([noStorage(),noStorage(),noStorage()]); assert.equal(calls,before+2,'concurrent requests share a complete fetch');
+await noStorage(); assert.equal(calls,before+2,'guests with unavailable storage also get a memory cache');
+const brokenStore=storage(); failChunk=1;
+const broken=createEditorsChoiceLoader({fetcher,storage:brokenStore,now:()=>clock});
+assert.equal((await broken()).size,0); assert.equal(brokenStore.getItem(EDITORS_CHOICE_STORE),null);
+failChunk=0; assert.equal(isEditorsChoice(await broken(),{id:10}),true,'initial failure retries');
+const legacy=storage(); legacy.setItem('ct-editors-choice',JSON.stringify({at:clock,ids:[]}));
+assert.equal(isEditorsChoice(await createEditorsChoiceLoader({fetcher,storage:legacy,now:()=>clock})(),{id:10}),true,'old week-long cache is ignored');
+console.log('Editor’s choice: curator-only 8–10 ratings, full pagination, short cache, guest access, ID matching and failures passed');
