@@ -35,3 +35,37 @@ export function pickTmdbBackdrop(results, title) {
   const match = pickTmdbBannerMatch(results, title);
   return match ? match.backdrop_path : null;
 }
+
+/** Match title-page backdrops conservatively against the requested anime identity.
+ * TMDB returns TV shows and movies together, and different adaptations can have
+ * exactly the same name. Reject contradictory formats/years and ambiguous hits. */
+export function pickTitleTmdbBackdrop(found, { names = [], format, year } = {}) {
+  const requestedNames = names.filter(name => typeof name === "string" && name.trim());
+  if (!requestedNames.length) return null;
+  const type = String(format || "").toUpperCase();
+  const allowed = type === "MOVIE" ? ["movie"] : type === "TV" || type === "TV_SHORT" ? ["tv"] : ["tv", "movie"];
+  const requestedYear = Number(year);
+  const hasYear = Number.isInteger(requestedYear) && requestedYear >= 1900 && requestedYear <= 2100;
+  const unique = new Map();
+  for (const kind of allowed) {
+    for (const item of found?.[kind] || []) {
+      if (!item || !item.backdrop_path || item.original_language !== "ja") continue;
+      const titles = [item.title, item.name, item.original_title, item.original_name];
+      if (!titles.some(candidate => requestedNames.some(name => sameName(candidate, name)))) continue;
+      const date = kind === "movie" ? item.release_date : item.first_air_date;
+      const match = typeof date === "string" && date.match(/^(\d{4})-/);
+      const candidateYear = match ? Number(match[1]) : 0;
+      if (hasYear && candidateYear && candidateYear !== requestedYear) continue;
+      const key = item.id == null ? `${kind}:${item.backdrop_path}` : `${kind}:${item.id}`;
+      const existing = unique.get(key);
+      if (!existing || candidateYear || !existing.candidateYear) unique.set(key, { item, candidateYear });
+    }
+  }
+  let matches = [...unique.values()];
+  if (hasYear && matches.some(candidate => candidate.candidateYear === requestedYear)) {
+    matches = matches.filter(candidate => candidate.candidateYear === requestedYear);
+  }
+  // A name match is insufficient to pick between two adaptations, even if one
+  // happens to rank higher in TMDB's search results.
+  return matches.length === 1 ? matches[0].item.backdrop_path : null;
+}
