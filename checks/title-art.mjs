@@ -124,7 +124,7 @@ const cases = [
   ["the backdrop is one address at a time too", () => {
     assert.ok(/function useBackdrop\(/.test(page), "the style rule gets a walker of its own");
     assert.ok(/picture\.onerror = fail/.test(page), "a refused backdrop moves on");
-    assert.ok(/useBackdrop\(bannerSources, tmdbKey, 4000\)/.test(page), "and the stylesheet follows it");
+    assert.ok(/useBackdrop\(bannerSources, tmdbKey, 4000, customBannerSources\)/.test(page), "and the stylesheet follows it");
     assert.ok(/"--title-banner": bannerUrl \? /.test(page), "with the gradient alone when there is nothing at all");
   }],
   ["the page and the cards share one memory of what works", () => {

@@ -89,12 +89,60 @@ try {
   await resolveTmdb('Original name', [hit('Original name', '/original.jpg')]);
   assert.match(banner(), /original\.jpg/);
 
-  // No real art means gradient only, even for Hourglass and Kitsu's generic placeholder.
+  // Hourglass is an explicit exception even when a TMDB banner exists. The
+  // sync dialog uses the exact same selected Catbox image.
+  const hourglassProxy = '/api/hourglass-banner';
+  const hourglassDirect = 'https://files.catbox.moe/uhsqvs.png';
   await render(anime(622, 'Hourglass test'));
-  await resolveKitsu(622, '/art/kitsu-default-cover.webp');
-  await resolveTmdb('Hourglass test', []);
+  assert.match(banner(), /hourglass-banner/);
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass test', [hit('Hourglass test', '/hourglass-tmdb.jpg')]);
+  assert.match(banner(), /hourglass-banner/, 'the user-selected image beats TMDB and Kitsu');
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: Catbox\./);
+  assert.equal(document.querySelector('.simple-title-source a').href, hourglassDirect);
+  await act(async () => document.querySelector('.title-watch-edit').click());
+  await flush();
+  assert.equal(document.querySelector('.title-sync-hero-image').getAttribute('src'), hourglassProxy, 'the actual sync dialog uses the same image');
+  await act(async () => document.querySelector('.title-sync-close').click());
+
+  // If the proxy fails, try the Catbox original before TMDB or Kitsu.
+  outcomes.set(hourglassProxy, 'fail');
+  await render(anime(1009, 'Other title'));
+  await render(anime(622, 'Hourglass proxy failure'));
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass proxy failure', [hit('Hourglass proxy failure', '/hourglass-backup.jpg')]);
+  assert.match(banner(), /files\.catbox\.moe/);
+  assert.equal(document.querySelector('.simple-title-source a').href, hourglassDirect);
+
+  // Both Catbox routes failing falls through to TMDB, then Kitsu normally.
+  outcomes.set(hourglassDirect, 'fail');
+  await render(anime(1010, 'Another title'));
+  await render(anime(622, 'Hourglass both failures'));
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass both failures', [hit('Hourglass both failures', '/hourglass-fallback.jpg')]);
+  assert.match(banner(), /hourglass-fallback\.jpg/);
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: TMDB\./);
+  // If TMDB has no match, the same failure path reaches mapped Kitsu.
+  await render(anime(1012, 'Different title'));
+  await render(anime(622, 'Hourglass Kitsu fallback'));
+  await resolveKitsu(622, kitsu(622));
+  await resolveTmdb('Hourglass Kitsu fallback', []);
+  assert.match(banner(), /anime\/622\/cover_image/);
+  assert.match(document.querySelector('.simple-title-source').textContent, /Backdrop: Kitsu\./);
+  outcomes.delete(hourglassProxy);
+  outcomes.delete(hourglassDirect);
+
+  // AniList-only imports still get the exception, but a conflicting MAL ID does not.
+  await render({ id: 622, idAniList: 622, title: { english: 'AniList Hourglass' }, genres: [], studios: { nodes: [] } });
+  assert.match(banner(), /hourglass-banner/);
+  await render({ ...anime(437, 'Conflicting title'), idAniList: 622 });
+  assert.doesNotMatch(banner(), /hourglass-banner|catbox/);
+
+  // Kitsu's generic placeholder is not used as a title backdrop.
+  await render(anime(1011, 'No art'));
+  await resolveKitsu(1011, '/art/kitsu-default-cover.webp');
+  await resolveTmdb('No art', []);
   assert.equal(banner(), 'none');
-  assert(!imageAttempts.includes('/api/hourglass-banner'));
 
   // Exhausted real URLs return to the gradient, not a generic or unrelated image.
   outcomes.set('/tmdb-img/t/p/w1280/broken.jpg', 'fail');
