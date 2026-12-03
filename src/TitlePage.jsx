@@ -3,7 +3,7 @@ import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "
 import "./revision.css";
 import "./title-characters.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner } from "./catalogue.js";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
@@ -127,12 +127,17 @@ function useBackdrop(sources, identity, timeoutMs = 4000) {
       setWalk({ signature, step: step + 1 });
     };
     const timer = setTimeout(fail, timeoutMs);
-    picture.onload = () => { finished = true; clearTimeout(timer); };
+    picture.onload = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      setWalk({ signature, step, loaded: true });
+    };
     picture.onerror = fail;
     picture.src = current;
     return () => { finished = true; clearTimeout(timer); };
   }, [signature, step, current, timeoutMs]);
-  return current;
+  return { current, loaded: walk.signature === signature && walk.step === step && walk.loaded === true };
 }
 
 function Poster({ anime }) {
@@ -190,8 +195,17 @@ export default function TitlePage({
   const editorsChoice = isEditorsChoice(editorsChoiceIds, anime);
   const [syncOpen, setSyncOpen] = useState(initialSyncOpen);
   const [tmdbBanner, setTmdbBanner] = useState({ key: "", url: "" });
-  const tmdbNames = [anime.title?.english, anime.title?.romaji, anime.title?.native].filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
-  const tmdbKey = JSON.stringify([anime.id, anime.idMal, anime.idAniList, ...tmdbNames]);
+  const [bannerDetailSettledKey, setBannerDetailSettledKey] = useState("");
+  const detailIdentityKey = JSON.stringify([anime.id, anime.idMal, anime.idAniList]);
+  // Detail may add the original title, type and year after the page opens. Do not
+  // use the previous anime's detail during a navigation render.
+  const currentMalId = anime.idMal || (anime.idAniList ? getMalId(anime.idAniList) : anime.id);
+  const detailMatchesAnime = detail === anime || Boolean(currentMalId && String(detail.idMal || detail.id) === String(currentMalId));
+  const bannerDetail = detailMatchesAnime ? detail : anime;
+  const tmdbNames = [anime.title?.english, anime.title?.romaji, anime.title?.native, bannerDetail.title?.english, bannerDetail.title?.romaji, bannerDetail.title?.native]
+    .filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
+  const tmdbKey = JSON.stringify({ id: anime.id, malId: anime.idMal, aniListId: anime.idAniList, names: tmdbNames, format: bannerDetail.format || anime.format || "", year: bannerDetail.seasonYear || anime.seasonYear || null });
+  const waitForBannerIdentity = Boolean(currentMalId && bannerDetailSettledKey !== detailIdentityKey && (!bannerDetail.format || !bannerDetail.seasonYear));
   const [titleBannerData, setTitleBannerData] = useState(null);
   const [titleBannerLoading, setTitleBannerLoading] = useState(false);
   useEffect(() => {
@@ -207,21 +221,17 @@ export default function TitlePage({
     return () => { cancel = true; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [anime.id, anime.idMal, anime.idAniList]);
 
-  // Search alternate names only when the previous exact-name search has no match.
-  // A key prevents the previous anime's result from flashing during navigation.
+  // Results are keyed to both the anime and its title/type/year, so a late
+  // lookup for another title or an earlier incomplete identity cannot leak in.
   useEffect(() => {
+    if (waitForBannerIdentity) return undefined;
     let cancel = false;
-    const names = JSON.parse(tmdbKey).slice(3);
-    (async () => {
-      for (const name of names) {
-        const url = await fetchTMDbBannerCached(name).catch(() => null);
-        if (cancel) return;
-        if (url) { setTmdbBanner({ key: tmdbKey, url }); return; }
-      }
-      if (!cancel) setTmdbBanner({ key: tmdbKey, url: "" });
-    })();
+    const { names, format, year } = JSON.parse(tmdbKey);
+    fetchTMDbTitleBanner({ names, format, year })
+      .then(url => { if (!cancel) setTmdbBanner({ key: tmdbKey, url: url || "" }); })
+      .catch(() => { if (!cancel) setTmdbBanner({ key: tmdbKey, url: "" }); });
     return () => { cancel = true; };
-  }, [tmdbKey]);
+  }, [tmdbKey, waitForBannerIdentity]);
 
   // Native share sheet where it exists (WhatsApp is in it on phones); otherwise copy the link.
   async function shareTitle(d) {
@@ -282,7 +292,7 @@ export default function TitlePage({
       fetchJikan(`anime/${mal}/full`).then(result => {
         if (!cancel && result.data) setDetail({ ...anime, ...mapJikanAnime(result.data) });
       }).catch(e => { if (!cancel) setError(e.message); })
-        .finally(() => { if (!cancel) setLoading(false); });
+        .finally(() => { if (!cancel) { setLoading(false); setBannerDetailSettledKey(detailIdentityKey); } });
 
       fetchJikan(`anime/${mal}/recommendations`).then(result => {
         if (!cancel) setRecommended(mapTenraiRecommendations(result));
@@ -333,7 +343,7 @@ export default function TitlePage({
 
   // Banner identity comes from the current title, not the previous detail while
   // navigation is in progress. TMDB and Kitsu are the only title backdrop sources.
-  const backdropMalId = anime.idMal || (anime.idAniList ? getMalId(anime.idAniList) : anime.id);
+  const backdropMalId = currentMalId;
   const backdropAniId = anime.idAniList || (backdropMalId ? getAniListId(Number(backdropMalId)) : null);
   const selectedTmdbBanner = preferredTitleBackdrop(backdropMalId) || (tmdbBanner.key === tmdbKey ? tmdbBanner.url : "");
   const validKitsuId = (id) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && Number(id) <= 10_000_000;
@@ -354,7 +364,9 @@ export default function TitlePage({
     () => [...new Set([...artPicture(selectedTmdbBanner), ...artPicture(titleKitsuBanner)])],
     [selectedTmdbBanner, titleKitsuBanner],
   );
-  const bannerUrl = useBackdrop(bannerSources, tmdbKey, 4000);
+  const { current: bannerUrl, loaded: bannerLoaded } = useBackdrop(bannerSources, tmdbKey, 4000);
+  const bannerProvider = bannerLoaded ? (artPicture(selectedTmdbBanner).includes(bannerUrl) ? "TMDB" : artPicture(titleKitsuBanner).includes(bannerUrl) ? "Kitsu" : "") : "";
+  const bannerProviderUrl = bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
   // AniList still supplies identity and artwork to the separate list editor; it is
@@ -649,7 +661,7 @@ export default function TitlePage({
               </>
             )}
           </section>
-          <p className="simple-title-source">Information & artwork from MyAnimeList (via Tenrai), AniList and TMDB.</p>
+          <p className="simple-title-source">Information and posters: MyAnimeList (via Tenrai) and AniList.{bannerProvider && <> Backdrop: <a href={bannerProviderUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open backdrop image from ${bannerProvider}`}>{bannerProvider}</a>.</>}</p>
         </div>
       </div>
       {syncOpen && (
