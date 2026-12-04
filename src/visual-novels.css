@@ -3810,3 +3810,7 @@
 @media (max-height:520px) and (max-width:560px) and (orientation:landscape) {
   .tp-actions { max-width:100%; flex-wrap:wrap; gap:4px; }
 }
+
+/* Visible only when a title soundtrack needs a gesture or the host fails. */
+.tp-soundtrack-notice { color: #4e6265; font-size: 12px; line-height: 1.5; margin: 10px 0; }
+.tp-soundtrack-notice button { min-height: 40px; padding: 8px 12px; border: 1px solid #8ba6a5; border-radius: 8px; background: #f6faf6; color: #245766; font: inherit; font-weight: 700; cursor: pointer; }
