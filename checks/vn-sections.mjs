@@ -161,7 +161,8 @@ try {
   assert.equal(document.querySelector('.tp-wordmark'), null, 'Broken wordmark falls back to text');
   assert.equal(document.querySelector('h1.tp-title').classList.contains('has-wordmark'), false, 'Fallback text is visible');
   assert.equal(document.querySelector('.tp.is-entering').getAttribute('aria-hidden'),'true');
-  assert.ok(audioInstances.some(audio=>audio.src.includes('/cbypdyhr/01.mp3')),'Hourglass album starts when its title appears');
+  assert.ok(document.querySelector('[data-vn-soundtrack="OBmgdSLI0JY"] iframe'), 'Hourglass title adopts its original YouTube soundtrack');
+  assert.ok(!audioInstances.some(audio=>String(audio.src).includes('vgmtreasurechest')), 'Hourglass no longer uses the external MP3 album');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 750)); });
   assert.match(document.querySelector('.tp-card-text').textContent, /A story/, 'Curated synopsis uses story-only details');
   await act(flush);

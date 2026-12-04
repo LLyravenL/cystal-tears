@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
 import { discardPreparedVnAudio, takeVnYouTubeAudio, youtubeVideoId } from "./vn-youtube-audio.js";
-import { createVnPlaylistAudio } from "./vn-playlist-audio.js";
 
 // Independent VN audio, with the same iframe command technique as the collection.
 export const VN_AUDIO_FADE_MS = 5000;
@@ -25,29 +24,22 @@ export function navigateWithAudioFade(stop, navigate, duration) {
   void stop(duration);
   navigate();
 }
-export function useNovelAudio(url, enabled, onStatus) {
+export function useNovelAudio(url, enabled) {
   const active = useRef(null);
-  const statusRef = useRef(onStatus);
-  statusRef.current = onStatus;
   const stop = useCallback((duration) => active.current?.fadeOut(duration) || Promise.resolve(), []);
-  const retryAudio = useCallback(() => active.current?.retry(), []);
-  stop.retry = retryAudio;
   useEffect(() => {
     if (!url || !enabled) return undefined;
-    const videoId = Array.isArray(url) ? null : youtubeVideoId(url);
+    const videoId = youtubeVideoId(url);
     if (!videoId) discardPreparedVnAudio();
-    const audio = videoId ? takeVnYouTubeAudio(videoId) : Array.isArray(url) ? createVnPlaylistAudio(url) : new Audio(url);
+    const audio = videoId ? takeVnYouTubeAudio(videoId) : new Audio(url);
     audio.loop = true;
     // Ask for sound as soon as the player is ready; don't add a five-second fade-in.
     audio.volume = VN_AUDIO_VOLUME;
-    let timer, legacyTimer, finished = false, started = false, outgoing = null, resolveStop, pending = false, unavailable = false, playAttempt = 0;
-    const playlist = Array.isArray(url);
-    const status = value => statusRef.current?.(value);
+    let timer, legacyTimer, finished = false, started = false, outgoing = null, resolveStop, pending = false, playAttempt = 0;
     const retryEvents = ["pointerdown", "touchstart", "mousedown", "keydown"];
     const removeRetries = () => retryEvents.forEach(type => document.removeEventListener(type, retry));
     const addRetries = () => retryEvents.forEach(type => document.addEventListener(type, retry));
     const clearLegacy = () => { clearTimeout(legacyTimer); audio.removeEventListener("playing", onPlaying); };
-    status("loading");
     const fade = (end, done, duration = VN_AUDIO_FADE_MS) => {
       clearInterval(timer);
       const start = audio.volume, at = Date.now();
@@ -70,13 +62,6 @@ export function useNovelAudio(url, enabled, onStatus) {
         if (active.current === handle) active.current = null;
         resolveStop?.();
       },
-      retry() {
-        if (finished || outgoing) return;
-        if (pending && !playlist) return;
-        if (pending) { playAttempt++; pending = false; clearLegacy(); }
-        if (playlist && unavailable) { unavailable = false; audio.reload?.(); }
-        play();
-      },
       fadeOut(duration = VN_AUDIO_FADE_MS) {
         if (finished) return Promise.resolve();
         if (outgoing) return outgoing;
@@ -89,34 +74,20 @@ export function useNovelAudio(url, enabled, onStatus) {
         return outgoing;
       },
     };
-    const failed = () => {
-      if (finished || outgoing) return;
-      if (!playlist) { handle.finish(); return; }
-      pending = false;
-      started = false;
-      unavailable = true;
-      playAttempt++;
-      clearLegacy();
-      removeRetries();
-      releaseAudio(handle);
-      status("unavailable");
-    };
+    const failed = () => handle.finish();
     const played = () => {
       if (finished || outgoing) { audio.pause(); return; }
       pending = false;
-      unavailable = false;
       clearLegacy();
       started = true;
       removeRetries();
-      status("playing");
     };
     const rejected = () => {
       if (finished || outgoing) return;
       pending = false;
       clearLegacy();
       releaseAudio(handle);
-      status("blocked");
-      if (!playlist) addRetries();
+      addRetries();
     };
     function onPlaying() { played(); }
     const play = () => {
