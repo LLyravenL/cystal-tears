@@ -131,28 +131,19 @@ await wait(20);
 assert.equal(holds.at(-1),false,'Blocked YouTube autoplay releases the site music hold');
 const retryCommands=[];
 blockedFrame.contentWindow.postMessage=body=>retryCommands.push(JSON.parse(body));
-document.dispatchEvent(new window.Event('pointerdown'));
+document.dispatchEvent(new window.Event('touchstart'));
 window.dispatchEvent(new window.MessageEvent('message',{source:blockedFrame.contentWindow,origin:'https://www.youtube.com',data:JSON.stringify({event:'onReady'})}));
-assert.ok(retryCommands.some(c=>c.func==='playVideo'),'A user interaction retries blocked YouTube audio');
+assert.ok(retryCommands.some(c=>c.func==='playVideo'),'A touch retries blocked YouTube audio on older devices');
 assert.ok(retryCommands.some(c=>c.func==='setVolume' && c.args[0]===35));
 window.dispatchEvent(new window.MessageEvent('message',{source:blockedFrame.contentWindow,origin:'https://www.youtube.com',data:JSON.stringify({event:'onStateChange',info:1})}));
 await wait(20);
 await app.stop(1);
 await app.act(async()=>app.mount(null));
-// The Hourglass album uses native audio, advances as one player and fades on GO.
+// All eight titles, including Hourglass, adopt the same prewarmed YouTube transport.
 const hourglass = soundtrackFor(VISUAL_NOVELS.find(n=>n.id==='hourglass-of-summer'));
-await app.act(async()=>{app.mount(hourglass);await wait(20);});
-const albumAudio=instances.at(-1);
-assert.equal(albumAudio.url,hourglass[0]);
-assert.equal(albumAudio.paused,false,'Hourglass album starts on its title page');
-assert.equal(holds.at(-1),true,'The album holds other background music');
-albumAudio.dispatchEvent(new window.Event('ended')); await wait(20);
-assert.equal(albumAudio.src,hourglass[1],'The next track starts automatically');
-await app.stop(1);
-assert.equal(albumAudio.paused,true,'Leaving fades and stops the album');
-assert.equal(holds.at(-1),false);
-await app.act(async()=>app.mount(null));
-// Every remaining YouTube title adopts its prewarmed player and requests sound immediately.
+assert.equal(hourglass, 'https://youtu.be/OBmgdSLI0JY');
+// Android 6 may expose EventTarget only as a non-constructible interface.
+window.EventTarget = undefined;
 for (const [title,url] of Object.entries(VN_SOUNDTRACK_REFERENCES)) {
   app.prepareVnAudio(url);
   const id=url.split('/').at(-1);
