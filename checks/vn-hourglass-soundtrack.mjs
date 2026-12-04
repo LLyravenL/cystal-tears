@@ -6,6 +6,7 @@ import { createVnPlaylistAudio } from '../src/vn-playlist-audio.js';
 
 const dom=new JSDOM('',{url:'https://example.test'});
 globalThis.window=dom.window;
+globalThis.document=dom.window.document;
 const instances=[];
 class FakeAudio extends window.EventTarget {
   constructor(src){super();this.src=src;this.volume=1;this.paused=true;this.calls=0;instances.push(this);}
