@@ -91,8 +91,7 @@ export default function NovelTitle({
   useEffect(() => () => clearTimeout(shareTimer.current), []);
 
   const soundtrackUrl = soundtrackFor(novel);
-  const [soundtrackStatus, setSoundtrackStatus] = useState("");
-  const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing, setSoundtrackStatus);
+  const stopSoundtrack = useNovelAudio(soundtrackUrl, !playing);
   const afterSoundtrack = (action, duration) => navigateWithAudioFade(stopSoundtrack, action, duration);
 
   useEffect(() => {
@@ -626,12 +625,6 @@ export default function NovelTitle({
             <div><span>Developer</span><strong>{data.developer || "—"}</strong></div>
           </div>
 
-          {Array.isArray(soundtrackUrl) && (soundtrackStatus === "loading" || soundtrackStatus === "blocked" || soundtrackStatus === "unavailable") && (
-            <p className="tp-soundtrack-notice" role="status">
-              {soundtrackStatus === "unavailable" ? "The soundtrack could not load." : "Tap to start the soundtrack."}{" "}
-              <button type="button" onClick={() => stopSoundtrack.retry?.()}>{soundtrackStatus === "unavailable" ? "Retry music" : "Play music"}</button>
-            </p>
-          )}
           {isLittleBusters && <p className="tp-commentary-note">With commentary · A no-commentary version is currently unavailable.</p>}
           <div className="tp-extras" aria-label="Story details">
             <span><b>{data.rating != null ? `${Math.round(data.rating)} / 100` : "Unrated"}</b> VNDB rating</span>

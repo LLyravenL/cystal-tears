@@ -169,7 +169,7 @@ assert.doesNotMatch(css,/\.tp\.has-similar \.tp-stage/, 'No drawer-driven stage 
 assert.match(css,/\.vn-own-copy \{ bottom: 5px; font-size: 8px;/,'Compact mobile link sizing retained');
 
 const {VN_SOUNDTRACK_REFERENCES,soundtrackFor}=await import('../src/visual-novels.js');
-assert.equal(Object.keys(VN_SOUNDTRACK_REFERENCES).length,7);
+assert.equal(Object.keys(VN_SOUNDTRACK_REFERENCES).length,8);
 assert.equal(VN_SOUNDTRACK_REFERENCES.narcissu,'https://youtu.be/zaRRIhLAcy4');
 assert.equal(soundtrackFor({id:'v10',title:'narcissu',source:'vndb'}),'https://youtu.be/zaRRIhLAcy4');
 assert.equal(soundtrackFor({id:'v70',title:'narcissu -SIDE 2nd-',source:'vndb'}),null,'The soundtrack is not applied to a different VNDB work');
@@ -178,7 +178,8 @@ assert.equal(VN_SOUNDTRACK_REFERENCES.air,'https://youtu.be/X9diLclWJVg');
 assert.equal(VN_SOUNDTRACK_REFERENCES.kanon,'https://youtu.be/HrD-Ue318v0');
 assert.equal(VN_SOUNDTRACK_REFERENCES['little-busters'],'https://youtu.be/UppbLQI562s');
 assert.equal(VN_SOUNDTRACK_REFERENCES.clannad,'https://youtu.be/uSp52w0y3Xg');
-assert.equal(soundtrackFor(curated.find(n=>n.id==='hourglass-of-summer')).length,38,'Hourglass plays the complete selected album');
+assert.equal(VN_SOUNDTRACK_REFERENCES['hourglass-of-summer'],'https://youtu.be/OBmgdSLI0JY');
+assert.equal(soundtrackFor(curated.find(n=>n.id==='hourglass-of-summer')), VN_SOUNDTRACK_REFERENCES['hourglass-of-summer'], 'Hourglass uses the original YouTube soundtrack');
 assert.equal(VN_SOUNDTRACK_REFERENCES.higurashi,'https://youtu.be/xtVg3QlNZuE');
 assert.equal(VN_SOUNDTRACK_REFERENCES['corpse-party'],'https://youtu.be/XOzJ56yihVQ');
 
