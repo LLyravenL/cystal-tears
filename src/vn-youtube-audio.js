@@ -11,7 +11,8 @@ export function youtubeVideoId(url) {
 }
 
 export function createVnYouTubeAudio(videoId) {
-  const events = new window.EventTarget();
+  // A DOM event target also works in older Android WebViews.
+  const events = document.createElement("span");
   const host = document.createElement("div");
   host.setAttribute("data-vn-soundtrack", videoId);
   host.setAttribute("aria-hidden", "true");
