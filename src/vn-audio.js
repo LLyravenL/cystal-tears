@@ -25,9 +25,13 @@ export function navigateWithAudioFade(stop, navigate, duration) {
   void stop(duration);
   navigate();
 }
-export function useNovelAudio(url, enabled) {
+export function useNovelAudio(url, enabled, onStatus) {
   const active = useRef(null);
+  const statusRef = useRef(onStatus);
+  statusRef.current = onStatus;
   const stop = useCallback((duration) => active.current?.fadeOut(duration) || Promise.resolve(), []);
+  const retryAudio = useCallback(() => active.current?.retry(), []);
+  stop.retry = retryAudio;
   useEffect(() => {
     if (!url || !enabled) return undefined;
     const videoId = Array.isArray(url) ? null : youtubeVideoId(url);
@@ -36,7 +40,14 @@ export function useNovelAudio(url, enabled) {
     audio.loop = true;
     // Ask for sound as soon as the player is ready; don't add a five-second fade-in.
     audio.volume = VN_AUDIO_VOLUME;
-    let timer, finished = false, started = false, outgoing = null, resolveStop;
+    let timer, legacyTimer, finished = false, started = false, outgoing = null, resolveStop, pending = false, unavailable = false, playAttempt = 0;
+    const playlist = Array.isArray(url);
+    const status = value => statusRef.current?.(value);
+    const retryEvents = ["pointerdown", "touchstart", "mousedown", "keydown"];
+    const removeRetries = () => retryEvents.forEach(type => document.removeEventListener(type, retry));
+    const addRetries = () => retryEvents.forEach(type => document.addEventListener(type, retry));
+    const clearLegacy = () => { clearTimeout(legacyTimer); audio.removeEventListener("playing", onPlaying); };
+    status("loading");
     const fade = (end, done, duration = VN_AUDIO_FADE_MS) => {
       clearInterval(timer);
       const start = audio.volume, at = Date.now();
@@ -49,9 +60,9 @@ export function useNovelAudio(url, enabled) {
     const handle = {
       finish() {
         if (finished) return;
-        finished = true; clearInterval(timer);
-        document.removeEventListener("pointerdown", retry);
-        document.removeEventListener("keydown", retry);
+        finished = true; playAttempt++; clearInterval(timer);
+        removeRetries();
+        clearLegacy();
         audio.removeEventListener("error", failed);
         audio.pause();
         audio.destroy?.();
@@ -59,33 +70,71 @@ export function useNovelAudio(url, enabled) {
         if (active.current === handle) active.current = null;
         resolveStop?.();
       },
+      retry() {
+        if (finished || outgoing) return;
+        if (pending && !playlist) return;
+        if (pending) { playAttempt++; pending = false; clearLegacy(); }
+        if (playlist && unavailable) { unavailable = false; audio.reload?.(); }
+        play();
+      },
       fadeOut(duration = VN_AUDIO_FADE_MS) {
         if (finished) return Promise.resolve();
         if (outgoing) return outgoing;
         outgoing = new Promise(resolve => { resolveStop = resolve; });
-        document.removeEventListener("pointerdown", retry);
-        document.removeEventListener("keydown", retry);
+        removeRetries();
+        clearLegacy();
         // Don't let an unstarted, loading or autoplay-blocked iframe begin after leaving.
         if (!started || audio.volume <= 0) handle.finish();
         else fade(0, () => handle.finish(), duration);
         return outgoing;
       },
     };
-    const failed = () => handle.finish();
-    const play = () => {
+    const failed = () => {
       if (finished || outgoing) return;
+      if (!playlist) { handle.finish(); return; }
+      pending = false;
+      started = false;
+      unavailable = true;
+      playAttempt++;
+      clearLegacy();
+      removeRetries();
+      releaseAudio(handle);
+      status("unavailable");
+    };
+    const played = () => {
+      if (finished || outgoing) { audio.pause(); return; }
+      pending = false;
+      unavailable = false;
+      clearLegacy();
+      started = true;
+      removeRetries();
+      status("playing");
+    };
+    const rejected = () => {
+      if (finished || outgoing) return;
+      pending = false;
+      clearLegacy();
+      releaseAudio(handle);
+      status("blocked");
+      if (!playlist) addRetries();
+    };
+    function onPlaying() { played(); }
+    const play = () => {
+      if (finished || outgoing || pending) return;
+      pending = true;
+      const serial = ++playAttempt;
       holdAudio(handle);
-      audio.play().then(() => {
-        if (finished) { audio.pause(); return; }
-        started = true;
-        document.removeEventListener("pointerdown", retry);
-        document.removeEventListener("keydown", retry);
-      }).catch(() => {
-        if (finished || outgoing) return;
-        releaseAudio(handle);
-        document.addEventListener("pointerdown", retry);
-        document.addEventListener("keydown", retry);
-      });
+      // Attach before play(), which may fire synchronously in older engines.
+      audio.addEventListener("playing", onPlaying);
+      let attempt;
+      try { attempt = audio.play(); } catch { rejected(); return; }
+      if (attempt && typeof attempt.then === "function") {
+        attempt.then(() => { if (serial === playAttempt) played(); }, () => { if (serial === playAttempt && pending) rejected(); });
+      } else if (pending) {
+        // Chrome 49's play() can return undefined. Only declare success after
+        // a playing event; an autoplay-blocked call may otherwise fail silently.
+        legacyTimer = setTimeout(rejected, 8000);
+      }
     };
     function retry() { play(); }
     active.current = handle;
