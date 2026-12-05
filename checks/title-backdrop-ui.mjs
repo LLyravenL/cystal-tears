@@ -48,6 +48,7 @@ const resolveRequests = async (predicate, body) => {
 };
 try {
   const { default: TitlePage } = await vite.ssrLoadModule('/src/TitlePage.jsx');
+  const { HistoryThumb } = await vite.ssrLoadModule('/src/App.jsx');
   const { artProxy } = await vite.ssrLoadModule('/src/art.js');
   root = createRoot(document.querySelector('#root'));
   const anime = (id, name, extra = {}) => ({ id, idMal: id, title: { english: name, ...extra }, genres: [], studios: { nodes: [] } });
@@ -223,6 +224,43 @@ try {
   assert.match(banner(), /kiko\.jpg/);
   await act(async () => document.querySelector('.title-watch-button').click());
   assert.equal(watched.titlePageBackdrop, '/tmdb-img/t/p/w1280/kiko.jpg');
+  // Initial D uses exactly the same title search as the Continue Watching card,
+  // not an unrelated or separately curated season still.
+  const historyHost = document.createElement('div');
+  document.body.appendChild(historyHost);
+  const historyRoot = createRoot(historyHost);
+  for (const [id, name] of [[185, 'Initial D First Stage'], [186, 'Initial D Second Stage'], [187, 'Initial D Third Stage'], [18, 'Initial D Fourth Stage'], [15059, 'Initial D Fifth Stage'], [22507, 'Initial D Final Stage'], [822, 'Initial D Extra Stage'], [821, 'Initial D Battle Stage'], [3931, 'Initial D Battle Stage 2'], [47410, 'Initial D Battle Stage 3']]) {
+    const item = { ...anime(id, name), format: 'TV', seasonYear: 1998, coverImage: { large: 'https://s4.anilist.co/cover/initial.jpg' } };
+    await render(item);
+    await resolveKitsu(id, kitsu(id));
+    await resolveTmdb(name, [hit(name, `/history-${id}.jpg`)]);
+    await act(async () => historyRoot.render(React.createElement(HistoryThumb, { anime: item })));
+    await flush();
+    const historyImage = historyHost.querySelector('img').getAttribute('src');
+    assert.equal(historyImage, `/tmdb-img/t/p/w1280/history-${id}.jpg`);
+    assert(banner().includes(historyImage), `title and history agree for ${name}`);
+  }
+  const coverOnly = { ...anime(5228, 'Initial D Extra Stage 2'), format: 'TV', seasonYear: 2008, coverImage: { large: 'https://s4.anilist.co/cover/initial.jpg' } };
+  await render(coverOnly);
+  await resolveKitsu(5228, kitsu(5228));
+  await resolveTmdb('Initial D Extra Stage 2', []);
+  await act(async () => historyRoot.render(React.createElement(HistoryThumb, { anime: coverOnly })));
+  await flush();
+  assert(banner().includes(historyHost.querySelector('img').getAttribute('src')), 'same cover when history has no TMDB banner');
+  await act(async () => historyRoot.unmount());
+  historyHost.remove();
+  // Normal (non-special) titles carry the exact visible banner into the player too.
+  let normalWatched;
+  await render({ ...anime(12345, 'Ordinary Show'), format: 'TV', seasonYear: 2001 }, item => { normalWatched = item; });
+  await resolveKitsu(12345, kitsu(12345));
+  await resolveTmdb('Ordinary Show', [hit('Ordinary Show', '/ordinary.jpg')]);
+  await act(async () => document.querySelector('.title-watch-button').click());
+  assert.equal(normalWatched.titlePageBackdrop, '/tmdb-img/t/p/w1280/ordinary.jpg');
+  // The identified DVD specials use the Flights of Fancy banner, even without a search match.
+  await render({ ...anime(2198, 'Flights of Fancy Specials'), format: 'SPECIAL', seasonYear: 2007 });
+  await resolveKitsu(2198, '');
+  await resolveTmdb('Flights of Fancy Specials', []);
+  assert.match(banner(), /25f4O29zAPMQrhEdu1pz8VlDaBZ/);
   console.log('Title backdrop UI: provider order, failures, alternate names, placeholders and navigation passed');
 } finally {
   if (root) await act(async () => root.unmount());
