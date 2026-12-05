@@ -105,6 +105,15 @@ try {
   assert.equal(document.querySelector('.title-sync-hero-image').getAttribute('src'), hourglassProxy, 'the actual sync dialog uses the same image');
   await act(async () => document.querySelector('.title-sync-close').click());
 
+  // Futari uses its own selected image on both title and sync surfaces.
+  await render(anime(8765, 'Futari Gurashi'));
+  assert.match(banner(), /futari-banner/);
+  assert.equal(document.querySelector('.simple-title-source a').href, 'https://files.catbox.moe/592rlb.jpg');
+  await act(async () => document.querySelector('.title-watch-edit').click());
+  await flush();
+  assert.equal(document.querySelector('.title-sync-hero-image').getAttribute('src'), '/api/futari-banner');
+  await act(async () => document.querySelector('.title-sync-close').click());
+
   // If the proxy fails, try the Catbox original before TMDB or Kitsu.
   outcomes.set(hourglassProxy, 'fail');
   await render(anime(1009, 'Other title'));

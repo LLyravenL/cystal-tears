@@ -1,6 +1,7 @@
 // src/catalogue.js
 import { xhrJson } from "./xhr.js";
 import { pickTmdbBackdrop, pickTmdbMatch, pickTitleTmdbBackdrop } from "./tmdb-match.js";
+import { mappedTmdbSeason, matchEpisodeShow, unambiguousSeason, tmdbEpisodeItems } from "./tmdb-episode-match.js";
 import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
 
 const memory = new Map();
@@ -377,3 +378,27 @@ export const mapAniListAnime = (al) => {
     studios: { nodes: al.studios?.nodes || [] }
   };
 };
+// Episode stills use the same browser-configured key and proxy as title artwork.
+// Fail closed on ambiguous adaptations and multipart/unknown season numbering.
+export async function fetchTMDbEpisodeArt({ malId, names = [], year, episodes, format } = {}) {
+  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+  if (!apiKey) return null;
+  let position = mappedTmdbSeason(malId);
+  try {
+    if (!position) {
+      const terms = [...new Set(names.filter(n => typeof n === 'string' && n.trim()))].slice(0, 3);
+      if (!terms.length) return null;
+      const results = await Promise.all(terms.map(n => searchTMDb(n)));
+      const show = matchEpisodeShow(results.flatMap(r => r.tv), { names: terms, year, format });
+      if (!show) return null;
+      const detail = await xhrJson(`${TMDB_API}/tv/${show.id}?api_key=${apiKey}`, { timeout: 15000 });
+      const season = unambiguousSeason(detail, episodes);
+      if (season == null) return null;
+      position = [show.id, season];
+    }
+    const [id, season] = position;
+    const data = await xhrJson(`${TMDB_API}/tv/${id}/season/${season}?api_key=${apiKey}`, { timeout: 15000 });
+    const items = tmdbEpisodeItems(data, season, Number(episodes) || 0);
+    return items.length ? { items, sources: [{ name: 'TMDB', url: `https://www.themoviedb.org/tv/${id}/season/${season}` }] } : null;
+  } catch { return null; }
+}
