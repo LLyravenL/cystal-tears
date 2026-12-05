@@ -11,7 +11,7 @@ import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates, HOURGLASS_BANNER_ORIGINAL } from "./title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
@@ -368,7 +368,7 @@ export default function TitlePage({
   );
   const { current: bannerUrl, loaded: bannerLoaded } = useBackdrop(bannerSources, tmdbKey, 4000, customBannerSources);
   const bannerProvider = !bannerLoaded ? "" : customBannerSources.includes(bannerUrl) ? "Catbox" : artPicture(selectedTmdbBanner).includes(bannerUrl) ? "TMDB" : artPicture(titleKitsuBanner).includes(bannerUrl) ? "Kitsu" : "";
-  const bannerProviderUrl = bannerProvider === "Catbox" ? HOURGLASS_BANNER_ORIGINAL : bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
+  const bannerProviderUrl = bannerProvider === "Catbox" ? customBannerSources[1] : bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
   // AniList still supplies identity and artwork to the separate list editor; it is

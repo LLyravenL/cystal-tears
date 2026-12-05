@@ -17,7 +17,7 @@ assert.equal(episodeThumbnailSources({ ...options, malId: 0 })[0], sources[0], '
 assert.deepEqual(episodeThumbnailSources({ animeId: 5, number: 1 }), [], 'missing artwork preserves placeholder behavior');
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const editor = readFileSync(new URL('../src/ListEditor.jsx', import.meta.url), 'utf8');
-assert.match(app, /episodeThumbnailSources\(\{ malId, aniListId, animeId, number, thumbnail: entry\?\.thumbnail, fallback \}\)/);
+assert.match(app, /episodeThumbnailSources\(\{ malId, aniListId, animeId, number, thumbnail: entry\?\.thumbnail, fallback, fallbackThumbnail: entry\?\.fallbackThumbnail \}\)/);
 assert.match(app, /onError=\{\(\) => setIndex\(\(i\) => i \+ 1\)\}/, 'failed images advance to a fallback');
 assert.match(editor, /const customBanner = userTitleBackdrop\(safeMalId, safeAniListId\)/, 'the sync banner uses the same artwork resolver');
 console.log('Episode artwork: Hourglass banner matches sync and falls back to normal episode images');
