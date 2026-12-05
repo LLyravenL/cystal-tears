@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "./network.js";
+import { fetchTMDbEpisodeArt } from "./catalogue.js";
+import { userTitleBackdrop } from "./title-banners.js";
 
 // Episode picture lists, cached per anime and title details for the session.
 // A failed load retries on its own (3 s, 8 s, then 20 s). There is no retry button.
@@ -39,6 +41,17 @@ function load(url) {
 export function useEpisodeImages(id, meta = {}) {
   const url = episodeUrl(id, meta);
   const [revision, setRevision] = useState(0);
+  const [tmdb, setTmdb] = useState({ key: '', data: null });
+  const tmdbKey = JSON.stringify([id, meta.title, meta.alt, meta.year, meta.episodes, meta.format, meta.aniListId, meta.grouped]);
+  useEffect(() => {
+    let cancelled = false;
+    setTmdb({ key: tmdbKey, data: null });
+    if (!meta.grouped && !userTitleBackdrop(id, meta.aniListId)) {
+      fetchTMDbEpisodeArt({ malId: id, names: [meta.title, meta.alt], year: meta.year, episodes: meta.episodes, format: meta.format })
+        .then(data => { if (!cancelled) setTmdb({ key: tmdbKey, data }); });
+    }
+    return () => { cancelled = true; };
+  }, [tmdbKey]);
   const [state, setState] = useState({ url, items: [], sources: [], loading: true, error: "" });
 
   useEffect(() => {
@@ -67,8 +80,19 @@ export function useEpisodeImages(id, meta = {}) {
   }, [url, revision]);
 
   const result = state.url === url ? state : { url, items: [], sources: [], loading: true, error: "" };
+  const preferred = tmdb.key === tmdbKey ? tmdb.data : null;
+  const merged = new Map(result.items.map(item => [item.number, item]));
+  for (const item of preferred?.items || []) {
+    const previous = merged.get(item.number);
+    merged.set(item.number, { ...item, fallbackThumbnail: previous?.thumbnail || '' });
+  }
   return {
     ...result,
+    items: [...merged.values()].sort((a, b) => a.number - b.number),
+    sources: [...(preferred?.sources || []), ...(result.sources || [])],
+    loading: preferred ? false : result.loading,
+    error: preferred ? '' : result.error,
+    notice: preferred ? '' : result.notice,
     revision,
     retry: () => {
       cache.delete(url);

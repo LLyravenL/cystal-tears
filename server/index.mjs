@@ -21,7 +21,7 @@ import { installMalSync } from "./mal-sync.mjs";
 import { installKitsuBanner } from "./kitsu-banner.mjs";
 import { installSproutAnalytics } from "./sprout-analytics.mjs";
 import { installSproutRecommendations } from "./sprout-recommendations.mjs";
-import { installHourglassBanner } from "./hourglass-banner.mjs";
+import { installHourglassBanner, installFutariBanner } from "./hourglass-banner.mjs";
 import { installAccess } from "./access.mjs";
 import { createAnilistGate, createCache } from "./anilist-gate.mjs";
 import { openSessionStore } from "./durable-sessions.mjs";
@@ -321,6 +321,7 @@ function episodeMeta(query) {
   };
 }
 installHourglassBanner(app);
+installFutariBanner(app);
 installSproutRecommendations(app);
 installSproutAnalytics(app);
 

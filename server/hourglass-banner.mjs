@@ -4,19 +4,19 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const TTL_MS = 60 * 60 * 1000;
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-export function installHourglassBanner(app, { fetchImpl = fetch, now = Date.now } = {}) {
+function installSelectedBanner(app, { fetchImpl = fetch, now = Date.now } = {}, { source, route, type, signature }) {
   let cached = null;
   let pending = null;
   async function load() {
     if (cached && cached.expires > now()) return cached.body;
     if (pending) return pending;
     pending = (async () => {
-      const response = await fetchImpl(SOURCE, {
+      const response = await fetchImpl(source, {
         redirect: 'error',
         signal: AbortSignal.timeout(9000),
-        headers: { Accept: 'image/png' },
+        headers: { Accept: type },
       });
-      if (!response.ok || !/^image\/png(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) {
+      if (!response.ok || (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() !== type) {
         await response.body?.cancel();
         throw Error('Selected banner unavailable');
       }
@@ -35,16 +35,16 @@ export function installHourglassBanner(app, { fetchImpl = fetch, now = Date.now 
         parts.push(Buffer.from(value));
       }
       const body = Buffer.concat(parts);
-      if (body.length < PNG_SIGNATURE.length || !body.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) throw Error('Invalid PNG');
+      if (body.length < signature.length || !body.subarray(0, signature.length).equals(signature)) throw Error('Invalid PNG');
       cached = { body, expires: now() + TTL_MS };
       return body;
     })();
     try { return await pending; } finally { pending = null; }
   }
-  app.get('/api/hourglass-banner', async (_req, res) => {
+  app.get(route, async (_req, res) => {
     try {
       const body = await load();
-      res.set('Content-Type', 'image/png');
+      res.set('Content-Type', type);
       res.set('X-Content-Type-Options', 'nosniff');
       res.set('Cache-Control', 'private, max-age=3600');
       res.send(body);
@@ -53,4 +53,12 @@ export function installHourglassBanner(app, { fetchImpl = fetch, now = Date.now 
       res.status(503).end();
     }
   });
+}
+
+export function installHourglassBanner(app, options = {}) {
+  installSelectedBanner(app, options, { source: SOURCE, route: '/api/hourglass-banner', type: 'image/png', signature: PNG_SIGNATURE });
+}
+
+export function installFutariBanner(app, options = {}) {
+  installSelectedBanner(app, options, { source: 'https://files.catbox.moe/592rlb.jpg', route: '/api/futari-banner', type: 'image/jpeg', signature: Buffer.from([0xff, 0xd8, 0xff]) });
 }
