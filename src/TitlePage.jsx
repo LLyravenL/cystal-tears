@@ -3,16 +3,15 @@ import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "
 import "./revision.css";
 import "./title-characters.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached } from "./catalogue.js";
 import { artMemory, artOrder, artPicture } from "./art.js";
-import { SPECIAL } from "./specials.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
-import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
+import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates, prefersHistoryBackdrop, historyCover } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
@@ -197,6 +196,7 @@ export default function TitlePage({
   const editorsChoice = isEditorsChoice(editorsChoiceIds, anime);
   const [syncOpen, setSyncOpen] = useState(initialSyncOpen);
   const [tmdbBanner, setTmdbBanner] = useState({ key: "", url: "" });
+  const [historyBanner, setHistoryBanner] = useState({ key: "", url: "" });
   const [bannerDetailSettledKey, setBannerDetailSettledKey] = useState("");
   const detailIdentityKey = JSON.stringify([anime.id, anime.idMal, anime.idAniList]);
   // Detail may add the original title, type and year after the page opens. Do not
@@ -207,6 +207,16 @@ export default function TitlePage({
   const tmdbNames = [anime.title?.english, anime.title?.romaji, anime.title?.native, bannerDetail.title?.english, bannerDetail.title?.romaji, bannerDetail.title?.native]
     .filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
   const tmdbKey = JSON.stringify({ id: anime.id, malId: anime.idMal, aniListId: anime.idAniList, names: tmdbNames, format: bannerDetail.format || anime.format || "", year: bannerDetail.seasonYear || anime.seasonYear || null });
+  const historyName = anime.title?.english || anime.title?.romaji || anime.title || "Untitled anime";
+  const historyKey = JSON.stringify([currentMalId, historyName]);
+  const historyPreferred = prefersHistoryBackdrop(currentMalId, [anime.title?.english, anime.title?.romaji, anime.title?.native, typeof anime.title === "string" ? anime.title : ""]);
+  useEffect(() => {
+    if (!historyPreferred) return undefined;
+    let cancelled = false;
+    fetchTMDbBannerCached(historyName).then(url => { if (!cancelled) setHistoryBanner({ key: historyKey, url: url || "" }); })
+      .catch(() => { if (!cancelled) setHistoryBanner({ key: historyKey, url: "" }); });
+    return () => { cancelled = true; };
+  }, [historyPreferred, historyKey, historyName]);
   const waitForBannerIdentity = Boolean(currentMalId && bannerDetailSettledKey !== detailIdentityKey && (!bannerDetail.format || !bannerDetail.seasonYear));
   const [titleBannerData, setTitleBannerData] = useState(null);
   const [titleBannerLoading, setTitleBannerLoading] = useState(false);
@@ -348,7 +358,10 @@ export default function TitlePage({
   const backdropMalId = currentMalId;
   const backdropAniId = anime.idAniList || (backdropMalId ? getAniListId(Number(backdropMalId)) : null);
   const customBannerSources = userTitleBackdropCandidates(backdropMalId, backdropAniId);
-  const selectedTmdbBanner = preferredTitleBackdrop(backdropMalId) || (tmdbBanner.key === tmdbKey ? tmdbBanner.url : "");
+  const historyPending = historyPreferred && historyBanner.key !== historyKey;
+  const historyPoster = historyPreferred ? historyCover(anime) : "";
+  const historyArt = historyPreferred && !historyPending ? historyBanner.url || historyPoster : "";
+  const selectedTmdbBanner = historyPending ? "" : historyArt || preferredTitleBackdrop(backdropMalId) || (tmdbBanner.key === tmdbKey ? tmdbBanner.url : "");
   const validKitsuId = (id) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && Number(id) <= 10_000_000;
   const kitsuKey = validKitsuId(backdropMalId) ? `malId=${Number(backdropMalId)}` : validKitsuId(backdropAniId) ? `aniListId=${Number(backdropAniId)}` : "";
   const [kitsuBanner, setKitsuBanner] = useState({ key: "", url: "" });
@@ -360,16 +373,16 @@ export default function TitlePage({
       .catch(() => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: "" }); });
     return () => { cancelled = true; };
   }, [kitsuKey]);
-  const titleKitsuBanner = (selectedTmdbBanner || tmdbBanner.key === tmdbKey) && kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : "";
-  // The user-selected Hourglass image is the sole exception. Otherwise, finish
-  // all TMDB routes before Kitsu; never use a generic default, AniList or a poster.
+  const titleKitsuBanner = !historyPending && (selectedTmdbBanner || tmdbBanner.key === tmdbKey) && kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : "";
+  // Catbox choices stay first. Initial D mirrors Continue Watching (including
+  // its cover fallback); other titles use TMDB then title-specific Kitsu art.
   const bannerSources = useMemo(
-    () => [...new Set([...customBannerSources, ...artPicture(selectedTmdbBanner), ...artPicture(titleKitsuBanner)])],
-    [backdropMalId, backdropAniId, selectedTmdbBanner, titleKitsuBanner],
+    () => [...new Set([...customBannerSources, ...artPicture(selectedTmdbBanner), ...artPicture(!historyPending && historyBanner.url ? historyPoster : ""), ...artPicture(titleKitsuBanner)])],
+    [backdropMalId, backdropAniId, selectedTmdbBanner, titleKitsuBanner, historyPending, historyBanner.url, historyPoster],
   );
   const { current: bannerUrl, loaded: bannerLoaded } = useBackdrop(bannerSources, tmdbKey, 4000, customBannerSources);
-  const bannerProvider = !bannerLoaded ? "" : customBannerSources.includes(bannerUrl) ? "Catbox" : artPicture(selectedTmdbBanner).includes(bannerUrl) ? "TMDB" : artPicture(titleKitsuBanner).includes(bannerUrl) ? "Kitsu" : "";
-  const bannerProviderUrl = bannerProvider === "Catbox" ? customBannerSources[1] : bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
+  const bannerProvider = !bannerLoaded ? "" : customBannerSources.includes(bannerUrl) ? "Catbox" : historyPoster && artPicture(historyPoster).includes(bannerUrl) ? "Cover" : artPicture(selectedTmdbBanner).includes(bannerUrl) ? "TMDB" : artPicture(titleKitsuBanner).includes(bannerUrl) ? "Kitsu" : "";
+  const bannerProviderUrl = bannerProvider === "Catbox" ? customBannerSources[1] : bannerProvider === "Cover" ? historyPoster : bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
 
   // AniList still supplies identity and artwork to the separate list editor; it is
@@ -522,7 +535,7 @@ export default function TitlePage({
                   <button
                     className="primary title-watch-button"
                     disabled={d.status === "NOT_YET_RELEASED"}
-                    onClick={() => onWatch(SPECIAL[backdropAniId || backdropMalId]?.titleBannerCovers ? { ...d, titlePageBackdrop: bannerLoaded ? bannerUrl : "" } : d, initialEpisode, variant)}
+                    onClick={() => onWatch({ ...d, titlePageBackdrop: bannerLoaded ? bannerUrl : "" }, initialEpisode, variant)}
                   >
                     <Play size={15} fill="currentColor" aria-hidden="true" />
                     {d.status === "NOT_YET_RELEASED" ? "Not yet released" : "Watch now"}
