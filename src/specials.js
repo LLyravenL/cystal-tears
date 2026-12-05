@@ -5,7 +5,26 @@ export const SPECIAL = {
   60521: { type: "megaplay", id: 60521, note: "Jesko" },
   9391: { type: "bilibili", id: "BV11kJH6XEwj", count: 26, note: "Bilibili (fan sub)" },
   19533: { type: "list", ids: ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"], note: "3 YouTube episodes" },
-  2075: { type: "playlist", id: "PL5RvzGDGVr-tHCjje6DVG6u37Dnl6aVGe", note: "Full series on YouTube" },
+  // The existing John Doe playlist, verified by episode title and number (51 videos).
+  // Keep explicit IDs: playlist ordering can change or a video may become unavailable.
+  2075: {
+    type: "list", titleBannerCovers: true, roomEpisodes: true, manualStart: true,
+    ids: [
+      "8bzH2st5ilA", "xssaQr-rqhw", "D8-H-qPPNs8", "PV6EIVTd-uk", "WoAFVsc8q2M",
+      "6CXE3lKXTbk", "5L_tfUYvFtQ", "UG2u2DZaLzM", "gj_wKulDZww", "6fHFZfcgF_U",
+      "EARsaIVS1jA", "hFpF2sDOsxU", "zbmZ3jW_Dm0", "0Pzww5M5Hpw", "SH5f-r3gUpI",
+      "S2q4bmCmB8c", "Dl4N5MibVNU", "yyl5KCzKsGw", "kZDZNb5xqys", "T9sMd8J-02w",
+      "bKvhBM4Uesk", "mG6scR9Pd_I", "bj85hIHYmfc", "gtCV-Bk4qS0", "wj4VODE2Z_w",
+      "Xu7tQHgTvNI", "2_1NjzFk6S4", "HPovwXPSfS8", "ciFhCTooagw", "OOJAYksooQw",
+      "dtv5NYkX13c", "eqpY-VgB1Mg", "2eG0goRbjQ4", "xB6JWy5xyik", "aWpCSQea9pE",
+      "sdNMzZoOa5c", "3cf_Ickz-Mw", "VqPBGTAmnJY", "j_Q1AKal_FA", "AMYcWOfmfXs",
+      "W_TQiitwv48", "TyDvm36TJfU", "ZK7izgZHGaM", "b016m_0CLeY", "7q62OS16Mwk",
+      "o_jybETH5jA", "5N6LKvTawwY", "oE4sjEmJhTw", "TDRZo2ZweUE", "XboV6HuDIi0",
+      "UYy2Nmy3U8E",
+    ],
+    note: "YouTube (English subtitles)",
+    warnings: { 47: "Flashing lights at 03:07 and 03:17 may trigger seizures." },
+  },
   126891: { type: "youtube", id: "R_F0p6HTn_s" },
   13517: { type: "youtube", id: "PWViJ1S8J0Q" },
   116054: { type: "youtube", id: "w9D8ORrEtsE" },
@@ -51,4 +70,8 @@ export function bilibiliUrls(special, number) {
     embed: `https://player.bilibili.com/player.html?bvid=${special.id}&page=${page}&autoplay=0`,
     watch: `https://www.bilibili.com/video/${special.id}/?p=${page}`,
   };
+}
+
+export function specialEpisodeWarning(special, episode) {
+  return special?.warnings?.[Number(episode)] || "";
 }

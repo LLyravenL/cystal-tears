@@ -42,11 +42,11 @@ export function useEpisodeImages(id, meta = {}) {
   const url = episodeUrl(id, meta);
   const [revision, setRevision] = useState(0);
   const [tmdb, setTmdb] = useState({ key: '', data: null });
-  const tmdbKey = JSON.stringify([id, meta.title, meta.alt, meta.year, meta.episodes, meta.format, meta.aniListId, meta.grouped]);
+  const tmdbKey = JSON.stringify([id, meta.title, meta.alt, meta.year, meta.episodes, meta.format, meta.aniListId, meta.grouped, meta.bannerOnly]);
   useEffect(() => {
     let cancelled = false;
     setTmdb({ key: tmdbKey, data: null });
-    if (!meta.grouped && !userTitleBackdrop(id, meta.aniListId)) {
+    if (!meta.grouped && !meta.bannerOnly && !userTitleBackdrop(id, meta.aniListId)) {
       fetchTMDbEpisodeArt({ malId: id, names: [meta.title, meta.alt], year: meta.year, episodes: meta.episodes, format: meta.format })
         .then(data => { if (!cancelled) setTmdb({ key: tmdbKey, data }); });
     }
@@ -57,6 +57,7 @@ export function useEpisodeImages(id, meta = {}) {
   useEffect(() => {
     let cancel = false;
     let timer = null;
+    if (meta.bannerOnly) return undefined;
     setState({ url, items: [], sources: [], loading: true, error: "" });
     const attempt = (n) => {
       load(url)
@@ -77,9 +78,9 @@ export function useEpisodeImages(id, meta = {}) {
       cancel = true;
       clearTimeout(timer);
     };
-  }, [url, revision]);
+  }, [url, revision, meta.bannerOnly]);
 
-  const result = state.url === url ? state : { url, items: [], sources: [], loading: true, error: "" };
+  const result = meta.bannerOnly ? { url, items: [], sources: [], loading: false, error: "" } : state.url === url ? state : { url, items: [], sources: [], loading: true, error: "" };
   const preferred = tmdb.key === tmdbKey ? tmdb.data : null;
   const merged = new Map(result.items.map(item => [item.number, item]));
   for (const item of preferred?.items || []) {
