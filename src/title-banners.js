@@ -18,23 +18,39 @@ const validId = (value) => {
 export const HOURGLASS_BANNER_ORIGINAL = "https://files.catbox.moe/uhsqvs.png";
 const HOURGLASS_BANNER_PROXY = "/api/hourglass-banner";
 
-// User-selected artwork for Natsuiro no Sunadokei (MAL 622 / AniList 622).
-// Prefer a known MAL ID and only use the AniList ID when the MAL ID is unavailable.
-export function userTitleBackdrop(malId, aniListId) {
-  const mal = validId(malId);
-  const isNatsuiro = mal ? mal === 622 : validId(aniListId) === 622;
-  return isNatsuiro ? HOURGLASS_BANNER_PROXY : "";
-}
-
+export const FUTARI_BANNER_ORIGINAL = "https://files.catbox.moe/592rlb.jpg";
+const selectedBanners = {
+  622: [HOURGLASS_BANNER_PROXY, HOURGLASS_BANNER_ORIGINAL],
+  8765: ["/api/futari-banner", FUTARI_BANNER_ORIGINAL],
+};
+// Prefer a known MAL identity; use AniList only when MAL is unavailable.
 export function userTitleBackdropCandidates(malId, aniListId) {
-  const selected = userTitleBackdrop(malId, aniListId);
-  return selected ? [selected, HOURGLASS_BANNER_ORIGINAL] : [];
+  return selectedBanners[validId(malId) || validId(aniListId)]?.slice() || [];
+}
+export function userTitleBackdrop(malId, aniListId) {
+  return userTitleBackdropCandidates(malId, aniListId)[0] || "";
 }
 
-// A curated alternative from TMDB's Perfect Blue (1997) backdrops. Key by MAL ID, not title text,
-// so similarly named titles and unrelated remakes keep their normal artwork.
+// Exact catalogue identities; each still is from the corresponding TMDB season,
+// while Third Stage is a separate film, not TV season 3.
+const curatedBackdrops = {
+  437: "xB25nutjNGH0J4y06HD9V6uoCYt.jpg",
+  880: "25f4O29zAPMQrhEdu1pz8VlDaBZ.jpg",
+  185: "ming8suHAIsAnGkPSEw20c22NOl.jpg",
+  186: "i0OzmpbMoiz2AuYtVQDgc8yHvmv.jpg",
+  187: "vi1FKA8ntkEikvaxFZlzJvJ2wXP.jpg",
+  18: "81Y2KdVjFP7RyadlmESFkhgcxOv.jpg",
+  15059: "gRrz5g1E7tPMBJaD2sl5nj1MDFP.jpg",
+  22507: "ihOUhyJ6dHtlp5a7ZghoDCw84fT.jpg",
+  822: "fCzv2l9yuf8pTRLW2v4mGjuJdfq.jpg",
+  5228: "dkj9APdNVtvPo0YJsSoUoH6YiLU.jpg",
+  821: "pvBQDEiklCJU0IpajpqxV5OLNDO.jpg",
+  3931: "dYmAHPbh4nWHPIXLMc8Xbq0gcto.jpg",
+  47410: "80RuydLbBp5yX1c7mzxy7TW74yT.jpg",
+};
 export function preferredTitleBackdrop(malId) {
-  return validId(malId) === 437 ? "/tmdb-img/t/p/w1280/xB25nutjNGH0J4y06HD9V6uoCYt.jpg" : "";
+  const path = curatedBackdrops[validId(malId)];
+  return path ? `/tmdb-img/t/p/w1280/${path}` : "";
 }
 
 /** Build one compact AniList lookup, preferring a known catalogue ID over title search. */

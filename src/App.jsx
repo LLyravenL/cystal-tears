@@ -1378,7 +1378,7 @@ function FloatingBubbles() {
 // Prefer a user-selected title banner, then the episode image and TMDB fallback.
 export function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback }) {
   const [index, setIndex] = useState(0);
-  const sources = episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback });
+  const sources = episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback, fallbackThumbnail: entry?.fallbackThumbnail });
   const src = sources[index];
   return src ? (
     <img key={src} src={src} alt={`Episode ${number} thumbnail`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setIndex((i) => i + 1)} />
@@ -1819,7 +1819,7 @@ function episodeTitle(value, number) {
 
 function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
   const [detail, setDetail] = useState(anime);
-  const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "" };
+  const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
   // TMDB banner for episodes that have no picture of their own.
@@ -2030,7 +2030,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   return (
                   <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
-                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${tmdbBanner ? "b" : "n"}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
+                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${episodeArtwork.get(number)?.thumbnail || ""}-${tmdbBanner ? "b" : "n"}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
                       <span className="episode-cover-play">{episode === number ? <span className="playing-bars"><i /><i /><i /></span> : <Play size={17} fill="currentColor" />}</span>
                     </span>

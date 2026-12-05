@@ -33,6 +33,11 @@ try {
   await fail();
   assert(document.querySelector('.episode-image-placeholder'));
 
+  await render('futari', { ...props, animeId: 8765, malId: 8765, aniListId: 8765, number: 36 });
+  assert.equal(current(), '/api/futari-banner');
+  await fail();
+  assert.equal(current(), 'https://files.catbox.moe/592rlb.jpg');
+
   await render('second', { ...props, number: 2 });
   assert.equal(current(), '/api/hourglass-banner', 'each episode has the selected image');
   await render('anilist-only', { ...props, malId: 0 });
