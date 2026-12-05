@@ -6,7 +6,7 @@ import {
   isYouTubeSpecial,
   specialEpisodesSelectable,
   specialEpisodeTotal,
-  specialYoutubeId,
+  specialYoutubeId, specialEpisodeWarning,
 } from "../src/specials.js";
 
 const mumako = SPECIAL[19533];
@@ -24,7 +24,7 @@ const cases = [
     assert.equal((app.match(/src = megaplayUrl\(special, episode, variant\)/g) || []).length, 2);
     assert.doesNotMatch(app.match(/const PROVIDERS = \{[\s\S]*?\n\};/)[0], /megaplay/i);
     const community = readFileSync(new URL("../src/Community.jsx", import.meta.url), "utf8");
-    assert.match(community, /roomSpecial\?\.type !== "megaplay" && <select aria-label="Room server"/);
+    assert.match(community, /roomSpecial\?\.type !== "megaplay" && !roomSpecial\?\.roomEpisodes && <select aria-label="Room server"/);
     assert.match(community, /roomSpecial\?\.type === "megaplay"\) && <select aria-label="Room audio"/);
   }],
   ["Bilibili iframe cannot open popups or navigate the parent on player clicks", () => {
@@ -66,8 +66,38 @@ const cases = [
   }],
   ["single videos and playlists keep their existing non-episode behavior", () => {
     assert.equal(specialEpisodesSelectable(SPECIAL[126891]), false);
-    assert.equal(specialEpisodesSelectable(SPECIAL[2075]), false);
+    assert.equal(specialEpisodesSelectable(SPECIAL[3313]), false);
     assert.equal(specialYoutubeId(SPECIAL[126891], 1), "");
+  }],
+  ["Kiko-chan uses all 51 numbered videos from the existing playlist", () => {
+    const kiko = SPECIAL[2075];
+    assert.equal(kiko.type, "list");
+    assert.deepEqual(kiko.ids, [
+      "8bzH2st5ilA", "xssaQr-rqhw", "D8-H-qPPNs8", "PV6EIVTd-uk", "WoAFVsc8q2M",
+      "6CXE3lKXTbk", "5L_tfUYvFtQ", "UG2u2DZaLzM", "gj_wKulDZww", "6fHFZfcgF_U",
+      "EARsaIVS1jA", "hFpF2sDOsxU", "zbmZ3jW_Dm0", "0Pzww5M5Hpw", "SH5f-r3gUpI",
+      "S2q4bmCmB8c", "Dl4N5MibVNU", "yyl5KCzKsGw", "kZDZNb5xqys", "T9sMd8J-02w",
+      "bKvhBM4Uesk", "mG6scR9Pd_I", "bj85hIHYmfc", "gtCV-Bk4qS0", "wj4VODE2Z_w",
+      "Xu7tQHgTvNI", "2_1NjzFk6S4", "HPovwXPSfS8", "ciFhCTooagw", "OOJAYksooQw",
+      "dtv5NYkX13c", "eqpY-VgB1Mg", "2eG0goRbjQ4", "xB6JWy5xyik", "aWpCSQea9pE",
+      "sdNMzZoOa5c", "3cf_Ickz-Mw", "VqPBGTAmnJY", "j_Q1AKal_FA", "AMYcWOfmfXs",
+      "W_TQiitwv48", "TyDvm36TJfU", "ZK7izgZHGaM", "b016m_0CLeY", "7q62OS16Mwk",
+      "o_jybETH5jA", "5N6LKvTawwY", "oE4sjEmJhTw", "TDRZo2ZweUE", "XboV6HuDIi0", "UYy2Nmy3U8E",
+    ]);
+    assert.equal(new Set(kiko.ids).size, 51);
+    assert(kiko.ids.every(id => /^[\w-]{11}$/.test(id)));
+    assert.equal(specialEpisodeTotal(kiko), 51);
+    assert.equal(specialEpisodesSelectable(kiko), true);
+    assert.equal(specialYoutubeId(kiko, 1), "8bzH2st5ilA");
+    assert.equal(specialYoutubeId(kiko, 2), "xssaQr-rqhw");
+    assert.equal(specialYoutubeId(kiko, 24), "gtCV-Bk4qS0");
+    assert.equal(specialYoutubeId(kiko, 25), "wj4VODE2Z_w");
+    assert.equal(specialYoutubeId(kiko, 47), "5N6LKvTawwY");
+    assert.equal(specialYoutubeId(kiko, 51), "UYy2Nmy3U8E");
+    assert.equal(specialYoutubeId(kiko, 52), "UYy2Nmy3U8E");
+    assert.match(specialEpisodeWarning(kiko,47), /03:07.*03:17/);
+    assert.equal(specialEpisodeWarning(kiko,46), "");
+    assert.equal(kiko.manualStart, true);
   }],
   ["ordinary anime and Bilibili specials retain episode controls", () => {
     assert.equal(specialEpisodesSelectable(null), true);
