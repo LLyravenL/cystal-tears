@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { mappedTmdbSeason, matchEpisodeShow, unambiguousSeason, tmdbEpisodeItems } from '../src/tmdb-episode-match.js';
-import { episodeThumbnailSources } from '../src/episode-art.js';
+import { episodeThumbnailSources, curatedEpisodeArt } from '../src/episode-art.js';
 import { FUTARI_BANNER_ORIGINAL, userTitleBackdropCandidates, preferredTitleBackdrop } from '../src/title-banners.js';
 
 for (const [id, expected] of [[185,[40424,1]],[186,[40424,2]],[18,[40424,3]],[15059,[40424,4]],[22507,[40424,5]],[880,[912,2]]]) assert.deepEqual(mappedTmdbSeason(id),expected);
 assert.equal(mappedTmdbSeason(187),null,'Third Stage is a film');
 for (const id of [185,186,187,18,15059,22507,822,5228,821,3931,47410,880]) assert.match(preferredTitleBackdrop(id),/^\/tmdb-img\//);
+assert.equal(preferredTitleBackdrop(2198), preferredTitleBackdrop(880), 'specials use Flights of Fancy season backdrop');
+assert.deepEqual(curatedEpisodeArt(2198).items.map(item => item.number), [1, 2]);
+assert.match(curatedEpisodeArt(2198).items[0].thumbnail, /h17bbH39BA8lLbvaOg39AYkmnhG/);
+assert.match(curatedEpisodeArt(2198).items[1].thumbnail, /iEqyYpACz1bQiOsPQJ8mfpvzH4k/);
+assert.equal(curatedEpisodeArt(1003), null, 'do not borrow images for unrelated specials');
 const show = { id: 7, name:'Example', original_language:'ja', genre_ids:[16], first_air_date:'2004-04-01' };
 const options = { names:['Example'], year:2004, format:'TV' };
 assert.equal(matchEpisodeShow([show], options),show);

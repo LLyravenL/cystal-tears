@@ -36,6 +36,8 @@ export function userTitleBackdrop(malId, aniListId) {
 const curatedBackdrops = {
   437: "xB25nutjNGH0J4y06HD9V6uoCYt.jpg",
   880: "25f4O29zAPMQrhEdu1pz8VlDaBZ.jpg",
+  // The two DVD specials continue Flights of Fancy; reuse that season's art.
+  2198: "25f4O29zAPMQrhEdu1pz8VlDaBZ.jpg",
   185: "ming8suHAIsAnGkPSEw20c22NOl.jpg",
   186: "i0OzmpbMoiz2AuYtVQDgc8yHvmv.jpg",
   187: "vi1FKA8ntkEikvaxFZlzJvJ2wXP.jpg",
@@ -97,4 +99,18 @@ export function mapTitleBannerMedia(media) {
     bannerImage,
   } : null;
   return { mediaId, current };
+}
+
+const initialDIds = new Set([185, 186, 187, 18, 15059, 22507, 822, 5228, 821, 3931, 47410]);
+
+// Continue Watching searches the displayed name directly. Initial D's catalogue
+// splits stages and specials across entries, so use that same search on its title
+// page rather than substituting an independently selected season still.
+export function prefersHistoryBackdrop(malId, names = []) {
+  return initialDIds.has(validId(malId)) || names.some(name => /(?:^|\b)initial\s*d(?:\b|$)|頭文字\s*[dＤ]/i.test(String(name || "")));
+}
+
+// HistoryThumb falls back to the cover when its exact-title TMDB search misses.
+export function historyCover(anime) {
+  return anime?.coverImage?.sharp || anime?.coverImage?.large || anime?.images?.jpg?.large_image_url || "";
 }
