@@ -21,6 +21,7 @@ import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
 import { userTitleBackdrop } from "./title-banners.js";
+import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import { StatsView } from "./StatsPanel.jsx";
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
@@ -45,7 +46,7 @@ import "./polish.css";
 import "./watch-performance.css";
 import "./aniembed-room.css";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
@@ -64,9 +65,9 @@ import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { reconcileProfileImports, removeProfileImports } from "./profile-imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
-import { artLadder, artMemory, artProxy, sharpenArt } from './art.js';
+import { artLadder, artMemory, artProxy, artPicture, sharpenArt } from './art.js';
 import {
-  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId, megaplayUrl,
+  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId, specialEpisodeWarning, megaplayUrl,
 } from "./specials.js";
 
 const WORLD = "/aero-world.jpg";
@@ -864,7 +865,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function hostParty() {
     const playerId = selected.idAniList || getAniListId(selected.id) || selected.id;
     const sp = SPECIAL[playerId];
-    const selection = sp?.type === "youtube" || sp?.type === "list" ? { type: "youtube", videoId: sp.id || specialYoutubeId(sp, episode) } : { type: "anime", animeId: playerId, title: titleOf(selected), cover: coverOf(selected), episode, episodes: selected.episodes || null, provider, variant };
+    const selection = (sp?.type === "youtube" || (sp?.type === "list" && !sp.roomEpisodes)) ? { type: "youtube", videoId: sp.id || specialYoutubeId(sp, episode) } : { type: "anime", animeId: playerId, title: titleOf(selected), cover: coverOf(selected), episode, episodes: sp?.roomEpisodes ? specialEpisodeTotal(sp) : selected.episodes || null, provider, variant };
     setPartySeed(selection);
     nav("together");
   }
@@ -1164,7 +1165,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             />
           )}
           
-          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!savedIndex[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(prev => ({...a, idAniList: prev.idAniList})); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
+          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!savedIndex[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(prev => ({...a, idAniList: prev.idAniList, titlePageBackdrop: prev.titlePageBackdrop})); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
           
           <footer className="footer">
             <span className="footer-mark"><Leaf size={15} />Crystal Tears</span>
@@ -1313,9 +1314,9 @@ function FloatingBubbles() {
 }
 
 // Prefer a user-selected title banner, then the episode image and TMDB fallback.
-export function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback }) {
+export function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback, titleBannerOnly = false, titleBannerSources = [] }) {
   const [index, setIndex] = useState(0);
-  const sources = episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback, fallbackThumbnail: entry?.fallbackThumbnail });
+  const sources = titleBannerOnly ? titleBannerSources : episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback, fallbackThumbnail: entry?.fallbackThumbnail });
   const src = sources[index];
   return src ? (
     <img key={src} src={src} alt={`Episode ${number} thumbnail`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setIndex((i) => i + 1)} />
@@ -1368,12 +1369,12 @@ function BugattiFrame({ title, episode, iframeTitle }) {
   return <TmdbEmbedFrame label="Bugatti" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
-function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
+export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
-  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}`;
+  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
@@ -1754,9 +1755,40 @@ function episodeTitle(value, number) {
   return text || `Episode ${number}`;
 }
 
-function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
+// When a title-specific banner is requested for every cover, carry the image
+// actually shown on the title page. If the user opened the player before that
+// lookup finished (or restored the player directly), resolve the same TMDB then
+// Kitsu ladder using the title page's matching rules instead of unrelated art.
+function useEpisodeTitleBanner(anime, detail, enabled) {
+  const known = enabled ? anime.titlePageBackdrop || "" : "";
+  const sameDetail = Number(detail?.idMal || detail?.id) === Number(anime.idMal || anime.id);
+  const current = sameDetail ? detail : anime;
+  const names = [anime.title?.english, anime.title?.romaji, anime.title?.native, current.title?.english, current.title?.romaji, current.title?.native]
+    .filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
+  const key = JSON.stringify([anime.idMal || anime.id, names, current.format || anime.format || "", current.seasonYear || anime.seasonYear || null]);
+  const [resolved, setResolved] = useState({ key: "", sources: [] });
+  useEffect(() => {
+    if (!enabled || known) return undefined;
+    let cancelled = false;
+    const [mal, terms, format, year] = JSON.parse(key);
+    Promise.all([
+      fetchTMDbTitleBanner({ names: terms, format, year }).catch(() => null),
+      apiJson(`/api/kitsu/banner?malId=${encodeURIComponent(mal)}`, { timeout: 10000 }).then(result => result.banner || "").catch(() => ""),
+    ]).then(([tmdb, kitsu]) => {
+      if (!cancelled) setResolved({ key, sources: [...new Set([...artPicture(tmdb), ...artPicture(kitsu === KITSU_DEFAULT_BANNER ? "" : kitsu)])] });
+    });
+    return () => { cancelled = true; };
+  }, [enabled, known, key]);
+  return known ? [...new Set([known, ...artPicture(known)])] : enabled && resolved.key === key ? resolved.sources : [];
+}
+
+export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
   const [detail, setDetail] = useState(anime);
-  const artMeta = { title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
+  const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
+  const special = SPECIAL[playerId];
+  const titleBannerOnly = !!special?.titleBannerCovers;
+  const titleBannerSources = useEpisodeTitleBanner(anime, detail, titleBannerOnly);
+  const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
   // TMDB banner for episodes that have no picture of their own.
@@ -1764,9 +1796,10 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   useEffect(() => {
     let cancel = false;
     setTmdbBanner("");
+    if (titleBannerOnly) return () => { cancel = true; };
     fetchTMDbBannerCached(titleOf(anime)).then((url) => { if (!cancel) setTmdbBanner(url || ""); }).catch(() => {});
     return () => { cancel = true; };
-  }, [anime.id]);
+  }, [anime.id, titleBannerOnly]);
   const [error, setError] = useState("");
   const [episodePage, setEpisodePage] = useState(() => Math.floor((episode - 1) / 24));
   const [expanded, setExpanded] = useState(false);
@@ -1825,8 +1858,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
     return () => { cancel = true; };
   }, [anime.id]);
 
-  const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
-  const special = SPECIAL[playerId], p = PROVIDERS[provider];
+  const p = PROVIDERS[provider];
   const malId = Number(anime.idMal || anime.id);
   // Grouped specials use group numbers, not one-to-one MAL episode numbers.
   const fillerEnabled = !special?.groups;
@@ -1847,7 +1879,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
-  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=1`;
+  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=${special.manualStart ? 0 : 1}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
 
   else if (p.bugatti) src = "";
@@ -1894,6 +1926,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
       <div className="watch-layout">
         <section className="watch-main glass" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
+          {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
@@ -1967,7 +2000,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   return (
                   <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
-                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${episodeArtwork.get(number)?.thumbnail || ""}-${tmdbBanner ? "b" : "n"}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} />
+                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${episodeArtwork.get(number)?.thumbnail || ""}-${titleBannerSources.join("|")}-${tmdbBanner ? "b" : "n"}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} titleBannerOnly={titleBannerOnly} titleBannerSources={titleBannerSources} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
                       <span className="episode-cover-play">{episode === number ? <span className="playing-bars"><i /><i /><i /></span> : <Play size={17} fill="currentColor" />}</span>
                     </span>
@@ -1980,7 +2013,7 @@ function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, on
                   );
                 })}
               </div>
-              <EpisodeSources art={extraArt} preferredBanner={userTitleBackdrop(malId, anime.idAniList)} />
+              <EpisodeSources art={extraArt} preferredBanner={titleBannerOnly || userTitleBackdrop(malId, anime.idAniList)} />
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}

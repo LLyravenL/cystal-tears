@@ -5,6 +5,7 @@ import "./title-characters.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner } from "./catalogue.js";
 import { artMemory, artOrder, artPicture } from "./art.js";
+import { SPECIAL } from "./specials.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
 import './title-controls.css';
@@ -521,7 +522,7 @@ export default function TitlePage({
                   <button
                     className="primary title-watch-button"
                     disabled={d.status === "NOT_YET_RELEASED"}
-                    onClick={() => onWatch(d, initialEpisode, variant)}
+                    onClick={() => onWatch(SPECIAL[backdropAniId || backdropMalId]?.titleBannerCovers ? { ...d, titlePageBackdrop: bannerLoaded ? bannerUrl : "" } : d, initialEpisode, variant)}
                   >
                     <Play size={15} fill="currentColor" aria-hidden="true" />
                     {d.status === "NOT_YET_RELEASED" ? "Not yet released" : "Watch now"}
