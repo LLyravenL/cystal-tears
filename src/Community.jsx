@@ -12,6 +12,7 @@ import { mergeProfileEntries } from "./profile-local.js";
 import VnRoomBrowser from "./VnRoomBrowser.jsx";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
+import { specialEpisodeTotal, specialEpisodeWarning } from "./specials.js";
 import { GIF_PROVIDER, gifEnabled, gifKey, gifNeedsKey, gifUrl, searchGifs, setGifKey } from "./gifs.js";
 import {
   accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount, saveDisplayName, withDisplayName,
@@ -1168,7 +1169,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     setRoom(null); roomCode.current = ""; history.replaceState(null, "", location.pathname);
   }
   async function choose(data) { try { await send("room:select", data); setError(""); setResults([]); } catch (e) { setError(e.message); } }
-  function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || sp?.type === "list") { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: a.episodes || null, variant: "sub", provider: "mclaren" }); }
+  function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || (sp?.type === "list" && !sp.roomEpisodes)) { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: sp?.roomEpisodes ? specialEpisodeTotal(sp) : a.episodes || null, variant: "sub", provider: "mclaren" }); }
   async function find(e) { e.preventDefault(); if (!query.trim()) return; setSearchBusy(true); setError(""); try { setResults(await searchAnime(query.trim())); } catch (e) { setError(e.message); } finally { setSearchBusy(false); } }
   async function chat(e) { e.preventDefault(); if (!text.trim()) return; try { await send("room:chat", { text }); setText(""); } catch (e) { setError(e.message); } }
   // Stores a pasted KLIPY key for this browser and loads the panel with it straight away.
@@ -1200,7 +1201,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const playerRef = useRef(null);
   const canDisplayShare = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia && typeof RTCPeerConnection !== "undefined";
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
-  const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay";
+  const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Full screen button for YouTube, Ferrari, and live screen-share streams.
@@ -1360,6 +1361,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <section className="room-main">
               {!selection && initialSelection?.vn && isHost && <button className="soft-button" onClick={()=>choose(initialSelection)}>Retry shared walkthrough</button>}
               <div className={selection?.vn ? "vn-room-screening" : undefined}>
+              {specialEpisodeWarning(roomSpecial, selection?.episode) && <p role="note" className="provider-note">{specialEpisodeWarning(roomSpecial, selection.episode)}</p>}
               <div className="room-player" ref={playerRef}>
                 {selection?.type === "youtube" ? (
                   <SyncedYouTube key={`${selection.videoId}-${selection.revision || 0}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", {...data,videoId:selection.videoId,revision:selection.revision}).catch(() => {}); }} />
@@ -1418,7 +1420,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                         <button className="soft-button" disabled={!!selection.episodes && selection.episode >= selection.episodes} onClick={() => choose({ ...selection, episode: selection.episode + 1 })}>Next<ChevronRight size={15} /></button>
                       </div>
                       <div className="server-picker">
-                        {roomSpecial?.type !== "megaplay" && <select aria-label="Room server" value={selection.provider} onChange={(e) => choose({ ...selection, provider: e.target.value })}>{Object.entries(providers).map(([id, p]) => (<option key={id} value={id}>{p.label}</option>))}</select>}
+                        {roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes && <select aria-label="Room server" value={selection.provider} onChange={(e) => choose({ ...selection, provider: e.target.value })}>{Object.entries(providers).map(([id, p]) => (<option key={id} value={id}>{p.label}</option>))}</select>}
                         {((!roomSpecial && providers[selection.provider]?.variant) || roomSpecial?.type === "megaplay") && <select aria-label="Room audio" value={selection.variant} onChange={(e) => choose({ ...selection, variant: e.target.value })}><option value="sub">Sub</option><option value="dub">Dub</option></select>}
                       </div>
                     </div>

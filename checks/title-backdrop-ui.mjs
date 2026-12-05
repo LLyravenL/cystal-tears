@@ -51,7 +51,7 @@ try {
   const { artProxy } = await vite.ssrLoadModule('/src/art.js');
   root = createRoot(document.querySelector('#root'));
   const anime = (id, name, extra = {}) => ({ id, idMal: id, title: { english: name, ...extra }, genres: [], studios: { nodes: [] } });
-  const render = async item => { await act(async () => root.render(React.createElement(TitlePage, { anime: item, onBack() {}, onOpen() {}, onWatch() {}, onSave() {} }))); await flush(); };
+  const render = async (item, onWatch = () => {}) => { await act(async () => root.render(React.createElement(TitlePage, { anime: item, onBack() {}, onOpen() {}, onWatch, onSave() {} }))); await flush(); };
   const banner = () => document.querySelector('.simple-title').style.getPropertyValue('--title-banner');
   const kitsu = id => `https://media.kitsu.app/anime/${id}/cover_image.jpg`;
   const resolveKitsu = (id, url) => resolveRequests(u => u === `/api/kitsu/banner?malId=${id}`, { banner: url });
@@ -215,6 +215,14 @@ try {
   await resolveKitsu(1004, kitsu(1004));
   await resolveTmdb('Slow old title', [hit('Slow old title', '/old.jpg')]);
   assert.match(banner(), /1005/);
+  // The exact image the user saw must travel with Kiko into the player.
+  let watched;
+  await render({ ...anime(2075, 'Kiko-chan Smile'), idAniList: 2075, format: 'TV', seasonYear: 1996 }, (item) => { watched = item; });
+  await resolveKitsu(2075, kitsu(2075));
+  await resolveTmdb('Kiko-chan Smile', [hit('Kiko-chan Smile', '/kiko.jpg')]);
+  assert.match(banner(), /kiko\.jpg/);
+  await act(async () => document.querySelector('.title-watch-button').click());
+  assert.equal(watched.titlePageBackdrop, '/tmdb-img/t/p/w1280/kiko.jpg');
   console.log('Title backdrop UI: provider order, failures, alternate names, placeholders and navigation passed');
 } finally {
   if (root) await act(async () => root.unmount());
