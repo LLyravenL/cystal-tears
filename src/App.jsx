@@ -20,7 +20,7 @@ import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
-import { userTitleBackdrop } from "./title-banners.js";
+import { userTitleBackdrop, userTitleBackdropCandidates, preferredTitleBackdrop, prefersHistoryBackdrop, historyCover } from "./title-banners.js";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import { StatsView } from "./StatsPanel.jsx";
 import MusicPage from "./MusicPage.jsx";
@@ -1488,7 +1488,7 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
 
 // Continue Watching card image: the TMDB backdrop when one matches, otherwise the cover.
 // Cover shows until the TMDB lookup returns, and stays if it finds nothing.
-function HistoryThumb({ anime }) {
+export function HistoryThumb({ anime }) {
   const [banner, setBanner] = useState(null);
   const name = titleOf(anime);
   useEffect(() => {
@@ -1755,51 +1755,53 @@ function episodeTitle(value, number) {
   return text || `Episode ${number}`;
 }
 
-// When a title-specific banner is requested for every cover, carry the image
-// actually shown on the title page. If the user opened the player before that
-// lookup finished (or restored the player directly), resolve the same TMDB then
-// Kitsu ladder using the title page's matching rules instead of unrelated art.
-function useEpisodeTitleBanner(anime, detail, enabled) {
-  const known = enabled ? anime.titlePageBackdrop || "" : "";
-  const sameDetail = Number(detail?.idMal || detail?.id) === Number(anime.idMal || anime.id);
+// Resolve the same title backdrop when entering via resume/direct navigation.
+// The already displayed image is carried from TitlePage whenever available.
+function useEpisodeTitleBanner(anime, detail, identitySettled) {
+  const known = anime.titlePageBackdrop || "";
+  const mal = anime.idMal || getMalId(anime.idAniList) || (!anime.idAniList ? anime.id : 0);
+  const ani = anime.idAniList || getAniListId(Number(mal));
+  const sameDetail = Number(detail?.idMal || detail?.id) === Number(mal);
   const current = sameDetail ? detail : anime;
   const names = [anime.title?.english, anime.title?.romaji, anime.title?.native, current.title?.english, current.title?.romaji, current.title?.native]
     .filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
-  const key = JSON.stringify([anime.idMal || anime.id, names, current.format || anime.format || "", current.seasonYear || anime.seasonYear || null]);
+  const historyName = titleOf(anime);
+  const historyPreferred = prefersHistoryBackdrop(mal, names);
+  const cover = historyPreferred ? historyCover(anime) : "";
+  const waitingForDetail = Boolean(mal && !identitySettled && (!current.format || !current.seasonYear));
+  const key = JSON.stringify([mal, ani, names, current.format || anime.format || "", current.seasonYear || anime.seasonYear || null, historyPreferred, historyName, cover]);
   const [resolved, setResolved] = useState({ key: "", sources: [] });
   useEffect(() => {
-    if (!enabled || known) return undefined;
+    if (known || waitingForDetail) return undefined;
     let cancelled = false;
-    const [mal, terms, format, year] = JSON.parse(key);
+    const [malId, aniId, terms, format, year, historyFirst, name, historyPoster] = JSON.parse(key);
+    const idParam = malId ? `malId=${encodeURIComponent(malId)}` : aniId ? `aniListId=${encodeURIComponent(aniId)}` : "";
     Promise.all([
+      historyFirst ? fetchTMDbBannerCached(name).catch(() => null) : Promise.resolve(null),
       fetchTMDbTitleBanner({ names: terms, format, year }).catch(() => null),
-      apiJson(`/api/kitsu/banner?malId=${encodeURIComponent(mal)}`, { timeout: 10000 }).then(result => result.banner || "").catch(() => ""),
-    ]).then(([tmdb, kitsu]) => {
-      if (!cancelled) setResolved({ key, sources: [...new Set([...artPicture(tmdb), ...artPicture(kitsu === KITSU_DEFAULT_BANNER ? "" : kitsu)])] });
+      idParam ? apiJson(`/api/kitsu/banner?${idParam}`, { timeout: 10000 }).then(result => result.banner || "").catch(() => "") : Promise.resolve(""),
+    ]).then(([history, tmdb, kitsu]) => {
+      const selected = history || (historyFirst ? historyPoster : "") || preferredTitleBackdrop(malId) || tmdb;
+      if (!cancelled) setResolved({ key, sources: [...new Set([
+        ...userTitleBackdropCandidates(malId, aniId), ...artPicture(selected),
+        ...artPicture(historyFirst && history ? historyPoster : ""), ...artPicture(kitsu === KITSU_DEFAULT_BANNER ? "" : kitsu),
+      ])] });
     });
     return () => { cancelled = true; };
-  }, [enabled, known, key]);
-  return known ? [...new Set([known, ...artPicture(known)])] : enabled && resolved.key === key ? resolved.sources : [];
+  }, [known, key, waitingForDetail]);
+  return known ? [...new Set([known, ...artPicture(known)])] : !waitingForDetail && resolved.key === key ? resolved.sources : [];
 }
 
 export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
   const [detail, setDetail] = useState(anime);
+  const [settledDetailId, setSettledDetailId] = useState("");
   const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
   const special = SPECIAL[playerId];
   const titleBannerOnly = !!special?.titleBannerCovers;
-  const titleBannerSources = useEpisodeTitleBanner(anime, detail, titleBannerOnly);
+  const titleBannerSources = useEpisodeTitleBanner(anime, detail, settledDetailId === String(anime.id));
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
-  // TMDB banner for episodes that have no picture of their own.
-  const [tmdbBanner, setTmdbBanner] = useState("");
-  useEffect(() => {
-    let cancel = false;
-    setTmdbBanner("");
-    if (titleBannerOnly) return () => { cancel = true; };
-    fetchTMDbBannerCached(titleOf(anime)).then((url) => { if (!cancel) setTmdbBanner(url || ""); }).catch(() => {});
-    return () => { cancel = true; };
-  }, [anime.id, titleBannerOnly]);
   const [error, setError] = useState("");
   const [episodePage, setEpisodePage] = useState(() => Math.floor((episode - 1) / 24));
   const [expanded, setExpanded] = useState(false);
@@ -1853,7 +1855,8 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
       setSimilar(limitedSimilar);
       onLoaded({ ...mappedDetail, idAniList: anime.idAniList });
     })
-    .catch((e) => { if (!cancel) setError(e.message); });
+    .catch((e) => { if (!cancel) setError(e.message); })
+    .finally(() => { if (!cancel) setSettledDetailId(String(anime.id)); });
     
     return () => { cancel = true; };
   }, [anime.id]);
@@ -2000,7 +2003,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                   return (
                   <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
-                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${episodeArtwork.get(number)?.thumbnail || ""}-${titleBannerSources.join("|")}-${tmdbBanner ? "b" : "n"}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={tmdbBanner} titleBannerOnly={titleBannerOnly} titleBannerSources={titleBannerSources} />
+                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${episodeArtwork.get(number)?.thumbnail || ""}-${titleBannerSources.join("|")}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={titleBannerSources} titleBannerOnly={titleBannerOnly} titleBannerSources={titleBannerSources} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
                       <span className="episode-cover-play">{episode === number ? <span className="playing-bars"><i /><i /><i /></span> : <Play size={17} fill="currentColor" />}</span>
                     </span>
@@ -2013,7 +2016,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                   );
                 })}
               </div>
-              <EpisodeSources art={extraArt} preferredBanner={titleBannerOnly || userTitleBackdrop(malId, anime.idAniList)} />
+              <EpisodeSources art={extraArt} preferredBanner={titleBannerOnly || userTitleBackdrop(malId, anime.idAniList)} fallbackBanner={titleBannerSources.length > 0} />
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "./network.js";
 import { fetchTMDbEpisodeArt } from "./catalogue.js";
+import { curatedEpisodeArt } from "./episode-art.js";
 import { userTitleBackdrop } from "./title-banners.js";
 
 // Episode picture lists, cached per anime and title details for the session.
@@ -46,7 +47,7 @@ export function useEpisodeImages(id, meta = {}) {
   useEffect(() => {
     let cancelled = false;
     setTmdb({ key: tmdbKey, data: null });
-    if (!meta.grouped && !meta.bannerOnly && !userTitleBackdrop(id, meta.aniListId)) {
+    if (!meta.grouped && !meta.bannerOnly && !curatedEpisodeArt(id) && !userTitleBackdrop(id, meta.aniListId)) {
       fetchTMDbEpisodeArt({ malId: id, names: [meta.title, meta.alt], year: meta.year, episodes: meta.episodes, format: meta.format })
         .then(data => { if (!cancelled) setTmdb({ key: tmdbKey, data }); });
     }
@@ -81,7 +82,7 @@ export function useEpisodeImages(id, meta = {}) {
   }, [url, revision, meta.bannerOnly]);
 
   const result = meta.bannerOnly ? { url, items: [], sources: [], loading: false, error: "" } : state.url === url ? state : { url, items: [], sources: [], loading: true, error: "" };
-  const preferred = tmdb.key === tmdbKey ? tmdb.data : null;
+  const preferred = !meta.bannerOnly && !userTitleBackdrop(id, meta.aniListId) ? curatedEpisodeArt(id) || (tmdb.key === tmdbKey ? tmdb.data : null) : null;
   const merged = new Map(result.items.map(item => [item.number, item]));
   for (const item of preferred?.items || []) {
     const previous = merged.get(item.number);
@@ -102,7 +103,7 @@ export function useEpisodeImages(id, meta = {}) {
   };
 }
 
-export function EpisodeSources({ art, preferredBanner = "" }) {
+export function EpisodeSources({ art, preferredBanner = "", fallbackBanner = false }) {
   const withPictures = (art.items || []).filter((e) => e.thumbnail).length;
   return (
     <div className="episode-art-source">
@@ -130,6 +131,7 @@ export function EpisodeSources({ art, preferredBanner = "" }) {
           </>
         )}
       </p>
+      {!preferredBanner && fallbackBanner && <p>Missing episode pictures use the title banner.</p>}
     </div>
   );
 }
