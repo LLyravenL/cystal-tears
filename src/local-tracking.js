@@ -29,7 +29,7 @@ export function inMyList(entry) {
   if (!entry) return false;
   if (typeof entry !== 'object') return true;
   if (entry.myListExcluded) return false;
-  if (entry.manualAdded) return true;
+  if (entry.manualAdded || entry.isImported) return true;
   if (entry.status) return Number(entry.score) >= 7 && Number(entry.score) <= 10;
   return true;
 }

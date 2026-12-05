@@ -61,6 +61,7 @@ const guestRecommendationCache = (() => { try { return createRecCache(window.loc
 const guestTasteCache = (() => { try { return createRecCache(window.localStorage, { prefix: "ct-foryou-taste-v5-", ttlMs: 30 * 24 * 3600 * 1000 }); } catch { return null; } })();
 
 import { importedFavourites, recommendationSeeds } from "./imports.js";
+import { reconcileProfileImports, removeProfileImports } from "./profile-imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
 import { artLadder, artMemory, artProxy, sharpenArt } from './art.js';
@@ -439,33 +440,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     return () => { cancel = true; };
   }, [allEntries]);
 
-  // Keep imported titles in step with the connected provider: progress and score follow
-  // that account, and titles no longer rated 7-10 (or removed) leave the list. Manual
-  // titles and imports belonging to the other provider are never touched.
+  // A successful profile refresh updates and adds qualifying imports. Never
+  // interpret a loading, private or failed response as an empty library.
   useEffect(() => {
-    if (!syncEnabled || !account.entries || account.entries.length === 0) return;
-    const byMal = new Map();
-    for (const e of account.entries) if (e.media?.idMal) byMal.set(e.media.idMal, e);
-    setWatchlist((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const [id, item] of Object.entries(prev)) {
-        if (!item?.isImported || (item.importProvider || "anilist") !== accountProviderKey) continue;
-        const e = byMal.get(Number(id));
-        if (!e || !(e.score >= 7 && e.score <= 10)) {
-          if (item.status) next[id] = { ...item, isImported: false };
-          else delete next[id];
-          changed = true;
-          continue;
-        }
-        if ((!item.status && item.progress !== e.progress) || item.importedScore !== e.score) {
-          next[id] = { ...item, ...(!item.status ? { progress: e.progress } : {}), importedScore: e.score };
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [account.entries, syncEnabled, accountProviderKey]);
+    if (!syncEnabled || !account.auth.user || account.listLoading || account.listError || !account.listUpdated) return;
+    setWatchlist(prev => reconcileProfileImports(prev, account.entries, accountProviderKey).list);
+  }, [account.entries, account.auth.user, account.listLoading, account.listError, account.listUpdated, syncEnabled, accountProviderKey]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(""), 3200); return () => clearTimeout(t); }, [notice]);
 
   // Every title the connected profile already lists, whatever its status — watching, completed,
@@ -483,66 +463,23 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         setNotice("Please connect your AniList or MyAnimeList profile in the Profile tab first.");
         return;
       }
-      if (!account.entries || account.entries.length === 0) {
-        setNotice(`No ${accountProvider} data found. Try refreshing your profile.`);
+      if (account.listLoading || account.listError || !account.listUpdated) {
+        setNotice(`Your ${accountProvider} list is not ready. Try refreshing your profile.`);
         return;
       }
-
-      const newItems = { ...allEntries };
-      let count = 0;
-      let skippedNoMal = 0;
-      
-      account.entries.forEach(entry => {
-        // 🟢 Re-applied the 7-10 rating filter
-        if (!(entry.score >= 7 && entry.score <= 10)) return;
-
-        const media = entry.media;
-        // Saved titles are keyed by MAL id (Tenrai/Jikan lookups and For You use it).
-        // Entries without a MAL id cannot be opened or seeded, so they are skipped.
-        if (!media || !media.idMal) { skippedNoMal++; return; }
-        const id = media.idMal;
-
-        if (!newItems[id] || newItems[id].isImported) {
-          newItems[id] = {
-            title: media.title.english || media.title.romaji,
-            cover: media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium || "",
-            idMal: Number(media.idMal) || null,
-            idAniList: Number(media.id) || null,
-            format: media.format,
-            seasonYear: media.seasonYear,
-            importedScore: entry.score,
-            progress: entry.progress,
-            bannerImage: media.bannerImage,
-            isImported: true,
-            importProvider: accountProviderKey
-          };
-          count++;
-        }
-      });
-
-      setWatchlist(newItems);
+      const result = reconcileProfileImports(allEntries, account.entries, accountProviderKey, { restoreExcluded: true });
+      setWatchlist(result.list);
       setSyncEnabled(true);
-      const skippedNote = skippedNoMal ? ` ${skippedNoMal} without a MAL id were skipped.` : "";
-      if (count > 0) setNotice(`Successfully imported ${count} titles rated 7-10 from ${accountProvider}!${skippedNote}`);
-      else setNotice(`No titles rated 7-10 found on your ${accountProvider}.${skippedNote}`);
-      
+      const skippedNote = [
+        result.skippedNoMal ? `${result.skippedNoMal} without a MAL id were skipped` : '',
+        result.skippedConflict ? `${result.skippedConflict} with conflicting local IDs were skipped` : '',
+      ].filter(Boolean).join('; ');
+      setNotice(`${result.count ? `Imported ${result.count} titles rated 7-10 from ${accountProvider}.` : `No new titles rated 7-10 to import from ${accountProvider}.`}${skippedNote ? ` ${skippedNote}.` : ''}`);
     } else {
-      const newItems = { ...allEntries };
-      let count = 0;
-      
-      Object.keys(newItems).forEach(id => {
-        const item = newItems[id];
-        const sameProvider = !account.auth.user || (item.importProvider || "anilist") === accountProviderKey;
-        if (item.isImported === true && sameProvider) {
-          if (item.status) newItems[id] = { ...item, isImported: false };
-          else delete newItems[id];
-          count++;
-        }
-      });
-
-      setWatchlist(newItems);
+      const result = removeProfileImports(allEntries, account.auth.user ? accountProviderKey : null);
+      setWatchlist(result.list);
       setSyncEnabled(false);
-      if (count > 0) setNotice(`Removed ${count} imported titles from your list.`);
+      if (result.count) setNotice(`Removed ${result.count} imported titles from your list.`);
     }
   };
 
