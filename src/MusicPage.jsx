@@ -56,6 +56,22 @@ function Rim({ fraction }) {
   );
 }
 
+// Only the ring repaints as the collection advances; the rest of the music room stays still.
+function CollectionRim({ playing, trackId }) {
+  const [fraction, setFraction] = useState(0);
+  useEffect(() => {
+    const update = () => {
+      const { elapsed, duration } = tape.position();
+      setFraction(duration > 0 ? clamp01(elapsed / duration) : 0);
+    };
+    update();
+    if (!playing) return undefined;
+    const timer = setInterval(update, tvMode() ? 2000 : 1000);
+    return () => clearInterval(timer);
+  }, [playing, trackId]);
+  return <Rim fraction={fraction} />;
+}
+
 // Talking about a cross-origin stream with the Web Audio API silences it, so the room does not
 // analyse anything: this is a drawn spectrum, honest about being decoration.
 const BARS = Array.from({ length: 26 }, (_, i) => ({
@@ -241,9 +257,8 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   const [faderOpen, setFaderOpen] = useState(false);
   const isLive = source === "live";
 
-  // One clock for the radio: the ring and the elapsed time read from it. The collection has no
-  // clock at all — it used to re-render twice a second for a read-out it no longer shows, which is
-  // what made the tape stutter on a slow phone.
+  // The radio's clock updates its readout; the collection ring has its own isolated clock so
+  // it does not repaint the entire music room on a slow phone.
   useEffect(() => {
     if (!isLive) return undefined;
     setNow(Date.now());
@@ -504,8 +519,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
     else tape.pause();
   }, [isLive, stationId, switchStation]);
 
-  // Only the live stream prints a position now: a YouTube track never tells us where it is, and a
-  // bar that cannot move was worse than no bar.
+  // The radio has a textual position; the collection only shows its position around the disc.
   const position = useMemo(
     () => (isLive ? livePosition(station, now) : { elapsed: 0, duration: 0 }),
     [isLive, station, now],
@@ -610,7 +624,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                   </span>
                   <span className="mr-disc-hole" aria-hidden="true" />
                 </div>
-                <Rim fraction={fraction} />
+                {isLive ? <Rim fraction={fraction} /> : <CollectionRim playing={playing} trackId={track?.id} />}
               </div>
 
               <figure className="mr-sleeve">
@@ -718,9 +732,9 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
                 {isLive ? (
                   <div className={`mr-progress${position.duration ? "" : " is-blind"}`}>
-                    <span>{position.elapsed ? clockText(position.elapsed) : "0:00"}</span>
+                    <span>{position.elapsed ? clockText(position.elapsed / 1000) : "0:00"}</span>
                     <span className="mr-bar is-live" aria-hidden="true"><i style={{ width: `${fraction * 100}%` }} /></span>
-                    <span>{position.duration ? remainingText(position.duration - position.elapsed) : "live"}</span>
+                    <span>{position.duration ? remainingText((position.duration - position.elapsed) / 1000) : "live"}</span>
                   </div>
                 ) : (
                   // What is playing, centred in the card where the eye lands after the controls.
