@@ -439,8 +439,8 @@ export function listenMoeStation(fetchedAt = Date.now()) {
     animeName: moe.anime,
     listeners: moe.listeners,
     cover: moe.cover,
-    startedAt: 0,
-    endsAt: 0,
+    startedAt: moe.startedAt || 0,
+    endsAt: moe.endsAt || 0,
     fetchedAt,
     // When the gateway last spoke, so the page can tell a live song from a remembered one.
     announcedAt: moe.at || 0,

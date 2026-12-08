@@ -21,6 +21,8 @@ const state = {
   cover: "",
   listeners: 0,
   queue: [],
+  startedAt: 0,
+  endsAt: 0,
   at: 0,
 };
 
@@ -56,8 +58,15 @@ export function moeEntry(entry) {
 /** A socket message folded into the state the route serves. Pure, so the checks can call it. */
 export function moeMessage(message, current = state) {
   if (!message || message.op !== 1 || !message.d) return null;
-  if (message.t === "TRACK_UPDATE" && message.d.song) {
+  if ((message.t === "TRACK_UPDATE" || message.t === "TRACK_UPDATE_REQUEST") && message.d.song) {
     const song = moeEntry(message.d.song) || { title: "", artist: "", anime: "", cover: "" };
+    // Despite its name, the gateway's startTime is the scheduled end of the song. Its
+    // duration is in seconds. Never carry the previous track's timing into a new update.
+    const duration = Number(message.d.song.duration);
+    const end = typeof message.d.startTime === "string" ? Date.parse(message.d.startTime) : NaN;
+    const valid = Number.isFinite(end) && end > 0 && Number.isFinite(duration) && duration > 0 && duration <= 6 * 3600;
+    const endsAt = valid ? end : 0;
+    const startedAt = valid ? end - duration * 1000 : 0;
     return {
       ...current,
       ready: true,
@@ -65,6 +74,8 @@ export function moeMessage(message, current = state) {
       artist: song.artist,
       anime: song.anime,
       cover: song.cover,
+      startedAt,
+      endsAt,
       listeners: Number(message.d.listeners) || current.listeners || 0,
       at: Date.now(),
     };
