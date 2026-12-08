@@ -142,6 +142,7 @@ function remember(issue) {
 let frameTrack = "";
 let framePosition = { id: "", elapsed: 0, duration: 0 };
 let audioTrack = "";
+let audioClockTrack = "";
 
 function mountFrame(videoId, { autoplay }) {
   const node = host();
@@ -316,7 +317,7 @@ async function startPlayback() {
   if (frameFirst) {
     mode = "embed";
     element()?.pause();
-    mountFrame(id, { autoplay: true });
+    startFrame(token, id);
     return true;
   }
 
@@ -330,13 +331,15 @@ async function startPlayback() {
   if (audio && audioOk !== false && hosts.length) {
     attach(audio);
     hostAt = 0;
+    const url = audioSrc(hosts[0], id);
+    if (audioTrack !== id || audio.getAttribute("src") !== url) { audioClockTrack = ""; audio.src = url; }
     audioTrack = id;
-    audio.src = audioSrc(hosts[0], id);
     Promise.resolve(audio.play()).then(() => {
       if (token !== playToken) { audio.pause(); return; }
       if (frameWon) { audio.pause(); return; }
       // The audio path won: keep it, and take the frame away before it can start talking too.
       audioOk = true;
+      audioClockTrack = id;
       mode = "audio";
       clearTimeout(frameTimer);
       unmountEmbed();
@@ -361,7 +364,7 @@ async function startPlayback() {
 function attach(audio) {
   if (!audio || audio.dataset.wired) return;
   audio.dataset.wired = "1";
-  audio.addEventListener("play", () => { playing = true; error = null; emit({ type: "state", state: 1 }); });
+  audio.addEventListener("play", () => { audioClockTrack = audioTrack; playing = true; error = null; emit({ type: "state", state: 1 }); });
   audio.addEventListener("pause", () => {
     // While the frame is the player, this element pausing is the race being called off — not the
     // tape stopping.
@@ -420,9 +423,38 @@ function resumeOn(audio, at) {
     Promise.resolve(audio.play()).catch(() => {});
   };
   audio.addEventListener("loadedmetadata", place);
+  audioClockTrack = "";
   audioTrack = track.id;
   audio.src = audioSrc(hosts[hostAt], track.id);
   try { audio.load(); } catch { /* the element keeps the source it had */ }
+}
+
+// Enrich the fast local list without interrupting the selected track or losing playlist-only
+// songs. Metadata can arrive while a song is already playing, so keep item objects and order.
+async function refreshTapeList() {
+  try {
+    const response = await fetch("/api/music/tape", { headers: { Accept: "application/json" }, credentials: "same-origin" });
+    if (!response.ok) return;
+    const body = await response.json();
+    if (!Array.isArray(body?.items)) return;
+    const byId = new Map(items.map((item) => [item.id, item]));
+    for (const incoming of body.items) {
+      if (!incoming?.id || !/^[\w-]{11}$/.test(incoming.id)) continue;
+      const existing = byId.get(incoming.id);
+      if (existing) {
+        for (const key of ["title", "author", "seconds"]) {
+          if (!existing[key] && incoming[key]) existing[key] = incoming[key];
+        }
+      } else {
+        const item = { ...incoming };
+        items.push(item);
+        byId.set(item.id, item);
+      }
+    }
+    if (body.playlist) playlist = String(body.playlist);
+    if (Array.isArray(body.hosts)) hosts = [...new Set([...hosts, ...body.hosts])];
+    emit({ type: "list", count: items.length });
+  } catch { /* local collection remains usable if the remote playlist is unavailable */ }
 }
 
 export async function loadTapeList() {
@@ -431,7 +463,7 @@ export async function loadTapeList() {
   listState = "loading";
   listing = (async () => {
     try {
-      const response = await fetch("/api/music/tape", { headers: { Accept: "application/json" }, credentials: "same-origin" });
+      const response = await fetch("/api/music/tape?initial=1", { headers: { Accept: "application/json" }, credentials: "same-origin" });
       const body = await response.json().catch(() => null);
       if (body?.playlist) playlist = String(body.playlist);
       items = Array.isArray(body?.items) ? body.items.filter((item) => item?.id) : [];
@@ -441,6 +473,7 @@ export async function loadTapeList() {
       if (index === 1 && items.length > 1) index = Math.floor(Math.random() * items.length) + 1;
       emit({ type: "list", count: items.length });
       requestMeta();
+      void refreshTapeList();
       return items;
     } catch (issue) {
       listState = "failed";
@@ -461,12 +494,14 @@ async function load(position, { autoplay = false } = {}) {
   // Let the browser read ahead. On a long file that buffer is the only thing standing between a
   // slow minute on the network and a hole in the music.
   audio.preload = "auto";
+  const url = audioSrc(hosts[hostAt] || "", track.id);
+  if (audioTrack !== track.id || audio.getAttribute("src") !== url) { audioClockTrack = ""; audio.src = url; }
   audioTrack = track.id;
-  audio.src = audioSrc(hosts[hostAt] || "", track.id);
   audio.volume = Math.min(1, Math.max(0, level / 100));
   if (!autoplay) return true;
   try {
     await audio.play();
+    audioClockTrack = track.id;
     return true;
   } catch (issue) {
     remember({ code: 0, gaveUp: false, message: issue?.message || "The browser blocked the tape. Press play once more." });
@@ -589,7 +624,7 @@ export const tape = {
   position: () => {
     const track = items[index - 1];
     if (!track) return { elapsed: 0, duration: 0 };
-    const source = mode === "audio" && audioTrack === track.id ? element()
+    const source = mode === "audio" && audioClockTrack === track.id ? element()
       : mode === "embed" && framePosition.id === track.id ? framePosition : null;
     const elapsed = Number(mode === "audio" ? source?.currentTime : source?.elapsed);
     const reported = Number(source?.duration);
@@ -620,7 +655,9 @@ export const tape = {
   async play() {
     if (playing) return true;
     error = null;
+    const token = playToken;
     if (!items.length) await loadTapeList().catch(() => {});
+    if (token !== playToken) return false; // paused or switched sources while the list was loading
     if (!items.length) {
       remember({ code: 0, gaveUp: true, message: "The collection could not be read — try again in a minute." });
       return false;
@@ -645,16 +682,25 @@ export const tape = {
   },
   /** Boot the player silently, without claiming to be playing. Called when the collection opens. */
   async prepare() {
-    // Booting YouTube's player early only pays off on a device where the audio path refused:
-    // everywhere else the frame would just be a download competing with the stream that works.
-    if (playing || mode === "audio" || audioOk !== false) return false;
-    if (!items.length) await loadTapeList().catch(() => {});
-    // It may well have started playing while that was in flight.
     if (playing) return false;
-    const id = items[index - 1]?.id || "";
-    if (!items.length || !id) return false;
-    if (frame && frameTrack === id) return true;
-    return mountFrame(id, { autoplay: false });
+    if (!items.length) await loadTapeList().catch(() => {});
+    if (playing) return false;
+    const track = items[index - 1];
+    const id = track?.id || "";
+    if (!id) return false;
+    // A long mix or a device that refused the audio path can have a silent frame ready.
+    if (audioOk === false || (isLongTrack(track) && !frameRefused.has(id))) {
+      if (frame && frameTrack === id) return true;
+      return mountFrame(id, { autoplay: false });
+    }
+    // Start connecting and fetching metadata while idle; never call play without the user.
+    const audio = element();
+    if (!audio || !hosts.length) return false;
+    const url = audioSrc(hosts[0], id);
+    audio.preload = "metadata";
+    if (audioTrack !== id || audio.getAttribute("src") !== url) { audioClockTrack = ""; audio.src = url; }
+    audioTrack = id;
+    return true;
   },
   toggle() { if (playing) tape.pause(); else tape.play(); },
   next() {
