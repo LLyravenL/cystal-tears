@@ -638,12 +638,18 @@ export function installMusic(app, { cached, anilist, asyncRoute, log = () => {} 
   // The playlist, as a list of tracks the page can actually play.
   app.get(
     "/api/music/tape",
-    asyncRoute(async (_req, res) => {
+    asyncRoute(async (req, res) => {
       const listId = tapePlaylistId();
       if (process.env.MUSIC_DEMO === "1") return res.json({ ...DEMO_TAPE, playlist: listId });
       // A list kept in the repo needs no playlist, no front-end and no network: it is just the
       // tracks, and every one of them is played on its own.
       const ids = tapeIds();
+      // The stored IDs are enough to start immediately. The client asks for the full remote
+      // playlist separately, so a slow mirror never delays the first press of play.
+      if (req.query?.initial === "1" && ids.length) {
+        return res.json({ source: "list", playlist: listId, count: ids.length,
+          items: ids.map((id) => ({ id })), hosts: tapeHosts(), audio: true });
+      }
       try {
         // The key carries the version: an answer cached before the playlist was read to its end has
         // two hundred tracks in it, but `cached` is handed an already merged answer, so the merge
