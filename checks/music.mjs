@@ -365,7 +365,7 @@ const cases = [
     assert.ok(/async function startPlayback\(\)/.test(youtube), "one place starts a track");
     assert.ok(/frameTimer = setTimeout\(bringTheFrameIn, 1200\)/.test(youtube), "the audio path gets a head start");
     assert.ok(/audioOk !== false && hosts\.length/.test(youtube), "and a device that already refused it goes straight to the frame");
-    assert.ok(/audioOk = true;\s*mode = "audio";\s*clearTimeout\(frameTimer\);\s*unmountEmbed\(\);/.test(youtube), "the faster path takes over the slower one");
+    assert.ok(/audioOk = true;\s*audioClockTrack = id;\s*mode = "audio";\s*clearTimeout\(frameTimer\);\s*unmountEmbed\(\);/.test(youtube), "the faster path takes over the slower one");
     assert.ok(/frameWon = true;/.test(youtube) && /element\(\)\?\.pause\(\)/.test(youtube), "and the loser is silenced whichever way it goes");
     const start = youtube.slice(youtube.indexOf("async function startPlayback"));
     assert.ok(start.indexOf('emit({ type: "state", state: 1 })') < start.indexOf("audio.play()"), "the button flips on the press, before a byte arrives");
