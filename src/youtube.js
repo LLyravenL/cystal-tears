@@ -140,6 +140,8 @@ function remember(issue) {
 // sitting at 0:00, which is what makes pressing play feel instant instead of waiting a second and
 // a half for YouTube to arrive.
 let frameTrack = "";
+let framePosition = { id: "", elapsed: 0, duration: 0 };
+let audioTrack = "";
 
 function mountFrame(videoId, { autoplay }) {
   const node = host();
@@ -147,6 +149,7 @@ function mountFrame(videoId, { autoplay }) {
   node.replaceChildren();
   frame = document.createElement("iframe");
   const id = String(videoId || "");
+  framePosition = { id, elapsed: 0, duration: 0 };
   frame.src = (id && videoEmbedSrc(id, { autoplay })) || embedSrc(index);
   frame.title = "YouTube tape";
   frame.allow = "autoplay; encrypted-media; picture-in-picture";
@@ -187,6 +190,14 @@ if (typeof window !== "undefined") {
     let data;
     try { data = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return }
     if (!data || typeof data !== "object") return;
+    // Only accept timing from the current frame and current track. The embed sends partial
+    // infoDelivery messages, so retain the last valid value for fields it did not include.
+    if (mode === "embed" && frameTrack && frameTrack === items[index - 1]?.id &&
+        (data.event === "infoDelivery" || data.event === "initialDelivery") && data.info && typeof data.info === "object") {
+      const { currentTime, duration } = data.info;
+      if (typeof currentTime === "number" && Number.isFinite(currentTime) && currentTime >= 0) framePosition.elapsed = currentTime;
+      if (typeof duration === "number" && Number.isFinite(duration) && duration > 0) framePosition.duration = duration;
+    }
     // Commands sent before the iframe is ready can be lost; reapply the current gain once ready.
     if (data.event === "onReady" || data.event === "initialDelivery") command("setVolume", [Math.round(level)]);
     // A video that has finished is reported as playerState 0 — in `infoDelivery` on the plain
@@ -319,6 +330,7 @@ async function startPlayback() {
   if (audio && audioOk !== false && hosts.length) {
     attach(audio);
     hostAt = 0;
+    audioTrack = id;
     audio.src = audioSrc(hosts[0], id);
     Promise.resolve(audio.play()).then(() => {
       if (token !== playToken) { audio.pause(); return; }
@@ -359,10 +371,8 @@ function attach(audio) {
   });
   audio.addEventListener("ended", () => { tape.next(); });
 
-  // There is no read-out of position anywhere in the collection, so a `timeupdate` event existed
-  // only to repaint the whole page four times a second — for as long as music played, which on a
-  // long mix is the entire evening. The event is still heard here, but only to tell the stall
-  // watcher that sound is still coming out.
+  // The rim reads the audio element directly, without repainting the whole page on timeupdate.
+  // This event still tells the stall watcher that sound is coming out.
   audio.addEventListener("timeupdate", () => { clearTimeout(stallTimer); });
 
   const watchForStall = () => {
@@ -410,6 +420,7 @@ function resumeOn(audio, at) {
     Promise.resolve(audio.play()).catch(() => {});
   };
   audio.addEventListener("loadedmetadata", place);
+  audioTrack = track.id;
   audio.src = audioSrc(hosts[hostAt], track.id);
   try { audio.load(); } catch { /* the element keeps the source it had */ }
 }
@@ -450,6 +461,7 @@ async function load(position, { autoplay = false } = {}) {
   // Let the browser read ahead. On a long file that buffer is the only thing standing between a
   // slow minute on the network and a hole in the music.
   audio.preload = "auto";
+  audioTrack = track.id;
   audio.src = audioSrc(hosts[hostAt] || "", track.id);
   audio.volume = Math.min(1, Math.max(0, level / 100));
   if (!autoplay) return true;
@@ -573,13 +585,19 @@ export const tape = {
   index: () => index,
   items: () => items,
   current: () => items[index - 1] || null,
-  time: () => element()?.currentTime || 0,
-  duration: () => {
-    const audio = element();
-    const seconds = Number(audio?.duration);
-    if (Number.isFinite(seconds) && seconds > 0) return seconds;
-    return Number(items[index - 1]?.seconds) || 0;
+  // Never borrow an old audio element's clock for a different track or for the YouTube frame.
+  position: () => {
+    const track = items[index - 1];
+    if (!track) return { elapsed: 0, duration: 0 };
+    const source = mode === "audio" && audioTrack === track.id ? element()
+      : mode === "embed" && framePosition.id === track.id ? framePosition : null;
+    const elapsed = Number(mode === "audio" ? source?.currentTime : source?.elapsed);
+    const reported = Number(source?.duration);
+    const duration = Number.isFinite(reported) && reported > 0 ? reported : Number(track.seconds) || 0;
+    return { elapsed: Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : 0, duration: Math.max(0, duration) };
   },
+  time: () => tape.position().elapsed,
+  duration: () => tape.position().duration,
   order: (limit = 6) => Array.from({ length: limit }, (_, i) => {
     const at = ((index + i - 1) % Math.max(1, items.length)) + 1;
     return items[at - 1] ? { ...items[at - 1], index: at } : { index: at };
