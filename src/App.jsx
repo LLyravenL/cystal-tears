@@ -49,7 +49,7 @@ import "./watch-redesign.css";
 import { useEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
-import { curatedTitleLogo, TitleWordmark, useTitleLogo } from "./title-logo.jsx";
+import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
@@ -913,12 +913,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const pageHeader = (
     <header className="topbar glass">
       <button className="icon-button mobile-menu" ref={menuButton} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="site-navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
-      {view === "watch" ? (
-        <>
-          <button className="back-link watch-back-link" onClick={() => nav("title")}><ChevronLeft size={17} />Back to anime details</button>
-          <button className="watch-brand watch-portrait-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
-        </>
-      ) : !(view === "home") ? (
+      {!(view === "home") ? (
         <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
       ) : (
         <form className="search" onSubmit={searchSubmit}>
@@ -1069,7 +1064,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         </aside>
         
         <main className={`workspace view-${view}`}>
-          {view === "watch" && landscapeWatch ? null : (view !== "home" && view !== "title" && view !== "music" && pageHeader)}
+          {view === "watch" ? null : (view !== "home" && view !== "title" && view !== "music" && pageHeader)}
           
           {view === "home" && (
             <>
@@ -1197,6 +1192,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             onHome={() => nav("home")}
             onDiscover={() => nav("discover")}
             onList={() => nav("list")}
+            onMenu={() => setMenu(true)}
             accountControl={accountControl}
             onHostParty={hostParty}
             onWatch={openTitle}
@@ -1828,7 +1824,41 @@ function useEpisodeTitleBanner(anime, detail, identitySettled) {
   return known ? [...new Set([known, ...artPicture(known)])] : !waitingForDetail && resolved.key === key ? resolved.sources : [];
 }
 
-export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
+function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome, onDiscover, onList, onMenu, accountControl }) {
+  return (
+    <header
+      className={`watch-player-header${portrait ? " watch-player-header-portrait" : ""}`}
+      aria-label="Watch navigation"
+      style={artwork ? { "--watch-header-art": `url("${artwork}")` } : undefined}
+    >
+      {artwork && <div className="watch-header-art" aria-hidden="true"><span /><span /></div>}
+      <div className="watch-header-identity">
+        <div className="watch-header-brand-block">
+          <div className="watch-header-brand-row">
+            {portrait && onMenu && <button className="watch-taskbar-menu" onClick={onMenu} aria-label="Open navigation"><Menu size={19} /></button>}
+            <button className="watch-nav-brand" onClick={onHome} aria-label="Crystal Tears home">
+              <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
+            </button>
+          </div>
+          <div className="watch-header-titleline">
+            <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
+            <div className="watch-title-current" role="img" aria-label={titleOf(detail)}>
+              <TitleLogo logo={logo} className="watch-title-logo" />
+            </div>
+          </div>
+        </div>
+        <nav className="watch-nav-primary" aria-label="Main navigation">
+          <button onClick={onHome} aria-label="Home"><Home size={17} /><span>Home</span></button>
+          <button onClick={onDiscover} aria-label="Discover"><Compass size={17} /><span>Discover</span></button>
+          <button onClick={onList} aria-label="My List"><Heart size={17} /><span>My List</span></button>
+        </nav>
+        {accountControl && <div className="watch-nav-account">{accountControl}</div>}
+      </div>
+    </header>
+  );
+}
+
+export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, onMenu, accountControl, onWatch, onLoaded, onHostParty }) {
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
   const [settledDetailId, setSettledDetailId] = useState("");
@@ -1838,7 +1868,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   const titleBannerSources = useEpisodeTitleBanner(anime, detail, settledDetailId === String(anime.id));
   const titleMalId = Number(anime.idMal || getMalId(anime.idAniList) || (!anime.idAniList ? anime.id : 0));
   const featuredTitle = featured.find((item) => Number(item.idMal || item.id) === titleMalId);
-  const watchLogo = useTitleLogo({ anime, detail, knownLogo: curatedTitleLogo(anime), enabled: landscapeWatch, identitySettled: settledDetailId === String(anime.id) });
+  const watchLogo = useTitleLogo({ anime, detail, knownLogo: curatedTitleLogo(anime), identitySettled: settledDetailId === String(anime.id) });
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
@@ -1847,21 +1877,23 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   const [expanded, setExpanded] = useState(false);
   const [similar, setSimilar] = useState([]);
   const [tab, setTab] = useState("Episodes");
-  const [poster, setPoster] = useState("");
+  const [poster, setPoster] = useState({ id: "", url: "" });
+  const posterUrl = poster.id === anime.id ? poster.url : "";
+  const watchHeaderArtwork = titleBannerSources[0] || posterUrl || coverOf(detail);
 
   useEffect(() => { setEpisodePage(Math.floor((episode - 1) / 24)); }, [episode, anime.id]);
 
   // Blurred player background: vertical poster from TVMaze, else TMDB, else the cover.
   useEffect(() => {
     let cancel = false;
-    setPoster("");
+    setPoster({ id: "", url: "" });
     const name = titleOf(anime);
     const alt = anime.title?.romaji || "";
     const year = anime.seasonYear || "";
     apiJson(`/api/anime-poster?title=${encodeURIComponent(name)}&alt=${encodeURIComponent(alt)}&year=${encodeURIComponent(year)}`, { timeout: 15000 })
       .then((d) => d.poster?.url || fetchTMDbPoster(name))
       .catch(() => fetchTMDbPoster(name))
-      .then((url) => { if (!cancel) setPoster(url || ""); })
+      .then((url) => { if (!cancel) setPoster({ id: anime.id, url: url || "" }); })
       .catch(() => {});
     return () => { cancel = true; };
   }, [anime.id]);
@@ -1966,9 +1998,9 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
 
   if (!landscapeWatch) return (
     <div className="watch-page">
-      <button className="back-link watch-portrait-back" onClick={onBack}><ChevronLeft size={17} />Back to anime details</button>
+      <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} portrait onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} onMenu={onMenu} accountControl={accountControl} />
       <div className="watch-layout">
-        <section className="watch-main glass" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
+        <section className="watch-main glass" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
@@ -2071,25 +2103,9 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
 
   return (
     <div className="watch-page">
-      <header className="watch-player-header" aria-label="Watch navigation">
-        <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
-        <div className="watch-header-identity">
-          <button className="watch-nav-brand" onClick={onHome} aria-label="Crystal Tears home">
-            <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
-          </button>
-          <nav className="watch-nav-primary" aria-label="Main navigation">
-            <button onClick={onHome} aria-label="Home"><Home size={17} /><span>Home</span></button>
-            <button onClick={onDiscover} aria-label="Discover"><Compass size={17} /><span>Discover</span></button>
-            <button onClick={onList} aria-label="My List"><Heart size={17} /><span>My List</span></button>
-          </nav>
-          {accountControl && <div className="watch-nav-account">{accountControl}</div>}
-        </div>
-        <div className="watch-title-current">
-          <TitleWordmark title={titleOf(detail)} logo={watchLogo} className="watch-title-wordmark" nameClass="watch-title-name" logoClass="watch-title-logo" loadedClass="watch-title-has-logo" />
-        </div>
-      </header>
+      <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} accountControl={accountControl} />
       <div className="watch-layout">
-        <section className="watch-main" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
+        <section className="watch-main" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
