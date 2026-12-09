@@ -31,6 +31,10 @@ try {
   assert.match(document.querySelector('.watch-title-current').textContent, /Episode 1 \/ 2Test show/);
   assert.equal(document.querySelectorAll('.watch-title-back').length, 1);
   assert.equal(document.querySelectorAll('.episode-cover-play, .episode-selected-check').length, 0);
+  assert.ok(document.querySelector('.watch-player-backdrop'), 'landscape preserves the cover backdrop');
+  assert.ok(document.querySelector('.server-folder-trigger .folder-icon'), 'server selector retains its folder icon');
+  assert.ok(document.querySelector('.server-folder-trigger small'), 'current server remains visible');
+  assert.ok([...document.querySelectorAll('.watch-details .detail-actions a')].every(a => !a.querySelector('svg')), 'title links have no decorative arrows');
   assert.equal(document.querySelectorAll('.watch-episode-progress').length, 2);
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /unavailable/);
   assert.equal(document.querySelector('.episode-art-card').getAttribute('aria-pressed'), 'true');
@@ -71,7 +75,22 @@ try {
   await render();
   assert.match(document.querySelector('.watch-title-current').textContent, /Episode 2 \/ 2Test show/);
   assert.match(document.querySelector('#watch-episode-progress-2').textContent, /unavailable/, 'opening an episode does not invent progress');
-  console.log('PASS: redesigned watch controls, episode selection, trusted progress, storage and unavailable states');
+  await act(async () => root.unmount());
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  root = createRoot(document.getElementById('root'));
+  episode = 1; provider = 'mclaren';
+  await render();
+  assert.ok(document.querySelector('.watch-portrait-back'), 'portrait retains its previous watch layout');
+  assert.equal(document.querySelectorAll('.episode-cover-play').length, 2, 'portrait episode artwork is unchanged');
+  assert.equal(document.querySelectorAll('.watch-episode-progress').length, 2, 'portrait also has progress bars');
+  assert.match(document.querySelector('#watch-episode-progress-1').textContent, /25 percent/, 'progress carries across orientations');
+  assert.match(document.querySelector('#watch-episode-progress-2').textContent, /unavailable/);
+  const portraitFrame = document.querySelector('.player-frame iframe');
+  await send('https://aniembed.se', portraitFrame.contentWindow, { ...data, data: { currentTime: 100, duration: 200 } });
+  assert.match(document.querySelector('#watch-episode-progress-1').textContent, /50 percent/, 'portrait receives trusted player progress');
+  assert.equal(document.querySelector('.watch-episode-progress i').style.width, '50%');
+  assert.equal(document.querySelector('.episode-art-card').getAttribute('aria-describedby'), 'watch-episode-progress-1');
+  console.log('PASS: landscape and portrait watch controls, folder, backdrop, episode selection and trusted progress');
 } finally {
   if (root) await act(async () => root.unmount());
   await vite.close(); dom.window.close();
