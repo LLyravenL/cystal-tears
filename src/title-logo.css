@@ -1,0 +1,61 @@
+/* Optional title wordmarks: text remains the only heading until a logo loads. */
+.simple-title .simple-title-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 0;
+}
+.simple-title .simple-title-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.simple-title .simple-title-logo {
+  position: absolute;
+  display: block;
+  flex: 0 0 auto;
+  width: min(32%, 220px);
+  max-width: 220px;
+  height: auto;
+  max-height: 64px;
+  object-fit: contain;
+  object-position: right center;
+  visibility: hidden;
+  filter: drop-shadow(0 5px 12px #1648581c);
+}
+.simple-title .simple-title-heading.has-title-logo {
+  min-height: 48px;
+}
+.simple-title .simple-title-heading.has-title-logo .simple-title-logo {
+  position: static;
+  margin-left: auto;
+  visibility: visible;
+}
+.simple-title .simple-title-heading.has-title-logo .simple-title-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .simple-title .simple-title-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .simple-title .simple-title-logo {
+    width: min(64vw, 220px);
+    max-height: 56px;
+    object-position: left center;
+  }
+  .simple-title .simple-title-heading.has-title-logo {
+    min-height: 0;
+  }
+  .simple-title .simple-title-heading.has-title-logo .simple-title-logo {
+    order: -1;
+    margin-left: 0;
+  }
+}

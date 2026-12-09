@@ -797,8 +797,8 @@ const cases = [
     // so a sharper address that turns out not to exist can fall back to the one we had.
     assert.ok(/const cover = item\?\.cover \|\| item\?\.coverImage\?\.large \|\| "";/.test(app), "a saved card keeps the address it was stored with");
     assert.ok(/coverImage: \{ sharp: sharpenArt\(cover\), large: cover \}/.test(app), "and the sharp size is derived from it when it is read");
-    assert.ok(/cover: coverOf\(anime\)/.test(app), "a new save keeps what the card had");
-    assert.ok(/cover: media\.coverImage\?\.extraLarge \|\| media\.coverImage\?\.large \|\| media\.coverImage\?\.medium \|\| ""/.test(app), "and so does an import");
+    assert.ok(/cover: existing\.cover \|\| coverOf\(anime\)/.test(app), "a new save keeps what the card had");
+    assert.ok(/cover: existing\?\.cover \|\| media\.coverImage\?\.extraLarge \|\| media\.coverImage\?\.large \|\| media\.coverImage\?\.medium \|\| ''/.test(readFileSync(new URL("../src/profile-imports.js", import.meta.url), "utf8")), "and so does an import");
     // A card with no picture at all is filled in once, by MAL id, and written back.
     assert.ok(/media\(idMal_in: \$ids, type: ANIME\)/.test(app), "the repair asks AniList for the titles it is missing");
     assert.ok(/const artRepaired = useRef\(new Set\(\)\);/.test(app), "once each, so a broken card cannot turn into a loop");
@@ -812,7 +812,7 @@ const cases = [
     // build does not complain — rollup quietly treats an unknown name as a global — and the site
     // then dies with "sharpenArt is not defined" on the first card it draws.
     const importsFrom = (file, module) => {
-      const match = file.match(new RegExp(`import \\{([^}]*)\\} from ["'][^"']*${module.replace(".", "\\.")}["']`));
+      const match = [...file.matchAll(new RegExp(`import \\{([^}]*)\\} from ["'][^"']*${module.replace(".", "\\.")}["']`, "g"))].at(-1);
       return match ? match[1].split(",").map((name) => name.trim().split(" as ").pop().trim()) : [];
     };
     const files = [
@@ -895,6 +895,7 @@ const cases = [
   }],
   ["a card from AniList opens the show MyAnimeList actually knows", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    const imports = readFileSync(new URL("../src/profile-imports.js", import.meta.url), "utf8");
     // The title page reads MyAnimeList by `id`. A card from For You or the editor's shelf carries an
     // AniList id in `id`, and sending that number to MyAnimeList opens a different show — which is
     // what "it loads to this title page" was.
@@ -902,8 +903,8 @@ const cases = [
     assert.ok(/id: malId \|\| anime\.id,/.test(app), "and the page is handed that one");
     assert.ok(/const idMal = Number\(item\?\.idMal\) \|\| \(item\?\.isImported \? Number\(id\) : getMalId\(item\?\.idAniList\) \|\| 0\) \|\| 0;/.test(app), "the list reads each saved entry by the id it recorded");
     assert.ok(/id: idMal \|\| Number\(id\),/.test(app), "including the entries saved before any id was recorded");
-    assert.ok(/idMal, idAniList: Number\(anime\.idAniList\) \|\| null, isImported: false/.test(app), "a new save records both numbers");
-    assert.ok(/idAniList: Number\(media\.id\) \|\| null,/.test(app), "and an import records the AniList one too");
+    assert.ok(/idMal: idMal \|\| Number\(existing\.idMal\) \|\| null,/.test(app) && /idAniList: idAniList \|\| Number\(existing\.idAniList\) \|\| null,/.test(app), "a new save records both numbers");
+    assert.ok(/idAniList: ani \|\| idOf\(existing\?\.idAniList\) \|\| null,/.test(readFileSync(new URL("../src/profile-imports.js", import.meta.url), "utf8")), "and an import records the AniList one too");
     // The repair looks an entry up under either catalogue, and never confuses the two.
     assert.ok(/media\(id_in: \$ids, type: ANIME\)/.test(app), "the repair asks under the AniList namespace as well");
     assert.ok(/if \(source === "id" && Number\(entry\.idMal\)\) continue;/.test(app), "but a MyAnimeList-keyed entry is never read through it");

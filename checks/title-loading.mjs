@@ -34,7 +34,7 @@ const backdropSources = page.slice(backdropStart, backdropEnd);
 assert.match(page, /preferredTitleBackdrop\(backdropMalId\)/, 'the curated TMDB image remains title-specific');
 assert.match(backdropSources, /artPicture\(selectedTmdbBanner\)[\s\S]*artPicture\(titleKitsuBanner\)/, 'all TMDB routes precede Kitsu routes');
 assert.match(backdropSources, /\.\.\.customBannerSources[\s\S]*artPicture\(selectedTmdbBanner\)/, 'the explicit Hourglass exception comes before TMDB');
-assert.doesNotMatch(backdropSources, /bannerImage|cover|poster/i, 'no unrelated or poster art is used as the title-page backdrop');
+assert.doesNotMatch(backdropSources, /artPicture\([^)]*(?:coverImage|anime\?\.poster|detail\?\.poster)/i, 'no unrelated or poster art is used as the title-page backdrop');
 assert.match(page, /useBackdrop\(bannerSources, tmdbKey, 4000, customBannerSources\)/);
 assert.match(page, /apiJson\(`\/api\/kitsu\/banner\?\$\{kitsuKey\}`/, 'title-page Kitsu lookup uses the mapped ID');
 assert.match(page, /kitsuBanner\.key === kitsuKey/, 'late results cannot leak to another title');

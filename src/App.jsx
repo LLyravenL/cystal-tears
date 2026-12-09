@@ -48,7 +48,8 @@ import "./aniembed-room.css";
 import "./watch-redesign.css";
 import { useEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbTitleLogo, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
+import { curatedTitleLogo, TitleWordmark, useTitleLogo } from "./title-logo.jsx";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
 import { apiJson } from "./network.js";
@@ -1068,23 +1069,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         </aside>
         
         <main className={`workspace view-${view}`}>
-          {view === "watch" && landscapeWatch ? (
-            <header className="watch-nav" aria-label="Site navigation">
-              <button className="watch-nav-brand" onClick={() => nav("home")} aria-label="Crystal Tears home">
-                <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
-              </button>
-              <nav className="watch-nav-primary" aria-label="Main navigation">
-                <button onClick={() => nav("home")}><Home size={18} /><span>Home</span></button>
-                <button onClick={() => nav("discover")}><Compass size={18} /><span>Discover</span></button>
-                <button onClick={() => nav("list")}><Heart size={18} /><span>My List</span></button>
-              </nav>
-              <form className="watch-nav-search" onSubmit={searchSubmit}>
-                <Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search anime…" aria-label="Search anime" />
-                <button type="submit" aria-label="Submit search"><ChevronRight size={16} /></button>
-              </form>
-              <div className="watch-nav-account">{accountControl}</div>
-            </header>
-          ) : (view !== "home" && view !== "title" && view !== "music" && pageHeader)}
+          {view === "watch" && landscapeWatch ? null : (view !== "home" && view !== "title" && view !== "music" && pageHeader)}
           
           {view === "home" && (
             <>
@@ -1197,7 +1182,26 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             />
           )}
           
-          {view === "watch" && selected && <WatchPage account={account} anime={selected} episode={episode} onEpisode={changeEpisode} variant={variant} onVariant={(v) => { setVariant(v); record(selected, episode, v); }} provider={provider} onProvider={setProvider} saved={!!savedIndex[selected.id]} onSave={() => toggleSave(selected)} onBack={() => nav("title")} onHostParty={hostParty} onWatch={openTitle} onLoaded={(a) => { setSelected(prev => ({...a, idAniList: prev.idAniList, titlePageBackdrop: prev.titlePageBackdrop})); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }} />}
+          {view === "watch" && selected && <WatchPage
+            account={account}
+            anime={selected}
+            episode={episode}
+            onEpisode={changeEpisode}
+            variant={variant}
+            onVariant={(v) => { setVariant(v); record(selected, episode, v); }}
+            provider={provider}
+            onProvider={setProvider}
+            saved={!!savedIndex[selected.id]}
+            onSave={() => toggleSave(selected)}
+            onBack={() => nav("title")}
+            onHome={() => nav("home")}
+            onDiscover={() => nav("discover")}
+            onList={() => nav("list")}
+            accountControl={accountControl}
+            onHostParty={hostParty}
+            onWatch={openTitle}
+            onLoaded={(a) => { setSelected(prev => ({...a, idAniList: prev.idAniList, titlePageBackdrop: prev.titlePageBackdrop})); if (a.status !== "NOT_YET_RELEASED") record(a, episode); }}
+          />}
           
           <footer className="footer">
             <span className="footer-mark"><Leaf size={15} />Crystal Tears</span>
@@ -1824,58 +1828,7 @@ function useEpisodeTitleBanner(anime, detail, identitySettled) {
   return known ? [...new Set([known, ...artPicture(known)])] : !waitingForDetail && resolved.key === key ? resolved.sources : [];
 }
 
-// Bundled wordmarks take priority; other titles use a verified TMDB logo or readable text.
-const WATCH_WORDMARKS_BY_MAL = {
-  2167: "/vn/logos/clannad.webp",
-  1530: "/vn/logos/kanon.webp",
-  934: "/vn/logos/higurashi.webp",
-};
-
-// Use the same title identity and cached search as the existing banner lookup.
-// A response from a previous anime must never become the next anime's wordmark.
-function useWatchTitleLogo({ anime, detail, knownLogo, enabled, identitySettled }) {
-  const mal = anime.idMal || getMalId(anime.idAniList) || (!anime.idAniList ? anime.id : 0);
-  const sameDetail = Number(detail?.idMal || detail?.id) === Number(mal);
-  const current = sameDetail ? detail : anime;
-  const names = [anime.title?.english, anime.title?.romaji, anime.title?.native,
-    typeof anime.title === "string" ? anime.title : "", current.title?.english, current.title?.romaji, current.title?.native]
-    .filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
-  const format = current.format || anime.format || "";
-  const year = current.seasonYear || anime.seasonYear || null;
-  const waiting = Boolean(mal && !identitySettled && (!format || !year));
-  const key = JSON.stringify([anime.id, mal, anime.idAniList, names, format, year]);
-  const [resolved, setResolved] = useState({ key: "", url: "" });
-  useEffect(() => {
-    if (!enabled || knownLogo || waiting) return undefined;
-    let cancelled = false;
-    const [, , , terms, titleFormat, titleYear] = JSON.parse(key);
-    fetchTMDbTitleLogo({ names: terms, format: titleFormat, year: titleYear })
-      .then(url => { if (!cancelled) setResolved({ key, url: url || "" }); })
-      .catch(() => { if (!cancelled) setResolved({ key, url: "" }); });
-    return () => { cancelled = true; };
-  }, [enabled, knownLogo, waiting, key]);
-  return knownLogo || (enabled && resolved.key === key ? resolved.url : "");
-}
-
-function WatchTitleWordmark({ title, logo }) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  return <h1 className={loaded && !failed ? "watch-title-has-logo" : ""}>
-    <span className="watch-title-name">{title}</span>
-    {logo && !failed && <img className="watch-title-logo" src={logo} alt="" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
-  </h1>;
-}
-
-function WatchHeaderArtwork({ sources }) {
-  const [index, setIndex] = useState(0);
-  const src = sources[index];
-  if (!src) return null;
-  return <div className="watch-header-art" aria-hidden="true" style={{ "--watch-header-banner": `url(${JSON.stringify(src)})` }}>
-    <img src={src} alt="" onError={() => setIndex((current) => current === index ? current + 1 : current)} />
-  </div>;
-}
-
-export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
+export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
   const [settledDetailId, setSettledDetailId] = useState("");
@@ -1885,9 +1838,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   const titleBannerSources = useEpisodeTitleBanner(anime, detail, settledDetailId === String(anime.id));
   const titleMalId = Number(anime.idMal || getMalId(anime.idAniList) || (!anime.idAniList ? anime.id : 0));
   const featuredTitle = featured.find((item) => Number(item.idMal || item.id) === titleMalId);
-  const knownLogo = logoOf(featuredTitle) || WATCH_WORDMARKS_BY_MAL[titleMalId] || "";
-  const watchLogo = useWatchTitleLogo({ anime, detail, knownLogo, enabled: landscapeWatch, identitySettled: settledDetailId === String(anime.id) });
-  const headerBanners = [...new Set([...titleBannerSources, ...artPicture(anime.bannerImage || featuredTitle?.bannerImage)])];
+  const watchLogo = useTitleLogo({ anime, detail, knownLogo: curatedTitleLogo(anime), enabled: landscapeWatch, identitySettled: settledDetailId === String(anime.id) });
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
@@ -2123,10 +2074,22 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
       <div className="watch-layout">
         <section className="watch-main" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
-          <div className="player-title">
-            <WatchHeaderArtwork key={`${titleMalId}:${headerBanners.join("|")}`} sources={headerBanners} />
-            <button className="watch-title-back" onClick={onBack}><ChevronLeft size={17} />Back to title page</button>
-            <div className="watch-title-current"><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}${total ? ` / ${total}` : ""}`}</span><WatchTitleWordmark key={watchLogo} title={titleOf(detail)} logo={watchLogo} /></div>
+          <div className="player-title watch-player-header">
+            <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
+            <div className="watch-header-identity">
+              <button className="watch-nav-brand" onClick={onHome} aria-label="Crystal Tears home">
+                <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
+              </button>
+              <nav className="watch-nav-primary" aria-label="Main navigation">
+                <button onClick={onHome} aria-label="Home"><Home size={17} /><span>Home</span></button>
+                <button onClick={onDiscover} aria-label="Discover"><Compass size={17} /><span>Discover</span></button>
+                <button onClick={onList} aria-label="My List"><Heart size={17} /><span>My List</span></button>
+              </nav>
+              {accountControl && <div className="watch-nav-account">{accountControl}</div>}
+            </div>
+            <div className="watch-title-current">
+              <TitleWordmark title={titleOf(detail)} logo={watchLogo} className="watch-title-wordmark" nameClass="watch-title-name" logoClass="watch-title-logo" loadedClass="watch-title-has-logo" />
+            </div>
           </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
@@ -2152,7 +2115,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
             {episodeEnabled && (
               <div className="watch-episode-controls" aria-label="Episode navigation">
                 <button className="soft-button" disabled={episode <= 1 || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode - 1)}><ChevronLeft size={16} />Previous</button>
-                <span className="episode-current">Episode <strong>{episode}</strong>{total > 0 && <span> / {total}</span>}</span>
+                <span className="episode-current watch-visually-hidden">Episode <strong>{episode}</strong>{total > 0 && <span> of {total}</span>}</span>
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
               </div>
             )}
