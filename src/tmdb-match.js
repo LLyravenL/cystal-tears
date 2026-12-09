@@ -69,3 +69,49 @@ export function pickTitleTmdbBackdrop(found, { names = [], format, year } = {}) 
   // happens to rank higher in TMDB's search results.
   return matches.length === 1 ? matches[0].item.backdrop_path : null;
 }
+
+/** Find an unambiguous Japanese title and adaptation for a logo lookup.
+ * Unlike backdrop matching, an entry does not need a backdrop to have a logo. */
+export function pickTitleTmdbLogoMatch(found, { names = [], format, year } = {}) {
+  const requestedNames = names.filter(name => typeof name === "string" && name.trim());
+  if (!requestedNames.length) return null;
+  const type = String(format || "").toUpperCase();
+  const allowed = type === "MOVIE" ? ["movie"] : type === "TV" || type === "TV_SHORT" ? ["tv"] : ["tv", "movie"];
+  const requestedYear = Number(year);
+  const hasYear = Number.isInteger(requestedYear) && requestedYear >= 1900 && requestedYear <= 2100;
+  const unique = new Map();
+  for (const kind of allowed) {
+    for (const item of found?.[kind] || []) {
+      const id = Number(item?.id);
+      if (!Number.isSafeInteger(id) || id < 1 || item.original_language !== "ja") continue;
+      if (Array.isArray(item.genre_ids) && item.genre_ids.length && !item.genre_ids.includes(16)) continue;
+      if (![item.title, item.name, item.original_title, item.original_name].some(candidate =>
+        requestedNames.some(name => sameName(candidate, name)))) continue;
+      const date = kind === "movie" ? item.release_date : item.first_air_date;
+      const match = typeof date === "string" && date.match(/^(\d{4})-/);
+      const candidateYear = match ? Number(match[1]) : 0;
+      if (hasYear && candidateYear && candidateYear !== requestedYear) continue;
+      const key = `${kind}:${id}`;
+      const previous = unique.get(key);
+      if (!previous || candidateYear || !previous.candidateYear) unique.set(key, { kind, id, candidateYear });
+    }
+  }
+  let matches = [...unique.values()];
+  if (hasYear && matches.some(candidate => candidate.candidateYear === requestedYear)) {
+    matches = matches.filter(candidate => candidate.candidateYear === requestedYear);
+  }
+  return matches.length === 1 ? { kind: matches[0].kind, id: matches[0].id } : null;
+}
+
+/** Select one logo from the verified entry, preferring English and then Japanese.
+ * Only accept TMDB image paths, never a URL supplied by the upstream response. */
+export function pickTmdbLogoPath(logos) {
+  const candidates = (Array.isArray(logos) ? logos : []).filter(logo =>
+    typeof logo?.file_path === "string" && /^\/[a-z0-9_-]+\.(?:png|webp|svg)$/i.test(logo.file_path));
+  const language = logo => logo.iso_639_1 === "en" ? 0 : logo.iso_639_1 === "ja" ? 1 : logo.iso_639_1 == null ? 2 : 3;
+  candidates.sort((a, b) => language(a) - language(b) ||
+    (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0) ||
+    (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0) ||
+    (Number(b.width) || 0) - (Number(a.width) || 0));
+  return candidates[0]?.file_path || null;
+}

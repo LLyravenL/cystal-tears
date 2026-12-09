@@ -7,6 +7,7 @@
 @media (orientation: landscape) {
 .aero-app .app-frame.is-watching { display: block; max-width: none; }
 .aero-app .app-frame.is-watching > .sidebar { display: none !important; }
+.aero-app .app-frame.is-watching .workspace > .footer { padding-left: clamp(18px, 2.5vw, 36px); padding-right: clamp(18px, 2.5vw, 36px); }
 .aero-app .app-frame.is-watching > .workspace {
   width: 100%; padding: 0; overflow-x: hidden; border: 1px solid #ffffffb8;
   border-radius: 24px; background: linear-gradient(150deg, #e5fbfdcf, #cef3f4b8 54%, #e5f9f3d1);
@@ -37,9 +38,16 @@
 .watch-player-backdrop::before { content: ""; position: absolute; inset: -22px; background: var(--player-backdrop) center top / cover; filter: blur(8px); opacity: .72; }
 .watch-player-backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #effcfc70, #edf8f0c7 80%); }
 .watch-page .watch-main::before, .watch-page .watch-main::after { display: none; }
-.watch-page .player-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 38px; margin: 0 0 12px; }
-.watch-title-back { display: inline-flex; align-items: center; gap: 4px; padding: 8px 0; background: transparent; color: #326c7c; white-space: nowrap; font-size: 12px; }
-.watch-title-current { display: flex; align-items: baseline; justify-content: flex-end; min-width: 0; gap: 14px; text-align: right; }
+.watch-page .player-title { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; margin: 0 0 12px; padding: 10px 14px; overflow: hidden; border: 1px solid #ffffffbd; border-radius: 10px; background: #effbfcdd; }
+.watch-header-art { position: absolute; inset: 0 0 0 auto; width: 48%; overflow: hidden; z-index: -1; pointer-events: none; }
+.watch-header-art::before { content: ""; position: absolute; inset: 0; background: var(--watch-header-banner) center / cover no-repeat; opacity: .16; filter: saturate(.65); transform: scale(1.08); }
+.watch-header-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #effbfc 0%, #effbfcbe 40%, #effbfc65 100%); }
+.watch-header-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: .45; clip-path: polygon(40% 0, 100% 0, 100% 100%, 28% 100%); }
+.watch-page .watch-title-has-logo .watch-title-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.watch-page .watch-title-logo { display: block; max-width: min(160px, 16vw); max-height: 42px; width: auto; height: auto; object-fit: contain; }
+.watch-page .player-title h1:not(.watch-title-has-logo) .watch-title-logo { display: none; }
+.watch-title-back { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 8px 0; background: transparent; color: #326c7c; white-space: nowrap; font-size: 12px; }
+.watch-title-current { position: relative; display: flex; align-items: baseline; justify-content: flex-end; min-width: 0; gap: 14px; text-align: right; }
 .watch-title-current span { color: #4d7c88; white-space: nowrap; font-size: 12px; }
 .watch-page .player-title h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 1.6vw, 24px); letter-spacing: -.5px; }
 .watch-page .player-frame { border: 1px solid #ffffffb5; border-radius: 13px; background: #071c2b !important; box-shadow: 0 7px 24px #20536d22; }
@@ -119,6 +127,8 @@
   .watch-title-back, .watch-title-current span { font-size: 11px; }
   .watch-title-current { gap: 8px; }
   .watch-page .player-title h1 { font-size: 17px; }
+  .watch-page .watch-title-logo { max-width: 92px; max-height: 32px; }
+  .watch-page .player-title { min-height: 62px; padding: 8px; }
   .watch-page .episode-art-list { flex: initial; max-height: 410px; }
   .watch-page .episode-panel .episode-cover { width: 102px; }
   .watch-page .watch-details { grid-template-columns: 80px minmax(0, 1fr); gap: 14px; padding: 15px; }
