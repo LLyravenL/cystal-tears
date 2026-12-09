@@ -33,6 +33,7 @@ try {
   assert.doesNotMatch(document.querySelector('.watch-player-header').textContent, /Episode 1 \/ 2/, 'the compact header has no episode counter');
   assert.equal(document.querySelectorAll('.watch-title-back').length, 1);
   assert.equal(document.querySelector('.watch-title-back').getAttribute('aria-label'), 'Back to title page');
+  assert.ok(document.querySelector('.watch-header-brand-row > .watch-title-back'), 'the back control uses the former sidebar slot on every device');
   assert.equal(document.querySelector('.watch-player-header').closest('.watch-main'), null, 'the taskbar sits above the player, not inside it');
   assert.equal(document.querySelector('.watch-player-header').parentElement.className, 'watch-page');
   assert.ok(document.querySelector('.watch-header-art'), 'the taskbar carries title artwork');
@@ -108,8 +109,11 @@ try {
   root = createRoot(document.getElementById('root'));
   episode = 1; provider = 'mclaren';
   await render();
-  assert.ok(document.querySelector('.watch-player-header-portrait'), 'portrait uses the expanded artwork taskbar');
-  assert.ok(document.querySelector('.watch-player-header-portrait .watch-title-back'), 'portrait keeps the circular back control');
+  assert.ok(document.querySelector('.watch-player-header-portrait'), 'portrait uses the compact artwork taskbar');
+  assert.ok(document.querySelector('.watch-player-header-portrait .watch-header-brand-row > .watch-title-back'), 'the back control moves into the top-left slot');
+  assert.equal(document.querySelector('.watch-player-header-portrait .watch-taskbar-menu'), null, 'portrait removes the three-line sidebar button');
+  assert.equal(document.querySelector('.watch-player-header-portrait .watch-title-current'), null, 'portrait moves the anime logo out of the taskbar');
+  assert.ok(document.querySelector('.player-title .watch-player-title-group'), 'portrait keeps the title and optional logo together in the player');
   assert.ok(document.querySelector('.watch-player-header-portrait .watch-header-art'), 'portrait taskbar keeps the double-exposure artwork');
   assert.equal(document.querySelectorAll('.episode-cover-play').length, 2, 'portrait episode artwork is unchanged');
   assert.equal(document.querySelectorAll('.watch-episode-progress').length, 2, 'portrait also has progress bars');

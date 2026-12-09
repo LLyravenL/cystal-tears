@@ -1192,7 +1192,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             onHome={() => nav("home")}
             onDiscover={() => nav("discover")}
             onList={() => nav("list")}
-            onMenu={() => setMenu(true)}
             accountControl={accountControl}
             onHostParty={hostParty}
             onWatch={openTitle}
@@ -1824,7 +1823,7 @@ function useEpisodeTitleBanner(anime, detail, identitySettled) {
   return known ? [...new Set([known, ...artPicture(known)])] : !waitingForDetail && resolved.key === key ? resolved.sources : [];
 }
 
-function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome, onDiscover, onList, onMenu, accountControl }) {
+function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome, onDiscover, onList, accountControl }) {
   return (
     <header
       className={`watch-player-header${portrait ? " watch-player-header-portrait" : ""}`}
@@ -1835,17 +1834,16 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
       <div className="watch-header-identity">
         <div className="watch-header-brand-block">
           <div className="watch-header-brand-row">
-            {portrait && onMenu && <button className="watch-taskbar-menu" onClick={onMenu} aria-label="Open navigation"><Menu size={19} /></button>}
+            <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
             <button className="watch-nav-brand" onClick={onHome} aria-label="Crystal Tears home">
               <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
             </button>
           </div>
-          <div className="watch-header-titleline">
-            <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
+          {!portrait && <div className="watch-header-titleline">
             <div className="watch-title-current" role="img" aria-label={titleOf(detail)}>
               <TitleLogo logo={logo} className="watch-title-logo" />
             </div>
-          </div>
+          </div>}
         </div>
         <nav className="watch-nav-primary" aria-label="Main navigation">
           <button onClick={onHome} aria-label="Home"><Home size={17} /><span>Home</span></button>
@@ -1858,7 +1856,7 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
   );
 }
 
-export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, onMenu, accountControl, onWatch, onLoaded, onHostParty }) {
+export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
   const [settledDetailId, setSettledDetailId] = useState("");
@@ -1998,10 +1996,16 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
 
   if (!landscapeWatch) return (
     <div className="watch-page">
-      <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} portrait onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} onMenu={onMenu} accountControl={accountControl} />
+      <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} portrait onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} accountControl={accountControl} />
       <div className="watch-layout">
         <section className="watch-main glass" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
-          <div className="player-title"><h1>{titleOf(detail)}</h1><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span></div>
+          <div className="player-title">
+            <div className="watch-player-title-group">
+              <TitleLogo logo={watchLogo} className="watch-player-logo" />
+              <h1>{titleOf(detail)}</h1>
+            </div>
+            <span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
+          </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
