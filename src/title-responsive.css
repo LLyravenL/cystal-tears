@@ -22,7 +22,8 @@
     display: flex !important;
     flex-direction: column !important;
     gap: 18px !important;
-    margin: 48px 0 0 !important;
+    /* Keep the banner visible; the cover begins in the lower-middle of the 300px artwork. */
+    margin: 132px 0 0 !important;
     padding: 0 !important;
   }
 
