@@ -23,12 +23,16 @@ assert.ok(app.includes('className={`watch-player-header${portrait ? " watch-play
 assert.ok(app.includes('className="watch-header-identity"'));
 assert.ok(app.includes('aria-label="Back to title page"'));
 assert.ok(app.includes('className="watch-title-current"'));
+assert.ok(app.includes('className="watch-player-title-group"'), 'portrait moves the anime logo into the player title');
+assert.ok(!app.includes('watch-taskbar-menu'), 'the player taskbar has no three-line sidebar button');
 assert.ok(app.includes('className="watch-header-art"'), 'the taskbar renders the decorative artwork pair');
 assert.ok(!app.includes('className="watch-nav-search"'), 'the watch taskbar has no search');
 const css = read('../src/watch-redesign.css');
 assert.ok(css.includes('.watch-header-art span:first-child'), 'the taskbar has a soft double-exposure artwork layer');
 assert.ok(css.includes('.watch-header-art span:last-child'), 'the taskbar has a crisp faded artwork layer');
 assert.ok(css.includes('.watch-player-header {'), 'the taskbar is styled separately from the player');
+assert.ok(css.includes('.watch-player-header-portrait { min-height: 64px;'), 'the mobile taskbar is reduced to a compact single row');
+assert.ok(css.includes('.watch-nav-account { position: relative;'), 'the profile icon receives an extra glass layer');
 assert.ok(css.includes('.app-frame.is-watching > .sidebar { display: none'));
 assert.ok(css.includes('grid-template-areas: "player episodes" "info info"'));
 assert.ok(css.includes('grid-template-areas: "player" "episodes" "info"'));
