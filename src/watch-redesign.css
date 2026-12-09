@@ -27,12 +27,10 @@
 .watch-header-identity { position: relative; z-index: 1; display: flex; align-items: center; gap: clamp(12px, 1.8vw, 28px); width: 100%; min-width: 0; }
 .watch-header-brand-block { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .watch-header-brand-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.watch-header-titleline { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
-.watch-taskbar-menu { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border: 1px solid #ffffffd9; border-radius: 50%; background: #ffffff8c; color: #326c7c; box-shadow: inset 0 1px 0 #fff, 0 5px 14px #175c6b14; }
-.watch-taskbar-menu:hover { background: #fff; }
+.watch-header-titleline { display: flex; align-items: center; min-width: 0; min-height: 36px; padding-left: 46px; }
 .watch-title-back { position: relative; display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border: 1px solid #ffffffd9; border-radius: 50%; background: #ffffff8c; color: #326c7c; box-shadow: inset 0 1px 0 #fff, 0 5px 14px #175c6b14; transition: background 160ms ease, transform 160ms ease; }
 .watch-title-back:hover { background: #fff; transform: translateX(-1px); }
-.watch-title-back:focus-visible, .watch-taskbar-menu:focus-visible { outline: 2px solid #2791a8; outline-offset: 2px; }
+.watch-title-back:focus-visible { outline: 2px solid #2791a8; outline-offset: 2px; }
 .watch-nav-brand { display: flex; align-items: center; gap: 9px; flex-shrink: 0; padding: 0; text-align: left; background: transparent; }
 .watch-nav-brand img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; box-shadow: 0 4px 12px #175c6b1c; }
 .watch-nav-brand > span { font: 800 17px/1.1 Manrope, sans-serif; letter-spacing: -.7px; white-space: nowrap; color: #225a69; }
@@ -41,7 +39,7 @@
 .watch-nav-primary { display: flex; align-items: center; gap: clamp(2px, .7vw, 10px); margin-left: auto; }
 .watch-nav-primary button { display: inline-flex; align-items: center; gap: 7px; padding: 9px; background: transparent; border-radius: 9px; white-space: nowrap; color: #326c7c; font-size: 12px; }
 .watch-nav-primary button:hover { background: #ffffff80; }
-.watch-nav-account { display: flex; align-items: center; flex: 0 0 auto; }
+.watch-nav-account { position: relative; display: flex; align-items: center; flex: 0 0 auto; padding: 3px; border: 1px solid #ffffffeb; border-radius: 50%; background: #ffffff59; box-shadow: inset 0 1px 0 #fff, 0 5px 14px #175c6b1c; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .watch-nav-account .account-button { width: 38px; min-width: 38px; height: 38px; padding: 0; overflow: hidden; border-radius: 50%; }
 .watch-nav-account .account-button img { width: 100%; height: 100%; object-fit: cover; }
 .watch-nav-account .account-button > span:not(.account-button-icon) { display: none; }
@@ -49,6 +47,10 @@
 .watch-title-current { display: flex; align-items: center; width: min(30vw, 220px); min-width: 0; height: 36px; }
 .watch-page .watch-title-logo { display: block; max-width: 100%; max-height: 38px; width: auto; height: auto; object-fit: contain; object-position: left center; visibility: hidden; filter: drop-shadow(0 4px 9px #16485824); }
 .watch-page .watch-title-logo.is-loaded { visibility: visible; }
+.watch-player-title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.watch-player-title-group h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch-page .watch-player-logo { display: block; flex: 0 0 auto; width: auto; max-width: min(34vw, 104px); max-height: 30px; object-fit: contain; object-position: left center; visibility: hidden; filter: drop-shadow(0 4px 9px #16485824); }
+.watch-page .watch-player-logo.is-loaded { visibility: visible; }
 
 @media (max-width: 1000px) {
   .watch-player-header { min-height: 98px; padding: 12px 14px; }
@@ -63,7 +65,7 @@
   .watch-header-identity { gap: 8px; }
   .watch-header-brand-block { gap: 7px; }
   .watch-header-brand-row { gap: 7px; }
-  .watch-header-titleline { gap: 8px; min-height: 32px; }
+  .watch-header-titleline { min-height: 32px; padding-left: 39px; }
   .watch-nav-brand { gap: 7px; }
   .watch-nav-brand img { width: 34px; height: 34px; }
   .watch-nav-brand > span { font-size: 15px; }
@@ -71,10 +73,12 @@
   .watch-nav-primary button { padding: 7px; }
   .watch-nav-primary button > span { display: none; }
   .watch-nav-primary svg { width: 16px; height: 16px; }
-  .watch-title-back, .watch-taskbar-menu { width: 32px; height: 32px; }
+  .watch-title-back { width: 32px; height: 32px; }
   .watch-title-current { width: min(38vw, 150px); height: 32px; }
   .watch-page .watch-title-logo { max-height: 32px; }
   .watch-nav-account .account-button { width: 34px; min-width: 34px; height: 34px; }
+  .watch-player-header-portrait { min-height: 64px; padding: 8px 10px; }
+  .watch-player-header-portrait .watch-header-brand-block { gap: 0; }
 }
 @media (max-width: 480px) {
   .watch-player-header { padding: 10px; }
@@ -83,6 +87,7 @@
   .watch-nav-brand > span { font-size: 14px; }
   .watch-nav-primary button { padding: 6px; }
   .watch-title-current { width: 118px; }
+  .watch-player-header-portrait { padding: 8px 9px; }
 }
 
 /* The glass player redesign is landscape-only; portrait keeps its existing player grid. */
