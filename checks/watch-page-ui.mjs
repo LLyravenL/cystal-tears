@@ -99,6 +99,13 @@ try {
   assert.equal(anigatoFrame.getAttribute('src'), 'https://anigato.lol/embed/anime/9921/1?audio=dub&watermark=CrystalTears', 'Aston Martin uses the AniGato anime embed');
   assert.equal(anigatoFrame.getAttribute('referrerpolicy'), 'origin', 'AniGato receives the requested referrer policy');
   assert.match(anigatoFrame.getAttribute('allow'), /autoplay/, 'AniGato keeps autoplay enabled');
+  await send('https://wrong.example', anigatoFrame.contentWindow, { event: 'time', time: 200, duration: 200 });
+  await send('https://anigato.lol', window, { event: 'time', time: 200, duration: 200 });
+  assert.match(document.querySelector('#watch-episode-progress-1').textContent, /25 percent/, 'forged AniGato messages cannot set progress');
+  await send('https://anigato.lol', anigatoFrame.contentWindow, JSON.stringify({ type: 'watching-log', currentTime: 100, duration: 200 }));
+  assert.match(document.querySelector('#watch-episode-progress-1').textContent, /50 percent/, 'AniGato watch logs update progress');
+  await send('https://anigato.lol', anigatoFrame.contentWindow, { type: 'PLAYER_EVENT', data: { event: 'timeupdate', currentTime: 25, duration: 200 } });
+  assert.match(document.querySelector('#watch-episode-progress-1').textContent, /13 percent/, 'AniGato player events update progress');
   await click(document.querySelectorAll('.episode-panel .tabs button')[1]);
   assert.ok(document.querySelector('.detail-list'), 'details tab remains available');
   await click(document.querySelectorAll('.episode-panel .tabs button')[2]);
@@ -123,7 +130,7 @@ try {
   assert.ok(document.querySelector('.watch-player-header-portrait .watch-header-art'), 'portrait taskbar keeps the double-exposure artwork');
   assert.equal(document.querySelectorAll('.episode-cover-play').length, 2, 'portrait episode artwork is unchanged');
   assert.equal(document.querySelectorAll('.watch-episode-progress').length, 2, 'portrait also has progress bars');
-  assert.match(document.querySelector('#watch-episode-progress-1').textContent, /25 percent/, 'progress carries across orientations');
+  assert.match(document.querySelector('#watch-episode-progress-1').textContent, /13 percent/, 'progress carries across orientations');
   assert.match(document.querySelector('#watch-episode-progress-2').textContent, /unavailable/);
   const portraitFrame = document.querySelector('.player-frame iframe');
   await send('https://aniembed.se', portraitFrame.contentWindow, { ...data, data: { currentTime: 100, duration: 200 } });

@@ -6,6 +6,7 @@ const app = read('../src/App.jsx');
 const provider = app.match(/astonmartin: \{[^\n]+/)[0];
 assert.ok(provider.includes('variant: true'));
 assert.ok(provider.includes('referrerPolicy: "origin"'), 'AniGato receives the requested origin referrer policy');
+assert.ok(provider.includes('progress: "anigato"'), 'Aston Martin enables trusted AniGato progress events');
 const url = provider.match(/url: (\(id, ep, v\) => `[^`]+`)/)[1];
 const embed = vm.runInNewContext(url);
 assert.equal(embed(622, 1, 'dub'), 'https://anigato.lol/embed/anime/622/1?audio=dub&watermark=CrystalTears');
