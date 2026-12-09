@@ -45,6 +45,8 @@ import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
 import "./aniembed-room.css";
+import "./watch-redesign.css";
+import { useEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
@@ -184,7 +186,21 @@ export default function App() {
   );
 }
 
+function useLandscapeWatch() {
+  const [landscape, setLandscape] = useState(() => typeof window.matchMedia !== "function" || window.matchMedia("(orientation: landscape)").matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const media = window.matchMedia("(orientation: landscape)");
+    const update = () => setLandscape(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return landscape;
+}
+
 function AeroApp({ musicEnabled, setMusicEnabled }) {
+  const landscapeWatch = useLandscapeWatch();
   const [initialNavigation] = useState(() => readNavigation(window.history.state, location.search));
   const [view, setView] = useState(initialNavigation.view);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
@@ -975,7 +991,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
-      <div className="app-frame">
+      <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
         <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label="Main navigation">
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label="Close navigation"><X size={20} /></button>
           <button className="brand" onClick={() => nav("home")} aria-label="Crystal Tears home">
@@ -1052,7 +1068,36 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         </aside>
         
         <main className={`workspace view-${view}`}>
-          {view !== "home" && view !== "title" && view !== "music" && pageHeader}
+          {view === "watch" && landscapeWatch ? (
+            <header className="watch-nav" aria-label="Site navigation">
+              <button className="watch-nav-brand" onClick={() => nav("home")} aria-label="Crystal Tears home">
+                <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
+              </button>
+              <nav className="watch-nav-primary" aria-label="Main navigation">
+                <button onClick={() => nav("home")}><Home size={18} /><span>Home</span></button>
+                <button onClick={() => nav("discover")}><Compass size={18} /><span>Discover</span></button>
+                <button onClick={() => nav("list")}><Heart size={18} /><span>My List</span></button>
+              </nav>
+              <form className="watch-nav-search" onSubmit={searchSubmit}>
+                <Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search anime…" aria-label="Search anime" />
+                <button type="submit" aria-label="Submit search"><ChevronRight size={16} /></button>
+              </form>
+              <div className="watch-nav-account">{accountControl}</div>
+              <details className="watch-nav-menu">
+                <summary aria-label="Open site navigation"><Menu size={20} /></summary>
+                <div className="watch-nav-menu-panel">
+                  <span>EXPLORE</span>
+                  {navItems.slice(3).map(([id, label, Icon]) => <button key={id} onClick={() => nav(id)}><Icon size={16} />{label}</button>)}
+                  {["Popular", "This Season", "Upcoming"].map((label) => <button key={label} onClick={() => nav("discover", label)}><Compass size={16} />{label}</button>)}
+                  <span>YOUR WORLD</span>
+                  <button onClick={() => setMusicEnabled(!musicEnabled)}>{musicEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}Background music {musicEnabled ? "on" : "off"}</button>
+                  <button onClick={() => setTribute(true)}><Leaf size={16} />A tribute to Jun Maeda</button>
+                  <button onClick={() => nav("creator")}><Sparkles size={16} />About the creator</button>
+                  <button onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}><LogIn size={16} />Lock the entrance</button>
+                </div>
+              </details>
+            </header>
+          ) : (view !== "home" && view !== "title" && view !== "music" && pageHeader)}
           
           {view === "home" && (
             <>
@@ -1793,6 +1838,7 @@ function useEpisodeTitleBanner(anime, detail, identitySettled) {
 }
 
 export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
+  const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
   const [settledDetailId, setSettledDetailId] = useState("");
   const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
@@ -1889,6 +1935,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
+  const episodeProgress = useEpisodeProgress({ animeId: playerId, episode, provider, special, src, frameRef });
 
   // A full soft-green glass card marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
@@ -1923,7 +1970,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   const firstEpisode = episodePage * 24 + 1;
   const visibleEpisodes = Array.from({ length: Math.max(0, Math.min(24, episodeCount - episodePage * 24)) }, (_, i) => firstEpisode + i);
 
-  return (
+  if (!landscapeWatch) return (
     <div className="watch-page">
       <button className="back-link watch-portrait-back" onClick={onBack}><ChevronLeft size={17} />Back to anime details</button>
       <div className="watch-layout">
@@ -2022,6 +2069,112 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
           {tab === "Similar" && <div className="mini-list">{similar.length ? similar.slice(0, SIMILAR_LIMIT).map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
         </aside>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="watch-page">
+      <div className="watch-layout">
+        <section className="watch-main" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
+          <div className="player-title">
+            <button className="watch-title-back" onClick={onBack}><ChevronLeft size={17} />Back to title page</button>
+            <div className="watch-title-current"><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}${total ? ` / ${total}` : ""}`}</span><h1>{titleOf(detail)}</h1></div>
+          </div>
+          {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
+          <div className="player-frame" ref={frameRef}>
+            {detail?.status === "NOT_YET_RELEASED" ? (
+              <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
+
+            ) : special?.type === "bilibili" ? (
+              <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
+            ) : !special && p.sdk ? (
+              <AniPM id={playerId} episode={episode} variant={variant} />
+
+            ) : !special && p.ferrari ? (
+              <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+            ) : !special && p.bugatti ? (
+              <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+            ) : (
+              <div className="player-frame-inner">
+                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              </div>
+            )}
+          </div>
+          <div className="playback-controls">
+            {episodeEnabled && (
+              <>
+                <button className="soft-button" disabled={episode <= 1 || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode - 1)}><ChevronLeft size={16} />Previous</button>
+                <span className="episode-current">Episode <strong>{episode}</strong>{total > 0 && <span> / {total}</span>}</span>
+                <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
+              </>
+            )}
+            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
+            {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
+            {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
+            <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>Watch with friends</span></button></div>
+          </div>
+          <p className="provider-note">{special?.note || p.note || "Player unavailable? Try another server."} <span>Playback is supplied by third-party players.</span></p>
+          {error && <p className="error-text">{error}</p>}
+        </section>
+        <aside className="episode-panel glass">
+          <div className="tabs">{["Episodes", "Details", "Similar"].map((t) => <button key={t} className={tab === t ? "active" : ""} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
+          {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">Episodes will be available after release.</p> : episodeEnabled ? (
+            <>
+              <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note">Episode artwork</span></div>
+              <div className="episode-pagination">
+                <button className="soft-button" disabled={episodePage === 0} aria-label="Previous episode group" onClick={() => setEpisodePage((p) => Math.max(0, p - 1))}><ChevronLeft size={15} /></button>
+                <select aria-label="Episode range" value={episodePage} onChange={(e) => setEpisodePage(Number(e.target.value))}>{Array.from({ length: pageCount }, (_, i) => <option value={i} key={i}>{i * 24 + 1}–{Math.min((i + 1) * 24, episodeCount)}</option>)}</select>
+                <button className="soft-button" disabled={!!total && episodePage >= pageCount - 1} aria-label="Next episode group" onClick={() => setEpisodePage((p) => p + 1)}><ChevronRight size={15} /></button>
+              </div>
+              <div className="episode-art-list">
+                {visibleEpisodes.map((number) => {
+                  const isFiller = fillerEnabled && fillerEpisodes.has(number);
+                  const isVisited = visitedEpisodes.has(number);
+                  const markerTitle = [
+                    isFiller ? "Filler episode according to MyAnimeList" : null,
+                    isVisited ? "Previously viewed on this device" : null,
+                  ].filter(Boolean).join(" · ") || undefined;
+                  return (
+                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-describedby={`watch-episode-progress-${number}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
+                    <span className="episode-cover">
+                      <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${episodeArtwork.get(number)?.thumbnail || ""}-${titleBannerSources.join("|")}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={titleBannerSources} titleBannerOnly={titleBannerOnly} titleBannerSources={titleBannerSources} />
+                      <span className="episode-number">{String(number).padStart(2, "0")}</span>
+                    </span>
+                    <span className="episode-art-info">
+                      <strong>{special?.groups?.[number - 1] || episodeTitle(episodeArtwork.get(number)?.title, number)}</strong>
+                      <small>{episode === number ? "Selected episode" : `Episode ${number}`}{isFiller ? " · Filler" : ""}{isVisited && episode !== number ? " · Opened" : ""}</small>
+                      <span className="watch-episode-progress"><i style={{ width: `${(episodeProgress[number] || 0) * 100}%` }} /></span>
+                      <span className="watch-visually-hidden" id={`watch-episode-progress-${number}`}>{episodeProgress[number] == null ? "Playback progress unavailable" : `Last reported playback progress ${Math.round(episodeProgress[number] * 100)} percent`}</span>
+                    </span>
+                  </button>
+                  );
+                })}
+              </div>
+              <p className="watch-progress-note">Progress appears when supported by the player; empty bars indicate zero or unavailable progress.</p>
+              <EpisodeSources art={extraArt} preferredBanner={titleBannerOnly || userTitleBackdrop(malId, anime.idAniList)} fallbackBanner={titleBannerSources.length > 0} />
+            </>
+          ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
+          {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
+          {tab === "Similar" && <div className="mini-list">{similar.length ? similar.slice(0, SIMILAR_LIMIT).map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
+        </aside>
+        <section className="watch-details glass" aria-label="About this anime">
+          <Thumb anime={detail} />
+          <div className="watch-info-copy">
+            <div className="watch-meta">{detail?.format?.replaceAll("_", " ")} · {detail?.seasonYear || "Year unknown"}{detail?.averageScore ? ` · ★ ${(detail.averageScore / 10).toFixed(1)}` : ""}</div>
+            <h2>{titleOf(detail)}</h2>
+            <div className="tag-row">{detail?.genres?.map((g) => <span key={g}>{g}</span>)}</div>
+            <div className="synopsis">
+              <p>{expanded ? clean(detail?.description) : clean(detail?.description).slice(0, 420)}{!expanded && clean(detail?.description).length > 420 ? "…" : ""}</p>
+              {clean(detail?.description).length > 420 && <button className="text-link" onClick={() => setExpanded(!expanded)}>{expanded ? "Read less" : "Read more"}</button>}
+            </div>
+          </div>
+          <div className="detail-actions">
+            <button className="primary" onClick={onSave}>{saved ? <Check size={16} /> : <Heart size={16} />} {saved ? "In My List" : "Add to My List"}</button>
+            {detail?.idMal && <a target="_blank" rel="noreferrer" href={`https://myanimelist.net/anime/${detail.idMal}`}>MyAnimeList <ArrowUpRight size={14} /></a>}
+            {(anime.idAniList || getAniListId(anime.idMal || anime.id)) && <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${anime.idAniList || getAniListId(anime.idMal || anime.id)}`}>AniList <ArrowUpRight size={14} /></a>}
+          </div>
+        </section>
       </div>
     </div>
   );
