@@ -23,7 +23,7 @@ assert.ok(app.includes('className={`watch-player-header${portrait ? " watch-play
 assert.ok(app.includes('className="watch-header-identity"'));
 assert.ok(app.includes('aria-label="Back to title page"'));
 assert.ok(app.includes('className="watch-title-current"'));
-assert.ok(app.includes('className="watch-player-title-group"'), 'portrait moves the anime logo into the player title');
+assert.ok(app.includes('className={`watch-player-title-group${playerLogoReady ? " has-logo" : ""}`}'), 'portrait moves the anime logo into the player title and hides duplicate text after load');
 assert.ok(!app.includes('watch-taskbar-menu'), 'the player taskbar has no three-line sidebar button');
 assert.ok(app.includes('className="watch-header-art"'), 'the taskbar renders the decorative artwork pair');
 assert.ok(!app.includes('className="watch-nav-search"'), 'the watch taskbar has no search');

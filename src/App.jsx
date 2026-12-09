@@ -1867,6 +1867,8 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   const titleMalId = Number(anime.idMal || getMalId(anime.idAniList) || (!anime.idAniList ? anime.id : 0));
   const featuredTitle = featured.find((item) => Number(item.idMal || item.id) === titleMalId);
   const watchLogo = useTitleLogo({ anime, detail, knownLogo: curatedTitleLogo(anime), identitySettled: settledDetailId === String(anime.id) });
+  const [loadedPlayerLogo, setLoadedPlayerLogo] = useState("");
+  const playerLogoReady = Boolean(watchLogo && loadedPlayerLogo === watchLogo);
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
@@ -2000,9 +2002,14 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
       <div className="watch-layout">
         <section className="watch-main glass" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="player-title">
-            <div className="watch-player-title-group">
-              <TitleLogo logo={watchLogo} className="watch-player-logo" />
-              <h1>{titleOf(detail)}</h1>
+            <div className={`watch-player-title-group${playerLogoReady ? " has-logo" : ""}`}>
+              <TitleLogo
+                logo={watchLogo}
+                className="watch-player-logo"
+                onLoad={() => setLoadedPlayerLogo(watchLogo)}
+                onError={() => setLoadedPlayerLogo("")}
+              />
+              <h1 className={playerLogoReady ? "watch-visually-hidden" : ""}>{titleOf(detail)}</h1>
             </div>
             <span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
           </div>
