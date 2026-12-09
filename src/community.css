@@ -1921,5 +1921,5 @@
   .view-profile > .topbar { display: none; }
 }
 @media (max-width: 760px) {
-  .view-profile > .topbar { height: 40px; min-height: 0; padding-top: 0; padding-bottom: 0; margin-bottom: 8px; }
+  .view-profile > .topbar { height: 57px; min-height: 0; padding: 10px 13px; margin-bottom: 0; }
 }
