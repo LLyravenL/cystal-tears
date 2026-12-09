@@ -2093,16 +2093,18 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           </div>
           <div className="playback-controls">
             {episodeEnabled && (
-              <>
+              <div className="watch-episode-controls" aria-label="Episode navigation">
                 <button className="soft-button" disabled={episode <= 1 || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode - 1)}><ChevronLeft size={16} />Previous</button>
                 <span className="episode-current">Episode <strong>{episode}</strong>{total > 0 && <span> / {total}</span>}</span>
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
-              </>
+              </div>
             )}
-            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
-            {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
-            {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
-            <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>Watch with friends</span></button></div>
+            <div className="watch-control-extras">
+              {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
+              {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
+              {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
+              <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>Watch with friends</span></button></div>
+            </div>
           </div>
           <p className="provider-note">{special?.note || p.note || "Player unavailable? Try another server."} <span>Playback is supplied by third-party players.</span></p>
           {error && <p className="error-text">{error}</p>}
