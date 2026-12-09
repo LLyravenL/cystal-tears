@@ -43,16 +43,19 @@
 .watch-title-current span { color: #4d7c88; white-space: nowrap; font-size: 12px; }
 .watch-page .player-title h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 1.6vw, 24px); letter-spacing: -.5px; }
 .watch-page .player-frame { border: 1px solid #ffffffb5; border-radius: 13px; background: #071c2b !important; box-shadow: 0 7px 24px #20536d22; }
-.watch-page .playback-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 0 3px; }
-.watch-page .playback-controls .soft-button, .watch-page .playback-controls > select, .watch-page .watch-party-mini button, .watch-page .server-folder-trigger {
+.watch-page .playback-controls { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 0 0; }
+.watch-page .watch-episode-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; width: min(100%, 330px); }
+.watch-page .watch-episode-controls .soft-button { justify-content: center; }
+.watch-page .watch-control-extras { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.watch-page .playback-controls .soft-button, .watch-page .watch-control-extras > select, .watch-page .watch-party-mini button, .watch-page .server-folder-trigger {
   min-height: 30px; border: 1px solid #ffffffc9; border-radius: 8px; background: #f5ffffa8; color: #205c6d; font-size: 11px;
 }
 .watch-page .playback-controls .soft-button { padding: 5px 8px; }
-.watch-page .playback-controls > select { margin-left: 0; padding: 5px 8px; }
-.watch-page .episode-current { color: #517b86; font-size: 12px; white-space: nowrap; }
+.watch-page .watch-control-extras > select { margin: 0; padding: 5px 8px; }
+.watch-page .episode-current { color: #517b86; font-size: 12px; white-space: nowrap; text-align: center; }
 .watch-page .episode-current strong { font-size: 12px; }
-.watch-page .watch-party-mini { margin: 0 0 0 auto; }
-.watch-page .watch-party-mini button { display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px; }
+.watch-page .watch-party-mini { margin: 0; }
+.watch-page .watch-party-mini button { display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px; white-space: nowrap; }
 .watch-page .server-folder { position: relative; z-index: 5; border: 0; padding: 0; }
 .watch-page .server-folder-trigger { width: auto; gap: 5px; padding: 3px 7px; }
 .watch-page .folder-icon { width: 23px; height: 23px; border-radius: 6px; }
@@ -66,6 +69,7 @@
 .watch-page .server-folder-content > div { padding: 0 10px; }
 .watch-page .server-folder-content.expanded > div { padding-bottom: 10px; }
 .watch-page .provider-note { margin: 8px 0 0; color: #547c83; font-size: 11px; line-height: 1.5; }
+.watch-page .playback-controls + .provider-note { text-align: center; }
 .watch-page .provider-note span { display: inline; margin-left: 5px; }
 .watch-page .episode-panel { grid-area: episodes; align-self: stretch; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px; background: #edffffa6; border-radius: 18px; }
 .watch-page .episode-panel > .tabs { display: flex; gap: 5px; margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid #ffffffb5; }
@@ -126,7 +130,6 @@
   .watch-nav-primary svg { width: 16px; }
   .watch-nav-search { min-width: 120px; }
   .watch-page { padding: 12px; }
-  .watch-page .watch-party-mini { margin-left: 0; }
   .watch-page .watch-layout { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
