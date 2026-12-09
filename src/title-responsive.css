@@ -2,8 +2,6 @@
    Loaded last from App.jsx, so it overrides the older stacked responsive rules in
    App.css, v5.css and v6.css. Desktop layout is intentionally left unchanged. */
 
-.simple-title .simple-title-more-details { display: none; }
-
 @media (max-width: 760px) {
   .simple-title {
     padding: 8px 12px 0 !important;
@@ -24,8 +22,8 @@
     display: flex !important;
     flex-direction: column !important;
     gap: 18px !important;
-    /* Keep the banner visible; the cover begins in the lower-middle of the 300px artwork. */
-    margin: 132px 0 0 !important;
+    /* Keep the banner visible while lifting the cover slightly to tighten the space below it. */
+    margin: 112px 0 0 !important;
     padding: 0 !important;
   }
 
@@ -44,10 +42,6 @@
     width: min(44vw, 170px) !important;
     margin: 0 auto 10px !important;
     box-shadow: 0 10px 26px rgba(15, 50, 60, 0.25) !important;
-  }
-
-  .simple-title .simple-title-facts {
-    width: 100% !important;
   }
 
   .simple-title .simple-title-aside dl {
@@ -70,48 +64,6 @@
     min-width: 0 !important;
     padding: 0 !important;
     border: 0 !important;
-  }
-
-  .simple-title .simple-title-aside dl > .simple-title-extra-fact {
-    display: none !important;
-  }
-
-  .simple-title .simple-title-more-details {
-    display: block !important;
-    margin-top: 10px !important;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.85) !important;
-    border-radius: 14px !important;
-    background: rgba(255, 255, 255, 0.72) !important;
-    backdrop-filter: blur(10px) !important;
-    -webkit-backdrop-filter: blur(10px) !important;
-  }
-
-  .simple-title .simple-title-more-details summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 44px;
-    padding: 10px 16px !important;
-    color: #326c7c;
-    font-size: 12px !important;
-    font-weight: 700;
-    list-style: none;
-    cursor: pointer;
-  }
-
-  .simple-title .simple-title-more-details summary::-webkit-details-marker { display: none; }
-  .simple-title .simple-title-more-details summary svg { transition: transform 160ms ease; }
-  .simple-title .simple-title-more-details[open] summary svg { transform: rotate(180deg); }
-
-  .simple-title .simple-title-more-details dl {
-    margin: 0 !important;
-    padding: 4px 16px 14px !important;
-    background: transparent !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 
   .simple-title .simple-title-aside dt {
