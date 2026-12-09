@@ -92,6 +92,8 @@ try {
   await host.evaluate(() => window.postMessage({ source: 'aniembed', version: 1, name: 'progress', data: { time: 999, playing: true } }, '*'));
   await guest.waitForTimeout(250);
   assert.deepEqual(await guestPlayer.evaluate(() => window.__aniembedCommands.map(command => command.name).filter(name => name !== 'getState')), [], 'messages from the parent page are rejected as the wrong sourceWindow');
+  // Progress telemetry is deliberately throttled; do not race the first publish window.
+  await host.waitForTimeout(1200);
   await hostPlayer.evaluate(() => window.__aniembedEmit('progress', { time: 70, playing: true }));
   await guestPlayer.waitForFunction(() => window.__aniembedState.playing && window.__aniembedState.time >= 70);
   const guestCommands = await guestPlayer.evaluate(() => window.__aniembedCommands);
