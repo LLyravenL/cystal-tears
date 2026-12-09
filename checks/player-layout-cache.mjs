@@ -18,14 +18,17 @@ assert.ok(!app.includes('aniflow-api-production-c0b0.up.railway.app'), 'expired 
 
 // Watch now keeps navigation and the single return control in a separate bar above the player.
 assert.ok(app.includes('is-watching'));
-assert.ok(app.includes('<header className="watch-player-header" aria-label="Watch navigation">'));
+assert.ok(app.includes('function WatchTaskbar('), 'landscape and portrait share one taskbar component');
+assert.ok(app.includes('className={`watch-player-header${portrait ? " watch-player-header-portrait" : ""}`}'));
 assert.ok(app.includes('className="watch-header-identity"'));
 assert.ok(app.includes('aria-label="Back to title page"'));
 assert.ok(app.includes('className="watch-title-current"'));
+assert.ok(app.includes('className="watch-header-art"'), 'the taskbar renders the decorative artwork pair');
 assert.ok(!app.includes('className="watch-nav-search"'), 'the watch taskbar has no search');
 const css = read('../src/watch-redesign.css');
-assert.ok(!css.includes('.watch-header-art'), 'the watch taskbar has no artwork or double-exposure layer');
-assert.ok(css.includes('.watch-player-header { position: relative; display: flex;'), 'the taskbar is styled separately from the player');
+assert.ok(css.includes('.watch-header-art span:first-child'), 'the taskbar has a soft double-exposure artwork layer');
+assert.ok(css.includes('.watch-header-art span:last-child'), 'the taskbar has a crisp faded artwork layer');
+assert.ok(css.includes('.watch-player-header {'), 'the taskbar is styled separately from the player');
 assert.ok(css.includes('.app-frame.is-watching > .sidebar { display: none'));
 assert.ok(css.includes('grid-template-areas: "player episodes" "info info"'));
 assert.ok(css.includes('grid-template-areas: "player" "episodes" "info"'));
@@ -64,4 +67,4 @@ assert.equal(requests, 7, 'failed TMDB searches do not become persistent empty a
 const sw = read('../public/sw.js');
 assert.ok(sw.includes('keys.length - 60'), 'image cache is bounded');
 assert.ok(sw.includes('!res.ok ||'), 'failed image responses are not cached');
-console.log('PASS: Sub/Dub embed URLs, portrait-only title control, redesigned watch shell, persistent TMDB/Tenrai and bounded artwork cache');
+console.log('PASS: Sub/Dub embed URLs, title-page portrait rule, shared artwork watch shell, persistent TMDB/Tenrai and bounded artwork cache');
