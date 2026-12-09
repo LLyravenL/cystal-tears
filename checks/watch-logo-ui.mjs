@@ -71,10 +71,12 @@ try {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   root = createRoot(document.getElementById('root'));
   await render(item(904, 'Portrait show'));
+  assert.equal(document.querySelector('.watch-player-logo'), null, 'the player title waits for the optional logo');
   await respond(904, [{ file_path: '/portrait.png', iso_639_1: 'en' }]);
-  assert.equal(document.querySelector('.watch-title-logo').getAttribute('src'), '/tmdb-img/t/p/w500/portrait.png', 'portrait taskbar also resolves the optional anime logo');
-  assert.ok(document.querySelector('.watch-player-header-portrait'), 'the logo belongs to the portrait taskbar');
-  console.log('PASS: dynamic logos, title-switch races, empty fallbacks, curated art and portrait taskbar behavior');
+  assert.equal(document.querySelector('.watch-player-logo').getAttribute('src'), '/tmdb-img/t/p/w500/portrait.png', 'portrait moves the optional anime logo into the player title');
+  assert.equal(document.querySelector('.watch-player-header-portrait .watch-title-logo'), null, 'the mobile taskbar no longer carries the anime logo');
+  assert.equal(document.querySelector('.watch-player-header-portrait .watch-title-current'), null, 'the mobile taskbar drops the empty logo slot');
+  console.log('PASS: dynamic logos, title-switch races, empty fallbacks, curated art and portrait player-title behavior');
 } finally {
   if (root) await act(async () => root.unmount());
   await vite.close(); dom.window.close();
