@@ -18,7 +18,7 @@ The available API summary identifies the event names and command envelope, but d
 
 ## Solo episode progress bars
 
-The landscape watch page stores the last reported position per episode on this device only when the McLaren iframe sends a valid AniEmbed event with both a finite position and duration. Opening an episode is not playback progress. Unsupported providers and events without a duration remain unknown, although a previously reported position remains visible as the last known value. The same origin and iframe-source checks apply; storage is optional. Payload field names and live progress reporting have not been verified against the current live embed, so bars may remain empty even while playback works.
+The watch page stores the last reported position per episode on this device only when the McLaren iframe sends a valid AniEmbed event with both a finite position and duration. Opening an episode is not playback progress. Unsupported providers and events without a duration remain unknown, although a previously reported position remains visible as the last known value. The same origin and iframe-source checks apply; storage is optional. Payload field names and live progress reporting have not been verified against the current live embed, so bars may remain empty even while playback works.
 
 ## Other anime providers
 
