@@ -28,8 +28,12 @@ try {
   const render = () => act(async () => root.render(React.createElement(WatchPage, { anime, episode, provider, variant, onEpisode: n => { episode = n; }, onProvider: p => { provider = p; }, onVariant: v => { variant = v; }, onBack: () => back++, onHostParty: () => party++, onSave: () => saved++, onWatch() {}, onLoaded() {} })));
   const click = el => act(async () => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
   await render();
-  assert.match(document.querySelector('.watch-title-current').textContent, /Episode 1 \/ 2Test show/);
+  assert.match(document.querySelector('.watch-title-current').textContent, /Test show/);
+  assert.doesNotMatch(document.querySelector('.watch-title-current').textContent, /Episode 1 \/ 2/, 'the compact header has no episode counter');
   assert.equal(document.querySelectorAll('.watch-title-back').length, 1);
+  assert.equal(document.querySelector('.watch-title-back').getAttribute('aria-label'), 'Back to title page');
+  assert.equal(document.querySelector('.watch-header-art'), null, 'the header has no banner artwork or double exposure');
+  assert.equal(document.querySelector('.watch-nav-search'), null, 'the player header has no search field');
   assert.equal(document.querySelectorAll('.episode-cover-play, .episode-selected-check').length, 0);
   assert.ok(document.querySelector('.watch-player-backdrop'), 'landscape preserves the cover backdrop');
   assert.ok(document.querySelector('.server-folder-trigger .folder-icon'), 'server selector retains its folder icon');
@@ -92,7 +96,8 @@ try {
   await click(document.querySelector('[aria-label^="Select episode 2"]'));
   assert.equal(episode, 2);
   await render();
-  assert.match(document.querySelector('.watch-title-current').textContent, /Episode 2 \/ 2Test show/);
+  assert.match(document.querySelector('.watch-title-current').textContent, /Test show/);
+  assert.doesNotMatch(document.querySelector('.watch-title-current').textContent, /Episode 2 \/ 2/);
   assert.match(document.querySelector('#watch-episode-progress-2').textContent, /unavailable/, 'opening an episode does not invent progress');
   await act(async () => root.unmount());
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
