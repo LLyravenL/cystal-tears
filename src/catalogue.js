@@ -1,6 +1,6 @@
 // src/catalogue.js
 import { xhrJson } from "./xhr.js";
-import { pickTmdbBackdrop, pickTmdbMatch, pickTitleTmdbBackdrop } from "./tmdb-match.js";
+import { pickTmdbBackdrop, pickTmdbMatch, pickTitleTmdbBackdrop, pickTitleTmdbLogoMatch, pickTmdbLogoPath } from "./tmdb-match.js";
 import { mappedTmdbSeason, matchEpisodeShow, unambiguousSeason, tmdbEpisodeItems } from "./tmdb-episode-match.js";
 import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
 
@@ -119,15 +119,16 @@ function searchTMDb(title) {
     xhrJson(`${TMDB_API}/search/movie?api_key=${apiKey}&query=${query}`, { timeout: 15000 }).catch(() => null),
   ]).then(([tvData, movieData]) => {
     const found = {
-      tv: (tvData && tvData.results) || [],
-      movie: (movieData && movieData.results) || [],
+      tv: Array.isArray(tvData?.results) ? tvData.results : [],
+      movie: Array.isArray(movieData?.results) ? movieData.results : [],
+      complete: Array.isArray(tvData?.results) && Array.isArray(movieData?.results),
     };
-    if (tvData && movieData) {
+    if (found.complete) {
       tmdbSearchMemory.set(key, found);
       saveTMDbSearch(key, found);
     }
     return found;
-  }).catch(() => ({ tv: [], movie: [] }))
+  }).catch(() => ({ tv: [], movie: [], complete: false }))
     .finally(() => tmdbSearchPending.delete(key));
   tmdbSearchPending.set(key, work);
   return work;
@@ -157,6 +158,65 @@ export async function fetchTMDbTitleBanner({ names = [], format, year } = {}) {
   const found = { tv: responses.flatMap(result => result.tv), movie: responses.flatMap(result => result.movie) };
   const backdrop = pickTitleTmdbBackdrop(found, { names: terms, format, year });
   return backdrop ? `${TMDB_IMG}/t/p/w1280${backdrop}` : null;
+}
+
+// Logos are optional. Reuse the existing same-origin TMDB search, reject ambiguous
+// adaptations and keep successful results bounded across visits. Failed/empty lookups
+// are retried after a short cooldown rather than being mistaken for a permanent absence.
+const TMDB_LOGO_STORE = "ct-tmdb-logos-v1";
+const tmdbLogoMemory = new Map();
+const tmdbLogoPending = new Map();
+const TMDB_LOGO_TTL = 7 * 86400000;
+const TMDB_LOGO_RETRY = 5 * 60000;
+function rememberTMDbLogo(key, entry) {
+  tmdbLogoMemory.delete(key);
+  tmdbLogoMemory.set(key, entry);
+  while (tmdbLogoMemory.size > 100) tmdbLogoMemory.delete(tmdbLogoMemory.keys().next().value);
+}
+
+export async function fetchTMDbTitleLogo({ names = [], format, year } = {}) {
+  const apiKey = import.meta.env.VITE_TMDB_API_KEY;
+  const terms = [...new Set(names.filter(name => typeof name === "string" && name.trim()).map(name => name.trim()))];
+  if (!apiKey || !terms.length) return null;
+  const key = JSON.stringify([terms, String(format || "").toUpperCase(), Number(year) || 0]);
+  const memo = tmdbLogoMemory.get(key);
+  if (memo && Date.now() - memo.at < (memo.url ? TMDB_LOGO_TTL : TMDB_LOGO_RETRY)) return memo.url;
+  try {
+    const saved = JSON.parse(localStorage.getItem(TMDB_LOGO_STORE) || "{}")[key];
+    if (saved && Date.now() - saved.at < TMDB_LOGO_TTL && typeof saved.url === "string" && /^\/tmdb-img\/t\/p\/w500\/[a-z0-9_-]+\.(?:png|webp|svg)$/i.test(saved.url)) {
+      rememberTMDbLogo(key, saved);
+      return saved.url;
+    }
+  } catch { /* storage is optional */ }
+  if (tmdbLogoPending.has(key)) return tmdbLogoPending.get(key);
+  const work = (async () => {
+    try {
+      const results = await Promise.all(terms.map(name => searchTMDb(name)));
+      // Old persisted searches were saved only when both calls succeeded; new ones
+      // explicitly report incomplete upstream responses, which cannot prove uniqueness.
+      if (results.some(result => result.complete === false)) return null;
+      const found = { tv: results.flatMap(result => result.tv), movie: results.flatMap(result => result.movie) };
+      const match = pickTitleTmdbLogoMatch(found, { names: terms, format, year });
+      if (!match) return null;
+      const images = await xhrJson(`${TMDB_API}/${match.kind}/${match.id}/images?api_key=${encodeURIComponent(apiKey)}`, { timeout: 15000 });
+      const path = pickTmdbLogoPath(images?.logos);
+      return path ? `${TMDB_IMG}/t/p/w500${path}` : null;
+    } catch { return null; }
+  })().then(url => {
+    const entry = { at: Date.now(), url };
+    rememberTMDbLogo(key, entry);
+    // Do not persist missing results or transient failures.
+    if (url) try {
+      const saved = JSON.parse(localStorage.getItem(TMDB_LOGO_STORE) || "{}");
+      saved[key] = entry;
+      localStorage.setItem(TMDB_LOGO_STORE, JSON.stringify(Object.fromEntries(
+        Object.entries(saved).sort((a, b) => b[1].at - a[1].at).slice(0, 100)
+      )));
+    } catch { /* storage is optional */ }
+    return url;
+  }).finally(() => tmdbLogoPending.delete(key));
+  tmdbLogoPending.set(key, work);
+  return work;
 }
 
 /** Vertical TMDB poster for the anime title (used behind the player when TVMaze has no match). */
