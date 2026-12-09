@@ -6,10 +6,12 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const css = readFileSync(new URL('../src/title-logo.css', import.meta.url), 'utf8');
-assert.match(css, /\.simple-title \.simple-title-name\s*\{[^}]*margin-left:\s*auto;[^}]*text-align:\s*right/s, 'desktop keeps the readable title on the right');
-assert.match(css, /\.simple-title \.simple-title-logo-desktop\s*\{[^}]*order:\s*-1/s, 'desktop places the logo left of the readable title');
+assert.match(css, /\.simple-title \.simple-title-name\s*\{[^}]*margin-right:\s*auto;[^}]*text-align:\s*left/s, 'desktop keeps the readable title on the left');
+assert.match(css, /\.simple-title \.simple-title-heading\s*\{[^}]*justify-content:\s*space-between/s, 'desktop separates the logo and readable title');
 assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.simple-title \.simple-title-logo-mobile\s*\{[^}]*width:\s*min\(42vw, 150px\);[^}]*margin:\s*0 auto 12px/s, 'mobile keeps the separate logo small and centred');
 assert.doesNotMatch(css, /simple-title-name\s*\{[^}]*position:\s*absolute/s, 'the readable title is never visually removed');
+const responsive = readFileSync(new URL('../src/title-responsive.css', import.meta.url), 'utf8');
+assert.match(responsive, /\.simple-title \.simple-title-layout\s*\{[^}]*margin:\s*132px 0 0/s, 'mobile content starts lower in the unchanged banner');
 
 process.env.VITE_TMDB_API_KEY = 'test-key';
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
@@ -76,6 +78,8 @@ try {
   await respondLogo(901, [{ file_path: '/first.png', iso_639_1: 'en' }]);
   assert.equal(document.querySelector('.simple-title-logo-desktop').getAttribute('src'), '/tmdb-img/t/p/w500/first.png');
   assert.equal(document.querySelector('.simple-title-logo-mobile').getAttribute('src'), '/tmdb-img/t/p/w500/first.png');
+  assert(heading().firstElementChild.classList.contains('simple-title-name'), 'desktop readable title stays on the left');
+  assert(heading().lastElementChild.classList.contains('simple-title-logo-desktop'), 'desktop logo follows the readable title on the right');
   assert.equal(heading().textContent, 'First title', 'the readable title remains while the logo loads');
   assert(!document.querySelector('.simple-title-logo-desktop').classList.contains('is-loaded'), 'the desktop logo waits for a successful load');
   assert(!document.querySelector('.simple-title-logo-mobile').classList.contains('is-loaded'), 'the mobile logo waits for a successful load');
