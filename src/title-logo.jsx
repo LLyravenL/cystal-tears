@@ -48,20 +48,27 @@ export function useTitleLogo({ anime, detail, knownLogo = "", enabled = true, id
   return knownLogo || (enabled && resolved.key === key ? resolved.url : "");
 }
 
-/** Keep one readable heading until the image has actually loaded; restore it on failure. */
-export function TitleWordmark({ title, logo, className = "", nameClass = "", logoClass = "", loadedClass = "" }) {
+/** Show an optional logo only after it loads; remove it again if the image fails. */
+export function TitleLogo({ logo, className = "", onLoad, onError }) {
   const [state, setState] = useState({ logo: "", status: "loading" });
   const failed = state.logo === logo && state.status === "error";
   const loaded = state.logo === logo && state.status === "loaded";
-  const showLogo = Boolean(logo && !failed);
+  if (!logo || failed) return null;
+  return <img
+    className={`${className}${loaded ? " is-loaded" : ""}`.trim()}
+    src={logo}
+    alt=""
+    onLoad={() => { setState({ logo, status: "loaded" }); onLoad?.(); }}
+    onError={() => { setState({ logo, status: "error" }); onError?.(); }}
+  />;
+}
+
+/** Keep the readable title visible; the wordmark is an additional treatment, never a replacement. */
+export function TitleWordmark({ title, logo, className = "", nameClass = "", logoClass = "", loadedClass = "" }) {
+  const [loadedLogo, setLoadedLogo] = useState("");
+  const loaded = Boolean(logo && loadedLogo === logo);
   return <h1 className={`${className}${loaded ? ` ${loadedClass}` : ""}`.trim()}>
     <span className={nameClass}>{title}</span>
-    {showLogo && <img
-      className={logoClass}
-      src={logo}
-      alt=""
-      onLoad={() => setState({ logo, status: "loaded" })}
-      onError={() => setState({ logo, status: "error" })}
-    />}
+    <TitleLogo logo={logo} className={logoClass} onLoad={() => setLoadedLogo(logo)} onError={() => setLoadedLogo("")} />
   </h1>;
 }

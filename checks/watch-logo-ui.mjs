@@ -56,6 +56,8 @@ try {
   assert.match(document.querySelector('.watch-title-current h1').textContent, /Second show/);
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('load')));
   assert.ok(document.querySelector('.watch-title-current h1').classList.contains('watch-title-has-logo'));
+  assert.ok(document.querySelector('.watch-title-logo').classList.contains('is-loaded'));
+  assert.match(document.querySelector('.watch-title-current h1').textContent, /Second show/, 'the loaded logo is additional to the readable title');
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('error')));
   assert.equal(document.querySelector('.watch-title-logo'), null, 'broken remote logo returns to the text title');
   assert.match(document.querySelector('.watch-title-current h1').textContent, /Second show/);

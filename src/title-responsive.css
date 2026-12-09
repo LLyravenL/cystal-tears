@@ -22,7 +22,7 @@
     display: flex !important;
     flex-direction: column !important;
     gap: 18px !important;
-    margin: 6px 0 0 !important;
+    margin: 48px 0 0 !important;
     padding: 0 !important;
   }
 
@@ -39,7 +39,7 @@
 
   .simple-title .simple-title-poster {
     width: min(44vw, 170px) !important;
-    margin: 0 auto 14px !important;
+    margin: 0 auto 10px !important;
     box-shadow: 0 10px 26px rgba(15, 50, 60, 0.25) !important;
   }
 
