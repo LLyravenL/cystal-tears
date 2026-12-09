@@ -16,15 +16,16 @@ assert.equal(hennessey.url(101, 1, 'sub'), 'https://novuscloud.buzz/embed/hd-1/a
 assert.equal(hennessey.url(101, 1, 'dub'), 'https://novuscloud.buzz/embed/hd-1/ani/101/1/dub?k=1');
 assert.ok(!app.includes('aniflow-api-production-c0b0.up.railway.app'), 'expired Railway endpoint is removed');
 
-// Watch now folds navigation and the single return control into the bar above the player.
+// Watch now keeps navigation and the single return control in a separate bar above the player.
 assert.ok(app.includes('is-watching'));
-assert.ok(app.includes('className="player-title watch-player-header"'));
+assert.ok(app.includes('<header className="watch-player-header" aria-label="Watch navigation">'));
 assert.ok(app.includes('className="watch-header-identity"'));
 assert.ok(app.includes('aria-label="Back to title page"'));
 assert.ok(app.includes('className="watch-title-current"'));
-assert.ok(!app.includes('className="watch-nav-search"'), 'the player header has no search');
+assert.ok(!app.includes('className="watch-nav-search"'), 'the watch taskbar has no search');
 const css = read('../src/watch-redesign.css');
-assert.ok(!css.includes('.watch-header-art'), 'the player header has no artwork or double-exposure layer');
+assert.ok(!css.includes('.watch-header-art'), 'the watch taskbar has no artwork or double-exposure layer');
+assert.ok(css.includes('.watch-player-header { position: relative; display: flex;'), 'the taskbar is styled separately from the player');
 assert.ok(css.includes('.app-frame.is-watching > .sidebar { display: none'));
 assert.ok(css.includes('grid-template-areas: "player episodes" "info info"'));
 assert.ok(css.includes('grid-template-areas: "player" "episodes" "info"'));

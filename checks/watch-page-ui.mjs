@@ -32,8 +32,10 @@ try {
   assert.doesNotMatch(document.querySelector('.watch-title-current').textContent, /Episode 1 \/ 2/, 'the compact header has no episode counter');
   assert.equal(document.querySelectorAll('.watch-title-back').length, 1);
   assert.equal(document.querySelector('.watch-title-back').getAttribute('aria-label'), 'Back to title page');
-  assert.equal(document.querySelector('.watch-header-art'), null, 'the header has no banner artwork or double exposure');
-  assert.equal(document.querySelector('.watch-nav-search'), null, 'the player header has no search field');
+  assert.equal(document.querySelector('.watch-player-header').closest('.watch-main'), null, 'the taskbar sits above the player, not inside it');
+  assert.equal(document.querySelector('.watch-player-header').parentElement.className, 'watch-page');
+  assert.equal(document.querySelector('.watch-header-art'), null, 'the taskbar has no banner artwork or double exposure');
+  assert.equal(document.querySelector('.watch-nav-search'), null, 'the watch taskbar has no search field');
   assert.equal(document.querySelectorAll('.episode-cover-play, .episode-selected-check').length, 0);
   assert.ok(document.querySelector('.watch-player-backdrop'), 'landscape preserves the cover backdrop');
   assert.ok(document.querySelector('.server-folder-trigger .folder-icon'), 'server selector retains its folder icon');

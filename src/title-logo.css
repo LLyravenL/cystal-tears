@@ -1,4 +1,4 @@
-/* Optional title wordmarks: text remains the only heading until a logo loads. */
+/* The wordmark is an additional title treatment; the readable title always remains. */
 .simple-title .simple-title-heading {
   display: flex;
   align-items: center;
@@ -8,54 +8,48 @@
 }
 .simple-title .simple-title-name {
   min-width: 0;
+  margin-left: auto;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 .simple-title .simple-title-logo {
-  position: absolute;
   display: block;
   flex: 0 0 auto;
-  width: min(32%, 220px);
-  max-width: 220px;
   height: auto;
-  max-height: 64px;
   object-fit: contain;
-  object-position: right center;
   visibility: hidden;
   filter: drop-shadow(0 5px 12px #1648581c);
 }
-.simple-title .simple-title-heading.has-title-logo {
-  min-height: 48px;
-}
-.simple-title .simple-title-heading.has-title-logo .simple-title-logo {
-  position: static;
-  margin-left: auto;
+.simple-title .simple-title-logo.is-loaded {
   visibility: visible;
 }
-.simple-title .simple-title-heading.has-title-logo .simple-title-name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+.simple-title .simple-title-logo-desktop {
+  order: -1;
+  width: min(32%, 220px);
+  max-width: 220px;
+  max-height: 64px;
+  object-position: left center;
+}
+.simple-title .simple-title-logo-mobile {
+  display: none;
 }
 
 @media (max-width: 760px) {
   .simple-title .simple-title-heading {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
+    display: block;
   }
-  .simple-title .simple-title-logo {
-    width: min(64vw, 220px);
-    max-height: 56px;
-    object-position: left center;
+  .simple-title .simple-title-name {
+    margin: 0;
+    text-align: left;
   }
-  .simple-title .simple-title-heading.has-title-logo {
-    min-height: 0;
+  .simple-title .simple-title-logo-desktop {
+    display: none;
   }
-  .simple-title .simple-title-heading.has-title-logo .simple-title-logo {
-    order: -1;
-    margin-left: 0;
+  .simple-title .simple-title-logo-mobile {
+    display: block;
+    width: min(42vw, 150px);
+    max-height: 44px;
+    margin: 0 auto 12px;
+    object-position: center;
   }
 }

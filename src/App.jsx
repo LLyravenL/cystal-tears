@@ -2071,26 +2071,26 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
 
   return (
     <div className="watch-page">
+      <header className="watch-player-header" aria-label="Watch navigation">
+        <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
+        <div className="watch-header-identity">
+          <button className="watch-nav-brand" onClick={onHome} aria-label="Crystal Tears home">
+            <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
+          </button>
+          <nav className="watch-nav-primary" aria-label="Main navigation">
+            <button onClick={onHome} aria-label="Home"><Home size={17} /><span>Home</span></button>
+            <button onClick={onDiscover} aria-label="Discover"><Compass size={17} /><span>Discover</span></button>
+            <button onClick={onList} aria-label="My List"><Heart size={17} /><span>My List</span></button>
+          </nav>
+          {accountControl && <div className="watch-nav-account">{accountControl}</div>}
+        </div>
+        <div className="watch-title-current">
+          <TitleWordmark title={titleOf(detail)} logo={watchLogo} className="watch-title-wordmark" nameClass="watch-title-name" logoClass="watch-title-logo" loadedClass="watch-title-has-logo" />
+        </div>
+      </header>
       <div className="watch-layout">
         <section className="watch-main" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
-          <div className="player-title watch-player-header">
-            <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
-            <div className="watch-header-identity">
-              <button className="watch-nav-brand" onClick={onHome} aria-label="Crystal Tears home">
-                <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
-              </button>
-              <nav className="watch-nav-primary" aria-label="Main navigation">
-                <button onClick={onHome} aria-label="Home"><Home size={17} /><span>Home</span></button>
-                <button onClick={onDiscover} aria-label="Discover"><Compass size={17} /><span>Discover</span></button>
-                <button onClick={onList} aria-label="My List"><Heart size={17} /><span>My List</span></button>
-              </nav>
-              {accountControl && <div className="watch-nav-account">{accountControl}</div>}
-            </div>
-            <div className="watch-title-current">
-              <TitleWordmark title={titleOf(detail)} logo={watchLogo} className="watch-title-wordmark" nameClass="watch-title-name" logoClass="watch-title-logo" loadedClass="watch-title-has-logo" />
-            </div>
-          </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
