@@ -17,7 +17,7 @@ assert.ok(app.includes('else src = p.url(id, episode, variant);'), 'watch-togeth
 assert.ok(app.includes('else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);'), 'solo uses direct provider URL');
 assert.ok(app.includes('key={`${playerId}-${episode}-${provider}-${variant}`}'), 'solo iframe resets on episode/audio/provider changes');
 assert.ok(app.includes('key={`${id}-${episode}-${variant}-${provider}`}'), 'room iframe resets on selection changes');
-assert.ok(app.includes('!special && p.variant && <select aria-label="Audio language"'), 'standard audio selector is retained');
+assert.ok(app.includes('(!special && p.variant) || special?.type === "megaplay"') && app.includes('<select aria-label="Audio language"'), 'standard audio selector is retained');
 assert.ok(app.includes('allow="autoplay; fullscreen; picture-in-picture" allowFullScreen'), 'iframe permissions are preserved');
 assert.ok(!app.includes('FlixCloudFrame') && !app.includes('p.flixcloud'), 'old lookup component is no longer used');
 const server = read('../server/index.mjs');

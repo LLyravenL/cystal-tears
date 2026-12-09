@@ -16,6 +16,10 @@ The room player uses `https://aniembed.se/e/{anilistId}/{episode}?autoplay=1`. T
 
 The available API summary identifies the event names and command envelope, but doesn't specify detailed event payload fields. The adapter validates the protocol envelope and accepts common state fields (`time`/`currentTime`/`position` and `playing`/`isPlaying`/`paused`/`isPaused`/`status`). Verify the live embed's `progress` and `getState` payload fields against the docs/player before release; if they use different names, update `snapshotFrom` and the fixture together.
 
+## Solo episode progress bars
+
+The landscape watch page stores the last reported position per episode on this device only when the McLaren iframe sends a valid AniEmbed event with both a finite position and duration. Opening an episode is not playback progress. Unsupported providers and events without a duration remain unknown, although a previously reported position remains visible as the last known value. The same origin and iframe-source checks apply; storage is optional. Payload field names and live progress reporting have not been verified against the current live embed, so bars may remain empty even while playback works.
+
 ## Other anime providers
 
 Anime, episode, server, and audio selection is shared. Third-party embeds other than AniEmbed play independently unless a separate, verified provider adapter or screen-share path is used. The room UI labels these independently rather than promising universal synchronization.
