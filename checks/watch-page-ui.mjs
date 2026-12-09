@@ -43,6 +43,9 @@ try {
   await render();
   await click(document.querySelector('.watch-episode-controls .soft-button')); assert.equal(episode, 1, 'previous changes episode');
   await render();
+  const visitedCard = document.querySelector('[aria-label^="Select episode 2"]');
+  assert.equal(visitedCard.dataset.visited, 'true', 'visited highlights are retained');
+  assert.doesNotMatch(visitedCard.textContent, /Opened/, 'visited episodes have no Opened note');
   assert.ok([...document.querySelectorAll('.watch-details .detail-actions a')].every(a => !a.querySelector('svg')), 'title links have no decorative arrows');
   assert.equal(document.querySelectorAll('.watch-episode-progress').length, 2);
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /unavailable/);

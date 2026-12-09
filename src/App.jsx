@@ -1824,6 +1824,31 @@ function useEpisodeTitleBanner(anime, detail, identitySettled) {
   return known ? [...new Set([known, ...artPicture(known)])] : !waitingForDetail && resolved.key === key ? resolved.sources : [];
 }
 
+// Keep title art tied to exact catalogue identities; most titles use the readable text fallback.
+const WATCH_WORDMARKS_BY_MAL = {
+  2167: "/vn/logos/clannad.webp",
+  1530: "/vn/logos/kanon.webp",
+  934: "/vn/logos/higurashi.webp",
+};
+
+function WatchTitleWordmark({ title, logo }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return <h1 className={loaded && !failed ? "watch-title-has-logo" : ""}>
+    <span className="watch-title-name">{title}</span>
+    {logo && !failed && <img className="watch-title-logo" src={logo} alt="" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
+  </h1>;
+}
+
+function WatchHeaderArtwork({ sources }) {
+  const [index, setIndex] = useState(0);
+  const src = sources[index];
+  if (!src) return null;
+  return <div className="watch-header-art" aria-hidden="true" style={{ "--watch-header-banner": `url(${JSON.stringify(src)})` }}>
+    <img src={src} alt="" onError={() => setIndex((current) => current === index ? current + 1 : current)} />
+  </div>;
+}
+
 export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onWatch, onLoaded, onHostParty }) {
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
@@ -1832,6 +1857,10 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   const special = SPECIAL[playerId];
   const titleBannerOnly = !!special?.titleBannerCovers;
   const titleBannerSources = useEpisodeTitleBanner(anime, detail, settledDetailId === String(anime.id));
+  const titleMalId = Number(anime.idMal || getMalId(anime.idAniList) || (!anime.idAniList ? anime.id : 0));
+  const featuredTitle = featured.find((item) => Number(item.idMal || item.id) === titleMalId);
+  const watchLogo = logoOf(featuredTitle) || WATCH_WORDMARKS_BY_MAL[titleMalId] || "";
+  const headerBanners = [...new Set([...titleBannerSources, ...artPicture(anime.bannerImage || featuredTitle?.bannerImage)])];
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
@@ -2068,8 +2097,9 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
         <section className="watch-main" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           <div className="player-title">
+            <WatchHeaderArtwork key={`${titleMalId}:${headerBanners.join("|")}`} sources={headerBanners} />
             <button className="watch-title-back" onClick={onBack}><ChevronLeft size={17} />Back to title page</button>
-            <div className="watch-title-current"><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}${total ? ` / ${total}` : ""}`}</span><h1>{titleOf(detail)}</h1></div>
+            <div className="watch-title-current"><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}${total ? ` / ${total}` : ""}`}</span><WatchTitleWordmark key={watchLogo} title={titleOf(detail)} logo={watchLogo} /></div>
           </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
@@ -2135,7 +2165,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                     </span>
                     <span className="episode-art-info">
                       <strong>{special?.groups?.[number - 1] || episodeTitle(episodeArtwork.get(number)?.title, number)}</strong>
-                      <small>{episode === number ? "Selected episode" : `Episode ${number}`}{isFiller ? " · Filler" : ""}{isVisited && episode !== number ? " · Opened" : ""}</small>
+                      <small>{episode === number ? "Selected episode" : `Episode ${number}`}{isFiller ? " · Filler" : ""}</small>
                       <span className="watch-episode-progress"><i style={{ width: `${(episodeProgress[number] || 0) * 100}%` }} /></span>
                       <span className="watch-visually-hidden" id={`watch-episode-progress-${number}`}>{episodeProgress[number] == null ? "Playback progress unavailable" : `Last reported playback progress ${Math.round(episodeProgress[number] * 100)} percent`}</span>
                     </span>
