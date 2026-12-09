@@ -53,18 +53,17 @@ try {
   assert.equal(document.querySelector('.watch-title-logo'), null, 'late result from previous title cannot leak into current title');
   await respond(902, [{ file_path: '/new.png', iso_639_1: 'en' }]);
   assert.equal(document.querySelector('.watch-title-logo').getAttribute('src'), '/tmdb-img/t/p/w500/new.png');
-  assert.match(document.querySelector('.watch-title-current h1').textContent, /Second show/);
+  assert.equal(document.querySelector('.watch-title-current').getAttribute('aria-label'), 'Second show');
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('load')));
-  assert.ok(document.querySelector('.watch-title-current h1').classList.contains('watch-title-has-logo'));
   assert.ok(document.querySelector('.watch-title-logo').classList.contains('is-loaded'));
-  assert.match(document.querySelector('.watch-title-current h1').textContent, /Second show/, 'the loaded logo is additional to the readable title');
+  assert.equal(document.querySelector('.watch-title-current').getAttribute('aria-label'), 'Second show', 'the logo slot keeps an accessible title name');
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('error')));
-  assert.equal(document.querySelector('.watch-title-logo'), null, 'broken remote logo returns to the text title');
-  assert.match(document.querySelector('.watch-title-current h1').textContent, /Second show/);
+  assert.equal(document.querySelector('.watch-title-logo'), null, 'broken remote logos leave the requested empty slot');
+  assert.equal(document.querySelector('.watch-title-current').getAttribute('aria-label'), 'Second show');
   await render(item(903, 'No logo'));
   await respond(903, []);
-  assert.equal(document.querySelector('.watch-title-logo'), null, 'missing logos use the title text');
-  assert.match(document.querySelector('.watch-title-current h1').textContent, /No logo/);
+  assert.equal(document.querySelector('.watch-title-logo'), null, 'missing logos leave the slot empty');
+  assert.equal(document.querySelector('.watch-title-current').getAttribute('aria-label'), 'No logo');
   await render(item(101, 'Air'));
   assert.equal(document.querySelector('.watch-title-logo').getAttribute('src'), '/featured/logos/101.webp', 'local curated logo remains first choice');
   assert.ok(!requests.some(url => /\/tv\/101\/images/.test(url)), 'known logos do not request a replacement');
@@ -72,9 +71,10 @@ try {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   root = createRoot(document.getElementById('root'));
   await render(item(904, 'Portrait show'));
-  assert.equal(document.querySelector('.watch-title-logo'), null, 'portrait keeps its existing title');
-  assert.ok(!requests.some(url => /\/tv\/904\/images/.test(url)), 'portrait does not fetch decorative logos');
-  console.log('PASS: dynamic logos, title-switch races, missing and broken fallback, curated art and portrait behavior');
+  await respond(904, [{ file_path: '/portrait.png', iso_639_1: 'en' }]);
+  assert.equal(document.querySelector('.watch-title-logo').getAttribute('src'), '/tmdb-img/t/p/w500/portrait.png', 'portrait taskbar also resolves the optional anime logo');
+  assert.ok(document.querySelector('.watch-player-header-portrait'), 'the logo belongs to the portrait taskbar');
+  console.log('PASS: dynamic logos, title-switch races, empty fallbacks, curated art and portrait taskbar behavior');
 } finally {
   if (root) await act(async () => root.unmount());
   await vite.close(); dom.window.close();
