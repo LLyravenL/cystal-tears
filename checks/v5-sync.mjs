@@ -68,8 +68,8 @@ const playerFrame = page => page.frames().find(frame => frame.url().startsWith('
 try {
   const host = await context.newPage();
   await host.goto('http://localhost:5173');
-  await host.getByLabel('Your invitation').fill(process.env.SITE_PASSWORD);
-  await host.getByRole('button', { name: 'Let me in' }).click();
+  await host.getByLabel('Site password').fill(process.env.SITE_PASSWORD);
+  await host.getByRole('button', { name: 'Continue', exact: true }).click();
   await host.locator('.spotlight .primary').click();
   await host.getByRole('button', { name: 'Watch now', exact: true }).click();
   await host.getByRole('button', { name: 'Host a watch party' }).click();

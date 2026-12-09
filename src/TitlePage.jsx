@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "lucide-react";
 import "./revision.css";
+import "./title-logo.css";
 import "./title-characters.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached } from "./catalogue.js";
+import { curatedTitleLogo, TitleWordmark, useTitleLogo } from "./title-logo.jsx";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
@@ -207,6 +209,12 @@ export default function TitlePage({
   const tmdbNames = [anime.title?.english, anime.title?.romaji, anime.title?.native, bannerDetail.title?.english, bannerDetail.title?.romaji, bannerDetail.title?.native]
     .filter((name, index, all) => typeof name === "string" && name.trim() && all.indexOf(name) === index);
   const tmdbKey = JSON.stringify({ id: anime.id, malId: anime.idMal, aniListId: anime.idAniList, names: tmdbNames, format: bannerDetail.format || anime.format || "", year: bannerDetail.seasonYear || anime.seasonYear || null });
+  const titleLogo = useTitleLogo({
+    anime,
+    detail: bannerDetail,
+    knownLogo: curatedTitleLogo(anime),
+    identitySettled: bannerDetailSettledKey === detailIdentityKey,
+  });
   const historyName = anime.title?.english || anime.title?.romaji || anime.title || "Untitled anime";
   const historyKey = JSON.stringify([currentMalId, historyName]);
   const historyPreferred = prefersHistoryBackdrop(currentMalId, [anime.title?.english, anime.title?.romaji, anime.title?.native, typeof anime.title === "string" ? anime.title : ""]);
@@ -516,7 +524,14 @@ export default function TitlePage({
                   Editor’s choice
                 </span>
               )}
-              <h1>{title(d)}</h1>
+              <TitleWordmark
+                title={title(d)}
+                logo={titleLogo}
+                className="simple-title-heading"
+                nameClass="simple-title-name"
+                logoClass="simple-title-logo"
+                loadedClass="has-title-logo"
+              />
               <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
                 {description || "No synopsis has been supplied yet."}
               </p>
