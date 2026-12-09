@@ -8,8 +8,8 @@
 }
 .simple-title .simple-title-name {
   min-width: 0;
-  margin-left: auto;
-  text-align: right;
+  margin-right: auto;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 .simple-title .simple-title-logo {
@@ -24,7 +24,6 @@
   visibility: visible;
 }
 .simple-title .simple-title-logo-desktop {
-  order: -1;
   width: min(32%, 220px);
   max-width: 220px;
   max-height: 64px;
