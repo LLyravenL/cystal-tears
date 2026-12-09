@@ -35,7 +35,7 @@ const cases = [
     assert.ok(component.indexOf('</iframe>') === -1);
     assert.match(component, /referrerPolicy="no-referrer" \/>\s*<a/);
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-    assert.equal((app.match(/<BilibiliFrame /g) || []).length, 2, "Solo and room players share the restricted iframe");
+    assert.equal((app.match(/<BilibiliFrame /g) || []).length, 3, "Both solo orientations and the room share the restricted iframe");
   }],
   ["Bilibili uses a manual-start embed and selected native multipart link", () => {
     assert.deepEqual(bilibiliUrls(SPECIAL[9391], 3), {

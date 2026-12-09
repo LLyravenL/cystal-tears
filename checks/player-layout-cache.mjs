@@ -16,16 +16,16 @@ assert.equal(hennessey.url(101, 1, 'sub'), 'https://novuscloud.buzz/embed/hd-1/a
 assert.equal(hennessey.url(101, 1, 'dub'), 'https://novuscloud.buzz/embed/hd-1/ani/101/1/dub?k=1');
 assert.ok(!app.includes('aniflow-api-production-c0b0.up.railway.app'), 'expired Railway endpoint is removed');
 
-assert.equal((app.match(/Back to anime details/g) || []).length, 2);
-assert.ok(app.includes('className="back-link watch-back-link"'));
-const css = read('../src/watch-performance.css');
-assert.match(css, /@media \(orientation: portrait\)\s*\{\s*\.workspace \.simple-title \.title-toolbar \.title-back-button \{ display: none; \}/);
-assert.match(css, /@media \(orientation: landscape\)/);
-const landscape = css.slice(css.indexOf('@media (orientation: landscape)'), css.indexOf('/* Portrait only:'));
-assert.ok(landscape.includes('.watch-portrait-back { display: none; }'));
-assert.ok(landscape.includes('min-height: 50px;'), 'spacing override belongs only to landscape');
-assert.ok(css.slice(0, css.indexOf('@media (orientation: landscape)')).includes('.watch-back-link { display: none; }'));
-assert.ok(app.includes('className="back-link watch-portrait-back" onClick={onBack}'), 'portrait keeps original return row');
+// Watch now has its own full-width navigation and a single return control above the player.
+assert.ok(app.includes('is-watching'));
+assert.ok(app.includes('className="watch-title-back" onClick={onBack}'));
+assert.ok(app.includes('Back to title page'));
+assert.ok(app.includes('className="watch-title-current"'));
+const css = read('../src/watch-redesign.css');
+assert.ok(css.includes('.app-frame.is-watching > .sidebar { display: none'));
+assert.ok(css.includes('grid-template-areas: "player episodes" "info info"'));
+assert.ok(css.includes('grid-template-areas: "player" "episodes" "info"'));
+assert.ok(read('../src/watch-performance.css').includes('.workspace .simple-title .title-toolbar .title-back-button { display: none; }'), 'the separate title-page portrait rule remains');
 
 // Run the actual catalogue implementation with storage retained across fresh page contexts.
 const source = read('../src/catalogue.js').replace(/^import .*;$/gm, '')
@@ -60,4 +60,4 @@ assert.equal(requests, 7, 'failed TMDB searches do not become persistent empty a
 const sw = read('../public/sw.js');
 assert.ok(sw.includes('keys.length - 60'), 'image cache is bounded');
 assert.ok(sw.includes('!res.ok ||'), 'failed image responses are not cached');
-console.log('PASS: Sub/Dub embed URLs, portrait-only title control, compact watch header, persistent TMDB/Tenrai and bounded artwork cache');
+console.log('PASS: Sub/Dub embed URLs, portrait-only title control, redesigned watch shell, persistent TMDB/Tenrai and bounded artwork cache');
