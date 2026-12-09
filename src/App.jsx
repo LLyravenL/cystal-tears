@@ -1083,19 +1083,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 <button type="submit" aria-label="Submit search"><ChevronRight size={16} /></button>
               </form>
               <div className="watch-nav-account">{accountControl}</div>
-              <details className="watch-nav-menu">
-                <summary aria-label="Open site navigation"><Menu size={20} /></summary>
-                <div className="watch-nav-menu-panel">
-                  <span>EXPLORE</span>
-                  {navItems.slice(3).map(([id, label, Icon]) => <button key={id} onClick={() => nav(id)}><Icon size={16} />{label}</button>)}
-                  {["Popular", "This Season", "Upcoming"].map((label) => <button key={label} onClick={() => nav("discover", label)}><Compass size={16} />{label}</button>)}
-                  <span>YOUR WORLD</span>
-                  <button onClick={() => setMusicEnabled(!musicEnabled)}>{musicEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}Background music {musicEnabled ? "on" : "off"}</button>
-                  <button onClick={() => setTribute(true)}><Leaf size={16} />A tribute to Jun Maeda</button>
-                  <button onClick={() => nav("creator")}><Sparkles size={16} />About the creator</button>
-                  <button onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}><LogIn size={16} />Lock the entrance</button>
-                </div>
-              </details>
             </header>
           ) : (view !== "home" && view !== "title" && view !== "music" && pageHeader)}
           
@@ -2048,7 +2035,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                     isVisited ? "Previously viewed on this device" : null,
                   ].filter(Boolean).join(" · ") || undefined;
                   return (
-                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
+                  <button key={number} className={`episode-art-card${episode === number ? " active" : ""}${isFiller ? " filler" : ""}${isVisited ? " visited" : ""}`} onClick={() => onEpisode(number)} aria-label={`Select ${special?.groups?.[number - 1] || `episode ${number}`}${isFiller ? ", filler episode" : ""}${isVisited ? ", previously viewed" : ""}`} aria-describedby={`watch-episode-progress-${number}`} aria-pressed={episode === number} data-filler={isFiller ? "true" : undefined} data-visited={isVisited ? "true" : undefined} title={markerTitle}>
                     <span className="episode-cover">
                       <EpisodeThumbnail key={`${anime.id}-${number}-${extraArt.revision}-${episodeArtwork.get(number)?.thumbnail || ""}-${titleBannerSources.join("|")}-${malId}-${anime.idAniList || ""}`} animeId={anime.id} malId={malId} aniListId={anime.idAniList} entry={episodeArtwork.get(number)} number={number} fallback={titleBannerSources} titleBannerOnly={titleBannerOnly} titleBannerSources={titleBannerSources} />
                       <span className="episode-number">{String(number).padStart(2, "0")}</span>
@@ -2057,6 +2044,8 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                     <span className="episode-art-info">
                       <strong>{special?.groups?.[number - 1] || episodeTitle(episodeArtwork.get(number)?.title, number)}</strong>
                       <small>{episode === number ? "Selected episode" : `Episode ${number}`}</small>
+                      <span className="watch-episode-progress"><i style={{ width: `${(episodeProgress[number] || 0) * 100}%` }} /></span>
+                      <span className="watch-visually-hidden" id={`watch-episode-progress-${number}`}>{episodeProgress[number] == null ? "Playback progress unavailable" : `Last reported playback progress ${Math.round(episodeProgress[number] * 100)} percent`}</span>
                     </span>
                     {episode === number && <Check className="episode-selected-check" size={15} />}
                   </button>
@@ -2077,6 +2066,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
     <div className="watch-page">
       <div className="watch-layout">
         <section className="watch-main" style={{ "--player-backdrop": `url("${poster || coverOf(detail)}")` }}>
+          <div className="watch-player-backdrop" aria-hidden="true" />
           <div className="player-title">
             <button className="watch-title-back" onClick={onBack}><ChevronLeft size={17} />Back to title page</button>
             <div className="watch-title-current"><span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}${total ? ` / ${total}` : ""}`}</span><h1>{titleOf(detail)}</h1></div>
@@ -2171,8 +2161,8 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           </div>
           <div className="detail-actions">
             <button className="primary" onClick={onSave}>{saved ? <Check size={16} /> : <Heart size={16} />} {saved ? "In My List" : "Add to My List"}</button>
-            {detail?.idMal && <a target="_blank" rel="noreferrer" href={`https://myanimelist.net/anime/${detail.idMal}`}>MyAnimeList <ArrowUpRight size={14} /></a>}
-            {(anime.idAniList || getAniListId(anime.idMal || anime.id)) && <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${anime.idAniList || getAniListId(anime.idMal || anime.id)}`}>AniList <ArrowUpRight size={14} /></a>}
+            {detail?.idMal && <a target="_blank" rel="noreferrer" href={`https://myanimelist.net/anime/${detail.idMal}`}>MyAnimeList</a>}
+            {(anime.idAniList || getAniListId(anime.idMal || anime.id)) && <a target="_blank" rel="noreferrer" href={`https://anilist.co/anime/${anime.idAniList || getAniListId(anime.idMal || anime.id)}`}>AniList</a>}
           </div>
         </section>
       </div>
