@@ -6,9 +6,10 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const css = readFileSync(new URL('../src/title-logo.css', import.meta.url), 'utf8');
-assert.match(css, /\.simple-title \.simple-title-heading\s*\{[^}]*justify-content:\s*space-between/s, 'desktop keeps the wordmark on the right');
-assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.simple-title \.simple-title-heading\s*\{[^}]*flex-direction:\s*column/s, 'mobile stacks the wordmark above the title');
-assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?has-title-logo \.simple-title-logo\s*\{[^}]*order:\s*-1/s, 'the loaded mobile logo comes first');
+assert.match(css, /\.simple-title \.simple-title-name\s*\{[^}]*margin-left:\s*auto;[^}]*text-align:\s*right/s, 'desktop keeps the readable title on the right');
+assert.match(css, /\.simple-title \.simple-title-logo-desktop\s*\{[^}]*order:\s*-1/s, 'desktop places the logo left of the readable title');
+assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.simple-title \.simple-title-logo-mobile\s*\{[^}]*width:\s*min\(42vw, 150px\);[^}]*margin:\s*0 auto 12px/s, 'mobile keeps the separate logo small and centred');
+assert.doesNotMatch(css, /simple-title-name\s*\{[^}]*position:\s*absolute/s, 'the readable title is never visually removed');
 
 process.env.VITE_TMDB_API_KEY = 'test-key';
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
@@ -73,14 +74,25 @@ try {
   assert.equal(heading().textContent, 'First title');
   assert.equal(document.querySelector('.simple-title-logo'), null, 'text remains the only title while the lookup is pending');
   await respondLogo(901, [{ file_path: '/first.png', iso_639_1: 'en' }]);
-  assert.equal(document.querySelector('.simple-title-logo').getAttribute('src'), '/tmdb-img/t/p/w500/first.png');
-  assert(!heading().classList.contains('has-title-logo'), 'the text title stays visible until the image loads');
-  await act(async () => document.querySelector('.simple-title-logo').dispatchEvent(new dom.window.Event('load')));
-  assert(heading().classList.contains('has-title-logo'), 'a loaded logo replaces the visible text title');
-  await act(async () => document.querySelector('.simple-title-logo').dispatchEvent(new dom.window.Event('error')));
-  assert.equal(document.querySelector('.simple-title-logo'), null, 'a broken logo is removed');
-  assert(!heading().classList.contains('has-title-logo'), 'a broken logo restores the text title');
-  assert.equal(heading().textContent, 'First title');
+  assert.equal(document.querySelector('.simple-title-logo-desktop').getAttribute('src'), '/tmdb-img/t/p/w500/first.png');
+  assert.equal(document.querySelector('.simple-title-logo-mobile').getAttribute('src'), '/tmdb-img/t/p/w500/first.png');
+  assert.equal(heading().textContent, 'First title', 'the readable title remains while the logo loads');
+  assert(!document.querySelector('.simple-title-logo-desktop').classList.contains('is-loaded'), 'the desktop logo waits for a successful load');
+  assert(!document.querySelector('.simple-title-logo-mobile').classList.contains('is-loaded'), 'the mobile logo waits for a successful load');
+  const poster = document.querySelector('.simple-title-poster');
+  const mobileLogo = document.querySelector('.simple-title-logo-mobile');
+  const facts = document.querySelector('.simple-title-aside dl');
+  assert(poster.compareDocumentPosition(mobileLogo) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'mobile logo sits below the cover');
+  assert(mobileLogo.compareDocumentPosition(facts) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'mobile logo sits above the details');
+  await act(async () => document.querySelector('.simple-title-logo-desktop').dispatchEvent(new dom.window.Event('load')));
+  await act(async () => document.querySelector('.simple-title-logo-mobile').dispatchEvent(new dom.window.Event('load')));
+  assert(document.querySelector('.simple-title-logo-desktop').classList.contains('is-loaded'));
+  assert(document.querySelector('.simple-title-logo-mobile').classList.contains('is-loaded'));
+  assert.equal(heading().textContent, 'First title', 'a loaded logo is additional to the readable title');
+  await act(async () => document.querySelector('.simple-title-logo-desktop').dispatchEvent(new dom.window.Event('error')));
+  await act(async () => document.querySelector('.simple-title-logo-mobile').dispatchEvent(new dom.window.Event('error')));
+  assert.equal(document.querySelector('.simple-title-logo'), null, 'broken logos are removed');
+  assert.equal(heading().textContent, 'First title', 'the readable title survives a broken logo');
 
   await render(item(9002, 'No logo'));
   await respondLogo(902, []);
@@ -88,10 +100,11 @@ try {
   assert.equal(heading().textContent, 'No logo');
 
   await render(item(101, 'Air'));
-  assert.equal(document.querySelector('.simple-title-logo')?.getAttribute('src'), '/featured/logos/101.webp', 'the title page shares curated watch logos');
+  assert.equal(document.querySelector('.simple-title-logo-desktop')?.getAttribute('src'), '/featured/logos/101.webp', 'the title page shares curated watch logos');
+  assert.equal(document.querySelector('.simple-title-logo-mobile')?.getAttribute('src'), '/featured/logos/101.webp');
   assert(!requests.some(url => /\/tv\/101\/images/.test(url)), 'curated logos do not request a replacement');
-  await act(async () => document.querySelector('.simple-title-logo').dispatchEvent(new dom.window.Event('load')));
-  assert(heading().classList.contains('has-title-logo'));
+  await act(async () => document.querySelector('.simple-title-logo-desktop').dispatchEvent(new dom.window.Event('load')));
+  await act(async () => document.querySelector('.simple-title-logo-mobile').dispatchEvent(new dom.window.Event('load')));
   assert.equal(heading().querySelectorAll('.simple-title-name').length, 1, 'the accessible text title is not duplicated');
   console.log('PASS: title-page logos across layouts, curated priority, loading, missing and broken fallbacks');
 } finally {

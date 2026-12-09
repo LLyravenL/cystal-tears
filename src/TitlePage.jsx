@@ -5,7 +5,7 @@ import "./title-logo.css";
 import "./title-characters.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached } from "./catalogue.js";
-import { curatedTitleLogo, TitleWordmark, useTitleLogo } from "./title-logo.jsx";
+import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
@@ -505,6 +505,7 @@ export default function TitlePage({
           <div className="simple-title-poster">
             <Poster anime={d} />
           </div>
+          <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" />
           <dl>
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -524,14 +525,10 @@ export default function TitlePage({
                   Editor’s choice
                 </span>
               )}
-              <TitleWordmark
-                title={title(d)}
-                logo={titleLogo}
-                className="simple-title-heading"
-                nameClass="simple-title-name"
-                logoClass="simple-title-logo"
-                loadedClass="has-title-logo"
-              />
+              <h1 className="simple-title-heading">
+                <span className="simple-title-name">{title(d)}</span>
+                <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-desktop" />
+              </h1>
               <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
                 {description || "No synopsis has been supplied yet."}
               </p>
