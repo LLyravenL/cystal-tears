@@ -12,6 +12,8 @@ assert.match(css, /@media \(max-width:\s*760px\)[\s\S]*?\.simple-title \.simple-
 assert.doesNotMatch(css, /simple-title-name\s*\{[^}]*position:\s*absolute/s, 'the readable title is never visually removed');
 const responsive = readFileSync(new URL('../src/title-responsive.css', import.meta.url), 'utf8');
 assert.match(responsive, /\.simple-title \.simple-title-layout\s*\{[^}]*margin:\s*132px 0 0/s, 'mobile content starts lower in the unchanged banner');
+assert.match(responsive, /\.simple-title \.simple-title-aside dl > \.simple-title-extra-fact\s*\{[^}]*display:\s*none/s, 'mobile hides secondary facts by default');
+assert.match(responsive, /\.simple-title \.simple-title-more-details\s*\{[^}]*display:\s*block/s, 'mobile reveals the More details disclosure');
 
 process.env.VITE_TMDB_API_KEY = 'test-key';
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
@@ -88,6 +90,9 @@ try {
   const facts = document.querySelector('.simple-title-aside dl');
   assert(poster.compareDocumentPosition(mobileLogo) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'mobile logo sits below the cover');
   assert(mobileLogo.compareDocumentPosition(facts) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'mobile logo sits above the details');
+  assert.deepEqual([...facts.children].map(row => row.querySelector('dt').textContent), ['Type', 'Episodes', 'Duration', 'Status', 'Season', 'Studio', 'Score', 'Native title'], 'desktop keeps the complete facts list');
+  assert.deepEqual([...document.querySelectorAll('.simple-title-more-details dl > div > dt')].map(node => node.textContent), ['Status', 'Season', 'Studio', 'Native title'], 'secondary facts are available in More details');
+  assert.match(document.querySelector('.simple-title-more-details summary').textContent, /More details/);
   await act(async () => document.querySelector('.simple-title-logo-desktop').dispatchEvent(new dom.window.Event('load')));
   await act(async () => document.querySelector('.simple-title-logo-mobile').dispatchEvent(new dom.window.Event('load')));
   assert(document.querySelector('.simple-title-logo-desktop').classList.contains('is-loaded'));

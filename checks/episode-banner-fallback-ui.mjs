@@ -40,8 +40,9 @@ try {
   const fail = async n => act(async () => image(n).dispatchEvent(new dom.window.Event('error')));
   const mixed = { ...base, id: 5001, idMal: 5001, idAniList: 5001, titlePageBackdrop: '/tmdb-img/test-banner.jpg' };
   await render(mixed);
-  assert.equal(document.querySelector('.watch-header-art'), null, 'the player header does not layer title artwork');
-  assert.equal(document.querySelector('.watch-title-logo'), null, 'unknown title keeps text instead of an unrelated logo');
+  assert.ok(document.querySelector('.watch-header-art'), 'the player header layers the resolved title artwork');
+  assert.match(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /test-banner\.jpg/);
+  assert.equal(document.querySelector('.watch-title-logo'), null, 'unknown title leaves the logo slot empty instead of using an unrelated logo');
   assert.match(src(1), /^\/api\/episode-image\/5001\/1\?/);
   assert.equal(src(2), mixed.titlePageBackdrop, 'only the missing episode gets the exact title banner');
   await fail(1); // proxied still -> original still
@@ -69,23 +70,23 @@ try {
   await act(async () => { kitsu.find(x => x.url.includes('malId=5004')).respond({ banner: 'https://media.kitsu.app/anime/4/cover_image/new.jpg' }); await new Promise(r => setTimeout(r, 20)); });
   await act(async () => { stale.respond({ banner: 'https://media.kitsu.app/anime/3/cover_image/old.jpg' }); await new Promise(r => setTimeout(r, 20)); });
   assert.match(src(1), /new\.jpg/);
-  assert.equal(document.querySelector('.watch-header-art'), null, 'late artwork responses cannot add a header layer');
+  assert.match(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /new\.jpg/, 'the header keeps the current title artwork');
+  assert.doesNotMatch(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /old\.jpg/, 'late artwork responses cannot replace the header layer');
 
   // Match a wordmark by MAL identity, even when the selected record has a different AniList id.
   const air = { ...base, id: 101, idMal: 101, idAniList: 101, title: { english: 'Air' }, titlePageBackdrop: '/custom-air.jpg' };
   await render(air);
   assert.equal(document.querySelector('.watch-title-logo')?.getAttribute('src'), '/featured/logos/101.webp');
-  assert.equal(document.querySelector('.watch-header-art'), null, 'curated titles also keep the header free of artwork');
+  assert.match(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /custom-air\.jpg/, 'curated titles use their selected banner in the taskbar');
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('load')));
-  assert.ok(document.querySelector('.watch-title-current h1').classList.contains('watch-title-has-logo'));
+  assert.ok(document.querySelector('.watch-title-logo').classList.contains('is-loaded'));
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('error')));
-  assert.equal(document.querySelector('.watch-title-logo'), null, 'failed logo restores the text heading');
-  assert.ok(!document.querySelector('.watch-title-current h1').classList.contains('watch-title-has-logo'));
+  assert.equal(document.querySelector('.watch-title-logo'), null, 'failed logos leave the taskbar slot empty');
   await render({ ...base, id: 59619, idMal: 59619, idAniList: 180425, titlePageBackdrop: '/rain.jpg' });
   assert.equal(document.querySelector('.watch-title-logo')?.getAttribute('src'), '/featured/logos/180425.webp', 'different MAL and AniList ids resolve to the correct wordmark');
   await render({ ...base, id: 5004, idMal: 5004, idAniList: 5004, titlePageBackdrop: '/other.jpg' });
   assert.equal(document.querySelector('.watch-title-logo'), null, 'logo from a previous title is not reused');
-  assert.equal(document.querySelector('.watch-header-art'), null);
+  assert.match(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /other\.jpg/, 'artwork follows the current title');
 
   // The special also gets its curated season banner on direct/resume entry.
   await render({ ...base, id: 2198, idMal: 2198, idAniList: 2198, format: 'SPECIAL' });
@@ -104,10 +105,10 @@ try {
   await fail(1); await fail(1);
   assert.equal(src(1), specials.titlePageBackdrop);
 
-  // Catbox remains the episode fallback without being painted into the player header.
+  // Catbox remains the episode fallback while the taskbar keeps its own decorative artwork.
   await render({ ...base, id: 622, idMal: 622, idAniList: 622 });
   await act(async () => { kitsu.find(x => x.url.includes('malId=622')).respond({ banner: '' }); await new Promise(r => setTimeout(r, 20)); });
-  assert.equal(document.querySelector('.watch-header-art'), null);
+  assert.ok(document.querySelector('.watch-header-art'));
 
   // Catbox remains first even when normal artwork and a title fallback exist.
   await act(async () => root.render(React.createElement(EpisodeThumbnail, { animeId: 622, malId: 622, aniListId: 622, number: 1, entry: { thumbnail: 'https://static.tvmaze.com/other.jpg' }, fallback: ['/tmdb-img/other.jpg'] })));

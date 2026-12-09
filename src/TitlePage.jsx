@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil, ChevronDown } from "lucide-react";
 import "./revision.css";
 import "./title-logo.css";
 import "./title-characters.css";
@@ -451,6 +451,8 @@ export default function TitlePage({
     ["Score", d.averageScore ? `${d.averageScore / 10} / 10` : "Not rated"],
     ["Native title", d.title?.native || "—"],
   ];
+  const primaryFactLabels = new Set(["Type", "Episodes", "Duration", "Score"]);
+  const moreFacts = facts.filter(([label]) => !primaryFactLabels.has(label));
 
   return (
     <article
@@ -506,14 +508,27 @@ export default function TitlePage({
             <Poster anime={d} />
           </div>
           <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" />
-          <dl>
-            {facts.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="simple-title-facts">
+            <dl>
+              {facts.map(([k, v]) => (
+                <div key={k} className={primaryFactLabels.has(k) ? undefined : "simple-title-extra-fact"}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <details className="simple-title-more-details">
+              <summary>More details <ChevronDown size={14} aria-hidden="true" /></summary>
+              <dl>
+                {moreFacts.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          </div>
         </aside>
 
         <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>
