@@ -20,4 +20,4 @@ assert.ok(gate.includes('Good stories are better when shared.'));
 const css = read('community.css');
 assert.ok(css.includes('.view-profile > .profile-banner { margin-top: 0; }'));
 assert.match(css, /@media \(min-width: 761px\) \{\s*\.view-profile > \.topbar \{ display: none;/);
-assert.match(css, /@media \(max-width: 760px\) \{\s*\.view-profile > \.topbar \{ height: 40px;/);
+assert.match(css, /@media \(max-width: 760px\) \{\s*\.view-profile > \.topbar \{ height: 57px; min-height: 0; padding: 10px 13px; margin-bottom: 0;/);
