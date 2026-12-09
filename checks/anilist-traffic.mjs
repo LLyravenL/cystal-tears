@@ -35,7 +35,7 @@ const cases = [
     assert.ok(/refresh\(false\)/.test(community), "automatic sign-in and retries use the cache");
   }],
   ["a saved session outlives a restart", () => {
-    assert.ok(/createFileSessionStore/.test(server), "sessions are written to disk, not to memory");
+    assert.ok(/openSessionStore/.test(server), "the session store is opened through the durable store selector");
     assert.ok(/rolling: true/.test(server), "the cookie refreshes on use");
     assert.ok(/maxAge: 30 \* 86400000/.test(server), "a month-long session");
     assert.ok(!/MemoryStore/.test(server), "nothing falls back to the in-memory store");
