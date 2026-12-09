@@ -93,6 +93,12 @@ try {
   await act(async () => { audio.value = 'dub'; audio.dispatchEvent(new window.Event('change', { bubbles: true })); });
   assert.equal(variant, 'dub', 'audio selection still works');
   assert.ok(document.querySelector('.watch-control-extras .server-folder'), 'server folder remains available with audio choices');
+  provider = 'astonmartin';
+  await render();
+  const anigatoFrame = document.querySelector('.player-frame iframe');
+  assert.equal(anigatoFrame.getAttribute('src'), 'https://anigato.lol/embed/anime/9921/1?audio=dub&watermark=CrystalTears', 'Aston Martin uses the AniGato anime embed');
+  assert.equal(anigatoFrame.getAttribute('referrerpolicy'), 'origin', 'AniGato receives the requested referrer policy');
+  assert.match(anigatoFrame.getAttribute('allow'), /autoplay/, 'AniGato keeps autoplay enabled');
   await click(document.querySelectorAll('.episode-panel .tabs button')[1]);
   assert.ok(document.querySelector('.detail-list'), 'details tab remains available');
   await click(document.querySelectorAll('.episode-panel .tabs button')[2]);
