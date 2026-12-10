@@ -13,7 +13,8 @@ function installSelectedBanner(app, { fetchImpl = fetch, now = Date.now } = {}, 
     pending = (async () => {
       const response = await fetchImpl(source, {
         redirect: 'error',
-        signal: AbortSignal.timeout(9000),
+        // The client has a fast alternate address; do not leave a cold Catbox fetch hanging.
+        signal: AbortSignal.timeout(5000),
         headers: { Accept: type },
       });
       if (!response.ok || (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() !== type) {
