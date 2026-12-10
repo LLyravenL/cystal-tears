@@ -56,7 +56,8 @@ try {
   assert.equal(document.querySelector('.title-sync-heading > small'), null, 'replace the badge text after the title logo loads');
   assert.equal(document.querySelector('#title-sync-heading').textContent, 'Air', 'keep the dialog title accessible when showing a logo');
   await render({ testKey: 'no-title-logo' });
-  assert.equal(document.querySelector('.title-sync-heading > small')?.textContent, 'MY LIST', 'use only the My List mark when no title logo exists');
+  assert.equal(document.querySelector('.title-sync-heading > small')?.textContent, 'MY LIST', 'keep the My List label when no title logo exists');
+  assert.equal(document.querySelector('.title-sync-name')?.textContent, 'Air', 'show the title as normal text when no logo is available');
 
   for (const status of ['COMPLETED', 'PLANNING', 'DROPPED', 'PAUSED', 'CURRENT', 'REPEATING']) {
     await render({ testKey: status, account: account('anilist', [profileRow(status)]), historyEntry: { episode: 10, updatedAt: 50 } });
