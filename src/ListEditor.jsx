@@ -97,8 +97,6 @@ export default function ListEditor({
   account,
   aniListId,
   malId,
-  bannerImage = "",
-  bannerFallbackImage = "",
   titleDataLoading = false,
   localEntry = null,
   historyEntry = null,
@@ -136,7 +134,7 @@ export default function ListEditor({
       }
     } catch { /* Storage is an optional fast path. */ }
     let cancelled = false;
-    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 5000 })
+    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 6000 })
       .then((result) => {
         if (cancelled) return;
         const url = result.banner || "";
@@ -653,7 +651,7 @@ export default function ListEditor({
       >
         <header className="title-sync-hero" style={{ "--sync-banner-ratio": bannerRatio }}>
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner prioritySrcs={userTitleBackdropCandidates(safeMalId, safeAniListId)} src={customBanner || bannerImage || syncBanner} fallbackSrc={customBanner ? bannerImage || syncBanner : bannerImage ? syncBanner || bannerFallbackImage : bannerFallbackImage || syncBanner} secondFallbackSrc={customBanner && bannerImage ? syncBanner : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
+            <AnimeTitleBanner prioritySrcs={userTitleBackdropCandidates(safeMalId, safeAniListId)} src={customBanner || syncBanner || KITSU_DEFAULT_BANNER} fallbackSrc={customBanner ? syncBanner || KITSU_DEFAULT_BANNER : KITSU_DEFAULT_BANNER} secondFallbackSrc={customBanner && syncBanner ? KITSU_DEFAULT_BANNER : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
@@ -686,44 +684,46 @@ export default function ListEditor({
                   {STATUSES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
                 </select>
               </label>
-              <label className="title-sync-field">
-                <span className="title-sync-label-row">Progress {historyEpisode > 0 && <small title="This episode was opened, not necessarily finished. Adjust if needed.">(last opened: {historyEpisode})</small>}</span>
-                <input
-                  type="number"
-                  min="0"
-                  max={maxProgress}
-                  step="1"
-                  value={form.progress}
-                  onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
-                  aria-label="Watched episodes"
-                  inputMode="numeric"
-                />
-              </label>
-              <label className="title-sync-field">
-                Score
-                <input
-                  type="text"
-                  value={form.score}
-                  onChange={(event) => change("score", event.target.value)}
-                  aria-label="Score out of 10"
-                  inputMode="decimal"
-                  placeholder="0–10"
-                  autoComplete="off"
-                />
-              </label>
-              <label className="title-sync-field">
-                <span className="title-sync-label-row">Rewatches {profileProvider === "mal" && profileEntry && !sameProfileAccount("mal", account?.auth?.user, malSession.user) && <small title="Log into this MyAnimeList account to load its rewatch count; the public profile does not expose it.">(login)</small>}</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="10000"
-                  step="1"
-                  value={form.repeat}
-                  onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
-                  aria-label="Rewatch count"
-                  inputMode="numeric"
-                />
-              </label>
+              <div className="title-sync-tracking-fields">
+                <label className="title-sync-field">
+                  <span className="title-sync-label-row">Progress {historyEpisode > 0 && <small title="This episode was opened, not necessarily finished. Adjust if needed.">(last opened: {historyEpisode})</small>}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max={maxProgress}
+                    step="1"
+                    value={form.progress}
+                    onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
+                    aria-label="Watched episodes"
+                    inputMode="numeric"
+                  />
+                </label>
+                <label className="title-sync-field">
+                  Score
+                  <input
+                    type="text"
+                    value={form.score}
+                    onChange={(event) => change("score", event.target.value)}
+                    aria-label="Score out of 10"
+                    inputMode="decimal"
+                    placeholder="0–10"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="title-sync-field">
+                  <span className="title-sync-label-row">Rewatches {profileProvider === "mal" && profileEntry && !sameProfileAccount("mal", account?.auth?.user, malSession.user) && <small title="Log into this MyAnimeList account to load its rewatch count; the public profile does not expose it.">(login)</small>}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="10000"
+                    step="1"
+                    value={form.repeat}
+                    onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
+                    aria-label="Rewatch count"
+                    inputMode="numeric"
+                  />
+                </label>
+              </div>
               <label className="title-sync-field title-sync-field-notes">
                 <span className="title-sync-label-row">Note <small>(optional)</small></span>
                 <textarea

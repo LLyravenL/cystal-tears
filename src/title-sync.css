@@ -477,6 +477,9 @@
   }
 }
 
+/* Keep the three numeric controls as direct flex items in the existing small-screen form. */
+.title-sync-tracking-fields { display: contents; }
+
 /* Wide landscape editor: the form becomes a compact three-column workspace while
    portrait and mobile layouts keep the existing stacked dialog above. */
 @media (min-width: 700px) and (min-aspect-ratio: 1/1) {
@@ -593,17 +596,22 @@
     margin: 0 10px;
   }
   .title-sync-field-status select { height: 38px; margin-top: 3px; }
-  .title-sync-field:not(.title-sync-field-status):not(.title-sync-field-notes) {
-    grid-column: 3;
+  .title-sync-tracking-fields {
+    grid-area: 2 / 3;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .title-sync-tracking-fields .title-sync-field {
     width: auto;
-    margin: 7px 14px;
+    margin: 0;
     font-size: 10px;
   }
-  .title-sync-field:not(.title-sync-field-status):not(.title-sync-field-notes):nth-of-type(2) { grid-row: 2; align-self: start; }
-  .title-sync-field:not(.title-sync-field-status):not(.title-sync-field-notes):nth-of-type(3) { grid-row: 2; align-self: center; }
-  .title-sync-field:not(.title-sync-field-status):not(.title-sync-field-notes):nth-of-type(4) { grid-row: 2; align-self: end; }
-  .title-sync-field:not(.title-sync-field-status):not(.title-sync-field-notes) select,
-  .title-sync-field:not(.title-sync-field-status):not(.title-sync-field-notes) input { height: 36px; }
+  .title-sync-tracking-fields .title-sync-field select,
+  .title-sync-tracking-fields .title-sync-field input { height: 36px; }
   .title-sync-save-button {
     grid-area: 3 / 3;
     align-self: center;
@@ -638,6 +646,6 @@
   }
   .title-sync-provider-actions { padding: 8px; gap: 6px; }
   .title-sync-provider-button { min-height: 36px; flex-basis: 36px; }
-  .title-sync-field:not(.title-sync-field-status):not(.title-sync-field-notes) { margin-left: 10px; margin-right: 10px; }
+  .title-sync-tracking-fields { gap: 8px; padding: 8px 10px; }
   .title-sync-field-status select { height: 33px; }
 }
