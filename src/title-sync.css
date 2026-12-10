@@ -477,23 +477,20 @@
   }
 }
 
-/* Keep the three numeric controls as direct flex items in the existing small-screen form. */
-.title-sync-tracking-fields { display: contents; }
-
-/* Wide landscape editor: the form becomes a compact three-column workspace while
-   portrait and mobile layouts keep the existing stacked dialog above. */
+/* Wide landscape: a full-width artwork stage with a single, compact control deck
+   underneath. This uses the banner space instead of leaving empty side rails. */
 @media (min-width: 700px) and (min-aspect-ratio: 1/1) {
   .title-sync-dialog.is-editing-note .title-sync-note-done { display: none !important; }
   .title-sync-dialog {
     display: grid;
-    width: min(900px, calc(100vw - 32px));
-    height: min(500px, calc(var(--sync-viewport-height) - 28px));
-    max-width: 900px;
+    width: min(1120px, calc(100vw - 32px));
+    height: min(660px, calc(var(--sync-viewport-height) - 28px));
+    max-width: 1120px;
     max-height: calc(var(--sync-viewport-height) - 28px);
-    grid-template-columns: 132px minmax(0, 1fr) 166px;
-    grid-template-rows: 58px minmax(0, 1fr) 62px;
+    grid-template-columns: minmax(180px, 1.2fr) repeat(3, minmax(100px, 0.8fr)) minmax(210px, 1.4fr) minmax(130px, 0.95fr);
+    grid-template-rows: 58px minmax(0, 1fr) 86px;
     gap: 0;
-    border-radius: 18px;
+    border-radius: 20px;
   }
   .title-sync-hero,
   .title-sync-hero-top,
@@ -503,7 +500,7 @@
   .title-sync-form-actions { display: contents; }
   .title-sync-hero-art,
   .title-sync-hero-shade {
-    grid-area: 2 / 2 / 3 / 3;
+    grid-area: 2 / 1 / 3 / 7;
     position: relative;
     min-width: 0;
     min-height: 0;
@@ -513,7 +510,7 @@
     overflow: hidden;
     margin: 0 0 5px;
     border: 1px solid rgba(65, 172, 188, 0.25);
-    border-radius: 13px;
+    border-radius: 15px;
     background: linear-gradient(130deg, #bbf1f0, #e6ffff 54%, #c5f3fa);
   }
   .title-sync-hero-image { object-fit: cover; }
@@ -521,18 +518,18 @@
     z-index: 1;
     align-self: stretch;
     pointer-events: none;
-    background: linear-gradient(0deg, rgba(4, 46, 61, 0.72), rgba(7, 61, 79, 0.08) 45%, rgba(255, 255, 255, 0.02));
+    background: linear-gradient(0deg, rgba(4, 46, 61, 0.7), rgba(7, 61, 79, 0.07) 35%, rgba(255, 255, 255, 0.01));
   }
   .title-sync-heading {
     z-index: 2;
-    grid-area: 2 / 2 / 3 / 3;
+    grid-area: 2 / 1 / 3 / 7;
     align-self: end;
     justify-self: start;
-    max-width: calc(100% - 20px);
-    margin: 0 0 17px 16px;
-    padding: 7px 10px;
-    background: rgba(240, 255, 254, 0.88);
-    box-shadow: 0 2px 12px rgba(0, 34, 49, 0.14);
+    max-width: min(75%, 520px);
+    margin: 0 0 19px 20px;
+    padding: 8px 12px;
+    background: rgba(240, 255, 254, 0.9);
+    box-shadow: 0 3px 14px rgba(0, 34, 49, 0.16);
   }
   .title-sync-heading h2 { max-width: 100%; }
   .title-sync-close {
@@ -540,70 +537,50 @@
     grid-area: 1 / 1;
     justify-self: start;
     align-self: center;
-    width: 34px;
-    height: 34px;
-    margin: 0 0 0 18px;
+    width: 36px;
+    height: 36px;
+    margin: 0 0 0 14px;
   }
   .title-sync-field-notes {
-    grid-area: 1 / 2;
+    grid-area: 1 / 1 / 2 / 6;
     align-self: center;
     justify-self: stretch;
     width: auto;
-    margin: 0 10px;
-    font-size: 11px;
+    margin: 0 12px 0 62px;
+    font-size: 10px;
   }
-  .title-sync-field-notes .title-sync-label-row { margin-bottom: 1px; }
   .title-sync-field-notes textarea {
-    height: 35px;
-    min-height: 35px;
-    max-height: 35px;
+    height: 34px;
+    min-height: 34px;
+    max-height: 34px;
     margin-top: 2px;
-    padding: 7px 10px;
+    padding: 6px 10px;
     resize: none;
   }
   .title-sync-delete-button {
     z-index: 3;
-    grid-area: 1 / 3;
+    grid-area: 1 / 6;
     justify-self: end;
     align-self: center;
     width: 42px;
-    margin: 0 16px 0 0;
-  }
-  .title-sync-provider-actions {
-    grid-area: 2 / 1;
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    justify-content: center;
-    gap: 10px;
-    margin: 0;
-    padding: 12px;
-    border-right: 1px solid rgba(65, 172, 188, 0.2);
-    background: linear-gradient(160deg, rgba(232, 255, 252, 0.7), rgba(206, 241, 244, 0.58));
-  }
-  .title-sync-provider-button {
-    width: 100%;
-    min-height: 42px;
-    flex: 0 0 42px;
-    margin: 0;
-    padding: 0 8px;
-    font-size: 11px;
+    margin: 0 15px 0 0;
   }
   .title-sync-field-status {
-    grid-area: 3 / 2;
+    grid-area: 3 / 1;
     align-self: center;
     width: auto;
-    margin: 0 10px;
+    margin: 0 10px 0 14px;
+    font-size: 10px;
   }
-  .title-sync-field-status select { height: 38px; margin-top: 3px; }
+  .title-sync-field-status select { height: 38px; margin-top: 4px; }
   .title-sync-tracking-fields {
-    grid-area: 2 / 3;
-    display: flex;
+    grid-area: 3 / 2 / 4 / 5;
+    display: grid;
     min-width: 0;
-    flex-direction: column;
-    justify-content: center;
-    gap: 12px;
-    padding: 12px 14px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
   }
   .title-sync-tracking-fields .title-sync-field {
     width: auto;
@@ -611,41 +588,65 @@
     font-size: 10px;
   }
   .title-sync-tracking-fields .title-sync-field select,
-  .title-sync-tracking-fields .title-sync-field input { height: 36px; }
+  .title-sync-tracking-fields .title-sync-field input { height: 38px; }
+  .title-sync-provider-actions {
+    grid-area: 3 / 5;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0 10px;
+    border-left: 1px solid rgba(65, 172, 188, 0.2);
+    background: linear-gradient(160deg, rgba(232, 255, 252, 0.62), rgba(206, 241, 244, 0.5));
+  }
+  .title-sync-provider-button {
+    min-width: 0;
+    min-height: 40px;
+    flex: 1 1 0;
+    margin: 0;
+    padding: 0 7px;
+    font-size: 10px;
+    white-space: normal;
+  }
+  .title-sync-provider-button svg { margin-right: 4px; }
   .title-sync-save-button {
-    grid-area: 3 / 3;
+    grid-area: 3 / 6;
     align-self: center;
-    height: 40px;
-    margin: 0 14px 0 0;
+    height: 42px;
+    margin: 0 12px 0 6px;
   }
   .title-sync-feedback {
     position: absolute;
     z-index: 5;
     top: 58px;
-    right: 176px;
-    left: 142px;
+    right: 14px;
+    left: 14px;
     margin: 0 8px;
     box-shadow: 0 2px 8px rgba(7, 81, 105, 0.14);
   }
   .title-sync-validation-hint {
     position: absolute;
-    right: 174px;
-    bottom: 4px;
-    left: 142px;
+    right: 14px;
+    bottom: 86px;
+    left: 14px;
     margin: 0;
     text-align: center;
   }
 }
 
-@media (min-width: 700px) and (min-aspect-ratio: 1/1) and (max-height: 430px) {
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) and (max-height: 500px) {
   .title-sync-dialog {
     height: calc(var(--sync-viewport-height) - 16px);
     max-height: calc(var(--sync-viewport-height) - 16px);
-    grid-template-columns: 112px minmax(0, 1fr) 148px;
-    grid-template-rows: 52px minmax(0, 1fr) 56px;
+    grid-template-columns: minmax(145px, 1.15fr) repeat(3, minmax(82px, 0.75fr)) minmax(180px, 1.35fr) minmax(115px, 0.9fr);
+    grid-template-rows: 50px minmax(0, 1fr) 78px;
   }
-  .title-sync-provider-actions { padding: 8px; gap: 6px; }
-  .title-sync-provider-button { min-height: 36px; flex-basis: 36px; }
-  .title-sync-tracking-fields { gap: 8px; padding: 8px 10px; }
-  .title-sync-field-status select { height: 33px; }
+  .title-sync-provider-actions { gap: 5px; padding-right: 6px; padding-left: 6px; }
+  .title-sync-provider-button { min-height: 36px; padding: 0 4px; font-size: 9px; }
+  .title-sync-tracking-fields { gap: 7px; padding-right: 6px; padding-left: 6px; }
+  .title-sync-field-status { margin-left: 8px; margin-right: 6px; }
+  .title-sync-field-status select,
+  .title-sync-tracking-fields .title-sync-field select,
+  .title-sync-tracking-fields .title-sync-field input { height: 34px; }
 }
