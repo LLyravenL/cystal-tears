@@ -76,8 +76,10 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  /* Reveal more of the top while leaving room for controls on short screens. */
-  height: min(56.25vw, 380px, max(60px, calc(var(--sync-viewport-height) - 390px)));
+  /* Kitsu-banner size: the artwork's own proportions up to 380px tall. The
+     banner takes all the room left after the controls and yields first when a
+     screen is short, so the art is never cut and the editor never scrolls. */
+  height: min(56.25vw, 380px);
   min-height: 50px;
   flex: 0 1 auto;
   align-items: flex-end;
@@ -92,18 +94,17 @@
   .title-sync-hero {
     height: auto;
     aspect-ratio: var(--sync-banner-ratio, 1.777778);
-    max-height: min(380px, max(60px, calc(var(--sync-viewport-height) - 390px)));
+    max-height: 380px;
   }
 }
 .title-sync-hero-art { position: absolute; z-index: -2; inset: 0; overflow: hidden; }
 .title-sync-hero-image {
   position: absolute;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   display: block;
   width: 100%;
-  height: auto;
-  max-width: none;
+  height: 100%;
+  object-fit: contain;
   filter: saturate(1.18);
 }
 .title-sync-hero-shade {
@@ -167,7 +168,7 @@
 .title-sync-content {
   display: flex;
   min-height: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   overflow: hidden;
   padding: 10px 14px 12px;
@@ -396,7 +397,7 @@
   .title-sync-provider-actions { margin-top: 6px; }
 }
 @media (max-height: 430px) {
-  .title-sync-hero { max-height: min(20vw, 90px); padding-top: 4px; padding-bottom: 4px; }
+  .title-sync-hero { padding-top: 4px; padding-bottom: 4px; }
   .title-sync-heading > small { display: none; }
   .title-sync-heading h2 { font-size: 15px; }
   .title-sync-content { padding: 5px 9px 6px; }
@@ -411,10 +412,10 @@
   .title-sync-provider-button { height: 31px; }
 }
 /* Short landscape screens need fewer rows so the actions stay in view. */
-@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
-  .title-sync-field,
-  .title-sync-field-status,
-  .title-sync-field-notes { width: calc(20% - 6px); }
+@media (max-height: 620px) and (min-aspect-ratio: 1/1) {
+  .title-sync-field { width: calc(17% - 6px); }
+  .title-sync-field-status { width: calc(27% - 6px); }
+  .title-sync-field-notes { width: calc(21% - 6px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .title-sync-scrim,
