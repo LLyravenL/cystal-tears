@@ -11,7 +11,7 @@ assert.ok(page.includes('buildTitleBannerQuery'), 'the title page loads artwork 
 assert.ok(page.includes('mapTitleBannerMedia'), 'AniList is used for the title-specific editor artwork');
 assert.doesNotMatch(page, /AnimeBannerShelf|title-banner-shelf|Scenes from these anime|Landscape art · AniList/, 'the recommendation banner shelf is removed');
 assert.doesNotMatch(styles, /\.title-sync-(?:scrim|dialog|content)[^{]*\{[^}]*overflow-y:\s*auto/s, 'the editor has no scrolling pane');
-assert.match(styles, /\.title-sync-hero-image\s*\{[^}]*width:\s*100%;[^}]*height:\s*auto;[^}]*saturate\(1\.18\)/s, 'the actual image spans the width without stretching or side-cropping');
+assert.match(styles, /\.title-sync-hero-image\s*\{[^}]*object-fit:\s*contain;[^}]*saturate\(1\.18\)/s, 'the artwork always fits the banner whole — never stretched or cut');
 assert.match(styles, /aspect-ratio:\s*var\(--sync-banner-ratio/, 'header uses the loaded image proportions');
 assert.match(styles, /\.title-sync-hero\s*\{[^}]*align-items:\s*flex-end/s, 'title and close controls sit at the bottom');
 assert.doesNotMatch(editor, /backdropClassName="title-sync-hero-backdrop"/, 'the editor does not show a blurred duplicate');
@@ -23,7 +23,9 @@ assert.match(banner, /\[src, fallbackSrc, secondFallbackSrc, finalFallbackSrc\]/
 assert.match(editor, /finalFallbackSrc=\{KITSU_DEFAULT_BANNER\}/, 'the default remains available if other artwork fails');
 assert.match(styles, /height:\s*min\(56\.25vw,\s*380px/, 'the banner reaches the Kitsu banner size and stays bounded');
 assert.match(styles, /--sync-viewport-height:\s*100dvh/, 'the dialog adapts to the visible mobile viewport');
-assert.match(styles, /\.title-sync-hero\s*\{[^}]*height:\s*min\(/s, 'the banner leaves room for the editor controls');
+assert.match(styles, /\.title-sync-hero\s*\{[^}]*flex:\s*0 1 auto/s, 'the banner yields to the controls instead of scrolling');
+assert.match(styles, /\.title-sync-content\s*\{[^}]*flex:\s*0 0 auto/s, 'the controls keep their size on short screens');
+assert.ok(!styles.includes('min(20vw, 90px)'), 'short landscape screens keep a real banner instead of a sliver');
 assert.ok(!styles.includes('background: #080808'), 'the editor uses glassy aqua rather than black');
 assert.match(styles, /\.title-sync-dialog[\s\S]*?background: linear-gradient/);
 assert.ok(page.includes('fetchTMDbTitleBanner'), 'the title page uses the title-aware TMDB backdrop lookup');

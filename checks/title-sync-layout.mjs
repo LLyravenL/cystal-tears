@@ -1,4 +1,4 @@
-// Browser regression: the actual image fills the banner without side-cropping and controls fit.
+// Browser regression: the whole artwork is visible at the largest size that fits, and controls fit without scrolling.
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
@@ -10,7 +10,7 @@ try {
   await server.listen();
   const port = server.httpServer.address().port;
   browser = await chromium.launch(process.env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH, args: ["--no-sandbox"] } : {});
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 895, height: 539 }, { width: 606, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
     for (const [width, height] of [[1600, 900], [2400, 500], [600, 1200]]) {
       const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
       await page.route("https://s4.anilist.co/banner/example.svg", route => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#64a8bd"/></svg>` }));
@@ -25,17 +25,24 @@ try {
         const art = document.querySelector(".title-sync-hero-art");
         const heading = document.querySelector(".title-sync-heading");
         const close = document.querySelector(".title-sync-close");
+        const scrim = document.querySelector(".title-sync-scrim");
         const dialogRect = dialog.getBoundingClientRect();
+        const heroRect = document.querySelector(".title-sync-hero").getBoundingClientRect();
+        const contentRect = content.getBoundingClientRect();
+        const scrimStyle = getComputedStyle(scrim);
         const items = [...dialog.querySelectorAll(".title-sync-hero, .title-sync-feedback, select, input, textarea, button")].map(el => ({ name: el.getAttribute("aria-label") || el.textContent.trim() || el.tagName, rect: el.getBoundingClientRect().toJSON() }));
-        return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, hero: document.querySelector(".title-sync-hero").getBoundingClientRect().toJSON(), art: art.getBoundingClientRect().toJSON(), heading: heading.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(), imageSize: { width: image.naturalWidth, height: image.naturalHeight, box: image.getBoundingClientRect().toJSON() }, duplicate: Boolean(document.querySelector(".title-sync-hero-backdrop")), items };
+        return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, contentRect: contentRect.toJSON(), hero: heroRect.toJSON(), art: art.getBoundingClientRect().toJSON(), heading: heading.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(), imageSize: { width: image.naturalWidth, height: image.naturalHeight, box: image.getBoundingClientRect().toJSON() }, fit: getComputedStyle(image).objectFit, maxDialog: scrim.getBoundingClientRect().height - parseFloat(scrimStyle.paddingTop) - parseFloat(scrimStyle.paddingBottom), chrome: dialogRect.height - heroRect.height - contentRect.height, duplicate: Boolean(document.querySelector(".title-sync-hero-backdrop")), items };
       });
       assert.equal(geometry.imageSize.width, width);
       assert.equal(geometry.imageSize.height, height);
       assert.equal(geometry.duplicate, false, "no softened duplicate is displayed");
       const image = geometry.imageSize.box;
-      assert(Math.abs(image.width - geometry.art.width) < 1, "the actual image fills the banner width");
-      assert(Math.abs(image.height / image.width - height / width) < 0.01, "the image is not stretched");
-      assert(image.top <= geometry.art.top + 1 && image.bottom >= geometry.art.bottom - 1, "the image covers the banner vertically");
+      assert.equal(geometry.fit, "contain", "the artwork is scaled whole — never cut");
+      assert(image.width <= geometry.art.width + 1 && image.height <= geometry.art.height + 1, "the artwork stays inside the banner");
+      const natural = Math.min(380, geometry.art.width * (height / width));
+      const room = geometry.maxDialog - geometry.chrome - geometry.contentRect.height;
+      const expected = Math.max(50, Math.min(natural, room));
+      assert(Math.abs(geometry.hero.height - expected) <= 2, `${viewport.width}x${viewport.height}: banner is ${geometry.hero.height}px high; ${expected}px was available for it`);
       assert(geometry.heading.bottom > geometry.hero.top + geometry.hero.height / 2, "title is at the lower edge");
       assert(geometry.close.bottom > geometry.hero.top + geometry.hero.height / 2, "close button is at the lower edge");
       assert(geometry.hero.height <= 380, "banner reaches the Kitsu banner size and stays bounded");
@@ -73,7 +80,7 @@ try {
     assert.equal(await note.inputValue(), 'A longer note that should remain comfortable to edit.');
     await page.close();
   }
-  console.log("Title sync layout: original artwork, lower controls and mobile note editing fit desktop, mobile and short viewports.");
+  console.log("Title sync layout: whole artwork at the largest fitting size, lower controls and mobile note editing fit desktop, landscape and phones.");
 } finally {
   await browser?.close();
   await server.close();
