@@ -148,6 +148,16 @@ try {
   await render({ ...anime(437, 'Conflicting title'), idAniList: 622 });
   assert.doesNotMatch(banner(), /hourglass-banner|catbox/);
 
+  // The title page already resolves Kitsu art in parallel with its banner search.
+  // Opening sync before TMDB settles must reuse that result immediately.
+  await render(anime(1013, 'Kitsu ready first'));
+  await resolveKitsu(1013, kitsu(1013));
+  assert.equal(banner(), 'none', 'title-page backdrop remains pending while TMDB resolves');
+  await act(async () => document.querySelector('.title-watch-edit').click());
+  await flush();
+  assert.equal(document.querySelector('.title-sync-hero-image').getAttribute('src'), kitsu(1013), 'sync immediately uses the already-resolved Kitsu artwork');
+  await act(async () => document.querySelector('.title-sync-close').click());
+
   // Kitsu's generic placeholder is not used as a title backdrop.
   await render(anime(1011, 'No art'));
   await resolveKitsu(1011, '/art/kitsu-default-cover.webp');

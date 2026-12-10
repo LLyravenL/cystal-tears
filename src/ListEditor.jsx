@@ -105,6 +105,7 @@ export default function ListEditor({
   initialSyncProvider = "anilist",
   initialSyncNotice = "",
   titleLogo = "",
+  kitsuBannerUrl = "",
   onClose,
 }) {
   const historyEpisode = Number(historyEntry?.episode) || 0;
@@ -128,7 +129,7 @@ export default function ListEditor({
   const showSyncLogo = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "loaded");
   const logoFailed = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "error");
   useEffect(() => {
-    if (!kitsuKey) return undefined;
+    if (!kitsuKey || kitsuBannerUrl) return undefined;
     // A resolved mapping is stable enough to reuse for a week, avoiding a slow lookup on every open.
     try {
       const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
@@ -147,8 +148,8 @@ export default function ListEditor({
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [kitsuKey]);
-  const syncBanner = kitsuBanner.key === kitsuKey ? kitsuBanner.url : "";
+  }, [kitsuKey, kitsuBannerUrl]);
+  const syncBanner = kitsuBannerUrl || (kitsuBanner.key === kitsuKey ? kitsuBanner.url : "");
   const customBanner = userTitleBackdrop(safeMalId, safeAniListId);
 
   const dialogRef = useRef(null);

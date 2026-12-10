@@ -720,6 +720,7 @@ export default function TitlePage({
           malId={malId}
           titleDataLoading={titleBannerLoading}
           titleLogo={titleLogo}
+          kitsuBannerUrl={kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : ""}
           localEntry={localEntry}
           historyEntry={historyEntry}
           onSaveLocal={onSaveLocal}

@@ -32,7 +32,9 @@ try {
         const contentRect = content.getBoundingClientRect();
         const scrimStyle = getComputedStyle(scrim);
         const items = [...dialog.querySelectorAll(".title-sync-hero, .title-sync-feedback, select, input, textarea, button")].map(el => ({ name: el.getAttribute("aria-label") || el.textContent.trim() || el.tagName, rect: el.getBoundingClientRect().toJSON() }));
-        return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, contentRect: contentRect.toJSON(), hero: heroRect.toJSON(), art: art.getBoundingClientRect().toJSON(), dock: dock.getBoundingClientRect().toJSON(), heading: heading.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(), imageSize: { width: image.naturalWidth, height: image.naturalHeight, box: image.getBoundingClientRect().toJSON() }, fit: getComputedStyle(image).objectFit, maxDialog: scrim.getBoundingClientRect().height - parseFloat(scrimStyle.paddingTop) - parseFloat(scrimStyle.paddingBottom), chrome: dialogRect.height - heroRect.height - contentRect.height, duplicate: Boolean(document.querySelector(".title-sync-hero-backdrop")), items };
+        const statusWidth = dialog.querySelector(".title-sync-field-status select").getBoundingClientRect().width;
+        const trackingWidths = [...dialog.querySelectorAll(".title-sync-tracking-fields .title-sync-field input")].map(el => el.getBoundingClientRect().width);
+        return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, contentRect: contentRect.toJSON(), hero: heroRect.toJSON(), art: art.getBoundingClientRect().toJSON(), dock: dock.getBoundingClientRect().toJSON(), statusWidth, trackingWidths, heading: heading.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(), imageSize: { width: image.naturalWidth, height: image.naturalHeight, box: image.getBoundingClientRect().toJSON() }, fit: getComputedStyle(image).objectFit, maxDialog: scrim.getBoundingClientRect().height - parseFloat(scrimStyle.paddingTop) - parseFloat(scrimStyle.paddingBottom), chrome: dialogRect.height - heroRect.height - contentRect.height, duplicate: Boolean(document.querySelector(".title-sync-hero-backdrop")), items };
       });
       assert.equal(geometry.imageSize.width, width);
       assert.equal(geometry.imageSize.height, height);
@@ -46,6 +48,8 @@ try {
         assert(geometry.dock.left >= geometry.dialog.left && geometry.dock.right <= geometry.dialog.right, "the dock stays inside the dialog");
         assert(geometry.dialog.width <= 980, "desktop dialog remains medium-sized");
         assert(geometry.dialog.width > 600, "desktop dialog remains usable rather than becoming too small");
+        assert(geometry.statusWidth >= 120, "the status selector has room for its full label");
+        assert(Math.max(...geometry.trackingWidths) - Math.min(...geometry.trackingWidths) <= 1, "the three numeric controls stay evenly sized");
       } else {
         assert.equal(geometry.fit, "contain", "mobile artwork remains fully visible");
         assert(image.width <= geometry.art.width + 1 && image.height <= geometry.art.height + 1, "the artwork stays inside the banner");
