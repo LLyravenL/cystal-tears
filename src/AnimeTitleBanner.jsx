@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { artMemory, artOrder } from "./art.js";
 
-const IMAGE_TIMEOUT_MS = 4000;
+const IMAGE_TIMEOUT_MS = 1200;
+const PRIORITY_IMAGE_TIMEOUT_MS = 1800;
 
 /**
  * Paints a title-specific landscape banner. Try each image and its proxy before the next source,
@@ -42,7 +43,7 @@ export default function AnimeTitleBanner({ src, fallbackSrc = "", secondFallback
         tryNext();
       };
 
-      timer = window.setTimeout(refuse, prioritySrcs.includes(url) ? 10000 : IMAGE_TIMEOUT_MS);
+      timer = window.setTimeout(refuse, prioritySrcs.includes(url) ? PRIORITY_IMAGE_TIMEOUT_MS : IMAGE_TIMEOUT_MS);
       picture.onload = () => {
         if (cancelled || pending !== picture) return;
         clearPending();
