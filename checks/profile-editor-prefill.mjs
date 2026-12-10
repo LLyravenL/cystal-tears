@@ -15,12 +15,14 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let remote = null;
 let sent = null;
 let sessions = { anilist: null, mal: null };
+let failAnilistEntry = false;
 let pendingMal = null;
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 globalThis.fetch = async (url, opts = {}) => {
   const path = String(url);
   if (path === '/api/auth/me') return response({ user: sessions.anilist, csrf: 'token', configured: true });
   if (path === '/api/mal-auth/me') return response({ user: sessions.mal, csrf: 'token', configured: true });
+  if (path.startsWith('/api/list-entry/') && failAnilistEntry) return response({ error: 'No OAuth list entry.' }, 503);
   if (path.startsWith('/api/mal/list-entry/')) {
     if (opts.method === 'PUT') { sent = JSON.parse(opts.body); return response({ entry: { ...remote, ...sent.changes } }); }
     if (pendingMal) return pendingMal;
@@ -47,6 +49,15 @@ try {
     el.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
 
+  await render({ testKey: 'title-logo', titleLogo: '/art/air-logo.webp' });
+  assert.equal(document.querySelector('.title-sync-heading > small')?.textContent, 'MY LIST', 'show the badge fallback while the wordmark is loading');
+  await act(async () => document.querySelector('.title-sync-logo').dispatchEvent(new window.Event('load')));
+  assert(document.querySelector('.title-sync-logo').classList.contains('is-loaded'));
+  assert.equal(document.querySelector('.title-sync-heading > small'), null, 'replace the badge text after the title logo loads');
+  assert.equal(document.querySelector('#title-sync-heading').textContent, 'Air', 'keep the dialog title accessible when showing a logo');
+  await render({ testKey: 'no-title-logo' });
+  assert.equal(document.querySelector('.title-sync-heading > small')?.textContent, 'MY LIST', 'use only the My List mark when no title logo exists');
+
   for (const status of ['COMPLETED', 'PLANNING', 'DROPPED', 'PAUSED', 'CURRENT', 'REPEATING']) {
     await render({ testKey: status, account: account('anilist', [profileRow(status)]), historyEntry: { episode: 10, updatedAt: 50 } });
     assert.equal(value('List status'), status, `read-only profile status ${status} is retained over watch history`);
@@ -62,6 +73,14 @@ try {
   await render({ testKey: 'other', account: account('anilist', [{ ...profileRow('COMPLETED'), media: { id: 101, idMal: 999 } }]) });
   assert.equal(value('List status'), 'PLANNING', 'different titles do not share status');
   assert.equal(findProfileEntry([{ media: { id: 101, idMal: 101 } }], 'mal', 999, 101), null, 'MAL IDs never match AniList IDs');
+
+  sessions.anilist = { id: 9 };
+  failAnilistEntry = true;
+  await render({ testKey: 'connected-profile-no-oauth-entry', account: { ...account('anilist', []), listUpdated: Date.now() } });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  assert.equal(document.querySelector('.title-sync-feedback.error'), null, 'a connected profile with a successful profile-list read is not misreported because its separate OAuth entry is unavailable');
+  failAnilistEntry = false;
+  sessions.anilist = null;
 
   // A locally saved form from the old editor could contain Planning even though the
   // imported profile has a different status. Test every provider/status with real IDs.
