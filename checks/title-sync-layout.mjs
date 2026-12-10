@@ -25,27 +25,38 @@ try {
         const art = document.querySelector(".title-sync-hero-art");
         const heading = document.querySelector(".title-sync-heading");
         const close = document.querySelector(".title-sync-close");
+        const dock = document.querySelector(".title-sync-control-dock");
         const scrim = document.querySelector(".title-sync-scrim");
         const dialogRect = dialog.getBoundingClientRect();
         const heroRect = document.querySelector(".title-sync-hero").getBoundingClientRect();
         const contentRect = content.getBoundingClientRect();
         const scrimStyle = getComputedStyle(scrim);
         const items = [...dialog.querySelectorAll(".title-sync-hero, .title-sync-feedback, select, input, textarea, button")].map(el => ({ name: el.getAttribute("aria-label") || el.textContent.trim() || el.tagName, rect: el.getBoundingClientRect().toJSON() }));
-        return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, contentRect: contentRect.toJSON(), hero: heroRect.toJSON(), art: art.getBoundingClientRect().toJSON(), heading: heading.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(), imageSize: { width: image.naturalWidth, height: image.naturalHeight, box: image.getBoundingClientRect().toJSON() }, fit: getComputedStyle(image).objectFit, maxDialog: scrim.getBoundingClientRect().height - parseFloat(scrimStyle.paddingTop) - parseFloat(scrimStyle.paddingBottom), chrome: dialogRect.height - heroRect.height - contentRect.height, duplicate: Boolean(document.querySelector(".title-sync-hero-backdrop")), items };
+        return { dialog: dialogRect.toJSON(), content: { clientHeight: content.clientHeight, scrollHeight: content.scrollHeight }, contentRect: contentRect.toJSON(), hero: heroRect.toJSON(), art: art.getBoundingClientRect().toJSON(), dock: dock.getBoundingClientRect().toJSON(), heading: heading.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(), imageSize: { width: image.naturalWidth, height: image.naturalHeight, box: image.getBoundingClientRect().toJSON() }, fit: getComputedStyle(image).objectFit, maxDialog: scrim.getBoundingClientRect().height - parseFloat(scrimStyle.paddingTop) - parseFloat(scrimStyle.paddingBottom), chrome: dialogRect.height - heroRect.height - contentRect.height, duplicate: Boolean(document.querySelector(".title-sync-hero-backdrop")), items };
       });
       assert.equal(geometry.imageSize.width, width);
       assert.equal(geometry.imageSize.height, height);
       assert.equal(geometry.duplicate, false, "no softened duplicate is displayed");
       const image = geometry.imageSize.box;
-      assert.equal(geometry.fit, "contain", "the artwork is scaled whole — never cut");
-      assert(image.width <= geometry.art.width + 1 && image.height <= geometry.art.height + 1, "the artwork stays inside the banner");
-      const natural = Math.min(380, geometry.art.width * (height / width));
-      const room = geometry.maxDialog - geometry.chrome - geometry.contentRect.height;
-      const expected = Math.max(50, Math.min(natural, room));
-      assert(Math.abs(geometry.hero.height - expected) <= 2, `${viewport.width}x${viewport.height}: banner is ${geometry.hero.height}px high; ${expected}px was available for it`);
-      assert(geometry.heading.bottom > geometry.hero.top + geometry.hero.height / 2, "title is at the lower edge");
-      assert(geometry.close.bottom > geometry.hero.top + geometry.hero.height / 2, "close button is at the lower edge");
-      assert(geometry.hero.height <= 380, "banner reaches the Kitsu banner size and stays bounded");
+      const desktopCanvas = viewport.width >= 840 && viewport.width >= viewport.height;
+      if (desktopCanvas) {
+        assert.equal(geometry.fit, "cover", "desktop uses a full-bleed art canvas");
+        assert(Math.abs(geometry.art.width - geometry.dialog.width) <= 1 && Math.abs(geometry.art.height - geometry.dialog.height) <= 1, "art fills the desktop dialog");
+        assert(geometry.dock.width > 0 && geometry.dock.height > 0, "the grouped control dock is visible");
+        assert(geometry.dock.left >= geometry.dialog.left && geometry.dock.right <= geometry.dialog.right, "the dock stays inside the dialog");
+        assert(geometry.dialog.width <= 980, "desktop dialog remains medium-sized");
+        assert(geometry.dialog.width > 600, "desktop dialog remains usable rather than becoming too small");
+      } else {
+        assert.equal(geometry.fit, "contain", "mobile artwork remains fully visible");
+        assert(image.width <= geometry.art.width + 1 && image.height <= geometry.art.height + 1, "the artwork stays inside the banner");
+        const natural = Math.min(380, geometry.art.width * (height / width));
+        const room = geometry.maxDialog - geometry.chrome - geometry.contentRect.height;
+        const expected = Math.max(50, Math.min(natural, room));
+        assert(Math.abs(geometry.hero.height - expected) <= 2, `${viewport.width}x${viewport.height}: banner is ${geometry.hero.height}px high; ${expected}px was available for it`);
+        assert(geometry.heading.bottom > geometry.hero.top + geometry.hero.height / 2, "title is at the lower edge");
+        assert(geometry.close.bottom > geometry.hero.top + geometry.hero.height / 2, "close button is at the lower edge");
+        assert(geometry.hero.height <= 380, "banner reaches the Kitsu banner size and stays bounded");
+      }
       assert(geometry.dialog.top >= -0.5 && geometry.dialog.bottom <= viewport.height + 0.5, `${viewport.width}x${viewport.height}: dialog outside viewport`);
       assert(geometry.content.scrollHeight <= geometry.content.clientHeight + 1, `${viewport.width}x${viewport.height}: editor content is clipped`);
       for (const { name, rect } of geometry.items) {

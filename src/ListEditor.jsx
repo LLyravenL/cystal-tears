@@ -699,110 +699,113 @@ export default function ListEditor({
                 : "Could not load an existing list entry. Check your profile connection and review the fields before saving."}
             </p>
           )}
-          <form className="title-sync-form" onSubmit={saveLocally}>
-            <fieldset disabled={Boolean(busyProvider)}>
-              <div className="title-sync-data-fields">
-                <label className="title-sync-field title-sync-field-status">
-                  Status
-                  <select value={form.status} onChange={(event) => change("status", event.target.value)} aria-label="List status">
-                    {STATUSES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                  </select>
-                </label>
-                <div className="title-sync-tracking-fields">
-                  <label className="title-sync-field">
-                    <span className="title-sync-label-row">Progress {historyEpisode > 0 && <small title="This episode was opened, not necessarily finished. Adjust if needed.">(last opened: {historyEpisode})</small>}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max={maxProgress}
-                      step="1"
-                      value={form.progress}
-                      onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
-                      aria-label="Watched episodes"
-                      inputMode="numeric"
-                    />
+          <div className="title-sync-control-dock">
+            <form className="title-sync-form" onSubmit={saveLocally}>
+              <fieldset disabled={Boolean(busyProvider)}>
+                <div className="title-sync-data-fields">
+                  <label className="title-sync-field title-sync-field-status">
+                    Status
+                    <select value={form.status} onChange={(event) => change("status", event.target.value)} aria-label="List status">
+                      {STATUSES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                    </select>
                   </label>
-                  <label className="title-sync-field">
-                    Score
-                    <input
-                      type="text"
-                      value={form.score}
-                      onChange={(event) => change("score", event.target.value)}
-                      aria-label="Score out of 10"
-                      inputMode="decimal"
-                      placeholder="0–10"
-                      autoComplete="off"
-                    />
-                  </label>
-                  <label className="title-sync-field">
-                    <span className="title-sync-label-row">Rewatches {profileProvider === "mal" && profileEntry && !sameProfileAccount("mal", account?.auth?.user, malSession.user) && <small title="Log into this MyAnimeList account to load its rewatch count; the public profile does not expose it.">(login)</small>}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="10000"
-                      step="1"
-                      value={form.repeat}
-                      onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
-                      aria-label="Rewatch count"
-                      inputMode="numeric"
-                    />
-                  </label>
+                  <div className="title-sync-tracking-fields">
+                    <label className="title-sync-field">
+                      <span className="title-sync-label-row">Progress {historyEpisode > 0 && <small title="This episode was opened, not necessarily finished. Adjust if needed.">(last opened: {historyEpisode})</small>}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        max={maxProgress}
+                        step="1"
+                        value={form.progress}
+                        onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
+                        aria-label="Watched episodes"
+                        inputMode="numeric"
+                      />
+                    </label>
+                    <label className="title-sync-field">
+                      Score
+                      <input
+                        type="text"
+                        value={form.score}
+                        onChange={(event) => change("score", event.target.value)}
+                        aria-label="Score out of 10"
+                        inputMode="decimal"
+                        placeholder="0–10"
+                        autoComplete="off"
+                      />
+                    </label>
+                    <label className="title-sync-field">
+                      <span className="title-sync-label-row">Rewatches {profileProvider === "mal" && profileEntry && !sameProfileAccount("mal", account?.auth?.user, malSession.user) && <small title="Log into this MyAnimeList account to load its rewatch count; the public profile does not expose it.">(login)</small>}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="10000"
+                        step="1"
+                        value={form.repeat}
+                        onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
+                        aria-label="Rewatch count"
+                        inputMode="numeric"
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
-              <label className="title-sync-field title-sync-field-notes">
-                <span className="title-sync-label-row">Note <small>(optional)</small></span>
-                <textarea
-                  ref={noteRef}
-                  onFocus={() => setEditingNote(true)}
-                  value={form.notes}
-                  maxLength={10_000}
-                  onChange={(event) => change("notes", event.target.value)}
-                  placeholder="Add a note…"
-                  aria-label="List note"
-                />
-              </label>
-              <button className="title-sync-note-done" type="button" onClick={() => { noteRef.current?.blur(); setEditingNote(false); }}>Done editing</button>
-            </fieldset>
-            {!validLocalForm && <p className="title-sync-validation-hint" role="status">Check progress, score or rewatches.</p>}
-            <div className="title-sync-form-actions">
-              <button className="title-sync-save-button" type="submit" disabled={Boolean(busyProvider) || prefillLoading || !validLocalForm || !hasUnsavedLocalChanges}>
-                {busyProvider ? <LoaderCircle className="title-sync-spinner" size={15} /> : <Save size={14} aria-hidden="true" />}
-                {localSaved && !hasUnsavedLocalChanges ? "Saved" : "Save"}
-              </button>
-              <button
-                className="title-sync-delete-button"
-                type="button"
-                aria-label="Remove local entry"
-                title="Remove local tracking"
-                disabled={!localEntryExists || Boolean(busyProvider)}
-                onClick={removeLocal}
-              >
-                <Trash2 size={17} aria-hidden="true" />
-              </button>
-            </div>
-          </form>
-
-          <div className="title-sync-provider-actions" role="group" aria-label="Provider login and sync">
-            {["mal", "anilist"].map((provider) => {
-              const state = providerState(provider);
-              const label = providerAction(provider);
-              const isLogin = !state.user && !state.loading;
-              return (
-                <button
-                  key={provider}
-                  className={`title-sync-provider-button ${provider}`}
-                  type="button"
-                  disabled={providerDisabled(provider)}
-                  onClick={() => state.user ? syncToProvider(provider) : beginLogin(provider)}
-                  title={state.user ? `Sync to ${providerName(provider)}` : `Login to ${providerName(provider)}`}
-                >
-                  {busyProvider === provider || redirectingProvider === provider
-                    ? <LoaderCircle className="title-sync-spinner" size={15} aria-hidden="true" />
-                    : isLogin ? <LogIn size={15} aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
-                  {label}
+                <label className="title-sync-field title-sync-field-notes">
+                  <span className="title-sync-label-row">Note <small>(optional)</small></span>
+                  <textarea
+                    ref={noteRef}
+                    onFocus={() => setEditingNote(true)}
+                    value={form.notes}
+                    maxLength={10_000}
+                    onChange={(event) => change("notes", event.target.value)}
+                    placeholder="Add a note…"
+                    aria-label="List note"
+                  />
+                </label>
+                <button className="title-sync-note-done" type="button" onClick={() => { noteRef.current?.blur(); setEditingNote(false); }}>Done editing</button>
+              </fieldset>
+              {!validLocalForm && <p className="title-sync-validation-hint" role="status">Check progress, score or rewatches.</p>}
+              <div className="title-sync-form-actions">
+                <button className="title-sync-save-button" type="submit" disabled={Boolean(busyProvider) || prefillLoading || !validLocalForm || !hasUnsavedLocalChanges}>
+                  {busyProvider ? <LoaderCircle className="title-sync-spinner" size={15} /> : <Save size={14} aria-hidden="true" />}
+                  {localSaved && !hasUnsavedLocalChanges ? "Saved" : "Save"}
                 </button>
-              );
-            })}
+                <button
+                  className="title-sync-delete-button"
+                  type="button"
+                  aria-label="Remove local entry"
+                  title="Remove local tracking"
+                  disabled={!localEntryExists || Boolean(busyProvider)}
+                  onClick={removeLocal}
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                  <span>Remove</span>
+                </button>
+              </div>
+            </form>
+
+            <div className="title-sync-provider-actions" role="group" aria-label="Provider login and sync">
+              {["mal", "anilist"].map((provider) => {
+                const state = providerState(provider);
+                const label = providerAction(provider);
+                const isLogin = !state.user && !state.loading;
+                return (
+                  <button
+                    key={provider}
+                    className={`title-sync-provider-button ${provider}`}
+                    type="button"
+                    disabled={providerDisabled(provider)}
+                    onClick={() => state.user ? syncToProvider(provider) : beginLogin(provider)}
+                    title={state.user ? `Sync to ${providerName(provider)}` : `Login to ${providerName(provider)}`}
+                  >
+                    {busyProvider === provider || redirectingProvider === provider
+                      ? <LoaderCircle className="title-sync-spinner" size={15} aria-hidden="true" />
+                      : isLogin ? <LogIn size={15} aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>
