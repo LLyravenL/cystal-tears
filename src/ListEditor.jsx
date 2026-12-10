@@ -666,7 +666,7 @@ export default function ListEditor({
           <div className="title-sync-hero-top">
             <div className={`title-sync-heading${showSyncLogo ? " has-logo" : ""}`}>
               {!showSyncLogo && <small>MY LIST</small>}
-              <h2 id="title-sync-heading" className="title-sync-accessible-title">{title}</h2>
+              <h2 id="title-sync-heading" className={showSyncLogo ? "title-sync-accessible-title" : "title-sync-name"}>{title}</h2>
               {titleLogo && !logoFailed && (
                 <img
                   className={`title-sync-logo${showSyncLogo ? " is-loaded" : ""}`}
