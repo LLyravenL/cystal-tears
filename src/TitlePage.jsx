@@ -119,7 +119,7 @@ function useBackdrop(sources, identity, timeoutMs = 4000, prioritySources = []) 
   const [walk, setWalk] = useState({ signature: "", step: 0 });
   const step = walk.signature === signature ? walk.step : 0;
   const current = sources[step] || "";
-  const currentTimeout = prioritySources.includes(current) ? 10000 : timeoutMs;
+  const currentTimeout = prioritySources.includes(current) ? 1400 : timeoutMs;
   useEffect(() => {
     if (!current) return undefined;
     let finished = false;
@@ -372,13 +372,33 @@ export default function TitlePage({
   const selectedTmdbBanner = historyPending ? "" : historyArt || preferredTitleBackdrop(backdropMalId) || (tmdbBanner.key === tmdbKey ? tmdbBanner.url : "");
   const validKitsuId = (id) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && Number(id) <= 10_000_000;
   const kitsuKey = validKitsuId(backdropMalId) ? `malId=${Number(backdropMalId)}` : validKitsuId(backdropAniId) ? `aniListId=${Number(backdropAniId)}` : "";
-  const [kitsuBanner, setKitsuBanner] = useState({ key: "", url: "" });
+  const [kitsuBanner, setKitsuBanner] = useState(() => {
+    if (!kitsuKey) return { key: "", url: "" };
+    try {
+      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
+      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) return { key: kitsuKey, url: cached.url || "" };
+    } catch { /* Storage is an optional fast path. */ }
+    return { key: "", url: "" };
+  });
   useEffect(() => {
     if (!kitsuKey) return undefined;
+    // Reuse a resolved mapping for a week, so the Kitsu fallback is ready on repeat visits.
+    try {
+      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
+      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) {
+        setKitsuBanner({ key: kitsuKey, url: cached.url || "" });
+        return undefined;
+      }
+    } catch { /* Storage is an optional fast path. */ }
     let cancelled = false;
-    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 10000 })
-      .then((result) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: result.banner || "" }); })
-      .catch(() => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: "" }); });
+    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 6000 })
+      .then((result) => {
+        if (cancelled) return;
+        const url = result.banner || "";
+        setKitsuBanner({ key: kitsuKey, url });
+        try { window.localStorage.setItem(`ct-kitsu-banner:${kitsuKey}`, JSON.stringify({ url, savedAt: Date.now() })); } catch { /* Ignore quota/privacy restrictions. */ }
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [kitsuKey]);
   const titleKitsuBanner = !historyPending && (selectedTmdbBanner || tmdbBanner.key === tmdbKey) && kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : "";
@@ -388,7 +408,7 @@ export default function TitlePage({
     () => [...new Set([...customBannerSources, ...artPicture(selectedTmdbBanner), ...artPicture(!historyPending && historyBanner.url ? historyPoster : ""), ...artPicture(titleKitsuBanner)])],
     [backdropMalId, backdropAniId, selectedTmdbBanner, titleKitsuBanner, historyPending, historyBanner.url, historyPoster],
   );
-  const { current: bannerUrl, loaded: bannerLoaded } = useBackdrop(bannerSources, tmdbKey, 4000, customBannerSources);
+  const { current: bannerUrl, loaded: bannerLoaded } = useBackdrop(bannerSources, tmdbKey, 2600, customBannerSources);
   const bannerProvider = !bannerLoaded ? "" : customBannerSources.includes(bannerUrl) ? "Catbox" : historyPoster && artPicture(historyPoster).includes(bannerUrl) ? "Cover" : artPicture(selectedTmdbBanner).includes(bannerUrl) ? "TMDB" : artPicture(titleKitsuBanner).includes(bannerUrl) ? "Kitsu" : "";
   const bannerProviderUrl = bannerProvider === "Catbox" ? customBannerSources[1] : bannerProvider === "Cover" ? historyPoster : bannerProvider === "TMDB" ? selectedTmdbBanner.replace(/^\/tmdb-img\//, "https://image.tmdb.org/") : bannerProvider === "Kitsu" ? titleKitsuBanner : "";
   const bannerSearch = d.title?.english || d.title?.romaji || anime.title?.english || anime.title?.romaji || "";
@@ -698,8 +718,6 @@ export default function TitlePage({
           account={account}
           aniListId={titleBannerData?.mediaId || alId}
           malId={malId}
-          bannerImage={selectedTmdbBanner || titleBannerData?.current?.bannerImage || ""}
-          bannerFallbackImage={selectedTmdbBanner ? titleBannerData?.current?.bannerImage || "" : ""}
           titleDataLoading={titleBannerLoading}
           localEntry={localEntry}
           historyEntry={historyEntry}
