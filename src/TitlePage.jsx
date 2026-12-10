@@ -719,6 +719,7 @@ export default function TitlePage({
           aniListId={titleBannerData?.mediaId || alId}
           malId={malId}
           titleDataLoading={titleBannerLoading}
+          titleLogo={titleLogo}
           localEntry={localEntry}
           historyEntry={historyEntry}
           onSaveLocal={onSaveLocal}

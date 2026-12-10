@@ -104,6 +104,7 @@ export default function ListEditor({
   onRemoveLocal,
   initialSyncProvider = "anilist",
   initialSyncNotice = "",
+  titleLogo = "",
   onClose,
 }) {
   const historyEpisode = Number(historyEntry?.episode) || 0;
@@ -123,6 +124,9 @@ export default function ListEditor({
     return { key: "", url: "" };
   });
   const [bannerRatio, setBannerRatio] = useState(16 / 9);
+  const [syncLogoState, setSyncLogoState] = useState({ url: "", status: "" });
+  const showSyncLogo = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "loaded");
+  const logoFailed = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "error");
   useEffect(() => {
     if (!kitsuKey) return undefined;
     // A resolved mapping is stable enough to reuse for a week, avoiding a slow lookup on every open.
@@ -199,6 +203,11 @@ export default function ListEditor({
   const entryLoading = !profileEntry && (!hasLocalTracking(localEntry) || needsRemoteStatus) &&
     Boolean(session.loading || malSession.loading || remoteEntries.anilist.loading || remoteEntries.mal.loading);
   const prefillLoading = profileLoading || entryLoading;
+  // OAuth sync sessions can be absent even when the read-only profile is connected.
+  // Only surface those errors when no profile connection can supply the list entry.
+  const existingEntryLoadError = Boolean(account?.auth?.user
+    ? account?.listError && !account?.listUpdated
+    : account?.listError || session.error || malSession.error || remoteEntries.anilist.error || remoteEntries.mal.error);
   const maxProgress = episodes > 0 ? episodes : 100_000;
 
   closeRef.current = onClose;
@@ -655,9 +664,19 @@ export default function ListEditor({
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
-            <div className="title-sync-heading">
-              <small>MY LIST</small>
-              <h2 id="title-sync-heading">{title}</h2>
+            <div className={`title-sync-heading${showSyncLogo ? " has-logo" : ""}`}>
+              {!showSyncLogo && <small>MY LIST</small>}
+              <h2 id="title-sync-heading" className="title-sync-accessible-title">{title}</h2>
+              {titleLogo && !logoFailed && (
+                <img
+                  className={`title-sync-logo${showSyncLogo ? " is-loaded" : ""}`}
+                  src={titleLogo}
+                  alt=""
+                  aria-hidden="true"
+                  onLoad={() => setSyncLogoState({ url: titleLogo, status: "loaded" })}
+                  onError={() => setSyncLogoState({ url: titleLogo, status: "error" })}
+                />
+              )}
             </div>
             <button className="title-sync-close" type="button" aria-label="Close list editor" onClick={() => closeRef.current?.()}>
               <X size={18} aria-hidden="true" />
@@ -673,56 +692,62 @@ export default function ListEditor({
           )}
 
           {prefillLoading && <p className="title-sync-feedback" role="status">Loading your list entry…</p>}
-          {!prefillLoading && !profileEntry && (!hasLocalTracking(localEntry) || needsRemoteStatus) && (account?.listError || session.error || malSession.error || remoteEntries.anilist.error || remoteEntries.mal.error) && (
-            <p className="title-sync-feedback error" role="status">Could not load an existing list entry. Check your profile connection and review the fields before saving.</p>
+          {!prefillLoading && !profileEntry && (!hasLocalTracking(localEntry) || needsRemoteStatus) && existingEntryLoadError && (
+            <p className="title-sync-feedback error" role="status">
+              {account?.auth?.user
+                ? "Could not refresh your connected profile list just now. Your local editor is still available."
+                : "Could not load an existing list entry. Check your profile connection and review the fields before saving."}
+            </p>
           )}
           <form className="title-sync-form" onSubmit={saveLocally}>
             <fieldset disabled={Boolean(busyProvider)}>
-              <label className="title-sync-field title-sync-field-status">
-                Status
-                <select value={form.status} onChange={(event) => change("status", event.target.value)} aria-label="List status">
-                  {STATUSES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                </select>
-              </label>
-              <div className="title-sync-tracking-fields">
-                <label className="title-sync-field">
-                  <span className="title-sync-label-row">Progress {historyEpisode > 0 && <small title="This episode was opened, not necessarily finished. Adjust if needed.">(last opened: {historyEpisode})</small>}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max={maxProgress}
-                    step="1"
-                    value={form.progress}
-                    onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
-                    aria-label="Watched episodes"
-                    inputMode="numeric"
-                  />
+              <div className="title-sync-data-fields">
+                <label className="title-sync-field title-sync-field-status">
+                  Status
+                  <select value={form.status} onChange={(event) => change("status", event.target.value)} aria-label="List status">
+                    {STATUSES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                  </select>
                 </label>
-                <label className="title-sync-field">
-                  Score
-                  <input
-                    type="text"
-                    value={form.score}
-                    onChange={(event) => change("score", event.target.value)}
-                    aria-label="Score out of 10"
-                    inputMode="decimal"
-                    placeholder="0–10"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className="title-sync-field">
-                  <span className="title-sync-label-row">Rewatches {profileProvider === "mal" && profileEntry && !sameProfileAccount("mal", account?.auth?.user, malSession.user) && <small title="Log into this MyAnimeList account to load its rewatch count; the public profile does not expose it.">(login)</small>}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="10000"
-                    step="1"
-                    value={form.repeat}
-                    onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
-                    aria-label="Rewatch count"
-                    inputMode="numeric"
-                  />
-                </label>
+                <div className="title-sync-tracking-fields">
+                  <label className="title-sync-field">
+                    <span className="title-sync-label-row">Progress {historyEpisode > 0 && <small title="This episode was opened, not necessarily finished. Adjust if needed.">(last opened: {historyEpisode})</small>}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={maxProgress}
+                      step="1"
+                      value={form.progress}
+                      onChange={(event) => change("progress", event.target.value === "" ? "" : Number(event.target.value))}
+                      aria-label="Watched episodes"
+                      inputMode="numeric"
+                    />
+                  </label>
+                  <label className="title-sync-field">
+                    Score
+                    <input
+                      type="text"
+                      value={form.score}
+                      onChange={(event) => change("score", event.target.value)}
+                      aria-label="Score out of 10"
+                      inputMode="decimal"
+                      placeholder="0–10"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className="title-sync-field">
+                    <span className="title-sync-label-row">Rewatches {profileProvider === "mal" && profileEntry && !sameProfileAccount("mal", account?.auth?.user, malSession.user) && <small title="Log into this MyAnimeList account to load its rewatch count; the public profile does not expose it.">(login)</small>}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10000"
+                      step="1"
+                      value={form.repeat}
+                      onChange={(event) => change("repeat", event.target.value === "" ? "" : Number(event.target.value))}
+                      aria-label="Rewatch count"
+                      inputMode="numeric"
+                    />
+                  </label>
+                </div>
               </div>
               <label className="title-sync-field title-sync-field-notes">
                 <span className="title-sync-label-row">Note <small>(optional)</small></span>
