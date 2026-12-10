@@ -479,16 +479,16 @@
 
 /* Wide landscape: a full-width artwork stage with a single, compact control deck
    underneath. This uses the banner space instead of leaving empty side rails. */
-@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
   .title-sync-dialog.is-editing-note .title-sync-note-done { display: none !important; }
   .title-sync-dialog {
     display: grid;
-    width: min(1120px, calc(100vw - 32px));
-    height: min(660px, calc(var(--sync-viewport-height) - 28px));
-    max-width: 1120px;
-    max-height: calc(var(--sync-viewport-height) - 28px);
-    grid-template-columns: minmax(180px, 1.2fr) repeat(3, minmax(100px, 0.8fr)) minmax(210px, 1.4fr) minmax(130px, 0.95fr);
-    grid-template-rows: 58px minmax(0, 1fr) 86px;
+    width: min(980px, calc(100vw - 48px));
+    height: min(620px, calc(var(--sync-viewport-height) - 48px));
+    max-width: 980px;
+    max-height: calc(var(--sync-viewport-height) - 48px);
+    grid-template-columns: minmax(155px, 1.2fr) repeat(3, minmax(85px, 0.75fr)) minmax(180px, 1.35fr) minmax(116px, 0.9fr);
+    grid-template-rows: 54px minmax(0, 1fr) 82px;
     gap: 0;
     border-radius: 20px;
   }
@@ -534,19 +534,19 @@
   .title-sync-heading h2 { max-width: 100%; }
   .title-sync-close {
     z-index: 3;
-    grid-area: 1 / 1;
-    justify-self: start;
+    grid-area: 1 / 6;
+    justify-self: end;
     align-self: center;
     width: 36px;
     height: 36px;
-    margin: 0 0 0 14px;
+    margin: 0 14px 0 0;
   }
   .title-sync-field-notes {
-    grid-area: 1 / 1 / 2 / 6;
+    grid-area: 1 / 1 / 2 / 7;
     align-self: center;
     justify-self: stretch;
     width: auto;
-    margin: 0 12px 0 62px;
+    margin: 0 62px;
     font-size: 10px;
   }
   .title-sync-field-notes textarea {
@@ -559,11 +559,11 @@
   }
   .title-sync-delete-button {
     z-index: 3;
-    grid-area: 1 / 6;
-    justify-self: end;
+    grid-area: 1 / 1;
+    justify-self: start;
     align-self: center;
     width: 42px;
-    margin: 0 15px 0 0;
+    margin: 0 0 0 14px;
   }
   .title-sync-field-status {
     grid-area: 3 / 1;
@@ -635,13 +635,18 @@
   }
 }
 
-@media (min-width: 700px) and (min-aspect-ratio: 1/1) and (max-height: 500px) {
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) and (max-height: 500px) {
   .title-sync-dialog {
-    height: calc(var(--sync-viewport-height) - 16px);
-    max-height: calc(var(--sync-viewport-height) - 16px);
+    width: calc(100vw - 32px);
+    height: calc(var(--sync-viewport-height) - 24px);
+    max-width: 920px;
+    max-height: calc(var(--sync-viewport-height) - 24px);
     grid-template-columns: minmax(145px, 1.15fr) repeat(3, minmax(82px, 0.75fr)) minmax(180px, 1.35fr) minmax(115px, 0.9fr);
-    grid-template-rows: 50px minmax(0, 1fr) 78px;
+    grid-template-rows: 48px minmax(0, 1fr) 76px;
   }
+  .title-sync-field-notes { margin-right: 56px; margin-left: 56px; }
+  .title-sync-close { width: 32px; height: 32px; margin-right: 10px; }
+  .title-sync-delete-button { width: 38px; margin-left: 10px; }
   .title-sync-provider-actions { gap: 5px; padding-right: 6px; padding-left: 6px; }
   .title-sync-provider-button { min-height: 36px; padding: 0 4px; font-size: 9px; }
   .title-sync-tracking-fields { gap: 7px; padding-right: 6px; padding-left: 6px; }
