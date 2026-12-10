@@ -52,7 +52,7 @@ export function installKitsuBanner(app, { cached, asyncRoute, fetchImpl = fetch 
       url.searchParams.set("include", "item");
       url.searchParams.set("fields[anime]", "coverImage,nsfw,ageRating");
       url.searchParams.set("page[limit]", "20");
-      const response = await fetchImpl(url, { headers: { Accept: "application/vnd.api+json" }, signal: AbortSignal.timeout(8000), redirect: "error" });
+      const response = await fetchImpl(url, { headers: { Accept: "application/vnd.api+json" }, signal: AbortSignal.timeout(5000), redirect: "error" });
       if (!response.ok) throw new Error(`Kitsu HTTP ${response.status}`);
       return extractKitsuBanner(await response.json(), site, id);
     });
