@@ -21,7 +21,7 @@ assert.match(editor, /const customBanner = userTitleBackdrop\(safeMalId, safeAni
 assert.match(editor, /src=\{customBanner \|\| syncBanner \|\| bannerImage\} fallbackSrc=\{customBanner \? syncBanner \|\| bannerImage : syncBanner \? bannerImage : bannerFallbackImage\}/, 'the custom banner comes first and other artwork remains a fallback');
 assert.match(banner, /\[src, fallbackSrc, secondFallbackSrc, finalFallbackSrc\]/, 'the image walker tries each provider in order');
 assert.match(editor, /finalFallbackSrc=\{KITSU_DEFAULT_BANNER\}/, 'the default remains available if other artwork fails');
-assert.match(styles, /height:\s*min\(56\.25vw,\s*315px/, 'the taller banner stays bounded');
+assert.match(styles, /height:\s*min\(56\.25vw,\s*380px/, 'the banner reaches the Kitsu banner size and stays bounded');
 assert.match(styles, /--sync-viewport-height:\s*100dvh/, 'the dialog adapts to the visible mobile viewport');
 assert.match(styles, /\.title-sync-hero\s*\{[^}]*height:\s*min\(/s, 'the banner leaves room for the editor controls');
 assert.ok(!styles.includes('background: #080808'), 'the editor uses glassy aqua rather than black');

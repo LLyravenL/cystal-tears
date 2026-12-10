@@ -38,10 +38,11 @@ try {
       assert(image.top <= geometry.art.top + 1 && image.bottom >= geometry.art.bottom - 1, "the image covers the banner vertically");
       assert(geometry.heading.bottom > geometry.hero.top + geometry.hero.height / 2, "title is at the lower edge");
       assert(geometry.close.bottom > geometry.hero.top + geometry.hero.height / 2, "close button is at the lower edge");
-      assert(geometry.hero.height <= 315, "banner stays bounded");
+      assert(geometry.hero.height <= 380, "banner reaches the Kitsu banner size and stays bounded");
       assert(geometry.dialog.top >= -0.5 && geometry.dialog.bottom <= viewport.height + 0.5, `${viewport.width}x${viewport.height}: dialog outside viewport`);
       assert(geometry.content.scrollHeight <= geometry.content.clientHeight + 1, `${viewport.width}x${viewport.height}: editor content is clipped`);
       for (const { name, rect } of geometry.items) {
+        if (!rect.width && !rect.height) continue; // hidden helpers (keyboard's Done editing) have no box
         assert(rect.top >= geometry.dialog.top - 1 && rect.bottom <= geometry.dialog.bottom + 1 && rect.left >= geometry.dialog.left - 1 && rect.right <= geometry.dialog.right + 1, `${viewport.width}x${viewport.height}: ${name} outside dialog`);
       }
       await page.close();
