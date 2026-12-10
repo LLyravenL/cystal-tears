@@ -30,8 +30,10 @@ export function extractKitsuBanner(payload, site, id) {
   const cover = anime.attributes.coverImage;
   if (cover === null) return KITSU_DEFAULT_BANNER;
   if (!cover || typeof cover !== "object" || Array.isArray(cover)) throw new Error("Incomplete Kitsu cover response");
-  // Kitsu's small cover is typically 1680px wide: ample for the compact editor and much lighter.
-  return coverUrl(cover.small, item.id) || coverUrl(cover.large, item.id) || coverUrl(cover.original, item.id) || null;
+  // Kitsu's sized variants are fixed 4.2:1 crops that cut the artwork into a torso band;
+  // the original is the full banner Kitsu shows on its own pages. Prefer it and keep the
+  // cropped sizes only as fallbacks.
+  return coverUrl(cover.original, item.id) || coverUrl(cover.small, item.id) || coverUrl(cover.large, item.id) || null;
 }
 
 export function installKitsuBanner(app, { cached, asyncRoute, fetchImpl = fetch }) {
@@ -42,7 +44,8 @@ export function installKitsuBanner(app, { cached, asyncRoute, fetchImpl = fetch 
     const id = String(Number(mal || ani));
     const site = mal ? "myanimelist/anime" : "anilist/anime";
     // v2 invalidates cached nulls from before the default-cover behavior existed.
-    const banner = await cached(`kitsu-banner-v2-${site}-${id}`, 24 * 3600_000, async () => {
+    // v3 invalidates the cropped-size URLs cached before the full banner was preferred.
+    const banner = await cached(`kitsu-banner-v3-${site}-${id}`, 24 * 3600_000, async () => {
       const url = new URL(KITSU_MAPPINGS);
       url.searchParams.set("filter[externalSite]", site);
       url.searchParams.set("filter[externalId]", id);

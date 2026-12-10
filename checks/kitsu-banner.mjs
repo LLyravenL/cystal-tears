@@ -12,7 +12,8 @@ const payload = {
 };
 assert.equal(extractKitsuBanner(payload, "myanimelist/anime", "189"), cover);
 const small = "https://media.kitsu.app/anime/cover_images/42/small.jpg";
-assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { coverImage: { original: cover, small } } }] }, "myanimelist/anime", "189"), small, "use the efficient landscape size first");
+assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { coverImage: { original: cover, small } } }] }, "myanimelist/anime", "189"), cover, "the full original artwork is used, like Kitsu's own banners");
+assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { coverImage: { small } } }] }, "myanimelist/anime", "189"), small, "a missing original falls back to the cropped size");
 assert.equal(extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: { coverImage: null } }] }, "myanimelist/anime", "189"), KITSU_DEFAULT_BANNER, "a matched anime without a Kitsu cover uses Kitsu's default");
 assert(existsSync(new URL(`../public${KITSU_DEFAULT_BANNER}`, import.meta.url)), "the default banner is available locally");
 assert.throws(() => extractKitsuBanner({ ...payload, included: [{ ...payload.included[0], attributes: {} }] }, "myanimelist/anime", "189"), /Incomplete/, "a malformed response is not cached as a missing banner");
