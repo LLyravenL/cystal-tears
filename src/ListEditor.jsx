@@ -116,14 +116,34 @@ export default function ListEditor({
   const safeAniListId = Number.isSafeInteger(rawAniListId) && rawAniListId > 0 && rawAniListId <= 10_000_000 ? rawAniListId : 0;
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
   const kitsuKey = safeMalId ? `malId=${safeMalId}` : safeAniListId ? `aniListId=${safeAniListId}` : "";
-  const [kitsuBanner, setKitsuBanner] = useState({ key: "", url: "" });
+  const [kitsuBanner, setKitsuBanner] = useState(() => {
+    if (!kitsuKey) return { key: "", url: "" };
+    try {
+      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
+      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) return { key: kitsuKey, url: cached.url || "" };
+    } catch { /* Storage is an optional fast path. */ }
+    return { key: "", url: "" };
+  });
   const [bannerRatio, setBannerRatio] = useState(16 / 9);
   useEffect(() => {
     if (!kitsuKey) return undefined;
+    // A resolved mapping is stable enough to reuse for a week, avoiding a slow lookup on every open.
+    try {
+      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
+      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) {
+        setKitsuBanner({ key: kitsuKey, url: cached.url || "" });
+        return undefined;
+      }
+    } catch { /* Storage is an optional fast path. */ }
     let cancelled = false;
-    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 10000 })
-      .then((result) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: result.banner || "" }); })
-      .catch(() => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url: "" }); });
+    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 5000 })
+      .then((result) => {
+        if (cancelled) return;
+        const url = result.banner || "";
+        setKitsuBanner({ key: kitsuKey, url });
+        try { window.localStorage.setItem(`ct-kitsu-banner:${kitsuKey}`, JSON.stringify({ url, savedAt: Date.now() })); } catch { /* Ignore quota/privacy restrictions. */ }
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [kitsuKey]);
   const syncBanner = kitsuBanner.key === kitsuKey ? kitsuBanner.url : "";
@@ -633,7 +653,7 @@ export default function ListEditor({
       >
         <header className="title-sync-hero" style={{ "--sync-banner-ratio": bannerRatio }}>
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner prioritySrcs={userTitleBackdropCandidates(safeMalId, safeAniListId)} src={customBanner || syncBanner || bannerImage} fallbackSrc={customBanner ? syncBanner || bannerImage : syncBanner ? bannerImage : bannerFallbackImage} secondFallbackSrc={customBanner && syncBanner ? bannerImage : syncBanner ? bannerFallbackImage : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
+            <AnimeTitleBanner prioritySrcs={userTitleBackdropCandidates(safeMalId, safeAniListId)} src={customBanner || bannerImage || syncBanner} fallbackSrc={customBanner ? bannerImage || syncBanner : bannerImage ? syncBanner || bannerFallbackImage : bannerFallbackImage || syncBanner} secondFallbackSrc={customBanner && bannerImage ? syncBanner : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
