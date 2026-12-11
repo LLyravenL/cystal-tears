@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {
   createMalAccountResolver,
+  estimateMalWatchMinutes,
   mapMalAccountEntry,
   mapMalApiListEntry,
   parseMalApiProfile,
@@ -121,6 +122,13 @@ const cases = [
     assert.deepEqual(entry.media.genres, ["Action"]);
     assert.deepEqual(entry.media.studios, { nodes: [{ name: "Bones" }] });
   }],
+  ["watch-time estimate uses only MAL list progress, rewatch counts and known runtimes", () => {
+    assert.equal(estimateMalWatchMinutes([
+      { progress: 5, repeat: 1, media: { episodes: 12, duration: 24 } },
+      { progress: 0, repeat: 0, media: { episodes: 24, duration: null } },
+    ]), 408);
+    assert.equal(estimateMalWatchMinutes([{ progress: 2, media: { duration: null } }]), null);
+  }],
   ["rewatching wins over the underlying list status without inventing a repeat count", () => {
     const entry = mapMalAccountEntry(row(1, { status: 1, is_rewatching: 1 }));
     assert.equal(entry.status, "REPEATING");
@@ -172,20 +180,36 @@ const cases = [
     };
     const cache = fixtureCache({ 0: [row(1)] }, (url) => {
       if (url.includes("/users/User/animelist")) return JSON.stringify({ data: [apiRow], paging: {} });
-      if (url.includes("/users/User?fields=anime_statistics")) return JSON.stringify(payload);
+      if (url.includes("/users/User?fields=picture,anime_statistics")) return JSON.stringify(payload);
       return "<html><body>Profile stats unavailable</body></html>";
     });
     const account = await createMalAccountResolver({ cache, clientId: "test-client" })("User");
     assert.equal(account.entries[0].media.idMal, 101, "official MAL list API supplies the entries");
     assert.equal(account.user.avatar.large, payload.picture);
     assert.equal(account.user.statistics.anime.minutesWatched, Math.round(34.25 * 24 * 60));
-    const apiCall = cache.requests.find(({ url }) => url.includes("api.myanimelist.net/v2/users/User?fields=anime_statistics"));
+    const apiCall = cache.requests.find(({ url }) => url.includes("api.myanimelist.net/v2/users/User?fields=picture,anime_statistics"));
     assert(apiCall, "the official MAL endpoint is queried when its profile page omits data");
     assert.equal(apiCall.headers["X-MAL-CLIENT-ID"], "test-client", "the site's official MAL client ID authenticates the read-only API request");
     const listCall = cache.requests.find(({ url }) => url.includes("api.myanimelist.net/v2/users/User/animelist"));
     assert.equal(listCall.headers["X-MAL-CLIENT-ID"], "test-client", "the same official API loads the read-only list");
     assert(!cache.calls.some((url) => url.includes("/animelist/User/load.json")), "the official API prevents reliance on the fragile legacy list endpoint");
     assert(!cache.calls.some((url) => url.includes("malappinfo.php")), "official API results avoid fallback requests");
+  }],
+  ["missing MAL hours fall back to a clearly marked runtime estimate from the direct MAL list", async () => {
+    const row = {
+      node: { id: 101, title: "Five watched episodes", main_picture: {}, media_type: "tv", num_episodes: 12, average_episode_duration: 1440 },
+      list_status: { status: "watching", score: 0, num_episodes_watched: 5, num_times_rewatched: 0 },
+    };
+    const apiProfile = { id: 42, name: "User", picture: "https://cdn.myanimelist.net/images/userimages/456.jpg", anime_statistics: {} };
+    const cache = fixtureCache({ 0: [] }, (url) => {
+      if (url.includes("/users/User/animelist")) return JSON.stringify({ data: [row], paging: {} });
+      if (url.includes("/users/User?fields=picture,anime_statistics")) return JSON.stringify(apiProfile);
+      return "<html><body>Public profile statistics unavailable</body></html>";
+    });
+    const account = await createMalAccountResolver({ cache, clientId: "test-client" })("User");
+    assert.equal(account.user.avatar.large, apiProfile.picture);
+    assert.equal(account.user.statistics.anime.minutesWatched, 120);
+    assert.equal(account.user.statistics.anime.minutesWatchedEstimated, true);
   }],
   ["MAL public XML stats provide a fallback for unavailable profile-page counters", async () => {
     const xml = `<myanimelist><myinfo><user_episodes>2,048</user_episodes><user_days_spent_watching>34.25</user_days_spent_watching><user_mean_score>8.1</user_mean_score></myinfo></myanimelist>`;

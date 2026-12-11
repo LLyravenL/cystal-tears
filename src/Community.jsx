@@ -504,7 +504,7 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
         <div className="profile-stats">
           <span><strong>{stats?.count ?? "—"}</strong>Anime on {providerName}</span>
           <span><strong>{stats?.episodesWatched ?? "—"}</strong>Episodes watched</span>
-          <span><strong>{stats?.minutesWatched != null ? Math.round(stats.minutesWatched / 60) : "—"}</strong>Hours watched</span>
+          <span><strong title={stats?.minutesWatchedEstimated ? "Estimated from watched episodes and MyAnimeList runtimes" : undefined}>{stats?.minutesWatched != null ? `${stats.minutesWatchedEstimated ? "~" : ""}${Math.round(stats.minutesWatched / 60)}` : "—"}</strong>{stats?.minutesWatchedEstimated ? "Approx. hours watched" : "Hours watched"}</span>
         </div>
       </section>
 
