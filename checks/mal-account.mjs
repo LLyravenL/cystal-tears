@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   createMalAccountResolver,
   mapMalAccountEntry,
-  parseMalAppInfo,
   parseMalDate,
   parseMalProfile,
   sharpMalImage,
@@ -49,9 +48,7 @@ function fixtureCache(listPages, profile = profileHtml) {
         return { status: 200, body: Buffer.from(typeof value === "string" ? value : JSON.stringify(value)) };
       }
       if (profile instanceof Error) throw profile;
-      const value = typeof profile === "function" ? profile(url) : profile;
-      if (value instanceof Error) throw value;
-      return { status: 200, body: Buffer.from(value) };
+      return { status: 200, body: Buffer.from(profile) };
     },
   };
 }
@@ -103,33 +100,6 @@ const cases = [
     assert.equal(profile.episodesWatched, 4321);
     assert.equal(profile.minutesWatched, 18000);
     assert.equal(profile.meanScore, 7.75);
-  }],
-  ["current MAL profile markup exposes lazy profile avatars and the Days Watched label", () => {
-    const profile = parseMalProfile(`
-      <section class="user-profile">
-        <img class="lazyload" data-src="//cdn.myanimelist.net/images/userimages/456.jpg?2026">
-        <h2>Anime Stats</h2>
-        <div><span>Days Watched</span><span>34.25</span></div>
-        <div><span>Mean Score</span><span>8.1</span></div>
-        <div><span>Episodes Watched</span><span>2,048</span></div>
-      </section>`);
-    assert.equal(profile.avatar, "https://cdn.myanimelist.net/images/userimages/456.jpg?2026");
-    assert.equal(profile.minutesWatched, Math.round(34.25 * 24 * 60));
-    assert.equal(profile.episodesWatched, 2048);
-    assert.equal(profile.meanScore, 8.1);
-  }],
-  ["MAL public XML stats provide a fallback for unavailable profile-page counters", async () => {
-    const xml = `<myanimelist><myinfo><user_episodes>2,048</user_episodes><user_days_spent_watching>34.25</user_days_spent_watching><user_mean_score>8.1</user_mean_score></myinfo></myanimelist>`;
-    assert.deepEqual(parseMalAppInfo(xml), {
-      episodesWatched: 2048,
-      minutesWatched: Math.round(34.25 * 24 * 60),
-      meanScore: 8.1,
-    });
-    const cache = fixtureCache({ 0: [row(1)] }, (url) => url.includes("malappinfo.php") ? xml : "<html><body>Profile statistics unavailable</body></html>");
-    const account = await createMalAccountResolver({ cache })("User");
-    assert.equal(account.user.statistics.anime.minutesWatched, Math.round(34.25 * 24 * 60));
-    assert.equal(account.user.statistics.anime.episodesWatched, 2048);
-    assert(cache.calls.some((url) => url.includes("malappinfo.php")), "the XML endpoint is queried when HTML stats are absent");
   }],
   ["the resolver paginates by 300, deduplicates, and attaches profile stats", async () => {
     const cache = fixtureCache({

@@ -6,10 +6,6 @@ const MAL_ORIGIN = "https://myanimelist.net";
 const PAGE_SIZE = 300;
 const MAX_PAGES = 50; // 15,000 entries; never return a silently truncated account.
 const STATUS = { 1: "CURRENT", 2: "COMPLETED", 3: "PAUSED", 4: "DROPPED", 6: "PLANNING" };
-const MAL_PROFILE_HEADERS = {
-  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  "Accept-Language": "en-US,en;q=0.9",
-};
 const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
 
 const accountError = (status, message) => Object.assign(new Error(message), { status, publicMessage: message });
@@ -121,56 +117,31 @@ function profileNumber(text, label, decimal = false) {
   return Number.isFinite(value) ? value : null;
 }
 
-/** Read the aggregate counters returned by MAL's legacy public XML endpoint. */
-export function parseMalAppInfo(xml) {
-  const source = String(xml || "");
-  const value = (name) => {
-    const match = new RegExp(`<${name}[^>]*>\\s*([^<]+)\\s*</${name}>`, "i").exec(source);
-    if (!match) return null;
-    const number = Number(match[1].replaceAll(",", "").trim());
-    return Number.isFinite(number) ? number : null;
-  };
-  const days = value("user_days_spent_watching");
-  return {
-    episodesWatched: value("user_episodes"),
-    minutesWatched: days === null ? null : Math.round(days * 24 * 60),
-    meanScore: value("user_mean_score"),
-  };
-}
-
-/** Parse profile-page metadata; list-derived fallbacks remain available if MAL omits it. */
+/** Avatar and aggregate stats are enhancements; list-derived fallbacks remain available. */
 export function parseMalProfile(html) {
-  const source = String(html || "").replaceAll("\\/", "/").replace(/\\u0026/gi, "&");
-  // MAL has used both the older shared-userimages path and the profile-specific
-  // images/userimages path. Avatars can be on src or lazy-loaded from data-src.
-  const avatarMatch = /(?:https?:)?\/\/cdn\.myanimelist\.net\/(?:s\/common\/userimages|images\/userimages)\/[^"'\s<>]+/i.exec(source);
-  const avatar = avatarMatch?.[0] || "";
-  const avatarUrl = avatar
-    ? (avatar.startsWith("//") ? `https:${avatar}` : avatar.replace(/^http:/i, "https:")).replace(/&amp;/gi, "&")
-    : "";
+  const source = String(html || "");
+  const avatarMatch = /https:\/\/cdn\.myanimelist\.net\/s\/common\/userimages\/[^"'\s<>]+/i.exec(source);
   const text = htmlText(source);
   const animeStart = text.search(/\bAnime Stats\b/i);
-  const animeText = animeStart >= 0 ? text.slice(animeStart, animeStart + 6000) : text;
-  // Recent profile markup labels this value “Days Watched”; older pages say
-  // simply “Days”. Read either form and convert MAL's day fraction to minutes.
-  const days = profileNumber(animeText, "Days(?:\\s+Watched)?", true);
+  const animeText = animeStart >= 0 ? text.slice(animeStart, animeStart + 4000) : text;
+  const days = profileNumber(animeText, "Days", true);
   return {
-    avatar: avatarUrl,
-    episodesWatched: profileNumber(animeText, "Episodes(?:\\s+Watched)?"),
+    avatar: avatarMatch ? avatarMatch[0].replace(/&amp;/gi, "&") : "",
+    episodesWatched: profileNumber(animeText, "Episodes"),
     minutesWatched: days === null ? null : Math.round(days * 24 * 60),
     meanScore: profileNumber(animeText, "Mean Score", true),
   };
 }
 
 export function createMalAccountResolver({ cache = createUpstreamCache() } = {}) {
-  async function read(url, accept, extraHeaders = {}) {
+  async function read(url, accept) {
     const result = await cache.get({
       upstream: "mal-public",
       url,
       ttl: 120,
       staleTtl: 3600,
       limiterOptions: { concurrency: 1, minIntervalMs: 500 },
-      headers: { Accept: accept, "User-Agent": "CrystalTears/1.0 (public MyAnimeList profile reader)", ...extraHeaders },
+      headers: { Accept: accept, "User-Agent": "CrystalTears/1.0 (public MyAnimeList profile reader)" },
     });
     return { status: result.status, body: Buffer.from(result.body).toString("utf8") };
   }
@@ -208,11 +179,7 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
         // the list worked, keep the account usable with list-derived values.
         let profile = { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null };
         try {
-          const response = await read(
-            `${MAL_ORIGIN}/profile/${encodeURIComponent(username)}`,
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            MAL_PROFILE_HEADERS,
-          );
+          const response = await read(`${MAL_ORIGIN}/profile/${encodeURIComponent(username)}`, "text/html");
           if (response.status === 404 || /<title>\s*404 Not Found/i.test(response.body)) {
             if (!entries.length) throw accountError(404, `No MyAnimeList profile named "${username}".`);
           } else {
@@ -220,25 +187,6 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
           }
         } catch (error) {
           if (!entries.length) throw error;
-        }
-
-        // MAL's older public XML endpoint still exposes the aggregate counters for
-        // accounts whose HTML profile is blocked or omits the stats panel.
-        if (profile.minutesWatched === null) {
-          try {
-            const xml = await read(
-              `${MAL_ORIGIN}/malappinfo.php?u=${encodeURIComponent(username)}&type=anime`,
-              "application/xml,text/xml;q=0.9,*/*;q=0.8",
-              MAL_PROFILE_HEADERS,
-            );
-            const stats = parseMalAppInfo(xml.body);
-            profile = {
-              ...profile,
-              episodesWatched: profile.episodesWatched ?? stats.episodesWatched,
-              minutesWatched: stats.minutesWatched,
-              meanScore: profile.meanScore ?? stats.meanScore,
-            };
-          } catch { /* Public XML stats are an optional fallback. */ }
         }
 
         const rated = entries.filter((entry) => entry.score > 0);
