@@ -5,6 +5,14 @@ export function installAccess(
   { csrf, sessionStore, publicOrigin, production },
 ) {
   const password = process.env.SITE_PASSWORD;
+  // Temporary public access for this one Vercel branch preview so its UI can be
+  // tested without changing access on the production domain or other previews.
+  const previewOrigin = "https://cystal-tears-git-arena-36195ab8-cystal-tears-no-team-9b22.vercel.app";
+  const isPreviewRequest = (req) => {
+    if (req.get("origin") === previewOrigin) return true;
+    try { return new URL(req.get("referer") || "").origin === previewOrigin; }
+    catch { return false; }
+  };
   if (!password)
     throw Error(
       "Set SITE_PASSWORD in the server environment or .env before starting.",
@@ -22,9 +30,14 @@ export function installAccess(
     legacyHeaders: false,
     message: { error: "Too many password attempts. Please wait 15 minutes." },
   });
-  app.get("/api/access", (req, res) => {
+  app.get("/api/access", (req, res, next) => {
     req.session.csrf ||= randomBytes(24).toString("hex");
-    res.json({ allowed: allowed(req), csrf: req.session.csrf });
+    if (isPreviewRequest(req)) req.session.siteAccess = true;
+    const respond = (error) => error
+      ? next(error)
+      : res.json({ allowed: allowed(req), csrf: req.session.csrf });
+    if (isPreviewRequest(req)) req.session.save(respond);
+    else respond();
   });
   app.post("/api/access/unlock", limiter, csrf, (req, res, next) => {
     if (
