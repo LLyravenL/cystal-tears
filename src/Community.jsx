@@ -359,6 +359,7 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
   
   const [usernameInput, setUsernameInput] = useState("");
   const [editingAvatar, setEditingAvatar] = useState(false);
+  const [showAvatarUrlHelp, setShowAvatarUrlHelp] = useState(false);
   const [avatarUrlDraft, setAvatarUrlDraft] = useState("");
   const [avatarError, setAvatarError] = useState("");
   const [avatarSaving, setAvatarSaving] = useState(false);
@@ -587,7 +588,24 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
             <div className="profile-name-row">
               <h1>{u.name}</h1>
               <button type="button" className="profile-name-edit" aria-label="Change display name" title="Change display name" onClick={() => { setNameDraft(u.name); setNameError(""); setEditingName(true); }}><Pencil size={14} aria-hidden="true" /></button>
-              {u.provider === "mal" && <button type="button" className="profile-name-edit" aria-label="Change profile picture" title="Change profile picture" onClick={() => { setAvatarUrlDraft(""); setAvatarError(""); setEditingAvatar((open) => !open); }}><ImagePlus size={16} aria-hidden="true" /></button>}
+              {u.provider === "mal" && (
+                <span className="profile-avatar-tools">
+                  <button type="button" className="profile-name-edit" aria-label="Change profile picture" title="Change profile picture" onClick={() => { setAvatarUrlDraft(""); setAvatarError(""); setEditingAvatar((open) => !open); }}><ImagePlus size={16} aria-hidden="true" /></button>
+                  <button
+                    type="button"
+                    className="profile-avatar-info"
+                    aria-label="How to get a MyAnimeList image URL"
+                    aria-expanded={showAvatarUrlHelp}
+                    aria-controls="profile-avatar-url-help"
+                    onClick={() => setShowAvatarUrlHelp((open) => !open)}
+                  >i</button>
+                  {showAvatarUrlHelp && (
+                    <span id="profile-avatar-url-help" className="profile-avatar-url-help" role="note">
+                      On your MyAnimeList profile, right-click your picture (or long-press it on mobile) and choose “Open image in new tab.” Copy the URL from that tab’s address bar, then paste it below.
+                    </span>
+                  )}
+                </span>
+              )}
             </div>
             {editingName ? (
               <form className="profile-name-form" onSubmit={e => {
