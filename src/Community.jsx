@@ -167,7 +167,14 @@ async function loadAniListAccount(username, { fresh = false } = {}) {
 async function loadMalAccount(username) {
   const account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
   if (!account.user || !Array.isArray(account.entries)) throw Error("MyAnimeList returned an unreadable profile. Please try again.");
-  return { user: account.user, entries: account.entries, listError: "" };
+  let user = account.user;
+  if (!user.avatar?.large) {
+    try {
+      const fallback = await apiJson(`/api/mal-avatar?username=${encodeURIComponent(username)}`, { timeout: 25000 });
+      if (fallback.avatar) user = { ...user, avatar: { large: fallback.avatar, medium: fallback.avatar } };
+    } catch { /* Profile picture is optional; a failed avatar lookup never blocks the list. */ }
+  }
+  return { user, entries: account.entries, listError: "" };
 }
 
 export function useAnimeAccount() {
