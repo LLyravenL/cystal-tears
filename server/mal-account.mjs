@@ -3,6 +3,7 @@
 import { createUpstreamCache } from "./upstream-cache.mjs";
 
 const MAL_ORIGIN = "https://myanimelist.net";
+const JIKAN_ORIGIN = "https://api.jikan.moe/v4";
 const PAGE_SIZE = 300;
 const MAX_PAGES = 50; // 15,000 entries; never return a silently truncated account.
 const STATUS = { 1: "CURRENT", 2: "COMPLETED", 3: "PAUSED", 4: "DROPPED", 6: "PLANNING" };
@@ -121,6 +122,26 @@ function profileNumber(text, label, decimal = false) {
   return Number.isFinite(value) ? value : null;
 }
 
+/** Read the public MAL statistics mirror returned by Jikan. */
+export function parseJikanUserProfile(payload) {
+  const data = payload?.data || payload || {};
+  const anime = data.statistics?.anime || {};
+  const numeric = (value) => {
+    if (value == null || value === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  };
+  const days = numeric(anime.days_watched);
+  const episodes = numeric(anime.episodes_watched);
+  const meanScore = numeric(anime.mean_score);
+  return {
+    avatar: data.images?.webp?.image_url || data.images?.jpg?.image_url || "",
+    episodesWatched: episodes,
+    minutesWatched: days === null ? null : Math.round(days * 24 * 60),
+    meanScore,
+  };
+}
+
 /** Read the aggregate counters returned by MAL's legacy public XML endpoint. */
 export function parseMalAppInfo(xml) {
   const source = String(xml || "");
@@ -163,9 +184,9 @@ export function parseMalProfile(html) {
 }
 
 export function createMalAccountResolver({ cache = createUpstreamCache() } = {}) {
-  async function read(url, accept, extraHeaders = {}) {
+  async function read(url, accept, extraHeaders = {}, upstream = "mal-public") {
     const result = await cache.get({
-      upstream: "mal-public",
+      upstream,
       url,
       ttl: 120,
       staleTtl: 3600,
@@ -222,8 +243,28 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
           if (!entries.length) throw error;
         }
 
-        // MAL's older public XML endpoint still exposes the aggregate counters for
-        // accounts whose HTML profile is blocked or omits the stats panel.
+        // Jikan mirrors public MAL profile metadata and is less fragile than MAL's
+        // profile HTML. Use it when MAL omits either of the two requested fields.
+        if (!profile.avatar || profile.minutesWatched === null) {
+          try {
+            const response = await read(
+              `${JIKAN_ORIGIN}/users/${encodeURIComponent(username)}/full`,
+              "application/json",
+              { "User-Agent": "CrystalTears/0.8 (anime watch site; +https://github.com/LLyravenL/cystal-tears)" },
+              "jikan-public",
+            );
+            const candidate = parseJikanUserProfile(JSON.parse(response.body));
+            profile = {
+              avatar: profile.avatar || candidate.avatar,
+              episodesWatched: profile.episodesWatched ?? candidate.episodesWatched,
+              minutesWatched: profile.minutesWatched ?? candidate.minutesWatched,
+              meanScore: profile.meanScore ?? candidate.meanScore,
+            };
+          } catch { /* Jikan is an optional mirror; keep the MAL profile if it worked. */ }
+        }
+
+        // MAL's public XML endpoint is a final stats fallback for accounts whose
+        // HTML profile and Jikan mirror omit aggregate counters.
         if (profile.minutesWatched === null) {
           try {
             const xml = await read(
