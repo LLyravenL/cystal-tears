@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   createMalAccountResolver,
   mapMalAccountEntry,
+  mapMalApiEntry,
+  parseMalApiProfile,
   parseMalAppInfo,
   parseMalDate,
   parseMalListPage,
@@ -100,6 +102,34 @@ const cases = [
     assert.deepEqual(entry.media.studios, { nodes: [{ name: "Studio A" }] });
     assert.deepEqual(entry.completedAt, { year: 1998, month: 11, day: 28 });
   }],
+  ["official MAL API responses map anime rows and verified profile totals", () => {
+    const mapped = mapMalApiEntry({
+      node: {
+        id: 5114, title: "Fullmetal Alchemist: Brotherhood",
+        alternative_titles: { en: "Fullmetal Alchemist: Brotherhood" },
+        main_picture: { large: "https://cdn.myanimelist.net/images/anime/1223/96541.jpg" },
+        media_type: "tv", num_episodes: 64, start_date: "2009-04-05",
+        start_season: { year: 2009, season: "spring" }, mean: 9.1,
+        status: "finished_airing", genres: [{ name: "Action" }], studios: [{ name: "Bones" }],
+      },
+      list_status: { status: "completed", score: 10, num_episodes_watched: 64, finish_date: "2020-01-02" },
+    });
+    assert.equal(mapped.media.idMal, 5114);
+    assert.equal(mapped.status, "COMPLETED");
+    assert.equal(mapped.progress, 64);
+    assert.equal(mapped.media.title.english, "Fullmetal Alchemist: Brotherhood");
+    assert.equal(mapped.media.seasonYear, 2009);
+    assert.deepEqual(mapped.media.genres, ["Action"]);
+    assert.deepEqual(parseMalApiProfile({
+      picture: "https://cdn.myanimelist.net/avatar.jpg",
+      anime_statistics: { num_days_watched: 34.25, num_episodes: 2048, mean_score: 8.1 },
+    }), {
+      avatar: "https://cdn.myanimelist.net/avatar.jpg",
+      episodesWatched: 2048,
+      minutesWatched: Math.round(34.25 * 24 * 60),
+      meanScore: 8.1,
+    });
+  }],
   ["rewatching wins over the underlying list status without inventing a repeat count", () => {
     const entry = mapMalAccountEntry(row(1, { status: 1, is_rewatching: 1 }));
     assert.equal(entry.status, "REPEATING");
@@ -140,6 +170,49 @@ const cases = [
     assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User?status=7");
     assert(cache.calls.includes("https://myanimelist.net/profile/User"), "avatar and aggregate stats come from MAL's public profile");
     assert(cache.calls.every((url) => new URL(url).hostname === "myanimelist.net"), "username imports stay on the user-requested MAL website host");
+  }],
+  ["account import uses MAL's official API when a client ID is available", async () => {
+    const calls = [];
+    const cache = {
+      async get({ url, headers }) {
+        calls.push({ url, headers });
+        const body = url.includes("/animelist?")
+          ? { data: [{
+              node: {
+                id: 101, title: "Anime from MAL API", alternative_titles: { en: "MAL English" },
+                main_picture: { large: "https://cdn.myanimelist.net/images/anime/101.jpg" },
+                media_type: "tv", num_episodes: 12, start_season: { year: 2024, season: "winter" },
+                mean: 8.2, status: "finished_airing", genres: [], studios: [],
+              },
+              list_status: { status: "completed", score: 9, num_episodes_watched: 12 },
+            }], paging: {} }
+          : { picture: "https://cdn.myanimelist.net/avatar.jpg", anime_statistics: { num_days_watched: 2.5, num_episodes: 12, mean_score: 9 } };
+        return { status: 200, body: Buffer.from(JSON.stringify(body)) };
+      },
+    };
+    const account = await createMalAccountResolver({ cache, malClientId: "fixture-client" })("User");
+    assert.equal(account.entries.length, 1);
+    assert.equal(account.entries[0].media.title.english, "MAL English");
+    assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/avatar.jpg");
+    assert.equal(account.user.statistics.anime.minutesWatched, 3600);
+    assert.equal(calls.length, 2);
+    assert(calls.every(({ url }) => new URL(url).hostname === "api.myanimelist.net"));
+    assert(calls.every(({ headers }) => headers["X-MAL-CLIENT-ID"] === "fixture-client"));
+  }],
+  ["a failed official API read falls back to MAL's public browser list", async () => {
+    const calls = [];
+    const cache = {
+      async get({ url }) {
+        calls.push(url);
+        if (new URL(url).hostname === "api.myanimelist.net") throw Object.assign(new Error("API unavailable"), { status: 502 });
+        if (url.includes("/animelist/")) return { status: 200, body: Buffer.from(JSON.stringify([row(202)])) };
+        return { status: 200, body: Buffer.from(profileHtml) };
+      },
+    };
+    const account = await createMalAccountResolver({ cache, malClientId: "fixture-client" })("User");
+    assert.equal(account.entries[0].media.idMal, 202);
+    assert(calls.some((url) => new URL(url).hostname === "api.myanimelist.net"));
+    assert(calls.some((url) => url.includes("/animelist/User?status=7")));
   }],
   ["MAL public XML stats provide a fallback for unavailable profile-page counters", async () => {
     const xml = `<myanimelist><myinfo><user_episodes>2,048</user_episodes><user_days_spent_watching>34.25</user_days_spent_watching><user_mean_score>8.1</user_mean_score></myinfo></myanimelist>`;

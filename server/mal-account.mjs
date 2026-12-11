@@ -1,8 +1,12 @@
-// Read-only MyAnimeList username accounts, using the public list endpoint
-// MAL serves for /animelist/{username}. No OAuth or client ID is needed.
+// Read-only MyAnimeList username accounts. Prefer MAL's official public API
+// when the app client ID is configured; fall back to the public list page. No
+// per-user OAuth grant or MyAnimeList password is needed.
 import { createUpstreamCache } from "./upstream-cache.mjs";
 
 const MAL_ORIGIN = "https://myanimelist.net";
+const MAL_API_ORIGIN = "https://api.myanimelist.net/v2";
+const MAL_CLIENT_ID = process.env.MAL_CLIENT_ID || "";
+const MAL_API_PAGE_SIZE = 1000;
 const PAGE_SIZE = 300;
 const MAX_PAGES = 50; // Hard cap pagination; never return a silently truncated account.
 const STATUS = { 1: "CURRENT", 2: "COMPLETED", 3: "PAUSED", 4: "DROPPED", 6: "PLANNING" };
@@ -129,6 +133,52 @@ export function mapMalAccountEntry(row) {
   };
 }
 
+function malDateToLegacy(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+  return match ? `${match[2]}-${match[3]}-${match[1].slice(-2)}` : "";
+}
+
+/** Adapt MAL's official v2 API list items to the shared account-entry mapper. */
+export function mapMalApiEntry(item) {
+  const node = item?.node || item?.anime || {};
+  const list = item?.list_status || item?.my_list_status || {};
+  const listStatus = { watching: 1, completed: 2, on_hold: 3, dropped: 4, plan_to_watch: 6 }[String(list.status || "").toLowerCase()];
+  if (!listStatus) return null;
+  const animeStatus = String(node.status || "").toLowerCase();
+  return mapMalAccountEntry({
+    anime_id: node.id,
+    anime_title: node.title,
+    anime_title_eng: node.alternative_titles?.en || node.title,
+    anime_image_path: node.main_picture?.large || node.main_picture?.medium || "",
+    anime_media_type_string: node.media_type,
+    anime_num_episodes: node.num_episodes,
+    anime_start_date_string: malDateToLegacy(node.start_date),
+    anime_season: node.start_season,
+    anime_score_val: node.mean,
+    anime_airing_status: /currently_airing/.test(animeStatus) ? 1 : /not_yet_aired/.test(animeStatus) ? 3 : 2,
+    status: listStatus,
+    score: list.score,
+    num_watched_episodes: list.num_episodes_watched,
+    is_rewatching: list.is_rewatching,
+    updated_at: list.updated_at,
+    finish_date_string: malDateToLegacy(list.finish_date),
+    genres: node.genres,
+    anime_studios: node.studios,
+  });
+}
+
+export function parseMalApiProfile(payload) {
+  const stats = payload?.anime_statistics || {};
+  const days = Number(stats.num_days_watched ?? stats.num_days);
+  const picture = typeof payload?.picture === "string" && /^https:\/\//i.test(payload.picture) ? payload.picture : "";
+  return {
+    avatar: picture,
+    episodesWatched: Number.isFinite(Number(stats.num_episodes)) ? Number(stats.num_episodes) : null,
+    minutesWatched: Number.isFinite(days) ? Math.round(days * 24 * 60) : null,
+    meanScore: Number.isFinite(Number(stats.mean_score)) ? Number(stats.mean_score) : null,
+  };
+}
+
 function htmlText(value) {
   return String(value || "")
     .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
@@ -191,17 +241,51 @@ export function parseMalProfile(html) {
   };
 }
 
-export function createMalAccountResolver({ cache = createUpstreamCache() } = {}) {
+export function createMalAccountResolver({ cache = createUpstreamCache(), malClientId = MAL_CLIENT_ID } = {}) {
   async function read(url, accept, extraHeaders = {}, upstream = "mal-public") {
     const result = await cache.get({
       upstream,
       url,
       ttl: 120,
       staleTtl: 3600,
-      limiterOptions: { concurrency: 1, minIntervalMs: 500 },
+      limiterOptions: { concurrency: 1, minIntervalMs: upstream === "mal-api-public" ? 1000 : 500 },
       headers: { Accept: accept, "User-Agent": "CrystalTears/1.0 (public MyAnimeList profile reader)", ...extraHeaders },
     });
     return { status: result.status, body: Buffer.from(result.body).toString("utf8") };
+  }
+
+  async function readMalApiJson(url) {
+    const response = await read(url, "application/json", { "X-MAL-CLIENT-ID": malClientId }, "mal-api-public");
+    if (response.status !== 200) throw accountError(502, `MyAnimeList API returned HTTP ${response.status}.`);
+    try { return JSON.parse(response.body); }
+    catch { throw accountError(502, "MyAnimeList API returned unreadable data."); }
+  }
+
+  async function readMalApiList(username) {
+    const all = [];
+    for (let offset = 0; offset < MAL_API_PAGE_SIZE * MAX_PAGES; offset += MAL_API_PAGE_SIZE) {
+      const query = new URLSearchParams({
+        fields: "list_status,alternative_titles,main_picture,media_type,num_episodes,start_date,start_season,mean,status,genres,studios",
+        limit: String(MAL_API_PAGE_SIZE),
+        offset: String(offset),
+      });
+      const payload = await readMalApiJson(`${MAL_API_ORIGIN}/users/${encodeURIComponent(username)}/animelist?${query}`);
+      if (!Array.isArray(payload?.data)) throw accountError(502, "MyAnimeList API returned an unexpected anime list.");
+      all.push(...payload.data.map(mapMalApiEntry).filter(Boolean));
+      if (payload.data.length < MAL_API_PAGE_SIZE || !payload.paging?.next) {
+        const unique = new Map();
+        for (const entry of all) if (!unique.has(entry.media.id)) unique.set(entry.media.id, entry);
+        return [...unique.values()];
+      }
+    }
+    throw accountError(413, "This MyAnimeList is too large to load safely right now. Please try again later.");
+  }
+
+  async function readMalApiProfile(username) {
+    try {
+      const payload = await readMalApiJson(`${MAL_API_ORIGIN}/users/${encodeURIComponent(username)}?fields=picture,anime_statistics`);
+      return parseMalApiProfile(payload);
+    } catch { return { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null }; }
   }
 
   async function readListPage(username, offset) {
@@ -249,34 +333,52 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
     if (!validMalUsername(username)) throw accountError(400, "Enter a valid MyAnimeList username.");
 
     let entries;
-    try {
-      // This is the read-only public list endpoint used by the original working
-      // MAL username import; it does not depend on MAL API credentials.
-      entries = await readLegacyMalList(username);
-    } catch (error) {
-      if (error.publicMessage) throw error;
-      const code = upstreamCode(error);
-      if (code === "429") throw accountError(502, "MyAnimeList is rate-limiting the app server. Wait a moment and refresh; the site itself may still be online.");
-      if (code === "401" || code === "403") throw accountError(502, `MyAnimeList is reachable, but rejected the app server request (HTTP ${code}). This is not proof that MyAnimeList is down.`);
-      throw accountError(502, `The app server could not fetch your MyAnimeList list${code ? ` (HTTP ${code})` : ""}. MAL may be online in your browser while its server request is unavailable.`);
+    let profile = { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null };
+
+    // Prefer MAL's official API when the app's MAL client ID is configured. It
+    // avoids the web-tier HTTP 202 response seen on server-side HTML requests,
+    // while keeping MAL as the sole account-data source.
+    if (malClientId) {
+      try {
+        entries = await readMalApiList(username);
+        profile = await readMalApiProfile(username);
+      } catch { /* Public MAL API unavailable; try the normal public web routes. */ }
     }
 
-    // The profile supplies avatar and aggregate watch time. If it is down but
-    // the list worked, keep the account usable with list-derived values.
-    let profile = { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null };
-    try {
-      const response = await read(
-        `${MAL_ORIGIN}/profile/${encodeURIComponent(username)}`,
-        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        MAL_PROFILE_HEADERS,
-      );
-      if (response.status === 404 || /<title>\s*404 Not Found/i.test(response.body)) {
-        if (!entries.length) throw accountError(404, `No MyAnimeList profile named "${username}".`);
-      } else {
-        profile = parseMalProfile(response.body);
+    if (!entries) {
+      try {
+        entries = await readLegacyMalList(username);
+      } catch (error) {
+        if (error.publicMessage) throw error;
+        const code = upstreamCode(error);
+        if (code === "429") throw accountError(502, "MyAnimeList is rate-limiting the app server. Wait a moment and refresh; the site itself may still be online.");
+        if (code === "401" || code === "403") throw accountError(502, `MyAnimeList is reachable, but rejected the app server request (HTTP ${code}). This is not proof that MyAnimeList is down.`);
+        throw accountError(502, `The app server could not fetch your MyAnimeList list${code ? ` (HTTP ${code})` : ""}. MAL may be online in your browser while its server request is unavailable.`);
       }
-    } catch (error) {
-      if (!entries.length) throw error;
+    }
+
+    // The profile HTML is a fallback for fields the official API did not give.
+    if (!profile.avatar || profile.minutesWatched === null) {
+      try {
+        const response = await read(
+          `${MAL_ORIGIN}/profile/${encodeURIComponent(username)}`,
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          MAL_PROFILE_HEADERS,
+        );
+        if (response.status === 404 || /<title>\s*404 Not Found/i.test(response.body)) {
+          if (!entries.length) throw accountError(404, `No MyAnimeList profile named "${username}".`);
+        } else {
+          const htmlProfile = parseMalProfile(response.body);
+          profile = {
+            avatar: profile.avatar || htmlProfile.avatar,
+            episodesWatched: profile.episodesWatched ?? htmlProfile.episodesWatched,
+            minutesWatched: profile.minutesWatched ?? htmlProfile.minutesWatched,
+            meanScore: profile.meanScore ?? htmlProfile.meanScore,
+          };
+        }
+      } catch (error) {
+        if (!entries.length) throw error;
+      }
     }
 
     // MAL's public XML endpoint is a final stats fallback for accounts whose
