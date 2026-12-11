@@ -55,3 +55,50 @@ export function withDisplayName(storage, account, user) {
   const sourceName = user.sourceName || user.name;
   return { ...user, sourceName, name: storage.getItem(displayNameKey(account)) || sourceName };
 }
+
+function avatarOverrideKey(account) {
+  return `ct-profile-avatar:${account.provider}:${encodeURIComponent(account.username.toLowerCase())}`;
+}
+
+function validMalAvatarUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:"
+      && ["cdn.myanimelist.net", "myanimelist.cdn-dena.com"].includes(url.hostname.toLowerCase())
+      && url.pathname.toLowerCase().includes("/userimages/");
+  } catch {
+    return false;
+  }
+}
+
+export function readAvatarOverride(storage, account) {
+  if (!account || account.provider !== "mal") return "";
+  return storage.getItem(avatarOverrideKey(account)) || "";
+}
+
+export function saveAvatarOverride(storage, account, value) {
+  if (!account || account.provider !== "mal") throw new Error("Custom profile pictures are available for MyAnimeList profiles.");
+  const avatar = String(value || "").trim();
+  const dataImage = /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(avatar);
+  if ((!dataImage && !validMalAvatarUrl(avatar)) || avatar.length > 1_500_000) {
+    throw new Error("Choose a smaller photo or paste a valid MyAnimeList user-image URL.");
+  }
+  storage.setItem(avatarOverrideKey(account), avatar);
+  return avatar;
+}
+
+export function clearAvatarOverride(storage, account) {
+  if (account?.provider === "mal") storage.removeItem(avatarOverrideKey(account));
+}
+
+export function withAvatarOverride(storage, account, user) {
+  const avatar = readAvatarOverride(storage, account);
+  if (!avatar) return user;
+  const originalAvatar = user.avatarOriginal || user.avatar || { large: "", medium: "" };
+  return {
+    ...user,
+    avatarOriginal: originalAvatar,
+    avatarIsCustom: true,
+    avatar: { ...originalAvatar, large: avatar, medium: avatar },
+  };
+}
