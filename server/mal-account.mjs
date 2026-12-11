@@ -33,24 +33,6 @@ function mediaFormat(value) {
   return ["TV", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC"].includes(format) ? format : "Other";
 }
 
-/**
- * MAL's list rows point at a thumbnail, not the picture: `…/r/100x140/images/…` is the title resized
- * down for a table, and `…l.jpg` is its "large". Both are unfolded to the upload, because a 100px
- * file stretched across a card is the blur that follows an import around.
- */
-export function sharpMalImage(raw) {
-  const text = typeof raw === "string" && raw.startsWith("https://") ? raw : "";
-  if (!text) return "";
-  const [path, query = ""] = text.split(/\?([\s\S]*)$/);
-  const suffix = query ? `?${query}` : "";
-  let base = path;
-  const resized = base.match(/^(https?:\/\/cdn\.myanimelist\.net)\/r\/\d+x\d+(\/images\/.+)$/i);
-  if (resized) base = `${resized[1]}${resized[2]}`;
-  const large = base.match(/^(.*)l\.(jpe?g|png|webp)$/i);
-  if (large) base = `${large[1]}.${large[2]}`;
-  return `${base}${suffix}`;
-}
-
 /** Convert MAL's public list row to the same entry/media shape as AniList. */
 export function mapMalAccountEntry(row) {
   const id = Number(row?.anime_id);
@@ -66,7 +48,7 @@ export function mapMalAccountEntry(row) {
   const season = SEASONS.includes(explicitSeason) ? explicitSeason : aired ? SEASONS[Math.floor((aired.month - 1) / 3)] : null;
   const romaji = String(row.anime_title || "Untitled");
   const english = String(row.anime_title_eng || romaji);
-  const image = sharpMalImage(row.anime_image_path);
+  const image = typeof row.anime_image_path === "string" && row.anime_image_path.startsWith("https://") ? row.anime_image_path : "";
   const average = Number(row.anime_score_val);
 
   return {
