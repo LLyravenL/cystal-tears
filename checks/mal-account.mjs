@@ -101,6 +101,20 @@ const cases = [
     assert.equal(profile.minutesWatched, 18000);
     assert.equal(profile.meanScore, 7.75);
   }],
+  ["current MAL profile markup exposes lazy profile avatars and the Days Watched label", () => {
+    const profile = parseMalProfile(`
+      <section class="user-profile">
+        <img class="lazyload" data-src="//cdn.myanimelist.net/images/userimages/456.jpg?2026">
+        <h2>Anime Stats</h2>
+        <div><span>Days Watched</span><span>34.25</span></div>
+        <div><span>Mean Score</span><span>8.1</span></div>
+        <div><span>Episodes Watched</span><span>2,048</span></div>
+      </section>`);
+    assert.equal(profile.avatar, "https://cdn.myanimelist.net/images/userimages/456.jpg?2026");
+    assert.equal(profile.minutesWatched, Math.round(34.25 * 24 * 60));
+    assert.equal(profile.episodesWatched, 2048);
+    assert.equal(profile.meanScore, 8.1);
+  }],
   ["the resolver paginates by 300, deduplicates, and attaches profile stats", async () => {
     const cache = fixtureCache({
       0: Array.from({ length: 300 }, (_, index) => row(index + 1)),

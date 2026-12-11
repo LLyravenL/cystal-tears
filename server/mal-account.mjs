@@ -120,14 +120,22 @@ function profileNumber(text, label, decimal = false) {
 /** Avatar and aggregate stats are enhancements; list-derived fallbacks remain available. */
 export function parseMalProfile(html) {
   const source = String(html || "");
-  const avatarMatch = /https:\/\/cdn\.myanimelist\.net\/s\/common\/userimages\/[^"'\s<>]+/i.exec(source);
+  // MAL has used both the older shared-userimages path and the profile-specific
+  // images/userimages path. Avatars can be on src or lazy-loaded from data-src.
+  const avatarMatch = /(?:https?:)?\/\/cdn\.myanimelist\.net\/(?:s\/common\/userimages|images\/userimages)\/[^"'\s<>]+/i.exec(source);
+  const avatar = avatarMatch?.[0] || "";
+  const avatarUrl = avatar
+    ? (avatar.startsWith("//") ? `https:${avatar}` : avatar.replace(/^http:/i, "https:")).replace(/&amp;/gi, "&")
+    : "";
   const text = htmlText(source);
   const animeStart = text.search(/\bAnime Stats\b/i);
-  const animeText = animeStart >= 0 ? text.slice(animeStart, animeStart + 4000) : text;
-  const days = profileNumber(animeText, "Days", true);
+  const animeText = animeStart >= 0 ? text.slice(animeStart, animeStart + 6000) : text;
+  // Recent profile markup labels this value “Days Watched”; older pages say
+  // simply “Days”. Read either form and convert MAL's day fraction to minutes.
+  const days = profileNumber(animeText, "Days(?:\\s+Watched)?", true);
   return {
-    avatar: avatarMatch ? avatarMatch[0].replace(/&amp;/gi, "&") : "",
-    episodesWatched: profileNumber(animeText, "Episodes"),
+    avatar: avatarUrl,
+    episodesWatched: profileNumber(animeText, "Episodes(?:\\s+Watched)?"),
     minutesWatched: days === null ? null : Math.round(days * 24 * 60),
     meanScore: profileNumber(animeText, "Mean Score", true),
   };
