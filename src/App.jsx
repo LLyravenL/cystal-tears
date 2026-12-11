@@ -901,7 +901,14 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const navItems = [["home", "Home", Home], ["discover", "Discover", Compass], ["list", "My List", Heart], ["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["stats", "Statistics", BarChart3], ["music", "Music", Music], ["visual-novels", "Visual Novels", BookOpen], ["together", "Watch2Gether", Users]];
+  const navGroups = [
+    { label: "START", items: [["home", "Home", Home]] },
+    { label: "DISCOVER", items: [["discover", "Discover", Compass]] },
+    { label: "YOUR LIBRARY", items: [["list", "My List", Heart], ["stats", "Statistics", BarChart3]] },
+    { label: "COMMUNITY", items: [["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["together", "Watch2Gether", Users]] },
+    { label: "MORE TO EXPLORE", items: [["music", "Music", Music], ["visual-novels", "Visual Novels", BookOpen]] },
+  ];
+  const quickExploreItems = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = view === "profile" ? null : (
@@ -995,72 +1002,61 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             <span>Crystal<span className="brand-light">Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
           </button>
           
-          <div className="nav-label">YOUR LITTLE WORLD</div>
-          <nav>
-            {navItems.map(([id, label, Icon]) => (
-              <button key={id} className={`nav-item ${view === id && (id !== "discover" || discoverSearch) ? "active" : ""}`} onClick={() => nav(id)}>
-                <span className="nav-icon"><Icon size={18} /></span>{label}
-                {id === "list" && saved.length > 0 && (<span className="count">{saved.length}</span>)}
-              </button>
+          <div className="sidebar-nav-content">
+            {navGroups.map(({ label, items }) => (
+              <section className="sidebar-nav-section" key={label}>
+                <div className="nav-label">{label}</div>
+                <nav aria-label={label.toLowerCase()}>
+                  {items.map(([id, itemLabel, Icon]) => (
+                    <button key={id} className={`nav-item ${view === id && (id !== "discover" || discoverSearch) ? "active" : ""}`} onClick={() => nav(id)}>
+                      <span className="nav-icon"><Icon size={18} /></span>
+                      <span className="nav-item-label">{itemLabel}</span>
+                      {id === "list" && saved.length > 0 && <span className="count">{saved.length}</span>}
+                    </button>
+                  ))}
+                </nav>
+                {label === "DISCOVER" && (
+                  <div className="sidebar-quick-discover">
+                    <div className="nav-sublabel">QUICK BROWSE</div>
+                    {quickExploreItems.map(([quickLabel, Icon]) => (
+                      <button key={quickLabel} className={`nav-item nav-item-quick ${view === "discover" && !discoverSearch && section === quickLabel ? "selected" : ""}`} onClick={() => nav("discover", quickLabel)}>
+                        <span className="nav-icon"><Icon size={16} /></span><span className="nav-item-label">{quickLabel}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
             ))}
-          </nav>
-          
-          <div className="nav-divider" />
-          <div className="nav-label">EXPLORE SOMETHING NEW</div>
-          <nav>
-            {[["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]].map(([label, Icon]) => (
-              <button key={label} className={`nav-item ${view === "discover" && !discoverSearch && section === label ? "selected" : ""}`} onClick={() => nav("discover", label)}>
-                <span className="nav-icon"><Icon size={18} /></span>{label}
-              </button>
-            ))}
-          </nav>
-          
-          <div className="nav-divider" />
-          <div className="nav-label">SETTINGS</div>
-          
-          <button 
-            className={`nav-item ${musicEnabled ? "active" : ""}`} 
-            onClick={() => setMusicEnabled(!musicEnabled)}
-            style={{ 
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '14px',
-              background: musicEnabled ? 'linear-gradient(135deg, rgba(91,234,255,0.95), rgba(12,181,220,0.95))' : 'rgba(255,255,255,0.15)',
-              border: musicEnabled ? '1px solid #fff' : '1px solid rgba(255,255,255,0.3)',
-              color: musicEnabled ? '#fff' : 'var(--muted)',
-              boxShadow: musicEnabled ? '0 6px 20px rgba(0, 149, 181, 0.4), inset 0 1px 2px rgba(255,255,255,0.8)' : 'none',
-              transition: 'all 0.4s cubic-bezier(0.25, 1, 0.5, 1)', cursor: 'pointer', marginTop: '5px'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span className="nav-icon" style={{ color: musicEnabled ? '#fff' : '#357a8b' }}>
-                {musicEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-              </span>
-              <span style={{ fontWeight: musicEnabled ? '650' : '550', letterSpacing: '0.2px' }}>Background Music</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', height: '16px' }}>
-              {musicEnabled ? (
-                <div style={{ display: 'flex', gap: '2.5px', alignItems: 'flex-end' }}>
-                  <span style={{ width: '3px', height: '8px', background: '#fff', borderRadius: '2px', animation: 'premiumWave 1.2s ease-in-out infinite alternate' }}/>
-                  <span style={{ width: '3px', height: '14px', background: '#fff', borderRadius: '2px', animation: 'premiumWave 1.2s ease-in-out infinite alternate', animationDelay: '0.2s' }}/>
-                  <span style={{ width: '3px', height: '10px', background: '#fff', borderRadius: '2px', animation: 'premiumWave 1.2s ease-in-out infinite alternate', animationDelay: '0.4s' }}/>
-                </div>
-              ) : (
-                <span style={{ fontSize: '9px', fontWeight: '700', letterSpacing: '1px', opacity: 0.6 }}>OFF</span>
-              )}
-            </div>
-          </button>
 
-          <button className="tribute-link" onClick={() => setTribute(true)}>
-            <Leaf size={17} /><span>A tribute to Jun Maeda<small>Stories that stay with us</small></span><ChevronRight size={15} />
-          </button>
-          
-          <div className="sidebar-developer">
-            <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>
-              <img src="/site-icon.jpg" alt="" />
-              <span>made by<small>Léloill Lyraven<br />Lenoirmystère</small></span>
-            </button>
-            <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>Lock the entrance</button>
+            <section className="sidebar-nav-section sidebar-settings">
+              <div className="nav-label">SETTINGS</div>
+              <button
+                type="button"
+                className={`nav-item nav-music-toggle ${musicEnabled ? "enabled" : ""}`}
+                onClick={() => setMusicEnabled(!musicEnabled)}
+                aria-pressed={musicEnabled}
+              >
+                <span className="nav-icon">{musicEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}</span>
+                <span className="nav-item-label">Background Music</span>
+                <span className={`nav-switch ${musicEnabled ? "on" : ""}`}>{musicEnabled ? "ON" : "OFF"}</span>
+              </button>
+            </section>
           </div>
-          <div className="sidebar-foot"><span className="status-dot" /> YOUR ANIME SANCTUARY</div>
+
+          <div className="sidebar-about">
+            <button className="tribute-link" onClick={() => setTribute(true)}>
+              <Leaf size={17} /><span>A tribute to Jun Maeda<small>Stories that stay with us</small></span><ChevronRight size={15} />
+            </button>
+
+            <div className="sidebar-developer">
+              <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>
+                <img src="/site-icon.jpg" alt="" />
+                <span>made by<small>Léloill Lyraven<br />Lenoirmystère</small></span>
+              </button>
+              <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>Lock the entrance</button>
+            </div>
+            <div className="sidebar-foot"><span className="status-dot" /> YOUR ANIME SANCTUARY</div>
+          </div>
         </aside>
         
         <main className={`workspace view-${view}`}>
