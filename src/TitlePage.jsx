@@ -17,6 +17,7 @@ import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, use
 import ListEditor from "./ListEditor.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
+import { loadKitsuBanner, readKitsuBannerCache } from "./kitsu-banner-client.js";
 import "./title-sync.css";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
@@ -372,32 +373,20 @@ export default function TitlePage({
   const selectedTmdbBanner = historyPending ? "" : historyArt || preferredTitleBackdrop(backdropMalId) || (tmdbBanner.key === tmdbKey ? tmdbBanner.url : "");
   const validKitsuId = (id) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && Number(id) <= 10_000_000;
   const kitsuKey = validKitsuId(backdropMalId) ? `malId=${Number(backdropMalId)}` : validKitsuId(backdropAniId) ? `aniListId=${Number(backdropAniId)}` : "";
-  const [kitsuBanner, setKitsuBanner] = useState(() => {
-    if (!kitsuKey) return { key: "", url: "" };
-    try {
-      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
-      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) return { key: kitsuKey, url: cached.url || "" };
-    } catch { /* Storage is an optional fast path. */ }
-    return { key: "", url: "" };
-  });
+  const [kitsuBanner, setKitsuBanner] = useState(() => ({
+    key: kitsuKey,
+    url: readKitsuBannerCache(kitsuKey),
+  }));
   useEffect(() => {
     if (!kitsuKey) return undefined;
-    // Reuse a resolved mapping for a week, so the Kitsu fallback is ready on repeat visits.
-    try {
-      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
-      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) {
-        setKitsuBanner({ key: kitsuKey, url: cached.url || "" });
-        return undefined;
-      }
-    } catch { /* Storage is an optional fast path. */ }
+    const cached = readKitsuBannerCache(kitsuKey);
+    if (cached) {
+      setKitsuBanner({ key: kitsuKey, url: cached });
+      return undefined;
+    }
     let cancelled = false;
-    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 6000 })
-      .then((result) => {
-        if (cancelled) return;
-        const url = result.banner || "";
-        setKitsuBanner({ key: kitsuKey, url });
-        try { window.localStorage.setItem(`ct-kitsu-banner:${kitsuKey}`, JSON.stringify({ url, savedAt: Date.now() })); } catch { /* Ignore quota/privacy restrictions. */ }
-      })
+    loadKitsuBanner(kitsuKey)
+      .then((url) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url }); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [kitsuKey]);

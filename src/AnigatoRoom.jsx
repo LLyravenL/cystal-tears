@@ -1,149 +1,75 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Radio } from "lucide-react";
-import { hostJumped, shouldSeek } from "./aniembed-sync.js";
-import { anigatoCommandMessages, anigatoRoomTarget, anigatoSnapshot } from "./anigato-room-sync.js";
-
-const MAX_TIME = 86400;
+import { anigatoHostJumped, anigatoHostTarget, anigatoRoomTime, anigatoSourceAt } from "./anigato-room-sync.js";
 
 export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelemetry }) {
   const frame = useRef(null);
-  const local = useRef({ time: null, playing: null });
-  const receivedAt = useRef(performance.now());
-  const telemetryRef = useRef(telemetry);
-  const previousTelemetry = useRef(null);
   const callback = useRef(onTelemetry);
-  const publishAt = useRef(0);
-  const lastSeekAt = useRef(null);
-  const applying = useRef(false);
-  const seekRevision = useRef(0);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState("");
+  const lastPublished = useRef(0);
+  const lastHostTelemetry = useRef(null);
+  const initialGuestSync = useRef(false);
+  const [guestStartAt, setGuestStartAt] = useState(() => !isHost ? anigatoHostTarget(telemetry) : null);
+  const [frameReady, setFrameReady] = useState(false);
 
   const origin = (() => { try { return new URL(src).origin; } catch { return ""; } })();
+  const frameSrc = useMemo(() => !isHost && Number.isFinite(guestStartAt)
+    ? anigatoSourceAt(src, guestStartAt)
+    : src, [src, guestStartAt, isHost]);
   callback.current = onTelemetry;
-  telemetryRef.current = telemetry;
 
-  const command = useCallback((name, data = {}) => {
-    const target = frame.current?.contentWindow;
-    if (!target || !origin) return;
-    for (const message of anigatoCommandMessages(name, data)) {
-      try { target.postMessage(message, origin); } catch { /* An unsupported command is a no-op. */ }
+  useEffect(() => {
+    if (isHost || !telemetry || !Number.isFinite(telemetry.time)) return;
+    const target = anigatoHostTarget(telemetry);
+    if (target === null) return;
+    if (!initialGuestSync.current) {
+      initialGuestSync.current = true;
+      setGuestStartAt(target);
+    } else if (anigatoHostJumped(lastHostTelemetry.current, telemetry)) {
+      // The only documented way to seek the embed is its `t=` startup parameter.
+      // Reload only after an explicit-sized host jump, never for its 5-second ticks.
+      setGuestStartAt(target);
     }
-  }, [origin]);
-
-  const accept = useCallback((snapshot) => {
-    if (!snapshot) return;
-    const next = {
-      time: snapshot.time === null ? local.current.time : snapshot.time,
-      playing: snapshot.playing === null ? local.current.playing : snapshot.playing,
-    };
-    local.current = next;
-    if (!isHost || next.time === null) return;
-    const now = performance.now();
-    if (now - publishAt.current < 1000) return;
-    publishAt.current = now;
-    callback.current?.({
-      animeId: selection.animeId,
-      episode: selection.episode,
-      variant: selection.variant,
-      time: Math.min(MAX_TIME, next.time),
-      playing: next.playing,
-    });
-  }, [isHost, selection.animeId, selection.episode, selection.variant]);
+    lastHostTelemetry.current = telemetry;
+  }, [isHost, telemetry]);
 
   useEffect(() => {
-    if (hostJumped(previousTelemetry.current, telemetry)) seekRevision.current++;
-    previousTelemetry.current = telemetry;
-    telemetryRef.current = telemetry;
-    receivedAt.current = performance.now();
-  }, [telemetry]);
-
-  const handleLoad = () => {
-    setReady(true);
-    setError("");
-    command("getState");
-  };
-
-  useEffect(() => {
-    const onMessage = (event) => {
-      if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
-      const message = typeof event.data === "string" ? (() => { try { return JSON.parse(event.data); } catch { return null; } })() : event.data;
-      const eventName = String(message?.data?.event || message?.event || message?.name || message?.type || "").toLowerCase();
-      if (eventName === "ready") {
-        setReady(true);
-        command("getState");
-        return;
-      }
-      if (eventName === "error") {
-        const detail = message?.data?.message || message?.message;
-        if (typeof detail === "string") setError(detail);
-        return;
-      }
-      accept(anigatoSnapshot(message));
+    const receive = (event) => {
+      const snapshot = anigatoRoomTime(event, frame.current, origin);
+      if (!snapshot || !isHost) return;
+      const now = Date.now();
+      if (now - lastPublished.current < 350) return;
+      lastPublished.current = now;
+      callback.current?.({
+        animeId: selection.animeId,
+        episode: selection.episode,
+        variant: selection.variant,
+        time: snapshot.time,
+        playing: snapshot.playing,
+      });
     };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [accept, command, origin]);
-
-  useEffect(() => {
-    if (!ready || isHost) return undefined;
-    let cancelled = false;
-    const sync = () => {
-      const host = telemetryRef.current;
-      if (!host || applying.current || cancelled) return;
-      const target = anigatoRoomTarget(host, receivedAt.current);
-      if (target === null) return;
-      const forceSeek = seekRevision.current > 0;
-      if (!shouldSeek({
-        current: local.current.time,
-        target,
-        lastSeekAt: lastSeekAt.current,
-        now: performance.now(),
-        hostSeek: forceSeek,
-      })) {
-        if (host.playing !== null && host.playing !== local.current.playing) {
-          command(host.playing ? "play" : "pause");
-          local.current.playing = host.playing;
-        }
-        seekRevision.current = 0;
-        return;
-      }
-      applying.current = true;
-      const now = performance.now();
-      lastSeekAt.current = now;
-      command("seek", { time: target, currentTime: target });
-      local.current.time = target;
-      if (host.playing !== null && host.playing !== local.current.playing) {
-        command(host.playing ? "play" : "pause");
-        local.current.playing = host.playing;
-      }
-      seekRevision.current = 0;
-      // Leave time for the iframe to report whether it understood the guessed command.
-      window.setTimeout(() => { applying.current = false; }, 350);
-    };
-    sync();
-    const timer = window.setInterval(sync, 900);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [command, isHost, ready]);
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [isHost, origin, selection.animeId, selection.episode, selection.variant]);
 
   return (
     <div className="aniembed-room anigato-room">
       <div className="aniembed-screen">
         <iframe
+          key={frameSrc}
           ref={frame}
-          src={src}
-          title={`${selection.title} — best-effort synchronized AniGato room player`}
+          src={frameSrc}
+          title={`${selection.title} — position-synced Anigato room player`}
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="origin"
-          onLoad={handleLoad}
+          onLoad={() => setFrameReady(true)}
         />
       </div>
       <div className="aniembed-sync-status" aria-live="polite">
-        <strong><Radio size={14} />{isHost ? "ANIGATO SYNC · HOST CONTROLS" : "ANIGATO SYNC · FOLLOWING HOST"}</strong>
-        <span>{!ready ? "Connecting to Anigato…" : "Trying to follow host play, pause and position. The player may ignore unsupported commands."}</span>
-        {!isHost && <small>Each browser may need one click to allow playback.</small>}
-        {error && <small className="error-text" role="status">{error}</small>}
+        <strong><Radio size={14} />{isHost ? "ANIGATO POSITION · HOST" : "ANIGATO POSITION · FOLLOWING"}</strong>
+        <span>{!frameReady ? "Connecting to Anigato…" : isHost
+          ? "Room position updates use Anigato’s documented time events."
+          : "Starts at the host’s latest position and reloads at that position after a host seek. Play and pause remain independent."}</span>
       </div>
     </div>
   );
