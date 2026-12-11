@@ -56,7 +56,10 @@ try {
     const sidebarGroups = [...sidebar.querySelectorAll(".sidebar-nav-section > .nav-label")].map((label) => label.textContent.trim());
     assert.deepEqual(sidebarGroups, ["START", "DISCOVER", "YOUR LIBRARY", "COMMUNITY", "MORE TO EXPLORE", "SETTINGS"], "sidebar links are separated into clear groups");
     assert.match(sidebar.textContent, /QUICK BROWSE/);
-    assert(sidebar.querySelector(".nav-music-toggle[aria-pressed]"), "background music is organized as a settings toggle");
+    const musicToggle = sidebar.querySelector(".nav-music-toggle[aria-pressed]");
+    assert(musicToggle, "background music is organized as a settings toggle");
+    assert.equal(musicToggle.querySelector(".nav-music-off")?.textContent, "OFF", "the original OFF indicator remains visible");
+    assert(!musicToggle.querySelector(".nav-switch"), "the replacement switch badge is not used");
     const switchButton=()=>document.querySelector('[role="switch"][aria-label*="library sync"]');
     assert(switchButton(),`${provider}: list switch rendered`);
     assert.equal(switchButton().getAttribute('aria-checked'),'false');
