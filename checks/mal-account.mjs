@@ -51,7 +51,9 @@ function fixtureCache(listPages, profile = profileHtml) {
         return { status: 200, body: Buffer.from(typeof value === "string" ? value : JSON.stringify(value)) };
       }
       if (profile instanceof Error) throw profile;
-      return { status: 200, body: Buffer.from(profile) };
+      const value = typeof profile === "function" ? profile(url) : profile;
+      if (value instanceof Error) throw value;
+      return { status: 200, body: Buffer.from(typeof value === "string" ? value : JSON.stringify(value)) };
     },
   };
 }
@@ -113,6 +115,14 @@ const cases = [
     ];
     for (const [markup, expected] of cases) assert.equal(parseMalProfile(markup).avatar, expected);
     assert.equal(parseMalProfile('<img src="https://cdn.myanimelist.net/images/anime/1.jpg">').avatar, "", "anime cover art is not accepted as an avatar");
+  }],
+  ["a Jikan avatar fallback fills the profile picture when MAL returns no avatar markup", async () => {
+    const cache = fixtureCache({ 0: [row(1)] }, (url) => url.includes("api.jikan.moe")
+      ? JSON.stringify({ data: { images: { jpg: { image_url: "https://cdn.myanimelist.net/images/userimages/777.jpg" } } } })
+      : "<html><body>Profile markup without an avatar</body></html>");
+    const account = await createMalAccountResolver({ cache })("User");
+    assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/images/userimages/777.jpg");
+    assert.ok(cache.calls.some((url) => url === "https://api.jikan.moe/v4/users/User/full"));
   }],
   ["the resolver paginates by 300, deduplicates, and attaches profile stats", async () => {
     const cache = fixtureCache({
