@@ -135,6 +135,33 @@ function isRetryableLoginError(e) {
   return !e.status || e.status === 429 || e.status >= 500;
 }
 
+const PROFILE_CACHE_PREFIX = "ct-profile-snapshot-v1:";
+const profileCacheKey = (saved) => `${PROFILE_CACHE_PREFIX}${saved.provider}:${encodeURIComponent(saved.username.toLowerCase())}`;
+const sameSavedProfile = (user, saved) => Boolean(user && saved && user.provider === saved.provider
+  && String(user.sourceName || user.name || "").trim().toLowerCase() === saved.username.trim().toLowerCase());
+function readProfileSnapshot(saved) {
+  if (!saved) return null;
+  try {
+    const snapshot = JSON.parse(sessionStorage.getItem(profileCacheKey(saved)) || "null");
+    if (!snapshot || snapshot.provider !== saved.provider || snapshot.username !== saved.username.toLowerCase()
+        || !snapshot.user || !Array.isArray(snapshot.entries)) return null;
+    return snapshot;
+  } catch { return null; }
+}
+function writeProfileSnapshot(saved, result, updatedAt = Date.now()) {
+  if (!saved || !result?.user || !Array.isArray(result.entries)) return;
+  try {
+    sessionStorage.setItem(profileCacheKey(saved), JSON.stringify({
+      provider: saved.provider,
+      username: saved.username.toLowerCase(),
+      user: result.user,
+      entries: result.entries,
+      listError: result.listError || "",
+      updatedAt,
+    }));
+  } catch { /* This fast path is optional when session storage is full or disabled. */ }
+}
+
 async function loadAniListAccount(username, { fresh = false } = {}) {
   // One AniList request for the profile and the list together. Every request counts
   // against the shared server budget, so login sends one instead of two.
@@ -198,25 +225,35 @@ async function loadAniListAccount(username, { fresh = false } = {}) {
 async function loadMalAccount(username) {
   const account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
   if (!account.user || !Array.isArray(account.entries)) throw Error("MyAnimeList returned an unreadable profile. Please try again.");
-  let user = account.user;
-  if (!user.avatar?.large) {
-    try {
-      const fallback = await apiJson(`/api/mal-avatar?username=${encodeURIComponent(username)}`, { timeout: 25000 });
-      if (fallback.avatar) user = { ...user, avatar: { large: fallback.avatar, medium: fallback.avatar } };
-    } catch { /* Profile picture is optional; a failed avatar lookup never blocks the list. */ }
-  }
-  return { user, entries: account.entries, listError: "" };
+  // The Vercel egress lookup is optional and can take several seconds; never make the
+  // profile and imported list wait on a missing picture. The caller retries it in background.
+  return {
+    user: account.user,
+    entries: account.entries,
+    listError: "",
+    avatarFallback: account.user.avatar?.large ? "" : username,
+  };
 }
 
 export function useAnimeAccount() {
-  const [auth, setAuth] = useState({ user: null, loading: true, error: "" });
-  const [entries, setEntries] = useState([]);
+  const [initialSnapshot] = useState(() => {
+    try {
+      const saved = readSavedAccount(localStorage);
+      return { saved, snapshot: readProfileSnapshot(saved) };
+    } catch { return { saved: null, snapshot: null }; }
+  });
+  const [auth, setAuth] = useState(() => {
+    const { saved, snapshot } = initialSnapshot;
+    const user = snapshot ? withAvatarOverride(localStorage, saved, withDisplayName(localStorage, saved, snapshot.user)) : null;
+    return { user, loading: Boolean(saved && !snapshot), error: "" };
+  });
+  const [entries, setEntries] = useState(() => initialSnapshot.snapshot?.entries || []);
   const [listLoading, setListLoading] = useState(false);
-  const [listError, setListError] = useState("");
-  const [listUpdated, setListUpdated] = useState(null);
+  const [listError, setListError] = useState(() => initialSnapshot.snapshot?.listError || "");
+  const [listUpdated, setListUpdated] = useState(() => initialSnapshot.snapshot?.updatedAt || null);
   const retryTimer = useRef(null);
   const retryDelay = useRef(LOGIN_RETRY_FIRST);
-  const loadedAt = useRef(0);
+  const loadedAt = useRef(initialSnapshot.snapshot?.updatedAt || 0);
   const requestSerial = useRef(0);
 
   const clearRetry = () => {
@@ -239,7 +276,7 @@ export function useAnimeAccount() {
       return;
     }
 
-    setAuth((prev) => ({ ...prev, loading: true, error: "" }));
+    setAuth((prev) => ({ ...prev, loading: !sameSavedProfile(prev.user, saved), error: "" }));
     setListLoading(true);
     setListError("");
 
@@ -253,16 +290,37 @@ export function useAnimeAccount() {
       clearRetry();
       retryDelay.current = LOGIN_RETRY_FIRST;
       const namedUser = withDisplayName(localStorage, saved, result.user);
+      const updatedAt = Date.now();
+      writeProfileSnapshot(saved, result, updatedAt);
       setAuth({ user: withAvatarOverride(localStorage, saved, namedUser), loading: false, error: "" });
       setEntries(result.entries);
       setListError(result.listError);
-      setListUpdated(result.listError ? null : Date.now());
-      loadedAt.current = result.listError ? 0 : Date.now();
+      setListUpdated(result.listError ? null : updatedAt);
+      loadedAt.current = result.listError ? 0 : updatedAt;
+
+      if (result.avatarFallback && !namedUser.avatarIsCustom) {
+        const fallbackUsername = result.avatarFallback;
+        apiJson(`/api/mal-avatar?username=${encodeURIComponent(fallbackUsername)}`, { timeout: 10000 })
+          .then((fallback) => {
+            if (!fallback.avatar || serial !== requestSerial.current) return;
+            const fallbackUser = { ...result.user, avatar: { large: fallback.avatar, medium: fallback.avatar } };
+            writeProfileSnapshot(saved, { ...result, user: fallbackUser }, updatedAt);
+            setAuth((previous) => sameSavedProfile(previous.user, saved) && !previous.user.avatarIsCustom
+              ? { ...previous, user: withAvatarOverride(localStorage, saved, withDisplayName(localStorage, saved, fallbackUser)) }
+              : previous);
+          })
+          .catch(() => {});
+      }
     } catch (e) {
       if (serial !== requestSerial.current) return;
       const stillSaved = !!readSavedAccount(localStorage);
       const retrying = stillSaved && isRetryableLoginError(e);
-      setAuth({ user: null, loading: false, error: retrying ? `${e.message} Trying again automatically.` : e.message });
+      const confirmedMissingAniListUser = e.status === 404 && /^No AniList profile named/.test(e.message);
+      setAuth((previous) => ({
+        user: !confirmedMissingAniListUser && sameSavedProfile(previous.user, saved) ? previous.user : null,
+        loading: false,
+        error: retrying ? `${e.message} Trying again automatically.` : e.message,
+      }));
       setListError(e.message);
       // Only forget the saved account when AniList says the profile does not exist. A 404 that
       // comes from a partial/upstream hiccup must not silently sign anyone out.
@@ -296,14 +354,29 @@ export function useAnimeAccount() {
   const login = (provider, username) => {
     clearRetry();
     retryDelay.current = LOGIN_RETRY_FIRST;
-    saveSavedAccount(localStorage, provider, username);
-    setAuth({ user: null, loading: true, error: "" });
-    setEntries([]);
-    setListUpdated(null);
+    const saved = saveSavedAccount(localStorage, provider, username);
+    const snapshot = readProfileSnapshot(saved);
+    if (snapshot) {
+      setAuth({ user: withAvatarOverride(localStorage, saved, withDisplayName(localStorage, saved, snapshot.user)), loading: false, error: "" });
+      setEntries(snapshot.entries);
+      setListError(snapshot.listError || "");
+      setListUpdated(snapshot.updatedAt || null);
+      loadedAt.current = snapshot.updatedAt || 0;
+    } else {
+      setAuth({ user: null, loading: true, error: "" });
+      setEntries([]);
+      setListError("");
+      setListUpdated(null);
+      loadedAt.current = 0;
+    }
     refresh(true);
   };
 
   const logout = () => {
+    const saved = readSavedAccount(localStorage);
+    if (saved) {
+      try { sessionStorage.removeItem(profileCacheKey(saved)); } catch { /* Optional cache cleanup. */ }
+    }
     requestSerial.current++;
     clearRetry();
     retryDelay.current = LOGIN_RETRY_FIRST;
@@ -704,7 +777,15 @@ function ProfileLibrary({ entries, localEntries, providerName, provider, listLoa
   const [status, setStatus] = useState("CURRENT");
   const [filter, setFilter] = useState("");
   const combined = useMemo(() => mergeProfileEntries(entries, localEntries, provider), [entries, localEntries, provider]);
-  const currentList = combined.filter((e) => e.status === status && title(e.media).toLowerCase().includes(filter.toLowerCase()));
+  const countsByStatus = useMemo(() => {
+    const counts = new Map();
+    for (const entry of combined) counts.set(entry.status, (counts.get(entry.status) || 0) + 1);
+    return counts;
+  }, [combined]);
+  const currentList = useMemo(() => {
+    const needle = filter.toLowerCase();
+    return combined.filter((entry) => entry.status === status && title(entry.media).toLowerCase().includes(needle));
+  }, [combined, status, filter]);
   return (<>
       <div className="profile-status-grid">
         {STATUS.map(([key, label]) => (
@@ -714,7 +795,7 @@ function ProfileLibrary({ entries, localEntries, providerName, provider, listLoa
             onClick={() => setStatus(key)}
           >
             <span>{label}</span>
-            <strong>{!listLoading ? combined.filter((e) => e.status === key).length : "—"}</strong>
+            <strong>{!listLoading ? countsByStatus.get(key) || 0 : "—"}</strong>
           </button>
         ))}
       </div>
@@ -865,9 +946,20 @@ export function SchedulePage({ onWatch }) {
     if (!week.some((d) => dateKey(d) === chosen)) setChosen(dateKey(week[0]));
   }, [week, chosen]);
 
-  const visible = items.filter(
-    (x) => dateKey(new Date(x.airingAt * 1000)) === chosen && title(x.media).toLowerCase().includes(filter.toLowerCase())
-  ).sort((a, b) => a.airingAt - b.airingAt);
+  const airingCounts = useMemo(() => {
+    const counts = new Map();
+    for (const item of items) {
+      const key = dateKey(new Date(item.airingAt * 1000));
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return counts;
+  }, [items]);
+  const visible = useMemo(() => {
+    const needle = filter.toLowerCase();
+    return items.filter((item) => dateKey(new Date(item.airingAt * 1000)) === chosen
+      && title(item.media).toLowerCase().includes(needle))
+      .sort((a, b) => a.airingAt - b.airingAt);
+  }, [items, chosen, filter]);
 
   return (
     <>
@@ -888,7 +980,7 @@ export function SchedulePage({ onWatch }) {
           <button key={dateKey(d)} className={`${dateKey(d) === chosen ? "active" : ""} ${dateKey(d) === dateKey(new Date()) ? "today" : ""}`} onClick={() => setChosen(dateKey(d))}>
             <small>{d.toLocaleDateString(undefined, { weekday: "short" })}</small>
             <strong>{d.getDate()}</strong>
-            <span>{loading ? "…" : `${items.filter((x) => dateKey(new Date(x.airingAt * 1000)) === dateKey(d)).length} airing`}</span>
+            <span>{loading ? "…" : `${airingCounts.get(dateKey(d)) || 0} airing`}</span>
           </button>
         ))}
       </div>
@@ -930,25 +1022,40 @@ export function NewsPage({ upcoming, onWatch }) {
   const [feed, setFeed] = useState(null);
   const [airing, setAiring] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [airLoading, setAirLoading] = useState(false);
   const [error, setError] = useState("");
   const [airError, setAirError] = useState("");
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let cancel = false;
-    setLoading(true); setError("");
-    
-    request("/api/news").then((d) => { if (!cancel) setFeed(d); }).catch((e) => { if (!cancel) setError(e.message); }).finally(() => { if (!cancel) setLoading(false); });
-
-    fetchJikan(`top/anime?filter=airing&limit=12`).then((data) => {
-      if (!cancel && data.data) {
-        const mapped = data.data.map((item) => ({ id: item.mal_id, media: mapJikanAnime(item), episode: "TBA", airingAt: Date.now() / 1000 })).filter(x => x.media);
-        setAiring(mapped);
-      }
-    }).catch((e) => { if (!cancel) setAirError(e.message); });
-
+    setLoading(true);
+    setError("");
+    request("/api/news")
+      .then((data) => { if (!cancel) setFeed(data); })
+      .catch((e) => { if (!cancel) setError(e.message); })
+      .finally(() => { if (!cancel) setLoading(false); });
     return () => { cancel = true; };
   }, [revision]);
+
+  // The first visit to News only needs the article feed. Fetch the airing catalogue
+  // when that tab is opened, then keep it mounted in state for quick tab switches.
+  useEffect(() => {
+    if (tab !== "anilist") return undefined;
+    let cancel = false;
+    setAirLoading(true);
+    setAirError("");
+    fetchJikan("top/anime?filter=airing&limit=12")
+      .then((data) => {
+        if (!cancel && data.data) {
+          const mapped = data.data.map((item) => ({ id: item.mal_id, media: mapJikanAnime(item), episode: "TBA", airingAt: Date.now() / 1000 })).filter((item) => item.media);
+          setAiring(mapped);
+        }
+      })
+      .catch((e) => { if (!cancel) setAirError(e.message); })
+      .finally(() => { if (!cancel) setAirLoading(false); });
+    return () => { cancel = true; };
+  }, [revision, tab]);
 
   return (
     <>
@@ -983,7 +1090,7 @@ export function NewsPage({ upcoming, onWatch }) {
       ) : (
         <>
           <div className="section-heading"><div><h2>Popular Anime Airing Now</h2><p>Currently airing shows fetched from MyAnimeList.</p></div></div>
-          {airError ? <ErrorBox error={airError} retry={() => setRevision((x) => x + 1)} /> : (
+          {airError ? <ErrorBox error={airError} retry={() => setRevision((x) => x + 1)} /> : airLoading && !airing.length ? <Loading text="Checking what is airing…" /> : (
             <div className="airing-updates">
               {airing.map((x) => (
                 <button className="airing-update glass" key={x.id} onClick={() => onWatch(x.media, x.episode)}>
@@ -1192,7 +1299,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const nameRef = useRef(displayName);
   nameRef.current = displayName;
   
-  const normalizeRoom = (r) => ({ ...r, playback: { ...r.playback, serverTime: r.serverTime }, telemetry: r.telemetry ? { ...r.telemetry, serverTime: r.serverTime } : null });
+  const normalizeRoom = (r) => ({
+    ...r,
+    playback: { ...r.playback, serverTime: r.serverTime },
+    telemetry: r.telemetry ? { ...r.telemetry, serverTime: r.serverTime } : null,
+  });
   
   useEffect(() => {
     // Production builds must point at the backend (set by the Netlify build). Without it,
@@ -1355,7 +1466,10 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     try { await send("room:leave", {}); } catch {}
     setRoom(null); roomCode.current = ""; history.replaceState(null, "", location.pathname);
   }
-  async function choose(data) { try { await send("room:select", data); setError(""); setResults([]); } catch (e) { setError(e.message); } }
+  async function choose(data) {
+    try { await send("room:select", data); setError(""); setResults([]); }
+    catch (e) { setError(e.message); }
+  }
   function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || (sp?.type === "list" && !sp.roomEpisodes)) { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: sp?.roomEpisodes ? specialEpisodeTotal(sp) : a.episodes || null, variant: "sub", provider: "mclaren" }); }
   async function find(e) { e.preventDefault(); if (!query.trim()) return; setSearchBusy(true); setError(""); try { setResults(await searchAnime(query.trim())); } catch (e) { setError(e.message); } finally { setSearchBusy(false); } }
   async function chat(e) { e.preventDefault(); if (!text.trim()) return; try { await send("room:chat", { text }); setText(""); } catch (e) { setError(e.message); } }
@@ -1391,8 +1505,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
-  // Full screen button for YouTube, Ferrari, and live screen-share streams.
-  const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
+  // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
+  const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
 
   function stopScreenShare(notify = true) {
     for (const entry of peersRef.current.values()) entry.pc.close();
@@ -1530,7 +1644,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
             <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>AniEmbed · synchronized</h3><p>When the host chooses AniEmbed, guests follow play, pause and seeking through AniEmbed’s documented player messaging API. Other anime servers share the selection but play independently.</p></span></div>
+            <div><Play size={22} /><span><h3>AniEmbed · synchronized</h3><p>McLaren uses AniEmbed’s player messaging API for play, pause and seeking. Aston Martin also tries a best-effort Anigato message bridge; because that interface is undocumented, the embed may ignore sync commands. Other anime servers share the selection but play independently.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
