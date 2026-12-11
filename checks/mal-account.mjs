@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createMalAccountResolver,
   mapMalAccountEntry,
+  parseJikanUserProfile,
   parseMalAppInfo,
   parseMalDate,
   parseMalProfile,
@@ -117,6 +118,27 @@ const cases = [
     assert.equal(profile.minutesWatched, Math.round(34.25 * 24 * 60));
     assert.equal(profile.episodesWatched, 2048);
     assert.equal(profile.meanScore, 8.1);
+  }],
+  ["Jikan public profile data fills missing MAL avatar and watched stats", async () => {
+    const payload = {
+      data: {
+        images: { webp: { image_url: "https://cdn.myanimelist.net/images/userimages/456.jpg" } },
+        statistics: { anime: { days_watched: 34.25, episodes_watched: 2048, mean_score: 8.1 } },
+      },
+    };
+    assert.deepEqual(parseJikanUserProfile(payload), {
+      avatar: "https://cdn.myanimelist.net/images/userimages/456.jpg",
+      minutesWatched: Math.round(34.25 * 24 * 60),
+      episodesWatched: 2048,
+      meanScore: 8.1,
+    });
+    assert.equal(parseJikanUserProfile({ data: { statistics: { anime: {} } } }).minutesWatched, null, "missing Jikan stats are not misreported as zero");
+    const cache = fixtureCache({ 0: [row(1)] }, (url) => url.includes("/users/User/full") ? JSON.stringify(payload) : "<html><body>Profile stats unavailable</body></html>");
+    const account = await createMalAccountResolver({ cache })("User");
+    assert.equal(account.user.avatar.large, payload.data.images.webp.image_url);
+    assert.equal(account.user.statistics.anime.minutesWatched, Math.round(34.25 * 24 * 60));
+    assert(cache.calls.some((url) => url.includes("api.jikan.moe/v4/users/User/full")), "Jikan is tried when MAL HTML has no avatar or stats");
+    assert(!cache.calls.some((url) => url.includes("malappinfo.php")), "a successful mirror response avoids unnecessary fallback requests");
   }],
   ["MAL public XML stats provide a fallback for unavailable profile-page counters", async () => {
     const xml = `<myanimelist><myinfo><user_episodes>2,048</user_episodes><user_days_spent_watching>34.25</user_days_spent_watching><user_mean_score>8.1</user_mean_score></myinfo></myanimelist>`;
