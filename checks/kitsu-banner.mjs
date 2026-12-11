@@ -58,6 +58,9 @@ assert.equal((await request({})).code, 400);
 upstream = { data: [] };
 assert.equal((await request({ aniListId: "12" })).body.banner, null);
 assert.equal(calls.at(-1).url.searchParams.get("filter[externalSite]"), "anilist/anime");
+const beforeMissingRetry = calls.length;
+assert.equal((await request({ aniListId: "12" })).body.banner, null);
+assert.equal(calls.length, beforeMissingRetry + 1, "unmapped responses are retried instead of being cached");
 upstream = {
   data: [{ ...payload.data[0], attributes: { externalSite: "myanimelist/anime", externalId: "201" } }],
   included: [{ ...payload.included[0], attributes: { nsfw: false, coverImage: null } }],

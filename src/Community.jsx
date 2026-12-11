@@ -1504,6 +1504,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
+  const isAnigatoRoom = selection?.type === "anime" && selection.provider === "astonmartin" && !roomSpecial;
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
@@ -1644,7 +1645,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
             <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>AniEmbed · synchronized</h3><p>McLaren uses AniEmbed’s player messaging API for play, pause and seeking. Aston Martin also tries a best-effort Anigato message bridge; because that interface is undocumented, the embed may ignore sync commands. Other anime servers share the selection but play independently.</p></span></div>
+            <div><Play size={22} /><span><h3>Anime player sync</h3><p>McLaren follows play, pause and seeking through AniEmbed’s documented API. Aston Martin shares the host’s position using Anigato’s documented time events and t= start position; play and pause remain independent.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
@@ -1686,6 +1687,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
                   ) : isAniEmbed ? (
                     <><span className="synced-badge">SYNCHRONIZED ANIEMBED</span>{isHost ? "Your player controls the room." : "Following the host’s play, pause and seeking."}</>
+                  ) : isAnigatoRoom ? (
+                    <><span className="synced-badge">ANIGATO POSITION SYNC</span>{isHost ? "Your position is shared with the room." : "Starts at the host’s position and realigns after a seek; play and pause remain independent."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (
