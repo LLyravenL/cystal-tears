@@ -3,7 +3,7 @@
 import { createUpstreamCache } from "./upstream-cache.mjs";
 
 const MAL_ORIGIN = "https://myanimelist.net";
-const JIKAN_ORIGIN = "https://api.jikan.moe/v4";
+const MAL_API_ORIGIN = "https://api.myanimelist.net/v2";
 const PAGE_SIZE = 300;
 const MAX_PAGES = 50; // 15,000 entries; never return a silently truncated account.
 const STATUS = { 1: "CURRENT", 2: "COMPLETED", 3: "PAUSED", 4: "DROPPED", 6: "PLANNING" };
@@ -122,23 +122,20 @@ function profileNumber(text, label, decimal = false) {
   return Number.isFinite(value) ? value : null;
 }
 
-/** Read the public MAL statistics mirror returned by Jikan. */
-export function parseJikanUserProfile(payload) {
-  const data = payload?.data || payload || {};
-  const anime = data.statistics?.anime || {};
+/** Parse user and aggregate anime statistics returned by the official MAL API. */
+export function parseMalApiProfile(payload) {
+  const stats = payload?.anime_statistics || {};
   const numeric = (value) => {
     if (value == null || value === "") return null;
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
   };
-  const days = numeric(anime.days_watched);
-  const episodes = numeric(anime.episodes_watched);
-  const meanScore = numeric(anime.mean_score);
+  const days = numeric(stats.num_days_watched);
   return {
-    avatar: data.images?.webp?.image_url || data.images?.jpg?.image_url || "",
-    episodesWatched: episodes,
+    avatar: typeof payload?.picture === "string" && /^https:\/\//i.test(payload.picture) ? payload.picture : "",
+    episodesWatched: numeric(stats.num_episodes),
     minutesWatched: days === null ? null : Math.round(days * 24 * 60),
-    meanScore,
+    meanScore: numeric(stats.mean_score),
   };
 }
 
@@ -183,7 +180,7 @@ export function parseMalProfile(html) {
   };
 }
 
-export function createMalAccountResolver({ cache = createUpstreamCache() } = {}) {
+export function createMalAccountResolver({ cache = createUpstreamCache(), clientId = process.env.MAL_CLIENT_ID || "" } = {}) {
   async function read(url, accept, extraHeaders = {}, upstream = "mal-public") {
     const result = await cache.get({
       upstream,
@@ -243,28 +240,28 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
           if (!entries.length) throw error;
         }
 
-        // Jikan mirrors public MAL profile metadata and is less fragile than MAL's
-        // profile HTML. Use it when MAL omits either of the two requested fields.
-        if (!profile.avatar || profile.minutesWatched === null) {
+        // If the profile HTML omits private-page counters, query MAL's own public
+        // v2 user endpoint with the site's registered client ID. No user token is used.
+        if (clientId && (!profile.avatar || profile.minutesWatched === null)) {
           try {
             const response = await read(
-              `${JIKAN_ORIGIN}/users/${encodeURIComponent(username)}/full`,
+              `${MAL_API_ORIGIN}/users/${encodeURIComponent(username)}?fields=anime_statistics`,
               "application/json",
-              { "User-Agent": "CrystalTears/0.8 (anime watch site; +https://github.com/LLyravenL/cystal-tears)" },
-              "jikan-public",
+              { "X-MAL-CLIENT-ID": clientId },
+              "mal-api",
             );
-            const candidate = parseJikanUserProfile(JSON.parse(response.body));
+            const candidate = parseMalApiProfile(JSON.parse(response.body));
             profile = {
               avatar: profile.avatar || candidate.avatar,
               episodesWatched: profile.episodesWatched ?? candidate.episodesWatched,
               minutesWatched: profile.minutesWatched ?? candidate.minutesWatched,
               meanScore: profile.meanScore ?? candidate.meanScore,
             };
-          } catch { /* Jikan is an optional mirror; keep the MAL profile if it worked. */ }
+          } catch { /* The official API is an optional enhancement; keep the readable list. */ }
         }
 
         // MAL's public XML endpoint is a final stats fallback for accounts whose
-        // HTML profile and Jikan mirror omit aggregate counters.
+        // HTML profile and official API response omit aggregate counters.
         if (profile.minutesWatched === null) {
           try {
             const xml = await read(
