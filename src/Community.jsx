@@ -5,7 +5,7 @@ import {
   ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Check, Clock3,
   Copy, ExternalLink, Heart, KeyRound, Leaf, Link, LoaderCircle, LogIn, LogOut,
   MessageCircle, Monitor, MonitorOff, Newspaper, Pause, Play, RefreshCw, Search, Settings2,
-  ShieldCheck, Sparkles, Users, Video, Volume2, X, User, Maximize, Pencil
+  ShieldCheck, Sparkles, Users, Video, Volume2, X, User, Maximize, Pencil, ImagePlus
 } from "lucide-react";
 import "./community.css";
 import { mergeProfileEntries } from "./profile-local.js";
@@ -16,6 +16,7 @@ import { specialEpisodeTotal, specialEpisodeWarning } from "./specials.js";
 import { GIF_PROVIDER, gifEnabled, gifKey, gifNeedsKey, gifUrl, searchGifs, setGifKey } from "./gifs.js";
 import {
   accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount, saveDisplayName, withDisplayName,
+  saveAvatarOverride, clearAvatarOverride, withAvatarOverride,
 } from "./account-provider.js";
 
 // Who someone is in a room. A connected AniList/MyAnimeList profile gets its own picture
@@ -29,6 +30,36 @@ const initialOf = (value) => ((String(value || "").trim())[0] || "?").toUpperCas
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
 const cover = (a) => a?.coverImage?.large || a?.coverImage?.medium || "";
 const dateKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+async function compressAvatarPhoto(file) {
+  if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Choose a JPG, PNG, or WebP photo from your gallery.");
+  }
+  if (file.size > 12 * 1024 * 1024) throw new Error("Choose a photo smaller than 12 MB.");
+  const source = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read that photo. Please try another one."));
+    reader.readAsDataURL(file);
+  });
+  const image = await new Promise((resolve, reject) => {
+    const preview = new Image();
+    preview.onload = () => resolve(preview);
+    preview.onerror = () => reject(new Error("That photo could not be opened."));
+    preview.src = source;
+  });
+  const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Photo editing is unavailable in this browser.");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  let compressed = canvas.toDataURL("image/webp", 0.84);
+  if (!compressed.startsWith("data:image/webp;")) compressed = canvas.toDataURL("image/jpeg", 0.84);
+  if (compressed.length > 1_500_000) throw new Error("That photo is still too large after resizing. Choose another one.");
+  return compressed;
+}
 
 const STATUS = [
   ["CURRENT", "Watching"],
@@ -221,7 +252,8 @@ export function useAnimeAccount() {
       if (serial !== requestSerial.current) return;
       clearRetry();
       retryDelay.current = LOGIN_RETRY_FIRST;
-      setAuth({ user: withDisplayName(localStorage, saved, result.user), loading: false, error: "" });
+      const namedUser = withDisplayName(localStorage, saved, result.user);
+      setAuth({ user: withAvatarOverride(localStorage, saved, namedUser), loading: false, error: "" });
       setEntries(result.entries);
       setListError(result.listError);
       setListUpdated(result.listError ? null : Date.now());
@@ -291,8 +323,29 @@ export function useAnimeAccount() {
     setAuth(prev => ({ ...prev, user: { ...prev.user, name } }));
   };
 
+  const changeAvatar = (value) => {
+    const saved = readSavedAccount(localStorage);
+    if (!saved || !auth.user) throw new Error("Connect a profile first.");
+    if (value) {
+      saveAvatarOverride(localStorage, saved, value);
+      setAuth(prev => ({
+        ...prev,
+        user: withAvatarOverride(localStorage, saved, {
+          ...prev.user,
+          avatar: prev.user.avatarOriginal || prev.user.avatar,
+        }),
+      }));
+      return;
+    }
+    clearAvatarOverride(localStorage, saved);
+    setAuth(prev => {
+      const { avatarOriginal, avatarIsCustom, ...user } = prev.user;
+      return { ...prev, user: { ...user, avatar: avatarOriginal || user.avatar } };
+    });
+  };
+
   return {
-    auth, entries, listLoading, listError, listUpdated, changeName,
+    auth, entries, listLoading, listError, listUpdated, changeName, changeAvatar,
     busy: false, imports: () => {}, logout, login, refresh, reloadList: () => refresh(true)
   };
 }
@@ -301,14 +354,56 @@ export function useAnimeAccount() {
 export function AccountPage({ account, localEntries = [], onWatch }) {
   const {
     auth, entries, listLoading, listError, listUpdated,
-    logout, login, refresh, reloadList, changeName
+    logout, login, refresh, reloadList, changeName, changeAvatar
   } = account;
   
   const [usernameInput, setUsernameInput] = useState("");
+  const [editingAvatar, setEditingAvatar] = useState(false);
+  const [avatarUrlDraft, setAvatarUrlDraft] = useState("");
+  const [avatarError, setAvatarError] = useState("");
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const avatarFileRef = useRef(null);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState("");
   const [loginProvider, setLoginProvider] = useState("anilist");
+
+  const submitAvatarUrl = (event) => {
+    event.preventDefault();
+    try {
+      changeAvatar(avatarUrlDraft);
+      setAvatarError("");
+      setEditingAvatar(false);
+    } catch (error) {
+      setAvatarError(error.message);
+    }
+  };
+
+  const chooseAvatarFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setAvatarSaving(true);
+    setAvatarError("");
+    try {
+      changeAvatar(await compressAvatarPhoto(file));
+      setEditingAvatar(false);
+    } catch (error) {
+      setAvatarError(error.message);
+    } finally {
+      setAvatarSaving(false);
+    }
+  };
+
+  const resetAvatar = () => {
+    try {
+      changeAvatar("");
+      setAvatarError("");
+      setAvatarUrlDraft("");
+    } catch (error) {
+      setAvatarError(error.message);
+    }
+  };
 
   if (auth.loading) return <Loading text="Checking your profile connection…" />;
   
@@ -489,7 +584,11 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
           {u.avatar?.large ? <img src={u.avatar.large} alt={`${u.name}'s avatar`} /> : <span className="profile-fallback"><Leaf /></span>}
           <div>
             <span className="eyebrow">YOUR OWN LITTLE WORLD</span>
-            <div className="profile-name-row"><h1>{u.name}</h1><button type="button" className="profile-name-edit" aria-label="Change display name" title="Change display name" onClick={() => { setNameDraft(u.name); setNameError(""); setEditingName(true); }}><Pencil size={14} aria-hidden="true" /></button></div>
+            <div className="profile-name-row">
+              <h1>{u.name}</h1>
+              <button type="button" className="profile-name-edit" aria-label="Change display name" title="Change display name" onClick={() => { setNameDraft(u.name); setNameError(""); setEditingName(true); }}><Pencil size={14} aria-hidden="true" /></button>
+              {u.provider === "mal" && <button type="button" className="profile-name-edit" aria-label="Change profile picture" title="Change profile picture" onClick={() => { setAvatarUrlDraft(""); setAvatarError(""); setEditingAvatar((open) => !open); }}><ImagePlus size={16} aria-hidden="true" /></button>}
+            </div>
             {editingName ? (
               <form className="profile-name-form" onSubmit={e => {
                 e.preventDefault();
@@ -502,6 +601,40 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
                 {nameError && <p role="alert">{nameError}</p>}
               </form>
             ) : null}
+
+            {editingAvatar && u.provider === "mal" && (
+              <section className="profile-avatar-editor" aria-label="MyAnimeList profile picture">
+                <form onSubmit={submitAvatarUrl}>
+                  <label htmlFor="profile-avatar-url">Paste a MyAnimeList image URL</label>
+                  <input
+                    id="profile-avatar-url"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    value={avatarUrlDraft}
+                    onChange={(event) => setAvatarUrlDraft(event.target.value)}
+                    placeholder="https://cdn.myanimelist.net/.../userimages/..."
+                    required
+                  />
+                  <button type="submit" className="profile-avatar-button" disabled={!avatarUrlDraft.trim()}>Use image link</button>
+                </form>
+                <div className="profile-avatar-or">or</div>
+                <input
+                  ref={avatarFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={chooseAvatarFile}
+                />
+                <button type="button" className="profile-avatar-button" onClick={() => avatarFileRef.current?.click()} disabled={avatarSaving}>
+                  <ImagePlus size={15} /> {avatarSaving ? "Preparing photo…" : "Choose photo from gallery"}
+                </button>
+                <p className="profile-avatar-note">Your choice is saved only in this browser for this MAL account.</p>
+                {u.avatarIsCustom && <button type="button" className="profile-avatar-reset" onClick={resetAvatar}>Use imported picture instead</button>}
+                {avatarError && <p className="profile-avatar-error" role="alert">{avatarError}</p>}
+                <button type="button" className="profile-avatar-cancel" onClick={() => { setEditingAvatar(false); setAvatarError(""); }}>Close</button>
+              </section>
+            )}
 
             <a href={u.siteUrl || (u.provider === "mal" ? `https://myanimelist.net/profile/${encodeURIComponent(u.sourceName || u.name)}` : `https://anilist.co/user/${encodeURIComponent(u.sourceName || u.name)}`)} target="_blank" rel="noreferrer">View {providerName} profile</a>
           </div>
