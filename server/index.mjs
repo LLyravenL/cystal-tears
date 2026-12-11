@@ -925,7 +925,12 @@ const resolveMalAccount = createMalAccountResolver({ cache: upstreamCache });
 // Public, read-only MAL username profiles. No MAL password or OAuth token is requested.
 app.get("/api/mal/account/:username", asyncRoute(async (req, res) => {
   try {
-    res.json(await resolveMalAccount(req.params.username));
+    const account = await resolveMalAccount(req.params.username);
+    if (req.query.avatarDebug === "1") {
+      const { avatarDiagnostics = {}, user } = account;
+      return res.json({ avatar: user?.avatar?.large || "", ...avatarDiagnostics });
+    }
+    res.json({ user: account.user, entries: account.entries });
   } catch (error) {
     if (error.publicMessage) throw error;
     const message = error.status === 429
