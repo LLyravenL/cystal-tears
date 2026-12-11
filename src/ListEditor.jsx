@@ -4,6 +4,7 @@ import { LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { apiFetch, apiJson } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
+import { loadKitsuBanner, readKitsuBannerCache } from "./kitsu-banner-client.js";
 import { userTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
 import { trackingWithHistory } from "./local-tracking.js";
 import { findProfileEntry, profileEntryFields, useProfileStatus, useProfileProgress, useProfileScore, useProfileRepeat, sameProfileAccount } from "./profile-local.js";
@@ -116,37 +117,24 @@ export default function ListEditor({
   const safeAniListId = Number.isSafeInteger(rawAniListId) && rawAniListId > 0 && rawAniListId <= 10_000_000 ? rawAniListId : 0;
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
   const kitsuKey = safeMalId ? `malId=${safeMalId}` : safeAniListId ? `aniListId=${safeAniListId}` : "";
-  const [kitsuBanner, setKitsuBanner] = useState(() => {
-    if (kitsuBannerUrl) return { key: kitsuKey, url: kitsuBannerUrl };
-    if (!kitsuKey) return { key: "", url: "" };
-    try {
-      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
-      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) return { key: kitsuKey, url: cached.url || "" };
-    } catch { /* Storage is an optional fast path. */ }
-    return { key: "", url: "" };
-  });
+  const [kitsuBanner, setKitsuBanner] = useState(() => ({
+    key: kitsuKey,
+    url: kitsuBannerUrl || readKitsuBannerCache(kitsuKey),
+  }));
   const [bannerRatio, setBannerRatio] = useState(16 / 9);
   const [syncLogoState, setSyncLogoState] = useState({ url: "", status: "" });
   const showSyncLogo = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "loaded");
   const logoFailed = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "error");
   useEffect(() => {
-    if (!kitsuKey || kitsuBannerUrl || kitsuBanner.key === kitsuKey) return undefined;
-    // A resolved mapping is stable enough to reuse for a week, avoiding a slow lookup on every open.
-    try {
-      const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
-      if (cached && Date.now() - Number(cached.savedAt) < 7 * 86400_000) {
-        setKitsuBanner({ key: kitsuKey, url: cached.url || "" });
-        return undefined;
-      }
-    } catch { /* Storage is an optional fast path. */ }
+    if (!kitsuKey || kitsuBannerUrl) return undefined;
+    const cached = readKitsuBannerCache(kitsuKey);
+    if (cached) {
+      setKitsuBanner({ key: kitsuKey, url: cached });
+      return undefined;
+    }
     let cancelled = false;
-    apiJson(`/api/kitsu/banner?${kitsuKey}`, { timeout: 6000 })
-      .then((result) => {
-        if (cancelled) return;
-        const url = result.banner || "";
-        setKitsuBanner({ key: kitsuKey, url });
-        try { window.localStorage.setItem(`ct-kitsu-banner:${kitsuKey}`, JSON.stringify({ url, savedAt: Date.now() })); } catch { /* Ignore quota/privacy restrictions. */ }
-      })
+    loadKitsuBanner(kitsuKey)
+      .then((url) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url }); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [kitsuKey, kitsuBannerUrl]);
