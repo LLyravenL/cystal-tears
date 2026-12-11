@@ -99,16 +99,68 @@ function profileNumber(text, label, decimal = false) {
   return Number.isFinite(value) ? value : null;
 }
 
+function malAvatarUrl(raw) {
+  const candidate = String(raw || "")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#0*38;/gi, "&")
+    .replace(/\\u002f/gi, "/")
+    .replace(/\\+\//g, "/")
+    .trim();
+  const normalized = candidate.startsWith("//") ? `https:${candidate}` : candidate;
+  try {
+    const url = new URL(normalized);
+    const host = url.hostname.toLowerCase();
+    if (host !== "cdn.myanimelist.net" && host !== "myanimelist.cdn-dena.com") return "";
+    if (!url.pathname.toLowerCase().includes("/userimages/")) return "";
+    url.protocol = "https:";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+function profileAvatar(source) {
+  // MAL has served profile pictures from both CDN hostnames and several path shapes.
+  // Inspect image/lazy-load attributes first, then the full markup for CSS and JSON data.
+  const candidates = [];
+  const imageTags = source.match(/<img\b[^>]*>/gi) || [];
+  for (const tag of imageTags) {
+    const tagIndex = source.indexOf(tag);
+    const contextStart = Math.max(0, tagIndex - 280);
+    const context = `${source.slice(contextStart, contextStart + 280)} ${tag}`;
+    const userImageBlock = /user-image|user-profile|profile-avatar|user-avatar/i.test(context);
+    const attrs = tag.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g);
+    for (const attr of attrs) {
+      const name = attr[1].toLowerCase();
+      if (!["src", "data-src", "data-original", "data-lazy-src", "srcset", "data-srcset"].includes(name)) continue;
+      const value = attr[2] ?? attr[3] ?? attr[4] ?? "";
+      for (const part of value.split(",")) {
+        const url = malAvatarUrl(part.trim().split(/\s+/)[0]);
+        if (url) candidates.push({ url, score: (userImageBlock ? 10 : 0) + (name.startsWith("data-") ? 1 : 0) });
+      }
+    }
+  }
+
+  const normalizedSource = source.replace(/\\u002f/gi, "/").replace(/\\+\//g, "/").replace(/&amp;/gi, "&");
+  const urls = normalizedSource.match(/(?:https?:)?\/\/(?:cdn\.myanimelist\.net|myanimelist\.cdn-dena\.com)\/[^\s"'<>]+/gi) || [];
+  for (const raw of urls) {
+    const url = malAvatarUrl(raw.replace(/[),;]+$/, ""));
+    if (url && !candidates.some((candidate) => candidate.url === url)) candidates.push({ url, score: 0 });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.url || "";
+}
+
 /** Avatar and aggregate stats are enhancements; list-derived fallbacks remain available. */
 export function parseMalProfile(html) {
   const source = String(html || "");
-  const avatarMatch = /https:\/\/cdn\.myanimelist\.net\/s\/common\/userimages\/[^"'\s<>]+/i.exec(source);
+  const avatar = profileAvatar(source);
   const text = htmlText(source);
   const animeStart = text.search(/\bAnime Stats\b/i);
   const animeText = animeStart >= 0 ? text.slice(animeStart, animeStart + 4000) : text;
   const days = profileNumber(animeText, "Days", true);
   return {
-    avatar: avatarMatch ? avatarMatch[0].replace(/&amp;/gi, "&") : "",
+    avatar,
     episodesWatched: profileNumber(animeText, "Episodes"),
     minutesWatched: days === null ? null : Math.round(days * 24 * 60),
     meanScore: profileNumber(animeText, "Mean Score", true),
