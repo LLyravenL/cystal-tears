@@ -16,6 +16,17 @@ const cases = [
     assert.equal(calls.length, 1, "Jikan is not called when MAL succeeds");
     assert.equal(calls[0].options.headers.Referer, "https://myanimelist.net/");
   }],
+  ["Vercel egress extracts an avatar from MAL Open Graph metadata", async () => {
+    const calls = [];
+    const ogAvatar = "https://cdn.myanimelist.net/s/common/userimages/og-avatar.jpg";
+    const result = await resolveMalAvatar("Leloill-vi", async (url) => {
+      calls.push(url);
+      return response(200, `<html><head><meta property="og:image" content="${ogAvatar}"></head></html>`);
+    });
+    assert.equal(result.avatar, ogAvatar);
+    assert.equal(result.malAvatarFound, true);
+    assert.equal(calls.length, 1, "Jikan is not called when MAL's OG image is available");
+  }],
   ["Vercel egress uses Jikan only if MAL blocks profile HTML", async () => {
     const calls = [];
     const result = await resolveMalAvatar("Leloill-vi", async (url) => {

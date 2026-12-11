@@ -106,6 +106,11 @@ const cases = [
     assert.equal(profile.minutesWatched, 18000);
     assert.equal(profile.meanScore, 7.75);
   }],
+  ["MAL Open Graph metadata supplies the avatar when there is no image element", () => {
+    const avatar = "https://cdn.myanimelist.net/s/common/userimages/og-avatar.jpg?size=large";
+    const markup = `<html><head><meta content="${avatar}" property="og:image"></head></html>`;
+    assert.equal(parseMalProfile(markup).avatar, avatar);
+  }],
   ["avatar parser recognizes lazy, legacy-CDN, protocol-relative and escaped MAL user images", () => {
     const cases = [
       ['<div class="user-image"><img class="lazyload" data-src="https://cdn.myanimelist.net/images/userimages/42.jpg?t=123"></div>', "https://cdn.myanimelist.net/images/userimages/42.jpg?t=123"],

@@ -125,8 +125,21 @@ function malAvatarUrl(raw) {
 
 function profileAvatar(source) {
   // MAL has served profile pictures from both CDN hostnames and several path shapes.
-  // Inspect image/lazy-load attributes first, then the full markup for CSS and JSON data.
+  // Prefer the public profile's Open Graph image, then inspect image/lazy-load
+  // attributes and the full markup as compatibility fallbacks.
   const candidates = [];
+  const metaTags = source.match(/<meta\b[^>]*>/gi) || [];
+  for (const tag of metaTags) {
+    const attrs = new Map();
+    for (const attr of tag.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+      attrs.set(attr[1].toLowerCase(), attr[2] ?? attr[3] ?? attr[4] ?? "");
+    }
+    const property = (attrs.get("property") || attrs.get("name") || "").toLowerCase();
+    if (!["og:image", "og:image:url", "og:image:secure_url"].includes(property)) continue;
+    const url = malAvatarUrl(attrs.get("content"));
+    if (url) candidates.push({ url, score: 30 });
+  }
+
   const imageTags = source.match(/<img\b[^>]*>/gi) || [];
   for (const tag of imageTags) {
     const tagIndex = source.indexOf(tag);
