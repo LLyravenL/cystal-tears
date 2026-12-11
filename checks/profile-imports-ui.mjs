@@ -33,7 +33,16 @@ class FakeXHR {
     }
     let status=200;
     if (this.url.startsWith('/api/mal-auth/account?')) { status=401; data={error:'No MAL OAuth session'}; }
-    if (this.url.startsWith('/api/mal/account/')) data={user:{id:1,name:'connected',provider:'mal'},entries:rows.map(row=>({...row,media:{...row.media,id:row.media.idMal}}))};
+    if (this.url.startsWith('/api/mal/account/')) {
+      if (provider === 'mal') { status=502; data={error:'Jikan account lookup failed (HTTP 502). MAL returned HTTP 202.'}; }
+      else data={user:{id:1,name:'connected',provider:'mal'},entries:rows.map(row=>({...row,media:{...row.media,id:row.media.idMal}}))};
+    }
+    if (this.url.startsWith('https://api.jikan.moe/v4/users/connected/animelist')) data={data:[
+      {mal_id:5114,title:'Tracked Eight',title_english:'Tracked Eight',type:'TV',status:'Finished Airing',list_status:{status:'completed',score:8,num_episodes_watched:12}},
+      {mal_id:185,title:'Remote Seven',title_english:'Remote Seven',type:'TV',status:'Finished Airing',list_status:{status:'completed',score:7,num_episodes_watched:4}},
+      {mal_id:186,title:'Remote Six',title_english:'Remote Six',type:'TV',status:'Finished Airing',list_status:{status:'completed',score:6,num_episodes_watched:3}},
+    ],pagination:{has_next_page:false}};
+    if (this.url.startsWith('https://api.jikan.moe/v4/users/connected/full')) data={data:{statistics:{anime:{days_watched:4,episodes_watched:19,mean_score:7}}}};
     queueMicrotask(()=>{this.status=status;this.responseText=JSON.stringify(data);this.readyState=4;this.onreadystatechange?.();});
   }
   abort() {}
