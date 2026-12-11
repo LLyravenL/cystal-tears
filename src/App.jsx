@@ -23,6 +23,7 @@ import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
 import { userTitleBackdrop, userTitleBackdropCandidates, preferredTitleBackdrop, prefersHistoryBackdrop, historyCover } from "./title-banners.js";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
+import { loadKitsuBanner } from "./kitsu-banner-client.js";
 const StatsView = React.lazy(() => import("./StatsPanel.jsx").then((module) => ({ default: module.StatsView })));
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
@@ -1819,7 +1820,7 @@ function useEpisodeTitleBanner(anime, detail, identitySettled) {
     Promise.all([
       historyFirst ? fetchTMDbBannerCached(name).catch(() => null) : Promise.resolve(null),
       fetchTMDbTitleBanner({ names: terms, format, year }).catch(() => null),
-      idParam ? apiJson(`/api/kitsu/banner?${idParam}`, { timeout: 10000 }).then(result => result.banner || "").catch(() => "") : Promise.resolve(""),
+      idParam ? loadKitsuBanner(idParam, { timeout: 30000 }).catch(() => "") : Promise.resolve(""),
     ]).then(([history, tmdb, kitsu]) => {
       const selected = history || (historyFirst ? historyPoster : "") || preferredTitleBackdrop(malId) || tmdb;
       if (!cancelled) setResolved({ key, sources: [...new Set([
