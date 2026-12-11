@@ -118,8 +118,13 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
   if (loading && !sourceEntries.length) {
     return <div className="stats-state" role="status">Working out your statistics…</div>;
   }
-  const s = buildProfileStats(selectProfileStatsEntries(sourceEntries, scope));
-  const sum = s.summary;
+  const s = buildProfileStats(selectProfileStatsEntries(sourceEntries, scope), { provider });
+  const sum = { ...s.summary };
+  const accountMinutes = accountUser?.statistics?.anime?.minutesWatched;
+  if (scope === "watched" && accountMinutes != null && Number.isFinite(Number(accountMinutes))) {
+    sum.hoursWatched = Math.round(Number(accountMinutes) / 60);
+    sum.hoursWatchedApproximate = Boolean(accountUser.statistics.anime.minutesWatchedApproximate);
+  }
   const crowd = s.crowd;
   // Same heading pattern as the other pages (eyebrow, title with accent dot, subtitle).
   const header = (
@@ -174,7 +179,7 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
           <div className="stats-kpi">
             <span>Hours watched</span>
             <strong>{fmt(sum.hoursWatched)}</strong>
-            <small>{sum.hoursWatched === null ? "runtime unavailable" : "progress × runtime"}</small>
+            <small>{sum.hoursWatched === null ? "runtime unavailable" : sum.hoursWatchedApproximate ? "estimate · 24 min per episode" : "progress × runtime"}</small>
           </div>
         </div>
       )}

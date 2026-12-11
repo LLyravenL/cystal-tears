@@ -35,7 +35,7 @@ function median(values) {
   return s.length % 2 ? round1(s[mid]) : round1((s[mid - 1] + s[mid]) / 2);
 }
 
-export function buildProfileStats(entries) {
+export function buildProfileStats(entries, { provider = "anilist" } = {}) {
   // One record per title: the first listing wins. A title listed under two lists is counted once.
   const firstByTitle = new Map();
   for (const e of entries || []) if (e?.media?.id && !firstByTitle.has(e.media.id)) firstByTitle.set(e.media.id, e);
@@ -104,9 +104,15 @@ export function buildProfileStats(entries) {
 
   const episodesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0), 0);
   const minutesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0) * (Number(e.media.duration) || 0), 0);
-  // MAL's public list rows do not expose runtime. Never turn missing runtimes into
-  // a confident "0 hours"; a partial total would also silently undercount time.
   const runtimesKnown = titles.length > 0 && titles.every((e) => Number(e.media.duration) > 0);
+  const episodesWithUnknownRuntime = titles.reduce((sum, e) => sum + (Number(e.media.duration) > 0 ? 0 : Number(e.progress) || 0), 0);
+  // MAL list rows do not include runtimes. When requested for MAL, estimate only
+  // the unknown portion at 24 minutes per episode and mark the total approximate.
+  const hoursWatchedApproximate = provider === "mal" && episodesWithUnknownRuntime > 0;
+  const estimatedMinutesWatched = minutesWatched + episodesWithUnknownRuntime * 24;
+  const hoursWatched = runtimesKnown
+    ? Math.round(minutesWatched / 60)
+    : hoursWatchedApproximate ? Math.round(estimatedMinutesWatched / 60) : null;
   const completed = statusCounts.get("COMPLETED") || 0;
 
   // Against the crowd: your score compared with the provider average for the same title.
@@ -144,7 +150,8 @@ export function buildProfileStats(entries) {
       medianScore: median(scores),
       ratedCount: rated.length,
       episodesWatched,
-      hoursWatched: runtimesKnown ? Math.round(minutesWatched / 60) : null,
+      hoursWatched,
+      hoursWatchedApproximate,
     },
     statuses,
     histogram,
