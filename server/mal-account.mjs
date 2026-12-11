@@ -55,6 +55,36 @@ export function sharpMalImage(raw) {
   return `${base}${suffix}`;
 }
 
+/** Decode the row payload MAL embeds in the public anime-list page. */
+function decodeHtmlAttribute(value) {
+  return String(value || "")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">");
+}
+
+export function parseMalListPage(content) {
+  const source = String(content || "");
+  try {
+    const payload = JSON.parse(source);
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload?.data)) return payload.data;
+  } catch { /* MAL's public list route normally returns HTML. */ }
+
+  const rows = [];
+  const attrs = /\bdata-items\s*=\s*(["'])([\s\S]*?)\1/gi;
+  let match;
+  while ((match = attrs.exec(source))) {
+    try {
+      const row = JSON.parse(decodeHtmlAttribute(match[2]));
+      if (row && typeof row === "object" && !Array.isArray(row)) rows.push(row);
+    } catch { /* Ignore unrelated or malformed row attributes. */ }
+  }
+  return rows;
+}
+
 export function mapMalAccountEntry(row) {
   const id = Number(row?.anime_id);
   if (!Number.isSafeInteger(id) || id < 1) return null;
@@ -175,18 +205,24 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
   }
 
   async function readListPage(username, offset) {
-    const url = `${MAL_ORIGIN}/animelist/${encodeURIComponent(username)}/load.json?offset=${offset}&status=7`;
-    const response = await read(url, "application/json");
+    // Fetch the same public list page users open in a browser. MAL's former
+    // /load.json endpoint now returns HTTP 400 from some server locations.
+    const url = `${MAL_ORIGIN}/animelist/${encodeURIComponent(username)}?status=7&offset=${offset}`;
+    const response = await read(url, "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8", MAL_PROFILE_HEADERS);
     if (response.status === 404) throw accountError(404, `No public MyAnimeList anime list was found for "${username}".`);
-    let payload;
-    try { payload = JSON.parse(response.body); } catch { throw accountError(502, "MyAnimeList returned an unreadable anime list. Please try again."); }
-    if (!Array.isArray(payload)) {
-      const errors = Array.isArray(payload?.errors) ? payload.errors : [];
-      const missing = errors.some((item) => /invalid request/i.test(item?.message || ""));
-      if (missing) throw accountError(404, `No public MyAnimeList anime list was found for "${username}". Check the username and list privacy.`);
-      throw accountError(502, "MyAnimeList returned an unexpected anime list. Please try again.");
+    if (response.status < 200 || response.status >= 300) {
+      throw accountError(502, `MyAnimeList returned HTTP ${response.status} for the public anime list.`);
     }
-    return payload;
+    const rows = parseMalListPage(response.body);
+    if (!rows.length && offset === 0) {
+      let payload;
+      try { payload = JSON.parse(response.body); } catch { /* HTML response. */ }
+      if (payload?.errors?.some((item) => /invalid request|not found/i.test(item?.message || "")) || /<title>\s*404 Not Found/i.test(response.body))
+        throw accountError(404, `No public MyAnimeList anime list was found for "${username}". Check the username and list privacy.`);
+      if (!/data-items\s*=/.test(response.body))
+        throw accountError(502, "MyAnimeList returned an unreadable anime list. Please try again.");
+    }
+    return rows;
   }
 
   async function readLegacyMalList(username) {
