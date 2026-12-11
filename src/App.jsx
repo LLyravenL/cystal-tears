@@ -1,7 +1,6 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
-import AnixoRoom from "./AnixoRoom.jsx";
 import { paganiHardsub } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
@@ -1408,7 +1407,7 @@ function BugattiFrame({ title, episode, iframeTitle }) {
   return <TmdbEmbedFrame label="Bugatti" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
-export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry, onEpisodeEnded }) {
+export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
   let src = "";
@@ -1423,8 +1422,6 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry, onE
   else src = p.url(id, episode, variant);
   if (!special && provider === "mclaren")
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
-  if (!special && provider === "koenigsegg")
-    return <AnixoRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} onEpisodeEnded={onEpisodeEnded} />;
   return (
     <div className="player-frame-inner">
       <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />

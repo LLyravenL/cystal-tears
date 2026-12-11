@@ -859,7 +859,7 @@ io.on("connection", (socket) => {
   });
   event("room:telemetry", (data, ack) => {
     const room = rooms.get(socket.data.room), sel = room?.selection;
-    if (!room || room.hostId !== socket.id || sel?.type !== "anime" || !["mclaren", "koenigsegg"].includes(sel.provider))
+    if (!room || room.hostId !== socket.id || sel?.type !== "anime" || sel.provider !== "mclaren")
       throw Error("Only this provider’s room host can publish progress.");
     if (data.animeId !== sel.animeId || data.episode !== sel.episode || data.variant !== sel.variant)
       throw Error("Progress does not match the room selection.");
