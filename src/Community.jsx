@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import "./community.css";
 import { mergeProfileEntries } from "./profile-local.js";
-import { importPublicMalWithJikan } from "./mal-public-import.js";
 import VnRoomBrowser from "./VnRoomBrowser.jsx";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
@@ -166,26 +165,9 @@ async function loadAniListAccount(username, { fresh = false } = {}) {
 }
 
 async function loadMalAccount(username) {
-  let account;
-  try {
-    // Match the AniList public-import flow: the saved username is enough to
-    // fetch a read-only profile and list. MAL OAuth is only for write/sync.
-    account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
-  } catch (serverError) {
-    // If the app server cannot reach the public upstreams, try Jikan v4 from
-    // the visitor's own connection. This also avoids requiring MAL OAuth.
-    if (serverError.status && serverError.status < 500 && serverError.status !== 429) throw serverError;
-    try {
-      account = await importPublicMalWithJikan(username);
-    } catch (deviceError) {
-      const message = deviceError.message || "Jikan API v4 could not be reached from this device.";
-      const combined = Error(`${serverError.message || "The app server could not load the public list."} Direct Jikan v4 fallback also failed: ${message}`);
-      combined.status = deviceError.status || serverError.status;
-      throw combined;
-    }
-  }
+  const account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
   if (!account.user || !Array.isArray(account.entries)) throw Error("MyAnimeList returned an unreadable profile. Please try again.");
-  return { user: account.user, entries: account.entries, listError: account.listError || "" };
+  return { user: account.user, entries: account.entries, listError: "" };
 }
 
 export function useAnimeAccount() {
@@ -240,9 +222,7 @@ export function useAnimeAccount() {
     } catch (e) {
       if (serial !== requestSerial.current) return;
       const stillSaved = !!readSavedAccount(localStorage);
-      // Public MAL reads can be blocked for the server's network route. Retrying a
-      // username-only import on a timer cannot unblock MAL and can amplify that block.
-      const retrying = saved.provider === "anilist" && stillSaved && isRetryableLoginError(e);
+      const retrying = stillSaved && isRetryableLoginError(e);
       setAuth({ user: null, loading: false, error: retrying ? `${e.message} Trying again automatically.` : e.message });
       setListError(e.message);
       // Only forget the saved account when AniList says the profile does not exist. A 404 that
@@ -524,7 +504,7 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
         <div className="profile-stats">
           <span><strong>{stats?.count ?? "—"}</strong>Anime on {providerName}</span>
           <span><strong>{stats?.episodesWatched ?? "—"}</strong>Episodes watched</span>
-          <span><strong title={stats?.minutesWatchedEstimated ? "Estimated from watched episodes and MyAnimeList runtimes" : undefined}>{stats?.minutesWatched != null ? `${stats.minutesWatchedEstimated ? "~" : ""}${Math.round(stats.minutesWatched / 60)}` : "—"}</strong>{stats?.minutesWatchedEstimated ? "Approx. hours watched" : "Hours watched"}</span>
+          <span><strong>{stats?.minutesWatched != null ? Math.round(stats.minutesWatched / 60) : "—"}</strong>Hours watched</span>
         </div>
       </section>
 
