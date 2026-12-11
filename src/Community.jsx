@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import "./community.css";
 import { mergeProfileEntries } from "./profile-local.js";
+import { importPublicMalWithJikan } from "./mal-public-import.js";
 import VnRoomBrowser from "./VnRoomBrowser.jsx";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
@@ -168,15 +169,30 @@ async function loadMalAccount(username) {
   let account;
   try {
     // If this browser already authorized the same MAL account, prefer MAL's
-    // authenticated API over the anonymous public endpoints that may return 502.
+    // authenticated API over anonymous public endpoints.
     account = await apiJson(`/api/mal-auth/account?username=${encodeURIComponent(username)}`, { timeout: 45000 });
-  } catch (error) {
-    if (![401, 409].includes(error.status)) throw error;
-    // Keep username-only imports available when no matching MAL OAuth session exists.
-    account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
+  } catch (authError) {
+    if (![401, 409].includes(authError.status)) throw authError;
+    // Username-only import is the normal public path; OAuth is never required.
+    try {
+      account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
+    } catch (serverError) {
+      // If Render/Vercel cannot reach the public upstreams, try Jikan v4 from
+      // the visitor's own connection. This can succeed when only server egress
+      // is blocked or rate-limited, including older Android WebViews via XHR.
+      if (serverError.status && serverError.status < 500 && serverError.status !== 429) throw serverError;
+      try {
+        account = await importPublicMalWithJikan(username);
+      } catch (deviceError) {
+        const message = deviceError.message || "Jikan API v4 could not be reached from this device.";
+        const combined = Error(`${serverError.message || "The app server could not load the public list."} Direct Jikan v4 fallback also failed: ${message}`);
+        combined.status = deviceError.status || serverError.status;
+        throw combined;
+      }
+    }
   }
   if (!account.user || !Array.isArray(account.entries)) throw Error("MyAnimeList returned an unreadable profile. Please try again.");
-  return { user: account.user, entries: account.entries, listError: "" };
+  return { user: account.user, entries: account.entries, listError: account.listError || "" };
 }
 
 export function useAnimeAccount() {
