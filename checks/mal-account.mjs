@@ -6,6 +6,7 @@ import {
   mapJikanListEntry,
   parseJikanUserProfile,
   parseMalAppInfo,
+  parseMalAppInfoEntries,
   parseMalDate,
   parseMalListPage,
   parseMalProfile,
@@ -228,6 +229,34 @@ const cases = [
     assert.equal(account.user.statistics.anime.minutesWatched, Math.round(34.25 * 24 * 60));
     assert.equal(account.user.statistics.anime.episodesWatched, 2048);
     assert(cache.calls.some((url) => url.includes("malappinfo.php")), "the XML endpoint is queried when HTML stats are absent");
+  }],
+  ["public MAL XML can import a username list if Jikan and the HTML page fail", async () => {
+    const xml = `<myanimelist><myinfo><user_episodes>24</user_episodes><user_days_spent_watching>1.5</user_days_spent_watching><user_mean_score>8</user_mean_score></myinfo><anime><series_animedb_id>42</series_animedb_id><series_title>Example &amp; Story</series_title><series_title_english>Example Story</series_title_english><series_image>https://cdn.myanimelist.net/images/anime/42.jpg</series_image><series_type>TV</series_type><series_episodes>12</series_episodes><series_start>2024-04-02</series_start><series_status>Finished Airing</series_status><my_score>9</my_score><my_watched_episodes>12</my_watched_episodes><my_status>Completed</my_status><my_finish_date>2024-06-07</my_finish_date></anime></myanimelist>`;
+    const parsed = parseMalAppInfoEntries(xml);
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].media.idMal, 42);
+    assert.equal(parsed[0].media.title.english, "Example Story");
+    assert.equal(parsed[0].media.title.romaji, "Example & Story");
+    assert.equal(parsed[0].status, "COMPLETED");
+    assert.equal(parsed[0].progress, 12);
+    assert.deepEqual(parsed[0].completedAt, { year: 2024, month: 6, day: 7 });
+
+    const calls = [];
+    const cache = {
+      async get({ url }) {
+        calls.push(url);
+        if (new URL(url).hostname === "api.jikan.moe") throw Object.assign(new Error("Jikan unavailable"), { status: 502 });
+        if (url.includes("/animelist/")) return { status: 202, body: Buffer.from("Processing") };
+        if (url.includes("malappinfo.php")) return { status: 200, body: Buffer.from(xml) };
+        return { status: 202, body: Buffer.from("Processing") };
+      },
+    };
+    const account = await createMalAccountResolver({ cache })("User");
+    assert.equal(account.entries.length, 1);
+    assert.equal(account.entries[0].media.idMal, 42);
+    assert.equal(account.user.statistics.anime.minutesWatched, 2160);
+    assert.equal(account.user.statistics.anime.episodesWatched, 24);
+    assert(calls.some((url) => url.includes("malappinfo.php?u=User&type=anime")));
   }],
   ["the resolver paginates by 300, deduplicates, and attaches profile stats", async () => {
     const cache = fixtureCache({
