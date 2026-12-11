@@ -137,7 +137,7 @@ const cases = [
     assert.equal(account.entries[0].media.idMal, 101);
     assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/s/common/userimages/123.jpg?x=1&y=2");
     assert.equal(account.user.statistics.anime.minutesWatched, 18000);
-    assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User?status=7&offset=0");
+    assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User?status=7");
     assert(cache.calls.includes("https://myanimelist.net/profile/User"), "avatar and aggregate stats come from MAL's public profile");
     assert(cache.calls.every((url) => new URL(url).hostname === "myanimelist.net"), "username imports stay on the user-requested MAL website host");
   }],
@@ -167,7 +167,7 @@ const cases = [
     assert.equal(account.user.statistics.anime.minutesWatched, 18000);
     assert.equal(account.entries.find((entry) => entry.media.id === 300).media.title.romaji, "Title 300");
     assert.equal(cache.calls.filter((url) => url.includes("/animelist/")).length, 2);
-    assert.ok(cache.calls[0].includes("offset=0"));
+    assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User?status=7");
     assert.ok(cache.calls[1].includes("offset=300"));
   }],
   ["a profile outage does not discard a successfully loaded public list", async () => {

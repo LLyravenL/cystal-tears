@@ -207,7 +207,8 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
   async function readListPage(username, offset) {
     // Fetch the same public list page users open in a browser. MAL's former
     // /load.json endpoint now returns HTTP 400 from some server locations.
-    const url = `${MAL_ORIGIN}/animelist/${encodeURIComponent(username)}?status=7&offset=${offset}`;
+    const paging = offset > 0 ? `&offset=${offset}` : "";
+    const url = `${MAL_ORIGIN}/animelist/${encodeURIComponent(username)}?status=7${paging}`;
     const response = await read(url, "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8", MAL_PROFILE_HEADERS);
     if (response.status === 404) throw accountError(404, `No public MyAnimeList anime list was found for "${username}".`);
     if (response.status < 200 || response.status >= 300) {
