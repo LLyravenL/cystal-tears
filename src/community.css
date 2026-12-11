@@ -1908,11 +1908,12 @@
 .profile-name-edit { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; opacity: .65; cursor: pointer; }
 .profile-name-edit:hover, .profile-name-edit:focus-visible { opacity: 1; background: rgba(45,100,113,.1); }
 .profile-name-edit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.profile-avatar-tools { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
-.profile-avatar-info { position: absolute; top: -2px; right: -2px; display: grid; place-items: center; width: 14px; height: 14px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #2f8798; color: white; font: 700 9px/1 Manrope, sans-serif; cursor: pointer; }
+.profile-avatar-url-label-row { display: flex; align-items: center; gap: 6px; }
+.profile-avatar-help-wrap { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
+.profile-avatar-info { display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: #2f8798; color: white; font: 700 10px/1 Manrope, sans-serif; cursor: pointer; }
 .profile-avatar-info:hover, .profile-avatar-info:focus-visible { background: #155e70; }
 .profile-avatar-info:focus-visible { outline: 2px solid #4ba7bc; outline-offset: 2px; }
-.profile-avatar-url-help { position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; width: min(280px, calc(100vw - 48px)); padding: 11px 13px; border: 1px solid rgba(45,100,113,.2); border-radius: 11px; background: #f7feff; box-shadow: 0 8px 24px rgba(30,80,95,.16); color: #245c70; font: 500 11px/1.5 Manrope, sans-serif; }
+.profile-avatar-url-help { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: min(280px, calc(100vw - 48px)); padding: 11px 13px; border: 1px solid rgba(45,100,113,.2); border-radius: 11px; background: #f7feff; box-shadow: 0 8px 24px rgba(30,80,95,.16); color: #245c70; font: 500 11px/1.5 Manrope, sans-serif; }
 
 .profile-name-actions { display: flex; gap: 6px; }
 .profile-name-action { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid rgba(45,100,113,.18); border-radius: 50%; color: inherit; background: rgba(255,255,255,.45); cursor: pointer; transition: background .15s, border-color .15s; }

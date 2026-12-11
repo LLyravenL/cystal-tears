@@ -364,10 +364,38 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
   const [avatarError, setAvatarError] = useState("");
   const [avatarSaving, setAvatarSaving] = useState(false);
   const avatarFileRef = useRef(null);
+  const avatarEditorRef = useRef(null);
+  const avatarUrlHelpRef = useRef(null);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState("");
   const [loginProvider, setLoginProvider] = useState("anilist");
+
+  useEffect(() => {
+    if (!editingAvatar && !showAvatarUrlHelp) return;
+    const onPointerDown = (event) => {
+      const target = event.target;
+      const avatarToggle = target.closest?.("[data-avatar-editor-toggle]");
+      if (editingAvatar && avatarEditorRef.current && !avatarEditorRef.current.contains(target) && !avatarToggle) {
+        setEditingAvatar(false);
+        setShowAvatarUrlHelp(false);
+      } else if (showAvatarUrlHelp && avatarUrlHelpRef.current && !avatarUrlHelpRef.current.contains(target)) {
+        setShowAvatarUrlHelp(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setEditingAvatar(false);
+        setShowAvatarUrlHelp(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [editingAvatar, showAvatarUrlHelp]);
 
   const submitAvatarUrl = (event) => {
     event.preventDefault();
@@ -375,6 +403,7 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
       changeAvatar(avatarUrlDraft);
       setAvatarError("");
       setEditingAvatar(false);
+      setShowAvatarUrlHelp(false);
     } catch (error) {
       setAvatarError(error.message);
     }
@@ -588,24 +617,7 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
             <div className="profile-name-row">
               <h1>{u.name}</h1>
               <button type="button" className="profile-name-edit" aria-label="Change display name" title="Change display name" onClick={() => { setNameDraft(u.name); setNameError(""); setEditingName(true); }}><Pencil size={14} aria-hidden="true" /></button>
-              {u.provider === "mal" && (
-                <span className="profile-avatar-tools">
-                  <button type="button" className="profile-name-edit" aria-label="Change profile picture" title="Change profile picture" onClick={() => { setAvatarUrlDraft(""); setAvatarError(""); setEditingAvatar((open) => !open); }}><ImagePlus size={16} aria-hidden="true" /></button>
-                  <button
-                    type="button"
-                    className="profile-avatar-info"
-                    aria-label="How to get a MyAnimeList image URL"
-                    aria-expanded={showAvatarUrlHelp}
-                    aria-controls="profile-avatar-url-help"
-                    onClick={() => setShowAvatarUrlHelp((open) => !open)}
-                  >i</button>
-                  {showAvatarUrlHelp && (
-                    <span id="profile-avatar-url-help" className="profile-avatar-url-help" role="note">
-                      On your MyAnimeList profile, right-click your picture (or long-press it on mobile) and choose “Open image in new tab.” Copy the URL from that tab’s address bar, then paste it below.
-                    </span>
-                  )}
-                </span>
-              )}
+              {u.provider === "mal" && <button type="button" className="profile-name-edit" data-avatar-editor-toggle aria-label="Change profile picture" title="Change profile picture" onClick={() => { setAvatarUrlDraft(""); setAvatarError(""); setShowAvatarUrlHelp(false); setEditingAvatar((open) => !open); }}><ImagePlus size={16} aria-hidden="true" /></button>}
             </div>
             {editingName ? (
               <form className="profile-name-form" onSubmit={e => {
@@ -621,9 +633,26 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
             ) : null}
 
             {editingAvatar && u.provider === "mal" && (
-              <section className="profile-avatar-editor" aria-label="MyAnimeList profile picture">
+              <section ref={avatarEditorRef} className="profile-avatar-editor" aria-label="MyAnimeList profile picture">
                 <form onSubmit={submitAvatarUrl}>
-                  <label htmlFor="profile-avatar-url">Paste a MyAnimeList image URL</label>
+                  <div className="profile-avatar-url-label-row">
+                    <label htmlFor="profile-avatar-url">Paste a MyAnimeList image URL</label>
+                    <span className="profile-avatar-help-wrap" ref={avatarUrlHelpRef}>
+                      <button
+                        type="button"
+                        className="profile-avatar-info"
+                        aria-label="How to get a MyAnimeList image URL"
+                        aria-expanded={showAvatarUrlHelp}
+                        aria-controls="profile-avatar-url-help"
+                        onClick={() => setShowAvatarUrlHelp((open) => !open)}
+                      >i</button>
+                      {showAvatarUrlHelp && (
+                        <span id="profile-avatar-url-help" className="profile-avatar-url-help" role="note">
+                          On your MyAnimeList profile, right-click your picture (or long-press it on mobile) and choose “Open image in new tab.” Copy the URL from that tab’s address bar, then paste it below.
+                        </span>
+                      )}
+                    </span>
+                  </div>
                   <input
                     id="profile-avatar-url"
                     type="url"
@@ -650,7 +679,7 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
                 <p className="profile-avatar-note">Your choice is saved only in this browser for this MAL account.</p>
                 {u.avatarIsCustom && <button type="button" className="profile-avatar-reset" onClick={resetAvatar}>Use imported picture instead</button>}
                 {avatarError && <p className="profile-avatar-error" role="alert">{avatarError}</p>}
-                <button type="button" className="profile-avatar-cancel" onClick={() => { setEditingAvatar(false); setAvatarError(""); }}>Close</button>
+                <button type="button" className="profile-avatar-cancel" onClick={() => { setEditingAvatar(false); setShowAvatarUrlHelp(false); setAvatarError(""); }}>Close</button>
               </section>
             )}
 
