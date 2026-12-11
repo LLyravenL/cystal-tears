@@ -1,12 +1,10 @@
-// Read-only MyAnimeList username accounts. Prefer MAL's official public API
-// when the app client ID is configured; fall back to the public list page. No
-// per-user OAuth grant or MyAnimeList password is needed.
+// Read-only MyAnimeList username accounts. Jikan provides the public user/list
+// data, with MAL's own public pages retained as a fallback.
 import { createUpstreamCache } from "./upstream-cache.mjs";
 
 const MAL_ORIGIN = "https://myanimelist.net";
-const MAL_API_ORIGIN = "https://api.myanimelist.net/v2";
-const MAL_CLIENT_ID = process.env.MAL_CLIENT_ID || "";
-const MAL_API_PAGE_SIZE = 1000;
+const JIKAN_API_ORIGIN = "https://api.jikan.moe/v4";
+const JIKAN_PAGE_SIZE = 100;
 const PAGE_SIZE = 300;
 const MAX_PAGES = 50; // Hard cap pagination; never return a silently truncated account.
 const STATUS = { 1: "CURRENT", 2: "COMPLETED", 3: "PAUSED", 4: "DROPPED", 6: "PLANNING" };
@@ -134,31 +132,40 @@ export function mapMalAccountEntry(row) {
 }
 
 function malDateToLegacy(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
   return match ? `${match[2]}-${match[3]}-${match[1].slice(-2)}` : "";
 }
 
-/** Adapt MAL's official v2 API list items to the shared account-entry mapper. */
-export function mapMalApiEntry(item) {
-  const node = item?.node || item?.anime || {};
-  const list = item?.list_status || item?.my_list_status || {};
-  const listStatus = { watching: 1, completed: 2, on_hold: 3, dropped: 4, plan_to_watch: 6 }[String(list.status || "").toLowerCase()];
-  if (!listStatus) return null;
+/** Convert Jikan's public user-anime row variants into the shared account shape. */
+export function mapJikanListEntry(item) {
+  const node = item?.node || item?.entry || item?.anime || item || {};
+  const list = item?.list_status || item?.list || item || {};
+  const rawStatus = String(list.status ?? item?.status ?? "").toLowerCase().replace(/[ -]+/g, "_");
+  const listStatus = ({
+    watching: 1, current: 1, completed: 2, on_hold: 3, paused: 3,
+    dropped: 4, plan_to_watch: 6, planning: 6,
+  })[rawStatus] || Number(rawStatus);
+  const numericStatus = [1, 2, 3, 4, 6].includes(listStatus) ? listStatus : 0;
+  if (!numericStatus) return null;
+  const airedFrom = node.aired?.from;
+  const startDate = node.start_date || (typeof airedFrom === "string" ? airedFrom : airedFrom?.string);
+  const season = node.start_season || (node.season ? { year: node.year, season: node.season } : undefined);
+  const image = node.main_picture?.large || node.images?.jpg?.large_image_url || node.images?.jpg?.image_url || "";
   const animeStatus = String(node.status || "").toLowerCase();
   return mapMalAccountEntry({
-    anime_id: node.id,
-    anime_title: node.title,
-    anime_title_eng: node.alternative_titles?.en || node.title,
-    anime_image_path: node.main_picture?.large || node.main_picture?.medium || "",
-    anime_media_type_string: node.media_type,
-    anime_num_episodes: node.num_episodes,
-    anime_start_date_string: malDateToLegacy(node.start_date),
-    anime_season: node.start_season,
-    anime_score_val: node.mean,
-    anime_airing_status: /currently_airing/.test(animeStatus) ? 1 : /not_yet_aired/.test(animeStatus) ? 3 : 2,
-    status: listStatus,
+    anime_id: node.mal_id ?? node.id ?? item?.anime_id,
+    anime_title: node.title || node.name,
+    anime_title_eng: node.title_english || node.title || node.name,
+    anime_image_path: image,
+    anime_media_type_string: node.type || node.media_type,
+    anime_num_episodes: node.episodes ?? node.num_episodes,
+    anime_start_date_string: malDateToLegacy(startDate),
+    anime_season: season,
+    anime_score_val: node.score ?? node.mean,
+    anime_airing_status: node.airing === true || /currently_airing/.test(animeStatus) ? 1 : /not_yet_aired/.test(animeStatus) ? 3 : 2,
+    status: numericStatus,
     score: list.score,
-    num_watched_episodes: list.num_episodes_watched,
+    num_watched_episodes: list.num_episodes_watched ?? list.num_watched_episodes ?? list.progress,
     is_rewatching: list.is_rewatching,
     updated_at: list.updated_at,
     finish_date_string: malDateToLegacy(list.finish_date),
@@ -167,15 +174,20 @@ export function mapMalApiEntry(item) {
   });
 }
 
-export function parseMalApiProfile(payload) {
-  const stats = payload?.anime_statistics || {};
-  const days = Number(stats.num_days_watched ?? stats.num_days);
-  const picture = typeof payload?.picture === "string" && /^https:\/\//i.test(payload.picture) ? payload.picture : "";
+export function parseJikanProfile(payload) {
+  const user = payload?.data || payload || {};
+  const images = user.images || {};
+  const avatar = images.jpg?.image_url || images.webp?.image_url || "";
+  return { avatar: /^https:\/\//i.test(avatar) ? avatar : "" };
+}
+
+export function parseJikanStatistics(payload) {
+  const anime = payload?.data?.anime || payload?.anime || {};
+  const days = Number(anime.days_watched);
   return {
-    avatar: picture,
-    episodesWatched: Number.isFinite(Number(stats.num_episodes)) ? Number(stats.num_episodes) : null,
+    episodesWatched: Number.isFinite(Number(anime.episodes_watched)) ? Number(anime.episodes_watched) : null,
     minutesWatched: Number.isFinite(days) ? Math.round(days * 24 * 60) : null,
-    meanScore: Number.isFinite(Number(stats.mean_score)) ? Number(stats.mean_score) : null,
+    meanScore: Number.isFinite(Number(anime.mean_score)) ? Number(anime.mean_score) : null,
   };
 }
 
@@ -241,38 +253,35 @@ export function parseMalProfile(html) {
   };
 }
 
-export function createMalAccountResolver({ cache = createUpstreamCache(), malClientId = MAL_CLIENT_ID } = {}) {
+export function createMalAccountResolver({ cache = createUpstreamCache() } = {}) {
   async function read(url, accept, extraHeaders = {}, upstream = "mal-public") {
     const result = await cache.get({
       upstream,
       url,
       ttl: 120,
       staleTtl: 3600,
-      limiterOptions: { concurrency: 1, minIntervalMs: upstream === "mal-api-public" ? 1000 : 500 },
+      limiterOptions: { concurrency: 1, minIntervalMs: upstream === "jikan-account" ? 1000 : 500 },
       headers: { Accept: accept, "User-Agent": "CrystalTears/1.0 (public MyAnimeList profile reader)", ...extraHeaders },
     });
     return { status: result.status, body: Buffer.from(result.body).toString("utf8") };
   }
 
-  async function readMalApiJson(url) {
-    const response = await read(url, "application/json", { "X-MAL-CLIENT-ID": malClientId }, "mal-api-public");
-    if (response.status !== 200) throw accountError(502, `MyAnimeList API returned HTTP ${response.status}.`);
+  async function readJikanJson(url) {
+    const response = await read(url, "application/json", { "User-Agent": "CrystalTears/1.0 (read-only MyAnimeList public profile import)" }, "jikan-account");
+    if (response.status === 404) throw accountError(404, "No public profile or anime list was found for that MyAnimeList username.");
+    if (response.status !== 200) throw accountError(502, `Jikan returned HTTP ${response.status}.`);
     try { return JSON.parse(response.body); }
-    catch { throw accountError(502, "MyAnimeList API returned unreadable data."); }
+    catch { throw accountError(502, "Jikan returned unreadable account data."); }
   }
 
-  async function readMalApiList(username) {
+  async function readJikanList(username) {
     const all = [];
-    for (let offset = 0; offset < MAL_API_PAGE_SIZE * MAX_PAGES; offset += MAL_API_PAGE_SIZE) {
-      const query = new URLSearchParams({
-        fields: "list_status,alternative_titles,main_picture,media_type,num_episodes,start_date,start_season,mean,status,genres,studios",
-        limit: String(MAL_API_PAGE_SIZE),
-        offset: String(offset),
-      });
-      const payload = await readMalApiJson(`${MAL_API_ORIGIN}/users/${encodeURIComponent(username)}/animelist?${query}`);
-      if (!Array.isArray(payload?.data)) throw accountError(502, "MyAnimeList API returned an unexpected anime list.");
-      all.push(...payload.data.map(mapMalApiEntry).filter(Boolean));
-      if (payload.data.length < MAL_API_PAGE_SIZE || !payload.paging?.next) {
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const url = `${JIKAN_API_ORIGIN}/users/${encodeURIComponent(username)}/animelist?page=${page}&limit=${JIKAN_PAGE_SIZE}`;
+      const payload = await readJikanJson(url);
+      if (!Array.isArray(payload?.data)) throw accountError(502, "Jikan returned an unexpected anime list.");
+      all.push(...payload.data.map(mapJikanListEntry).filter(Boolean));
+      if (!payload.pagination?.has_next_page || payload.data.length < JIKAN_PAGE_SIZE) {
         const unique = new Map();
         for (const entry of all) if (!unique.has(entry.media.id)) unique.set(entry.media.id, entry);
         return [...unique.values()];
@@ -281,11 +290,16 @@ export function createMalAccountResolver({ cache = createUpstreamCache(), malCli
     throw accountError(413, "This MyAnimeList is too large to load safely right now. Please try again later.");
   }
 
-  async function readMalApiProfile(username) {
+  async function readJikanProfile(username) {
     try {
-      const payload = await readMalApiJson(`${MAL_API_ORIGIN}/users/${encodeURIComponent(username)}?fields=picture,anime_statistics`);
-      return parseMalApiProfile(payload);
-    } catch { return { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null }; }
+      return parseJikanProfile(await readJikanJson(`${JIKAN_API_ORIGIN}/users/${encodeURIComponent(username)}/full`));
+    } catch { return { avatar: "" }; }
+  }
+
+  async function readJikanStatistics(username) {
+    try {
+      return parseJikanStatistics(await readJikanJson(`${JIKAN_API_ORIGIN}/users/${encodeURIComponent(username)}/statistics`));
+    } catch { return { episodesWatched: null, minutesWatched: null, meanScore: null }; }
   }
 
   async function readListPage(username, offset) {
@@ -334,18 +348,12 @@ export function createMalAccountResolver({ cache = createUpstreamCache(), malCli
 
     let entries;
     let profile = { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null };
-
-    // Prefer MAL's official API when the app's MAL client ID is configured. It
-    // avoids the web-tier HTTP 202 response seen on server-side HTML requests,
-    // while keeping MAL as the sole account-data source.
-    if (malClientId) {
-      try {
-        entries = await readMalApiList(username);
-        profile = await readMalApiProfile(username);
-      } catch { /* Public MAL API unavailable; try the normal public web routes. */ }
-    }
-
-    if (!entries) {
+    try {
+      entries = await readJikanList(username);
+      profile = { ...await readJikanProfile(username), ...await readJikanStatistics(username) };
+    } catch {
+      // If Jikan cannot serve this username, keep the read-only MAL website
+      // importer as a same-provider fallback.
       try {
         entries = await readLegacyMalList(username);
       } catch (error) {
@@ -357,7 +365,7 @@ export function createMalAccountResolver({ cache = createUpstreamCache(), malCli
       }
     }
 
-    // The profile HTML is a fallback for fields the official API did not give.
+    // The MAL profile page is a fallback for fields Jikan did not return.
     if (!profile.avatar || profile.minutesWatched === null) {
       try {
         const response = await read(
@@ -381,8 +389,8 @@ export function createMalAccountResolver({ cache = createUpstreamCache(), malCli
       }
     }
 
-    // MAL's public XML endpoint is a final stats fallback for accounts whose
-    // HTML profile and official API response omit aggregate counters.
+    // MAL's public XML endpoint is a final stats fallback when neither Jikan
+    // nor the HTML profile supplies aggregate counters.
     if (profile.minutesWatched === null) {
       try {
         const xml = await read(
