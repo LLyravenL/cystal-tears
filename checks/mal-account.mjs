@@ -4,8 +4,7 @@ import {
   createMalAccountResolver,
   mapMalAccountEntry,
   mapJikanListEntry,
-  parseJikanProfile,
-  parseJikanStatistics,
+  parseJikanUserProfile,
   parseMalAppInfo,
   parseMalDate,
   parseMalListPage,
@@ -119,14 +118,16 @@ const cases = [
     assert.equal(mapped.media.title.english, "Fullmetal Alchemist: Brotherhood");
     assert.equal(mapped.media.seasonYear, 2009);
     assert.deepEqual(mapped.media.genres, ["Action"]);
-    assert.deepEqual(parseJikanProfile({ data: { images: { jpg: { image_url: "https://cdn.myanimelist.net/avatar.jpg" } } } }), {
+    assert.deepEqual(parseJikanUserProfile({ data: {
+      images: { webp: { image_url: "https://cdn.myanimelist.net/avatar.jpg" } },
+      statistics: { anime: { days_watched: 34.25, episodes_watched: 2048, mean_score: 8.1 } },
+    } }), {
       avatar: "https://cdn.myanimelist.net/avatar.jpg",
-    });
-    assert.deepEqual(parseJikanStatistics({ data: { anime: { days_watched: 34.25, episodes_watched: 2048, mean_score: 8.1 } } }), {
       episodesWatched: 2048,
       minutesWatched: Math.round(34.25 * 24 * 60),
       meanScore: 8.1,
     });
+    assert.equal(parseJikanUserProfile({ data: { statistics: { anime: {} } } }).minutesWatched, null);
   }],
   ["rewatching wins over the underlying list status without inventing a repeat count", () => {
     const entry = mapMalAccountEntry(row(1, { status: 1, is_rewatching: 1 }));
@@ -169,7 +170,7 @@ const cases = [
     assert(cache.calls.includes("https://myanimelist.net/profile/User"), "avatar and aggregate stats come from MAL's public profile");
     assert(cache.calls.some((url) => new URL(url).hostname === "api.jikan.moe"), "Jikan is tried first for public account data");
   }],
-  ["account import uses Jikan user, anime-list, and statistics endpoints", async () => {
+  ["account import uses Jikan user anime-list and full-profile endpoints", async () => {
     const calls = [];
     const apiRow = {
       mal_id: 101, title: "Anime from Jikan", title_english: "Jikan English",
@@ -183,9 +184,10 @@ const cases = [
         calls.push(url);
         const body = url.endsWith("/animelist?page=1&limit=100")
           ? { data: [apiRow], pagination: { has_next_page: false } }
-          : url.endsWith("/full")
-            ? { data: { images: { jpg: { image_url: "https://cdn.myanimelist.net/avatar.jpg" } } } }
-            : { data: { anime: { days_watched: 2.5, episodes_watched: 12, mean_score: 9 } } };
+          : { data: {
+              images: { webp: { image_url: "https://cdn.myanimelist.net/avatar.jpg" } },
+              statistics: { anime: { days_watched: 2.5, episodes_watched: 12, mean_score: 9 } },
+            } };
         return { status: 200, body: Buffer.from(JSON.stringify(body)) };
       },
     };
@@ -194,11 +196,10 @@ const cases = [
     assert.equal(account.entries[0].media.title.english, "Jikan English");
     assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/avatar.jpg");
     assert.equal(account.user.statistics.anime.minutesWatched, 3600);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 2);
     assert(calls.every((url) => new URL(url).hostname === "api.jikan.moe"));
     assert(calls.some((url) => url.endsWith("/users/User/animelist?page=1&limit=100")));
     assert(calls.some((url) => url.endsWith("/users/User/full")));
-    assert(calls.some((url) => url.endsWith("/users/User/statistics")));
   }],
   ["a failed Jikan read falls back to MAL's public browser list", async () => {
     const calls = [];
@@ -266,8 +267,17 @@ const cases = [
     const denied = Object.assign(new Error("Upstream answered 403"), { status: 502 });
     const cache = fixtureCache(() => denied, () => denied);
     await assert.rejects(createMalAccountResolver({ cache })("User"), (error) => {
-      assert.match(error.publicMessage, /MyAnimeList is reachable, but rejected the app server request/);
-      assert.match(error.publicMessage, /HTTP 403/);
+      assert.match(error.publicMessage, /Jikan account lookup failed \(HTTP 403\)/);
+      assert.match(error.publicMessage, /MAL fallback failed \(HTTP 403\)/);
+      return true;
+    });
+  }],
+  ["combined Jikan and MAL HTTP 202 failures are both visible", async () => {
+    const pending = Object.assign(new Error("Upstream answered 202"), { status: 502 });
+    const cache = { async get() { throw pending; } };
+    await assert.rejects(createMalAccountResolver({ cache })("User"), (error) => {
+      assert.match(error.publicMessage, /Jikan account lookup failed \(HTTP 202\)/);
+      assert.match(error.publicMessage, /MAL fallback failed \(HTTP 202\)/);
       return true;
     });
   }],
