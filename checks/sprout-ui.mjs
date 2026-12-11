@@ -29,6 +29,8 @@ class FakeXHR {
   send(body) {
     calls.push({ url: this.url, body: body && JSON.parse(body) });
     let data = { data: [] };
+    let status = 200;
+    if (this.url.startsWith('/api/mal-auth/account?')) { status = 401; data = { error: 'No MAL OAuth session' }; }
     if (this.url.startsWith('/api/mal/account/')) data = profile;
     if (this.url === '/api/sprout-recommendations') data = sproutUnavailable ? { error: 'Unavailable' } : sprout;
     if (this.url === '/api/anilist') {
@@ -37,7 +39,7 @@ class FakeXHR {
         ? { data: { User: { id: 1, name: 'leloill1' }, MediaListCollection: { lists: [{ entries: [{ id: 1, ...profile.entries[0], media: { ...profile.entries[0].media, id: 5681 } }] }] } } }
         : { data: {} };
     }
-    queueMicrotask(() => { this.status = this.url === '/api/sprout-recommendations' && sproutUnavailable ? 503 : 200; this.responseText = JSON.stringify(data); this.readyState = 4; this.onreadystatechange?.(); });
+    queueMicrotask(() => { this.status = this.url === '/api/sprout-recommendations' && sproutUnavailable ? 503 : status; this.responseText = JSON.stringify(data); this.readyState = 4; this.onreadystatechange?.(); });
   }
   abort() {}
 }

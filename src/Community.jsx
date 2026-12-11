@@ -165,7 +165,16 @@ async function loadAniListAccount(username, { fresh = false } = {}) {
 }
 
 async function loadMalAccount(username) {
-  const account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
+  let account;
+  try {
+    // If this browser already authorized the same MAL account, prefer MAL's
+    // authenticated API over the anonymous public endpoints that may return 502.
+    account = await apiJson(`/api/mal-auth/account?username=${encodeURIComponent(username)}`, { timeout: 45000 });
+  } catch (error) {
+    if (![401, 409].includes(error.status)) throw error;
+    // Keep username-only imports available when no matching MAL OAuth session exists.
+    account = await apiJson(`/api/mal/account/${encodeURIComponent(username)}`, { timeout: 45000 });
+  }
   if (!account.user || !Array.isArray(account.entries)) throw Error("MyAnimeList returned an unreadable profile. Please try again.");
   return { user: account.user, entries: account.entries, listError: "" };
 }

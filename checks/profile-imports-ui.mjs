@@ -31,8 +31,10 @@ class FakeXHR {
     if (this.url==='/api/anilist') {
       data=body.query?.includes('MediaListCollection(userName:') ? {data:{User:{id:1,name:'connected'},MediaListCollection:{lists:[{entries:rows}]}}} : {data:{Page:{media:[]},byMal:{media:[]},byId:{media:[]}}};
     }
+    let status=200;
+    if (this.url.startsWith('/api/mal-auth/account?')) { status=401; data={error:'No MAL OAuth session'}; }
     if (this.url.startsWith('/api/mal/account/')) data={user:{id:1,name:'connected',provider:'mal'},entries:rows.map(row=>({...row,media:{...row.media,id:row.media.idMal}}))};
-    queueMicrotask(()=>{this.status=200;this.responseText=JSON.stringify(data);this.readyState=4;this.onreadystatechange?.();});
+    queueMicrotask(()=>{this.status=status;this.responseText=JSON.stringify(data);this.readyState=4;this.onreadystatechange?.();});
   }
   abort() {}
 }
