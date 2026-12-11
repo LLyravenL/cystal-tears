@@ -17,6 +17,7 @@ globalThis.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
 globalThis.fetch=window.fetch=async url=>new Response(JSON.stringify(url==='/api/access'?{allowed:true,csrf:'a'}:{}),{headers:{'content-type':'application/json'}});
 const media = (id, ani, name) => ({id:ani,idMal:id,title:{english:name,romaji:name},coverImage:{large:`https://s4.anilist.co/${id}.jpg`},format:'TV'});
 let provider = 'anilist';
+let malAuthImportCalls = 0;
 class FakeXHR {
   open(_method,url) { this.url=url; }
   setRequestHeader() {}
@@ -32,7 +33,7 @@ class FakeXHR {
       data=body.query?.includes('MediaListCollection(userName:') ? {data:{User:{id:1,name:'connected'},MediaListCollection:{lists:[{entries:rows}]}}} : {data:{Page:{media:[]},byMal:{media:[]},byId:{media:[]}}};
     }
     let status=200;
-    if (this.url.startsWith('/api/mal-auth/account?')) { status=401; data={error:'No MAL OAuth session'}; }
+    if (this.url.startsWith('/api/mal-auth/account?')) { malAuthImportCalls++; status=401; data={error:'No MAL OAuth session'}; }
     if (this.url.startsWith('/api/mal/account/')) {
       if (provider === 'mal') { status=502; data={error:'Jikan account lookup failed (HTTP 502). MAL returned HTTP 202.'}; }
       else data={user:{id:1,name:'connected',provider:'mal'},entries:rows.map(row=>({...row,media:{...row.media,id:row.media.idMal}}))};
@@ -97,5 +98,6 @@ try {
     assert.equal(JSON.parse(localStorage.getItem('watchlist'))[5114].notes,'preserve');
     await act(async()=>root.unmount()); root=null;
   }
-  console.log('My List UI: AniList and MAL import, remove, re-import and enabled-sync recovery passed');
+  assert.equal(malAuthImportCalls,0,'MAL read-only import uses the username endpoint and does not require OAuth');
+  console.log('My List UI: AniList and username-only MAL import, remove, re-import and enabled-sync recovery passed');
 } finally {if(root) await act(async()=>root.unmount()); await vite.close(); dom.window.close();}

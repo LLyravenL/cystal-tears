@@ -230,6 +230,58 @@ export function parseMalAppInfo(xml) {
   };
 }
 
+function decodeXml(value) {
+  return String(value || "").replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code) => {
+    if (code[0] === "#") {
+      const numeric = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+      return Number.isFinite(numeric) && numeric > 0 && numeric <= 0x10ffff ? String.fromCodePoint(numeric) : "";
+    }
+    return ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[code.toLowerCase()] || entity;
+  });
+}
+
+function xmlField(block, name) {
+  const match = new RegExp(`<${name}(?:\\s[^>]*)?>\\s*([\\s\\S]*?)\\s*</${name}>`, "i").exec(block);
+  return match ? decodeXml(match[1].trim()) : "";
+}
+
+function malXmlDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+  return match ? `${match[2]}-${match[3]}-${match[1].slice(-2)}` : "";
+}
+
+/** Convert MAL's public legacy XML export endpoint into the same entries as the Jikan route. */
+export function parseMalAppInfoEntries(xml) {
+  const source = String(xml || "");
+  const blocks = source.match(/<anime(?:\s[^>]*)?>[\s\S]*?<\/anime>/gi) || [];
+  const statusMap = { watching: 1, completed: 2, "on-hold": 3, paused: 3, dropped: 4, "plan to watch": 6, "plan-to-watch": 6 };
+  return blocks.map((block) => {
+    const rawStatus = xmlField(block, "my_status").trim().toLowerCase();
+    const id = Number(xmlField(block, "series_animedb_id"));
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    const aired = xmlField(block, "series_start");
+    const airing = xmlField(block, "series_status").toLowerCase();
+    const status = statusMap[rawStatus] || Number(rawStatus);
+    return mapMalAccountEntry({
+      anime_id: id,
+      anime_title: xmlField(block, "series_title") || xmlField(block, "series_title_english"),
+      anime_title_eng: xmlField(block, "series_title_english") || xmlField(block, "series_title"),
+      anime_image_path: xmlField(block, "series_image"),
+      anime_media_type_string: xmlField(block, "series_type"),
+      anime_num_episodes: xmlField(block, "series_episodes"),
+      anime_start_date_string: malXmlDate(aired),
+      anime_score_val: xmlField(block, "series_score"),
+      anime_airing_status: /currently airing/.test(airing) ? 1 : /not yet aired/.test(airing) ? 3 : 2,
+      status,
+      score: xmlField(block, "my_score"),
+      num_watched_episodes: xmlField(block, "my_watched_episodes"),
+      is_rewatching: /^(?:1|true)$/i.test(xmlField(block, "my_rewatching")),
+      updated_at: xmlField(block, "my_last_updated"),
+      finish_date_string: malXmlDate(xmlField(block, "my_finish_date")),
+    });
+  }).filter(Boolean);
+}
+
 /** Parse profile-page metadata; list-derived fallbacks remain available if MAL omits it. */
 export function parseMalProfile(html) {
   const source = String(html || "").replaceAll("\\/", "/").replace(/\\u0026/gi, "&");
@@ -336,6 +388,19 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
     throw accountError(413, "This MyAnimeList is too large to load safely right now. Please try again later.");
   }
 
+  async function readMalXmlList(username) {
+    const response = await read(
+      `${MAL_ORIGIN}/malappinfo.php?u=${encodeURIComponent(username)}&type=anime`,
+      "application/xml,text/xml;q=0.9,*/*;q=0.8",
+      MAL_PROFILE_HEADERS,
+    );
+    if (response.status === 404) throw accountError(404, `No public MyAnimeList profile was found for "${username}".`);
+    if (response.status !== 200) throw accountError(502, `MyAnimeList's XML list endpoint returned HTTP ${response.status}.`);
+    if (!/<myanimelist\b/i.test(response.body) || !/<myinfo\b/i.test(response.body))
+      throw accountError(502, "MyAnimeList's XML endpoint returned unreadable account data.");
+    return parseMalAppInfoEntries(response.body);
+  }
+
   const upstreamCode = (error) => /Upstream answered (\d{3})/i.exec(String(error?.message || ""))?.[1] || "";
 
   return async function resolveMalAccount(username) {
@@ -352,23 +417,40 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
     }
 
     if (!entries) {
+      let malError;
       try {
         entries = await readLegacyMalList(username);
       } catch (error) {
-        if (jikanError) {
-          if (error.status === 404 && error.publicMessage) throw error;
-          const jikanCode = upstreamCode(jikanError) || (jikanError.status ? String(jikanError.status) : "");
-          const malCode = upstreamCode(error);
-          const jikanMessage = `Jikan account lookup failed${jikanCode ? ` (HTTP ${jikanCode})` : ""}`;
-          const malMessage = error.publicMessage || `MAL fallback failed${malCode ? ` (HTTP ${malCode})` : ""}.`;
-          throw accountError(502, `${jikanMessage}. ${malMessage}`);
-        }
-        if (error.publicMessage) throw error;
-        const code = upstreamCode(error);
-        if (code === "429") throw accountError(502, "MyAnimeList is rate-limiting the app server. Wait a moment and refresh; the site itself may still be online.");
-        if (code === "401" || code === "403") throw accountError(502, `MyAnimeList is reachable, but rejected the app server request (HTTP ${code}). This is not proof that MyAnimeList is down.`);
-        throw accountError(502, `The app server could not fetch your MyAnimeList list${code ? ` (HTTP ${code})` : ""}. MAL may be online in your browser while its server request is unavailable.`);
+        malError = error;
       }
+      if (!entries) {
+        try {
+          // MAL's older public XML feed can still work when its HTML list page
+          // is returning an anti-bot response. Use it as another username-only source.
+          entries = await readMalXmlList(username);
+        } catch (xmlError) {
+          if (malError?.status === 404 && malError.publicMessage) throw malError;
+          if (jikanError) {
+            const jikanCode = upstreamCode(jikanError) || (jikanError.status ? String(jikanError.status) : "");
+            const jikanMessage = `Jikan account lookup failed${jikanCode ? ` (HTTP ${jikanCode})` : ""}`;
+            const malMessage = malError?.publicMessage || `MAL fallback failed${upstreamCode(malError) ? ` (HTTP ${upstreamCode(malError)})` : ""}`;
+            const xmlMessage = xmlError.publicMessage || `MAL XML list failed${upstreamCode(xmlError) ? ` (HTTP ${upstreamCode(xmlError)})` : ""}`;
+            throw accountError(502, `${jikanMessage}. ${malMessage}. ${xmlMessage}.`);
+          }
+          if (malError?.publicMessage) throw malError;
+          if (xmlError.publicMessage) throw xmlError;
+          const code = upstreamCode(xmlError) || upstreamCode(malError);
+          if (code === "429") throw accountError(502, "MyAnimeList is rate-limiting the app server. Wait a moment and refresh; the site itself may still be online.");
+          if (code === "401" || code === "403") throw accountError(502, `MyAnimeList is reachable, but rejected the app server request (HTTP ${code}). This is not proof that MyAnimeList is down.`);
+          throw accountError(502, `The app server could not fetch your MyAnimeList list${code ? ` (HTTP ${code})` : ""}. MAL may be online in your browser while its server request is unavailable.`);
+        }
+      }
+    }
+
+    // A public Jikan profile may still be readable even when its user-anime
+    // endpoint failed, so use it to enrich an XML/HTML list too.
+    if (jikanError && (!profile.avatar || profile.minutesWatched === null)) {
+      profile = await readJikanProfile(username);
     }
 
     // The MAL profile page is a fallback for fields Jikan did not return.
