@@ -123,6 +123,12 @@ const cases = [
     const account = await createMalAccountResolver({ cache })("User");
     assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/images/userimages/777.jpg");
     assert.ok(cache.calls.some((url) => url === "https://api.jikan.moe/v4/users/User/full"));
+    assert.deepEqual(account.avatarDiagnostics, {
+      malProfileStatus: 200,
+      malAvatarFound: false,
+      jikanStatus: 200,
+      jikanAvatarFound: true,
+    });
   }],
   ["the resolver paginates by 300, deduplicates, and attaches profile stats", async () => {
     const cache = fixtureCache({
@@ -151,6 +157,12 @@ const cases = [
     assert.equal(account.user.statistics.anime.episodesWatched, 12);
     assert.equal(account.user.statistics.anime.minutesWatched, null);
     assert.equal(account.user.statistics.anime.meanScore, 9);
+    assert.deepEqual(account.avatarDiagnostics, {
+      malProfileStatus: 502,
+      malAvatarFound: false,
+      jikanStatus: 502,
+      jikanAvatarFound: false,
+    });
   }],
   ["MAL error objects become a safe not-found response", async () => {
     const cache = fixtureCache({ 0: { errors: [{ message: "invalid request" }] } });
