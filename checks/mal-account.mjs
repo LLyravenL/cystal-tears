@@ -100,6 +100,16 @@ const cases = [
     assert.equal(profile.minutesWatched, 18000);
     assert.equal(profile.meanScore, 7.75);
   }],
+  ["avatar parser recognizes lazy, legacy-CDN, protocol-relative and escaped MAL user images", () => {
+    const cases = [
+      ['<div class="user-image"><img class="lazyload" data-src="https://cdn.myanimelist.net/images/userimages/42.jpg?t=123"></div>', "https://cdn.myanimelist.net/images/userimages/42.jpg?t=123"],
+      ['<div class="user-profile"><img src="https://myanimelist.cdn-dena.com/images/userimages/43.jpg"></div>', "https://myanimelist.cdn-dena.com/images/userimages/43.jpg"],
+      ['<div class="user-image"><img src="//cdn.myanimelist.net/s/common/userimages/44.jpg"></div>', "https://cdn.myanimelist.net/s/common/userimages/44.jpg"],
+      [String.raw`{"avatar":"https:\/\/cdn.myanimelist.net\/images\/userimages\/45.jpg"}`, "https://cdn.myanimelist.net/images/userimages/45.jpg"],
+    ];
+    for (const [markup, expected] of cases) assert.equal(parseMalProfile(markup).avatar, expected);
+    assert.equal(parseMalProfile('<img src="https://cdn.myanimelist.net/images/anime/1.jpg">').avatar, "", "anime cover art is not accepted as an avatar");
+  }],
   ["the resolver paginates by 300, deduplicates, and attaches profile stats", async () => {
     const cache = fixtureCache({
       0: Array.from({ length: 300 }, (_, index) => row(index + 1)),
