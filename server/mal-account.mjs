@@ -229,18 +229,31 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
         // The profile supplies avatar and aggregate watch time. If it is down but
         // the list worked, keep the account usable with list-derived values.
         let profile = { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null };
+        const avatarDiagnostics = {
+          malProfileStatus: null,
+          malAvatarFound: false,
+          jikanStatus: null,
+          jikanAvatarFound: false,
+        };
+        const failureStatus = (error) => {
+          const upstream = /Upstream answered (\d{3})/i.exec(String(error?.message || ""));
+          return upstream ? Number(upstream[1]) : Number(error?.status) || "error";
+        };
         try {
           const response = await read(
             `${MAL_ORIGIN}/profile/${encodeURIComponent(username)}`,
             "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             MAL_PROFILE_HEADERS,
           );
+          avatarDiagnostics.malProfileStatus = response.status;
           if (response.status === 404 || /<title>\s*404 Not Found/i.test(response.body)) {
             if (!entries.length) throw accountError(404, `No MyAnimeList profile named "${username}".`);
           } else {
             profile = parseMalProfile(response.body);
+            avatarDiagnostics.malAvatarFound = Boolean(profile.avatar);
           }
         } catch (error) {
+          avatarDiagnostics.malProfileStatus = failureStatus(error);
           if (!entries.length) throw error;
         }
 
@@ -256,8 +269,13 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
               limiterOptions: { concurrency: 1, minIntervalMs: 1000 },
               headers: { Accept: "application/json", "User-Agent": "CrystalTears/1.0 (public MAL avatar fallback)" },
             });
+            avatarDiagnostics.jikanStatus = result.status;
             profile.avatar = parseJikanAvatar(Buffer.from(result.body).toString("utf8"));
-          } catch { /* The avatar is optional; preserve the working MAL list import. */ }
+            avatarDiagnostics.jikanAvatarFound = Boolean(profile.avatar);
+          } catch (error) {
+            avatarDiagnostics.jikanStatus = failureStatus(error);
+            /* The avatar is optional; preserve the working MAL list import. */
+          }
         }
 
         const rated = entries.filter((entry) => entry.score > 0);
@@ -281,6 +299,7 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
             },
           },
           entries,
+          avatarDiagnostics,
         };
       }
     }
