@@ -43,18 +43,28 @@ export function installKitsuBanner(app, { cached, asyncRoute, fetchImpl = fetch 
     if ((!!mal === !!ani) || !validId(mal || ani)) return res.status(400).json({ error: "Supply one valid anime ID." });
     const id = String(Number(mal || ani));
     const site = mal ? "myanimelist/anime" : "anilist/anime";
-    // v2 invalidates cached nulls from before the default-cover behavior existed.
-    // v3 invalidates the cropped-size URLs cached before the full banner was preferred.
-    const banner = await cached(`kitsu-banner-v3-${site}-${id}`, 24 * 3600_000, async () => {
+    // v2 invalidated cached nulls before the default-cover behavior; v3 invalidated cropped
+    // URLs. v4 expires empty/unmapped responses so a transient first lookup cannot pin fallback.
+    const banner = await cached(`kitsu-banner-v4-${site}-${id}`, 24 * 3600_000, async () => {
       const url = new URL(KITSU_MAPPINGS);
       url.searchParams.set("filter[externalSite]", site);
       url.searchParams.set("filter[externalId]", id);
       url.searchParams.set("include", "item");
       url.searchParams.set("fields[anime]", "coverImage,nsfw,ageRating");
       url.searchParams.set("page[limit]", "20");
-      const response = await fetchImpl(url, { headers: { Accept: "application/vnd.api+json" }, signal: AbortSignal.timeout(5000), redirect: "error" });
+      const response = await fetchImpl(url, { headers: { Accept: "application/vnd.api+json" }, signal: AbortSignal.timeout(12000), redirect: "error" });
       if (!response.ok) throw new Error(`Kitsu HTTP ${response.status}`);
-      return extractKitsuBanner(await response.json(), site, id);
+      const resolved = extractKitsuBanner(await response.json(), site, id);
+      if (!resolved) {
+        const missing = new Error("No exact Kitsu mapping was returned.");
+        missing.noKitsuMapping = true;
+        throw missing;
+      }
+      return resolved;
+    }).catch((error) => {
+      // Do not persist a negative mapping: a partial first response must be retried next time.
+      if (error.noKitsuMapping) return null;
+      throw error;
     });
     res.json({ banner });
   }));
