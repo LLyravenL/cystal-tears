@@ -22,6 +22,7 @@ const apiCalls = [];
 let tokenResponseOverride = null;
 let profileResponseOverride = null;
 let animeResponseOverride = null;
+let accountListResponseOverride = null;
 const oauthLogs = [];
 const jsonResponse = (body, statusCode = 200) => ({
   ok: statusCode >= 200 && statusCode < 300,
@@ -33,8 +34,27 @@ const fetchImpl = async (url, options = {}) => {
   if (String(url).includes("/v1/oauth2/token")) {
     return tokenResponseOverride || jsonResponse({ access_token: "mal-access", refresh_token: "mal-refresh", expires_in: 3600 });
   }
-  if (String(url).includes("/users/@me")) {
-    return profileResponseOverride || jsonResponse({ id: 5544, name: "ListWriter", picture: "https://cdn.myanimelist.net/avatar.jpg" });
+  const parsed = new URL(url);
+  if (parsed.pathname === "/v2/users/@me") {
+    return profileResponseOverride || jsonResponse({
+      id: 5544, name: "ListWriter", picture: "https://cdn.myanimelist.net/avatar.jpg",
+      anime_statistics: { num_days_watched: 12.5, num_episodes: 500, mean_score: 8.2 },
+    });
+  }
+  if (parsed.pathname === "/v2/users/@me/animelist") {
+    return accountListResponseOverride || jsonResponse({
+      data: [{
+        node: {
+          id: 5114, title: "Example API anime", alternative_titles: { en: "Example English", ja: "Japanese title" },
+          main_picture: { large: "https://cdn.myanimelist.net/images/anime/5114.jpg" }, media_type: "tv",
+          num_episodes: 64, average_episode_duration: 1440, start_date: "2009-04-05",
+          start_season: { year: 2009, season: "spring" }, mean: 9.1, status: "finished_airing",
+          genres: [{ name: "Action" }], studios: [{ name: "Studio" }],
+        },
+        list_status: { status: "completed", score: 10, num_episodes_watched: 64, updated_at: "2026-11-29T12:00:00Z", finish_date: "2020-01-02" },
+      }],
+      paging: {},
+    });
   }
   if (String(url).endsWith("/my_list_status") && options.method === "PUT") {
     const submitted = new URLSearchParams(options.body);
@@ -56,7 +76,6 @@ const fetchImpl = async (url, options = {}) => {
     deleted = true;
     return jsonResponse({ status: "ok" });
   }
-  const parsed = new URL(url);
   if (!options.method && /^\/v2\/anime\/\d+$/.test(parsed.pathname)) {
     assert.equal(parsed.searchParams.get("fields"), "my_list_status{num_times_rewatched,comments}");
     const id = Number(parsed.pathname.split("/").at(-1));
@@ -187,6 +206,21 @@ tokenResponseOverride = jsonResponse({ error: "invalid_grant" }, 400);
 await assert.rejects(() => call("GET /api/mal/list-entry/:id", { session: revokedSession }), { status: 401 });
 assert.equal(revokedSession.malRefreshToken, undefined, "an explicitly revoked refresh token is cleared");
 tokenResponseOverride = null;
+
+const noOauthImport = await call("GET /api/mal-auth/account", { query: { username: "ListWriter" }, session: makeSession() });
+assert.equal(noOauthImport.res.statusCode, 401, "username account import can fall back when no MAL OAuth session exists");
+const mismatchedImport = await call("GET /api/mal-auth/account", { query: { username: "SomeoneElse" }, session: activeSession });
+assert.equal(mismatchedImport.res.statusCode, 409, "an OAuth token cannot be used to read another username's private list");
+const authorizedImport = await call("GET /api/mal-auth/account", { query: { username: "listwriter" }, session: activeSession });
+assert.equal(authorizedImport.res.body.user.provider, "mal");
+assert.equal(authorizedImport.res.body.user.avatar.large, "https://cdn.myanimelist.net/avatar.jpg");
+assert.equal(authorizedImport.res.body.user.statistics.anime.minutesWatched, 18000);
+assert.equal(authorizedImport.res.body.entries[0].media.idMal, 5114);
+assert.equal(authorizedImport.res.body.entries[0].status, "COMPLETED");
+assert.equal(authorizedImport.res.body.entries[0].media.title.english, "Example English");
+assert(apiCalls.some(({ url }) => url.includes("/v2/users/@me/animelist")));
+assert(apiCalls.some(({ url }) => url.includes("/v2/users/@me?fields=picture,anime_statistics")));
+assert.equal(apiCalls.filter(({ url }) => url.includes("/v2/users/@me")).at(-1).options.headers.Authorization, "Bearer mal-access");
 
 const loaded = await call("GET /api/mal/list-entry/:id", { query: { episodes: "24" }, session: activeSession });
 assert.equal(loaded.res.body.entry.status, "CURRENT");
