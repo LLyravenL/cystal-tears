@@ -155,7 +155,7 @@ function profileAvatar(source) {
   return candidates[0]?.url || "";
 }
 
-function parseJikanAvatar(body) {
+export function parseJikanAvatar(body) {
   try {
     const payload = JSON.parse(String(body || ""));
     return malAvatarUrl(
