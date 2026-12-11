@@ -78,6 +78,15 @@ const WORLD = "/aero-world.jpg";
 // Keep the episode panel's Similar tab compact: at most 11 recommendations.
 const SIMILAR_LIMIT = 11;
 
+const SIDEBAR_NAV_GROUPS = [
+  { label: "START", items: [["home", "Home", Home]] },
+  { label: "DISCOVER", items: [["discover", "Discover", Compass]] },
+  { label: "YOUR LIBRARY", items: [["list", "My List", Heart], ["stats", "Statistics", BarChart3]] },
+  { label: "COMMUNITY", items: [["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["together", "Watch2Gether", Users]] },
+  { label: "MORE TO EXPLORE", items: [["music", "Music", Music], ["visual-novels", "Visual Novels", BookOpen]] },
+];
+const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
+
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
@@ -901,14 +910,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const navGroups = [
-    { label: "START", items: [["home", "Home", Home]] },
-    { label: "DISCOVER", items: [["discover", "Discover", Compass]] },
-    { label: "YOUR LIBRARY", items: [["list", "My List", Heart], ["stats", "Statistics", BarChart3]] },
-    { label: "COMMUNITY", items: [["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["together", "Watch2Gether", Users]] },
-    { label: "MORE TO EXPLORE", items: [["music", "Music", Music], ["visual-novels", "Visual Novels", BookOpen]] },
-  ];
-  const quickExploreItems = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
   const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = view === "profile" ? null : (
@@ -1003,7 +1004,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           </button>
           
           <div className="sidebar-nav-content">
-            {navGroups.map(({ label, items }) => (
+            {SIDEBAR_NAV_GROUPS.map(({ label, items }) => (
               <section className="sidebar-nav-section" key={label}>
                 <div className="nav-label">{label}</div>
                 <nav aria-label={label.toLowerCase()}>
@@ -1017,10 +1018,10 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
                 </nav>
                 {label === "DISCOVER" && (
                   <div className="sidebar-quick-discover">
-                    <div className="nav-sublabel">QUICK BROWSE</div>
-                    {quickExploreItems.map(([quickLabel, Icon]) => (
-                      <button key={quickLabel} className={`nav-item nav-item-quick ${view === "discover" && !discoverSearch && section === quickLabel ? "selected" : ""}`} onClick={() => nav("discover", quickLabel)}>
-                        <span className="nav-icon"><Icon size={16} /></span><span className="nav-item-label">{quickLabel}</span>
+                    <div className="nav-label">QUICK BROWSE</div>
+                    {QUICK_EXPLORE_ITEMS.map(([quickLabel, Icon]) => (
+                      <button key={quickLabel} className={`nav-item ${view === "discover" && !discoverSearch && section === quickLabel ? "selected" : ""}`} onClick={() => nav("discover", quickLabel)}>
+                        <span className="nav-icon"><Icon size={18} /></span><span className="nav-item-label">{quickLabel}</span>
                       </button>
                     ))}
                   </div>
@@ -1032,31 +1033,37 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               <div className="nav-label">SETTINGS</div>
               <button
                 type="button"
-                className={`nav-item nav-music-toggle ${musicEnabled ? "enabled" : ""}`}
+                className={`nav-item nav-music-toggle ${musicEnabled ? "active enabled" : ""}`}
                 onClick={() => setMusicEnabled(!musicEnabled)}
                 aria-pressed={musicEnabled}
               >
-                <span className="nav-icon">{musicEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}</span>
-                <span className="nav-item-label">Background Music</span>
-                <span className={`nav-switch ${musicEnabled ? "on" : ""}`}>{musicEnabled ? "ON" : "OFF"}</span>
+                <span className="nav-music-control">
+                  <span className="nav-icon">{musicEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}</span>
+                  <span className="nav-music-label">Background Music</span>
+                </span>
+                <span className="nav-music-indicator">
+                  {musicEnabled ? (
+                    <span className="nav-music-bars" aria-hidden="true">
+                      <i /><i /><i />
+                    </span>
+                  ) : <span className="nav-music-off">OFF</span>}
+                </span>
               </button>
             </section>
           </div>
 
-          <div className="sidebar-about">
-            <button className="tribute-link" onClick={() => setTribute(true)}>
-              <Leaf size={17} /><span>A tribute to Jun Maeda<small>Stories that stay with us</small></span><ChevronRight size={15} />
-            </button>
+          <button className="tribute-link" onClick={() => setTribute(true)}>
+            <Leaf size={17} /><span>A tribute to Jun Maeda<small>Stories that stay with us</small></span><ChevronRight size={15} />
+          </button>
 
-            <div className="sidebar-developer">
-              <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>
-                <img src="/site-icon.jpg" alt="" />
-                <span>made by<small>Léloill Lyraven<br />Lenoirmystère</small></span>
-              </button>
-              <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>Lock the entrance</button>
-            </div>
-            <div className="sidebar-foot"><span className="status-dot" /> YOUR ANIME SANCTUARY</div>
+          <div className="sidebar-developer">
+            <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>
+              <img src="/site-icon.jpg" alt="" />
+              <span>made by<small>Léloill Lyraven<br />Lenoirmystère</small></span>
+            </button>
+            <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>Lock the entrance</button>
           </div>
+          <div className="sidebar-foot"><span className="status-dot" /> YOUR ANIME SANCTUARY</div>
         </aside>
         
         <main className={`workspace view-${view}`}>
