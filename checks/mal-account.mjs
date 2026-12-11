@@ -141,6 +141,7 @@ const cases = [
     assert.equal(account.user.statistics.anime.count, 301);
     assert.equal(account.user.statistics.anime.episodesWatched, 4321);
     assert.equal(account.user.statistics.anime.minutesWatched, 18000);
+    assert.equal(account.user.statistics.anime.minutesWatchedApproximate, false);
     assert.equal(account.entries.find((entry) => entry.media.id === 300).media.title.romaji, "Title 300");
     assert.equal(cache.calls.filter((url) => url.includes("/load.json")).length, 2);
     assert.ok(cache.calls[0].includes("offset=0"));
@@ -155,7 +156,8 @@ const cases = [
     const account = await createMalAccountResolver({ cache })("User");
     assert.equal(account.entries.length, 1);
     assert.equal(account.user.statistics.anime.episodesWatched, 12);
-    assert.equal(account.user.statistics.anime.minutesWatched, null);
+    assert.equal(account.user.statistics.anime.minutesWatched, 288, "estimate 12 episodes at 24 minutes each");
+    assert.equal(account.user.statistics.anime.minutesWatchedApproximate, true);
     assert.equal(account.user.statistics.anime.meanScore, 9);
     assert.deepEqual(account.avatarDiagnostics, {
       malProfileStatus: 502,
