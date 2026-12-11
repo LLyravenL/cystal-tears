@@ -1,8 +1,9 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
+import AnigatoRoom from "./AnigatoRoom.jsx";
 import { paganiHardsub } from "./pagani-subs.js";
-import React, { useEffect, useRef, useState, useMemo, Component } from "react";
+import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
   ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
@@ -22,7 +23,7 @@ import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
 import { userTitleBackdrop, userTitleBackdropCandidates, preferredTitleBackdrop, prefersHistoryBackdrop, historyCover } from "./title-banners.js";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
-import { StatsView } from "./StatsPanel.jsx";
+const StatsView = React.lazy(() => import("./StatsPanel.jsx").then((module) => ({ default: module.StatsView })));
 import MusicPage from "./MusicPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
 import VnDiag from "./VnDiag.jsx";
@@ -100,6 +101,9 @@ const PROVIDERS = {
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
+
+// Every server stays selectable in Watch2Gether; only McLaren implements synchronized playback.
+const ROOM_PROVIDERS = PROVIDERS;
 
 const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
 const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url || WORLD;
@@ -1148,12 +1152,12 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
-          {view === "stats" && <StatsView account={account} onSignIn={() => nav("profile")} onWatch={openTitle} />}
+          {view === "stats" && <Suspense fallback={<div className="stats-state" role="status">Loading statistics…</div>}><StatsView account={account} onSignIn={() => nav("profile")} onWatch={openTitle} /></Suspense>}
           {view === "profile" && <AccountPage account={account} localEntries={allSaved.filter((item) => item.status)} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
           
-          {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await fetchJikan(`anime?q=${encodeURIComponent(term)}&limit=8`); return d.data.map(mapJikanAnime).filter(Boolean); }} />}
+          {view === "together" && <WatchTogetherPage user={account.auth.user} currentAnime={selected} currentEpisode={episode} initialSelection={partySeed} onSeedUsed={() => setPartySeed(null)} providers={ROOM_PROVIDERS} special={SPECIAL} renderAnime={(selection, roomProps) => <RoomAnimePlayer key={`${selection.animeId}-${selection.episode}-${selection.variant}-${selection.provider}`} selection={selection} {...roomProps} />} searchAnime={async (term) => { const d = await fetchJikan(`anime?q=${encodeURIComponent(term)}&limit=8`); return d.data.map(mapJikanAnime).filter(Boolean); }} />}
           
           {view === "title" && selected && (
             <TitlePage 
@@ -1418,6 +1422,8 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   else src = p.url(id, episode, variant);
   if (!special && provider === "mclaren")
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  if (!special && provider === "astonmartin")
+    return <AnigatoRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
     <div className="player-frame-inner">
       <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />

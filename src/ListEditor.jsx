@@ -117,6 +117,7 @@ export default function ListEditor({
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
   const kitsuKey = safeMalId ? `malId=${safeMalId}` : safeAniListId ? `aniListId=${safeAniListId}` : "";
   const [kitsuBanner, setKitsuBanner] = useState(() => {
+    if (kitsuBannerUrl) return { key: kitsuKey, url: kitsuBannerUrl };
     if (!kitsuKey) return { key: "", url: "" };
     try {
       const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");
@@ -129,7 +130,7 @@ export default function ListEditor({
   const showSyncLogo = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "loaded");
   const logoFailed = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "error");
   useEffect(() => {
-    if (!kitsuKey || kitsuBannerUrl) return undefined;
+    if (!kitsuKey || kitsuBannerUrl || kitsuBanner.key === kitsuKey) return undefined;
     // A resolved mapping is stable enough to reuse for a week, avoiding a slow lookup on every open.
     try {
       const cached = JSON.parse(window.localStorage.getItem(`ct-kitsu-banner:${kitsuKey}`) || "null");

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { buildProfileStats, selectProfileStatsEntries } from "./profile-stats.js";
 import { accountProviderName } from "./account-provider.js";
 import "./stats.css";
@@ -115,10 +115,10 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const providerName = accountProviderName(provider);
   const sourceEntries = Array.isArray(entries) ? entries : [];
+  const s = useMemo(() => buildProfileStats(selectProfileStatsEntries(sourceEntries, scope), { provider }), [sourceEntries, scope, provider]);
   if (loading && !sourceEntries.length) {
     return <div className="stats-state" role="status">Working out your statistics…</div>;
   }
-  const s = buildProfileStats(selectProfileStatsEntries(sourceEntries, scope), { provider });
   const sum = { ...s.summary };
   const accountMinutes = accountUser?.statistics?.anime?.minutesWatched;
   if (scope === "watched" && accountMinutes != null && Number.isFinite(Number(accountMinutes))) {
