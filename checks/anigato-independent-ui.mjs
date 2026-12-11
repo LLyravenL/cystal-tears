@@ -9,5 +9,5 @@ assert.match(app, /if \(!special && provider === "mclaren"\)[\s\S]*?return <AniE
 assert.match(app, /title=\{`\$\{selection\.title\} — independent room player`\}/, "Aston Martin uses the generic independent room iframe");
 assert.match(community, /const roomFullscreenable[^\n]*selection\.provider === "astonmartin"/, "Aston Martin keeps the Watch2Gether fullscreen button");
 assert.match(community, /INDEPENDENT PLAYBACK/, "the room identifies independent anime playback");
-assert.match(server, /\["mclaren", "koenigsegg"\]\.includes\(sel\.provider\)/, "only McLaren and Anixo hosts publish synchronized telemetry");
+assert.match(server, /sel\.provider !== "mclaren"/, "only McLaren hosts publish synchronized telemetry");
 console.log("PASS: Aston Martin remains independent in Watch2Gether and retains fullscreen");

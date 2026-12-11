@@ -1504,7 +1504,6 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
-  const isAnixoRoom = selection?.type === "anime" && selection.provider === "koenigsegg" && !roomSpecial;
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
@@ -1645,7 +1644,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
             <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>Anime player sync</h3><p>McLaren uses AniEmbed’s documented playback controls. Anixo reports playback start time and episode end; Watch2Gether shares those events and makes a best-effort guest seek/play attempt, which the embed may ignore.</p></span></div>
+            <div><Play size={22} /><span><h3>AniEmbed · synchronized</h3><p>When the host chooses AniEmbed, guests follow play, pause and seeking through AniEmbed’s documented player messaging API. Other anime servers share the selection but play independently.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
@@ -1674,10 +1673,6 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                     isHost,
                     telemetry: room.telemetry,
                     onTelemetry: (data) => send("room:telemetry", data).catch(() => {}),
-                    onEpisodeEnded: () => {
-                      if (!isHost || selection.episodes && selection.episode >= selection.episodes) return;
-                      void choose({ ...selection, episode: selection.episode + 1 });
-                    },
                   })
                 ) : (
                   <div className="party-player-overlay"><Users size={43} /><h2>{isHost ? "What are we watching?" : "Your host is choosing a story."}</h2><p>{isHost ? "Add a YouTube video or select an anime below." : "Stay here. The selection will appear for everyone."}</p></div>
@@ -1695,8 +1690,6 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
                   ) : isAniEmbed ? (
                     <><span className="synced-badge">SYNCHRONIZED ANIEMBED</span>{isHost ? "Your player controls the room." : "Following the host’s play, pause and seeking."}</>
-                  ) : isAnixoRoom ? (
-                    <><span className="synced-badge">ANIXO · BEST EFFORT</span>{isHost ? "Playback start time and episode end are shared." : "Trying to align to host start time; the embed may ignore seek/play messages."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (
