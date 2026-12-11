@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import {
   createMalAccountResolver,
   mapMalAccountEntry,
-  mapMalApiEntry,
-  parseMalApiProfile,
+  mapJikanListEntry,
+  parseJikanProfile,
+  parseJikanStatistics,
   parseMalAppInfo,
   parseMalDate,
   parseMalListPage,
@@ -102,17 +103,15 @@ const cases = [
     assert.deepEqual(entry.media.studios, { nodes: [{ name: "Studio A" }] });
     assert.deepEqual(entry.completedAt, { year: 1998, month: 11, day: 28 });
   }],
-  ["official MAL API responses map anime rows and verified profile totals", () => {
-    const mapped = mapMalApiEntry({
-      node: {
-        id: 5114, title: "Fullmetal Alchemist: Brotherhood",
-        alternative_titles: { en: "Fullmetal Alchemist: Brotherhood" },
-        main_picture: { large: "https://cdn.myanimelist.net/images/anime/1223/96541.jpg" },
-        media_type: "tv", num_episodes: 64, start_date: "2009-04-05",
-        start_season: { year: 2009, season: "spring" }, mean: 9.1,
-        status: "finished_airing", genres: [{ name: "Action" }], studios: [{ name: "Bones" }],
-      },
-      list_status: { status: "completed", score: 10, num_episodes_watched: 64, finish_date: "2020-01-02" },
+  ["Jikan public anime rows map to MAL IDs and profile-stat fields", () => {
+    const mapped = mapJikanListEntry({
+      mal_id: 5114, title: "Fullmetal Alchemist: Brotherhood",
+      title_english: "Fullmetal Alchemist: Brotherhood",
+      images: { jpg: { large_image_url: "https://cdn.myanimelist.net/images/anime/1223/96541.jpg" } },
+      type: "TV", episodes: 64, start_date: "2009-04-05T00:00:00+00:00",
+      season: "spring", year: 2009, score: 9.1, status: "Finished Airing", airing: false,
+      genres: [{ name: "Action" }], studios: [{ name: "Bones" }],
+      list_status: { status: "completed", score: 10, num_episodes_watched: 64, finish_date: "2020-01-02T00:00:00+00:00" },
     });
     assert.equal(mapped.media.idMal, 5114);
     assert.equal(mapped.status, "COMPLETED");
@@ -120,11 +119,10 @@ const cases = [
     assert.equal(mapped.media.title.english, "Fullmetal Alchemist: Brotherhood");
     assert.equal(mapped.media.seasonYear, 2009);
     assert.deepEqual(mapped.media.genres, ["Action"]);
-    assert.deepEqual(parseMalApiProfile({
-      picture: "https://cdn.myanimelist.net/avatar.jpg",
-      anime_statistics: { num_days_watched: 34.25, num_episodes: 2048, mean_score: 8.1 },
-    }), {
+    assert.deepEqual(parseJikanProfile({ data: { images: { jpg: { image_url: "https://cdn.myanimelist.net/avatar.jpg" } } } }), {
       avatar: "https://cdn.myanimelist.net/avatar.jpg",
+    });
+    assert.deepEqual(parseJikanStatistics({ data: { anime: { days_watched: 34.25, episodes_watched: 2048, mean_score: 8.1 } } }), {
       episodesWatched: 2048,
       minutesWatched: Math.round(34.25 * 24 * 60),
       meanScore: 8.1,
@@ -161,57 +159,60 @@ const cases = [
     assert.equal(profile.episodesWatched, 2048);
     assert.equal(profile.meanScore, 8.1);
   }],
-  ["MAL username import uses MAL's browser list route and profile page without an API client ID", async () => {
+  ["MAL username import falls back to MAL's browser route when Jikan is unavailable", async () => {
     const cache = fixtureCache({ 0: [row(101)] });
     const account = await createMalAccountResolver({ cache })("User");
     assert.equal(account.entries[0].media.idMal, 101);
     assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/s/common/userimages/123.jpg?x=1&y=2");
     assert.equal(account.user.statistics.anime.minutesWatched, 18000);
-    assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User?status=7");
+    assert(cache.calls.includes("https://myanimelist.net/animelist/User?status=7"));
     assert(cache.calls.includes("https://myanimelist.net/profile/User"), "avatar and aggregate stats come from MAL's public profile");
-    assert(cache.calls.every((url) => new URL(url).hostname === "myanimelist.net"), "username imports stay on the user-requested MAL website host");
+    assert(cache.calls.some((url) => new URL(url).hostname === "api.jikan.moe"), "Jikan is tried first for public account data");
   }],
-  ["account import uses MAL's official API when a client ID is available", async () => {
+  ["account import uses Jikan user, anime-list, and statistics endpoints", async () => {
     const calls = [];
+    const apiRow = {
+      mal_id: 101, title: "Anime from Jikan", title_english: "Jikan English",
+      images: { jpg: { large_image_url: "https://cdn.myanimelist.net/images/anime/101.jpg" } },
+      type: "TV", episodes: 12, year: 2024, season: "winter", score: 8.2,
+      status: "Finished Airing", genres: [], studios: [],
+      list_status: { status: "completed", score: 9, num_episodes_watched: 12 },
+    };
     const cache = {
-      async get({ url, headers }) {
-        calls.push({ url, headers });
-        const body = url.includes("/animelist?")
-          ? { data: [{
-              node: {
-                id: 101, title: "Anime from MAL API", alternative_titles: { en: "MAL English" },
-                main_picture: { large: "https://cdn.myanimelist.net/images/anime/101.jpg" },
-                media_type: "tv", num_episodes: 12, start_season: { year: 2024, season: "winter" },
-                mean: 8.2, status: "finished_airing", genres: [], studios: [],
-              },
-              list_status: { status: "completed", score: 9, num_episodes_watched: 12 },
-            }], paging: {} }
-          : { picture: "https://cdn.myanimelist.net/avatar.jpg", anime_statistics: { num_days_watched: 2.5, num_episodes: 12, mean_score: 9 } };
+      async get({ url }) {
+        calls.push(url);
+        const body = url.endsWith("/animelist?page=1&limit=100")
+          ? { data: [apiRow], pagination: { has_next_page: false } }
+          : url.endsWith("/full")
+            ? { data: { images: { jpg: { image_url: "https://cdn.myanimelist.net/avatar.jpg" } } } }
+            : { data: { anime: { days_watched: 2.5, episodes_watched: 12, mean_score: 9 } } };
         return { status: 200, body: Buffer.from(JSON.stringify(body)) };
       },
     };
-    const account = await createMalAccountResolver({ cache, malClientId: "fixture-client" })("User");
+    const account = await createMalAccountResolver({ cache })("User");
     assert.equal(account.entries.length, 1);
-    assert.equal(account.entries[0].media.title.english, "MAL English");
+    assert.equal(account.entries[0].media.title.english, "Jikan English");
     assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/avatar.jpg");
     assert.equal(account.user.statistics.anime.minutesWatched, 3600);
-    assert.equal(calls.length, 2);
-    assert(calls.every(({ url }) => new URL(url).hostname === "api.myanimelist.net"));
-    assert(calls.every(({ headers }) => headers["X-MAL-CLIENT-ID"] === "fixture-client"));
+    assert.equal(calls.length, 3);
+    assert(calls.every((url) => new URL(url).hostname === "api.jikan.moe"));
+    assert(calls.some((url) => url.endsWith("/users/User/animelist?page=1&limit=100")));
+    assert(calls.some((url) => url.endsWith("/users/User/full")));
+    assert(calls.some((url) => url.endsWith("/users/User/statistics")));
   }],
-  ["a failed official API read falls back to MAL's public browser list", async () => {
+  ["a failed Jikan read falls back to MAL's public browser list", async () => {
     const calls = [];
     const cache = {
       async get({ url }) {
         calls.push(url);
-        if (new URL(url).hostname === "api.myanimelist.net") throw Object.assign(new Error("API unavailable"), { status: 502 });
+        if (new URL(url).hostname === "api.jikan.moe") throw Object.assign(new Error("Jikan unavailable"), { status: 502 });
         if (url.includes("/animelist/")) return { status: 200, body: Buffer.from(JSON.stringify([row(202)])) };
         return { status: 200, body: Buffer.from(profileHtml) };
       },
     };
-    const account = await createMalAccountResolver({ cache, malClientId: "fixture-client" })("User");
+    const account = await createMalAccountResolver({ cache })("User");
     assert.equal(account.entries[0].media.idMal, 202);
-    assert(calls.some((url) => new URL(url).hostname === "api.myanimelist.net"));
+    assert(calls.some((url) => new URL(url).hostname === "api.jikan.moe"));
     assert(calls.some((url) => url.includes("/animelist/User?status=7")));
   }],
   ["MAL public XML stats provide a fallback for unavailable profile-page counters", async () => {
@@ -239,9 +240,10 @@ const cases = [
     assert.equal(account.user.statistics.anime.episodesWatched, 4321);
     assert.equal(account.user.statistics.anime.minutesWatched, 18000);
     assert.equal(account.entries.find((entry) => entry.media.id === 300).media.title.romaji, "Title 300");
-    assert.equal(cache.calls.filter((url) => url.includes("/animelist/")).length, 2);
-    assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User?status=7");
-    assert.ok(cache.calls[1].includes("offset=300"));
+    const listCalls = cache.calls.filter((url) => url.includes("/animelist/User?status=7"));
+    assert.equal(listCalls.length, 2);
+    assert.equal(listCalls[0], "https://myanimelist.net/animelist/User?status=7");
+    assert.ok(listCalls[1].includes("offset=300"));
   }],
   ["a profile outage does not discard a successfully loaded public list", async () => {
     const cache = fixtureCache({ 0: [row(1, { score: 9 })] }, Object.assign(new Error("down"), { status: 502 }));
