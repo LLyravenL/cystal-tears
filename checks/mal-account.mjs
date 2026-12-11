@@ -37,10 +37,14 @@ const profileHtml = `
 
 function fixtureCache(listPages, profile = profileHtml) {
   const calls = [];
+  const requests = [];
   return {
     calls,
-    async get({ url }) {
+    requests,
+    async get(request) {
+      const { url } = request;
       calls.push(url);
+      requests.push(request);
       if (url.includes("/load.json")) {
         const offset = Number(new URL(url).searchParams.get("offset"));
         const value = typeof listPages === "function" ? listPages(offset) : listPages[offset] || [];
@@ -125,6 +129,10 @@ const cases = [
     assert.equal(cache.calls.filter((url) => url.includes("/load.json")).length, 2);
     assert.ok(cache.calls[0].includes("offset=0"));
     assert.ok(cache.calls[1].includes("offset=300"));
+    const profileRequest = cache.requests.find((request) => request.url.endsWith("/profile/User"));
+    assert.ok(profileRequest.headers["User-Agent"].startsWith("Mozilla/"), "profile HTML uses browser-style headers to avoid MAL stripping the avatar markup");
+    assert.equal(profileRequest.headers["Accept-Language"], "en-US,en;q=0.9");
+    assert.ok(profileRequest.headers.Accept.includes("text/html"));
   }],
   ["a profile outage does not discard a successfully loaded public list", async () => {
     const cache = fixtureCache({ 0: [row(1, { score: 9 })] }, Object.assign(new Error("down"), { status: 502 }));
