@@ -222,7 +222,9 @@ export function useAnimeAccount() {
     } catch (e) {
       if (serial !== requestSerial.current) return;
       const stillSaved = !!readSavedAccount(localStorage);
-      const retrying = stillSaved && isRetryableLoginError(e);
+      // Public MAL reads can be blocked for the server's network route. Retrying a
+      // username-only import on a timer cannot unblock MAL and can amplify that block.
+      const retrying = saved.provider === "anilist" && stillSaved && isRetryableLoginError(e);
       setAuth({ user: null, loading: false, error: retrying ? `${e.message} Trying again automatically.` : e.message });
       setListError(e.message);
       // Only forget the saved account when AniList says the profile does not exist. A 404 that
