@@ -155,6 +155,19 @@ function profileAvatar(source) {
   return candidates[0]?.url || "";
 }
 
+function parseJikanAvatar(body) {
+  try {
+    const payload = JSON.parse(String(body || ""));
+    return malAvatarUrl(
+      payload?.data?.images?.jpg?.image_url
+      || payload?.data?.images?.webp?.image_url
+      || "",
+    );
+  } catch {
+    return "";
+  }
+}
+
 /** Avatar and aggregate stats are enhancements; list-derived fallbacks remain available. */
 export function parseMalProfile(html) {
   const source = String(html || "");
@@ -229,6 +242,22 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
           }
         } catch (error) {
           if (!entries.length) throw error;
+        }
+
+        // MAL may return a challenge or profile HTML without the user image. In that
+        // case, ask Jikan only for the public avatar; list imports remain MAL-native.
+        if (!profile.avatar) {
+          try {
+            const result = await cache.get({
+              upstream: "jikan-user-avatar",
+              url: `https://api.jikan.moe/v4/users/${encodeURIComponent(username)}/full`,
+              ttl: 3600,
+              staleTtl: 86400,
+              limiterOptions: { concurrency: 1, minIntervalMs: 1000 },
+              headers: { Accept: "application/json", "User-Agent": "CrystalTears/1.0 (public MAL avatar fallback)" },
+            });
+            profile.avatar = parseJikanAvatar(Buffer.from(result.body).toString("utf8"));
+          } catch { /* The avatar is optional; preserve the working MAL list import. */ }
         }
 
         const rated = entries.filter((entry) => entry.score > 0);
