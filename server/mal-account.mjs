@@ -174,20 +174,21 @@ export function mapJikanListEntry(item) {
   });
 }
 
-export function parseJikanProfile(payload) {
-  const user = payload?.data || payload || {};
-  const images = user.images || {};
-  const avatar = images.jpg?.image_url || images.webp?.image_url || "";
-  return { avatar: /^https:\/\//i.test(avatar) ? avatar : "" };
-}
-
-export function parseJikanStatistics(payload) {
-  const anime = payload?.data?.anime || payload?.anime || {};
-  const days = Number(anime.days_watched);
+/** Read profile image and anime totals from Jikan's public /users/{name}/full response. */
+export function parseJikanUserProfile(payload) {
+  const data = payload?.data || payload || {};
+  const anime = data.statistics?.anime || {};
+  const numeric = (value) => {
+    if (value == null || value === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  };
+  const days = numeric(anime.days_watched);
   return {
-    episodesWatched: Number.isFinite(Number(anime.episodes_watched)) ? Number(anime.episodes_watched) : null,
-    minutesWatched: Number.isFinite(days) ? Math.round(days * 24 * 60) : null,
-    meanScore: Number.isFinite(Number(anime.mean_score)) ? Number(anime.mean_score) : null,
+    avatar: data.images?.webp?.image_url || data.images?.jpg?.image_url || "",
+    episodesWatched: numeric(anime.episodes_watched),
+    minutesWatched: days === null ? null : Math.round(days * 24 * 60),
+    meanScore: numeric(anime.mean_score),
   };
 }
 
@@ -292,14 +293,8 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
 
   async function readJikanProfile(username) {
     try {
-      return parseJikanProfile(await readJikanJson(`${JIKAN_API_ORIGIN}/users/${encodeURIComponent(username)}/full`));
-    } catch { return { avatar: "" }; }
-  }
-
-  async function readJikanStatistics(username) {
-    try {
-      return parseJikanStatistics(await readJikanJson(`${JIKAN_API_ORIGIN}/users/${encodeURIComponent(username)}/statistics`));
-    } catch { return { episodesWatched: null, minutesWatched: null, meanScore: null }; }
+      return parseJikanUserProfile(await readJikanJson(`${JIKAN_API_ORIGIN}/users/${encodeURIComponent(username)}/full`));
+    } catch { return { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null }; }
   }
 
   async function readListPage(username, offset) {
@@ -347,16 +342,27 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
     if (!validMalUsername(username)) throw accountError(400, "Enter a valid MyAnimeList username.");
 
     let entries;
+    let jikanError = null;
     let profile = { avatar: "", episodesWatched: null, minutesWatched: null, meanScore: null };
     try {
       entries = await readJikanList(username);
-      profile = { ...await readJikanProfile(username), ...await readJikanStatistics(username) };
-    } catch {
-      // If Jikan cannot serve this username, keep the read-only MAL website
-      // importer as a same-provider fallback.
+      profile = await readJikanProfile(username);
+    } catch (error) {
+      jikanError = error;
+    }
+
+    if (!entries) {
       try {
         entries = await readLegacyMalList(username);
       } catch (error) {
+        if (jikanError) {
+          if (error.status === 404 && error.publicMessage) throw error;
+          const jikanCode = upstreamCode(jikanError) || (jikanError.status ? String(jikanError.status) : "");
+          const malCode = upstreamCode(error);
+          const jikanMessage = `Jikan account lookup failed${jikanCode ? ` (HTTP ${jikanCode})` : ""}`;
+          const malMessage = error.publicMessage || `MAL fallback failed${malCode ? ` (HTTP ${malCode})` : ""}.`;
+          throw accountError(502, `${jikanMessage}. ${malMessage}`);
+        }
         if (error.publicMessage) throw error;
         const code = upstreamCode(error);
         if (code === "429") throw accountError(502, "MyAnimeList is rate-limiting the app server. Wait a moment and refresh; the site itself may still be online.");
