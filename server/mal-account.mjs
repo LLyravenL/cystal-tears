@@ -125,6 +125,20 @@ export function mapMalApiListEntry(row) {
   };
 }
 
+export function estimateMalWatchMinutes(entries) {
+  let minutes = 0;
+  for (const entry of entries || []) {
+    const media = entry?.media || {};
+    const duration = Number(media.duration);
+    if (!Number.isFinite(duration) || duration <= 0) continue;
+    const watched = Math.max(0, Number(entry.progress) || 0);
+    const repeats = Math.max(0, Number(entry.repeat) || 0);
+    const totalEpisodes = Math.max(0, Number(media.episodes) || 0);
+    minutes += (watched + repeats * totalEpisodes) * duration;
+  }
+  return minutes > 0 ? Math.round(minutes) : null;
+}
+
 export function mapMalAccountEntry(row) {
   const id = Number(row?.anime_id);
   if (!Number.isSafeInteger(id) || id < 1) return null;
@@ -198,7 +212,7 @@ export function parseMalApiProfile(payload) {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
   };
-  const days = numeric(stats.num_days_watched);
+  const days = numeric(stats.num_days_watched ?? stats.days_watched);
   return {
     avatar: typeof payload?.picture === "string" && /^https:\/\//i.test(payload.picture) ? payload.picture : "",
     episodesWatched: numeric(stats.num_episodes),
@@ -386,7 +400,7 @@ export function createMalAccountResolver({ cache = createUpstreamCache(), client
     if (clientId && (!profile.avatar || profile.minutesWatched === null)) {
       try {
         const response = await read(
-          `${MAL_API_ORIGIN}/users/${encodeURIComponent(username)}?fields=anime_statistics`,
+          `${MAL_API_ORIGIN}/users/${encodeURIComponent(username)}?fields=picture,anime_statistics`,
           "application/json",
           { "X-MAL-CLIENT-ID": clientId },
           "mal-api",
@@ -422,6 +436,8 @@ export function createMalAccountResolver({ cache = createUpstreamCache(), client
 
     const rated = entries.filter((entry) => entry.score > 0);
     const fallbackMean = rated.length ? rated.reduce((sum, entry) => sum + entry.score, 0) / rated.length : null;
+    const estimatedMinutes = estimateMalWatchMinutes(entries);
+    const minutesWatchedEstimated = profile.minutesWatched === null && estimatedMinutes !== null;
     const image = profile.avatar;
     return {
       user: {
@@ -435,7 +451,8 @@ export function createMalAccountResolver({ cache = createUpstreamCache(), client
           anime: {
             count: entries.length,
             episodesWatched: profile.episodesWatched ?? entries.reduce((sum, entry) => sum + entry.progress, 0),
-            minutesWatched: profile.minutesWatched,
+            minutesWatched: profile.minutesWatched ?? estimatedMinutes,
+            minutesWatchedEstimated,
             meanScore: profile.meanScore ?? fallbackMean,
           },
         },
