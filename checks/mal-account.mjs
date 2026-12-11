@@ -5,6 +5,7 @@ import {
   mapMalAccountEntry,
   parseMalAppInfo,
   parseMalDate,
+  parseMalListPage,
   parseMalProfile,
   sharpMalImage,
   validMalUsername,
@@ -46,7 +47,7 @@ function fixtureCache(listPages, profile = profileHtml) {
     async get({ url, headers }) {
       calls.push(url);
       requests.push({ url, headers });
-      if (url.includes("/load.json")) {
+      if (url.includes("/animelist/")) {
         const offset = Number(new URL(url).searchParams.get("offset"));
         const value = typeof listPages === "function" ? listPages(offset) : listPages[offset] || [];
         if (value instanceof Error) throw value;
@@ -72,6 +73,14 @@ const cases = [
     assert.deepEqual(parseMalDate("01-02-24"), { year: 2024, month: 1, day: 2 });
     assert.equal(parseMalDate("02-30-24"), null);
     assert.equal(parseMalDate("00-00-00"), null);
+  }],
+  ["the MAL browser list page exposes JSON rows in escaped data-items attributes", () => {
+    const html = `<table><tr data-items="{&quot;anime_id&quot;:42,&quot;anime_title&quot;:&quot;A &amp; B&quot;,&quot;status&quot;:2,&quot;score&quot;:8,&quot;num_watched_episodes&quot;:12}"></tr></table>`;
+    const parsed = parseMalListPage(html);
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].anime_id, 42);
+    assert.equal(parsed[0].anime_title, "A & B");
+    assert.equal(parseMalListPage(JSON.stringify([row(43)]))[0].anime_id, 43);
   }],
   ["a public MAL row becomes the existing account entry shape", () => {
     const entry = mapMalAccountEntry(row(185));
@@ -122,13 +131,13 @@ const cases = [
     assert.equal(profile.episodesWatched, 2048);
     assert.equal(profile.meanScore, 8.1);
   }],
-  ["MAL username import uses the public list route and profile page without an API client ID", async () => {
+  ["MAL username import uses MAL's browser list route and profile page without an API client ID", async () => {
     const cache = fixtureCache({ 0: [row(101)] });
     const account = await createMalAccountResolver({ cache })("User");
     assert.equal(account.entries[0].media.idMal, 101);
     assert.equal(account.user.avatar.large, "https://cdn.myanimelist.net/s/common/userimages/123.jpg?x=1&y=2");
     assert.equal(account.user.statistics.anime.minutesWatched, 18000);
-    assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User/load.json?offset=0&status=7");
+    assert.equal(cache.calls[0], "https://myanimelist.net/animelist/User?status=7&offset=0");
     assert(cache.calls.includes("https://myanimelist.net/profile/User"), "avatar and aggregate stats come from MAL's public profile");
     assert(cache.calls.every((url) => new URL(url).hostname === "myanimelist.net"), "username imports stay on the user-requested MAL website host");
   }],
@@ -157,7 +166,7 @@ const cases = [
     assert.equal(account.user.statistics.anime.episodesWatched, 4321);
     assert.equal(account.user.statistics.anime.minutesWatched, 18000);
     assert.equal(account.entries.find((entry) => entry.media.id === 300).media.title.romaji, "Title 300");
-    assert.equal(cache.calls.filter((url) => url.includes("/load.json")).length, 2);
+    assert.equal(cache.calls.filter((url) => url.includes("/animelist/")).length, 2);
     assert.ok(cache.calls[0].includes("offset=0"));
     assert.ok(cache.calls[1].includes("offset=300"));
   }],
