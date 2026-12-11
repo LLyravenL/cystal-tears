@@ -281,6 +281,12 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
         const rated = entries.filter((entry) => entry.score > 0);
         const fallbackMean = rated.length ? rated.reduce((sum, entry) => sum + entry.score, 0) / rated.length : null;
         const image = profile.avatar;
+        const episodesWatched = profile.episodesWatched ?? entries.reduce((sum, entry) => sum + entry.progress, 0);
+        // MAL list rows don't expose aggregate watch time or runtimes. When its profile
+        // HTML is unavailable, estimate at 24 minutes per watched episode.
+        const estimatedMinutes = Number(episodesWatched) > 0 ? Number(episodesWatched) * 24 : null;
+        const minutesWatchedApproximate = profile.minutesWatched == null && estimatedMinutes != null;
+        const minutesWatched = profile.minutesWatched ?? estimatedMinutes;
         return {
           user: {
             id: `mal:${username.toLowerCase()}`,
@@ -292,8 +298,9 @@ export function createMalAccountResolver({ cache = createUpstreamCache() } = {})
             statistics: {
               anime: {
                 count: entries.length,
-                episodesWatched: profile.episodesWatched ?? entries.reduce((sum, entry) => sum + entry.progress, 0),
-                minutesWatched: profile.minutesWatched,
+                episodesWatched,
+                minutesWatched,
+                minutesWatchedApproximate,
                 meanScore: profile.meanScore ?? fallbackMean,
               },
             },

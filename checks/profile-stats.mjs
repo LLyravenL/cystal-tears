@@ -126,14 +126,18 @@ const cases = [
     assert.equal(c.crowd.meanDiff, null);
     assert.deepEqual(c.crowd.top, []);
   }],
-  ["missing MAL runtimes produce unknown hours instead of a false zero or partial total", () => {
+  ["missing AniList runtimes stay unknown; MAL uses a clearly marked 24-minute estimate", () => {
     const malEntries = [
       entry(20, "COMPLETED", 8, 12, { media: { duration: null } }),
       entry(21, "CURRENT", 7, 3, { media: { duration: null } }),
     ];
-    const stats = buildProfileStats(malEntries);
-    assert.equal(stats.summary.episodesWatched, 15);
-    assert.equal(stats.summary.hoursWatched, null);
+    const unknown = buildProfileStats(malEntries);
+    assert.equal(unknown.summary.episodesWatched, 15);
+    assert.equal(unknown.summary.hoursWatched, null);
+    assert.equal(unknown.summary.hoursWatchedApproximate, false);
+    const estimated = buildProfileStats(malEntries, { provider: "mal" });
+    assert.equal(estimated.summary.hoursWatched, 6, "15 x 24 minutes is 6 hours");
+    assert.equal(estimated.summary.hoursWatchedApproximate, true);
     const partial = buildProfileStats([...malEntries, entry(22, "CURRENT", 7, 3)]);
     assert.equal(partial.summary.hoursWatched, null);
   }],
