@@ -32,8 +32,13 @@ try {
   root = createRoot(document.querySelector("#root"));
   await act(async () => root.render(React.createElement(AccountPage, { account })));
 
+  const pictureButton = document.querySelector('[aria-label="Change profile picture"]');
+  assert(pictureButton, "the MyAnimeList picture control is present");
+  assert(!document.querySelector('[aria-label="How to get a MyAnimeList image URL"]'), "the info button is not attached to the picture icon");
+  await act(async () => pictureButton.click());
+  assert(document.querySelector(".profile-avatar-editor"), "the avatar editor opens from the picture control");
   const info = document.querySelector('[aria-label="How to get a MyAnimeList image URL"]');
-  assert(info, "the picture tools include an accessible info button");
+  assert(info?.closest(".profile-avatar-url-label-row"), "the info button sits by the image URL label");
   assert.equal(info.getAttribute("aria-expanded"), "false");
   await act(async () => info.click());
   assert.equal(info.getAttribute("aria-expanded"), "true");
@@ -41,9 +46,17 @@ try {
   assert(guidance, "clicking the info button displays URL guidance");
   assert.match(guidance.textContent, /Open image in new tab/i);
   assert.match(guidance.textContent, /Copy the URL from that tab.s address bar/i);
+
+  const urlInput = document.querySelector("#profile-avatar-url");
+  await act(async () => urlInput.dispatchEvent(new window.Event("pointerdown", { bubbles: true })));
+  assert(document.querySelector(".profile-avatar-editor"), "clicking inside the editor leaves it open");
+  assert(!document.querySelector("#profile-avatar-url-help"), "clicking outside the info note hides the note");
+
   await act(async () => info.click());
-  assert.equal(info.getAttribute("aria-expanded"), "false");
-  console.log("Profile avatar URL help: accessible info toggle and open-image/copy-URL instructions passed");
+  await act(async () => document.body.dispatchEvent(new window.Event("pointerdown", { bubbles: true })));
+  assert(!document.querySelector(".profile-avatar-editor"), "clicking outside the editor closes it");
+  assert(!document.querySelector("#profile-avatar-url-help"), "clicking outside also dismisses the note");
+  console.log("Profile avatar URL help: label info, open-image/copy-URL guidance, and outside-click dismissal passed");
 } finally {
   if (root) await act(async () => root.unmount());
   await vite.close();
