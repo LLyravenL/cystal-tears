@@ -1059,3 +1059,175 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
   .ct-splash-copy p { max-width: 310px; margin-top: 22px; font-size: 11px; }
   .ct-splash-start { margin-top: 32px; font-size: 22px; }
 }
+
+/* More saturated color, legible title typography, and a looping ribbon-trail animation. */
+.ct-settings-splash {
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ct-settings-splash * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ct-splash-sky {
+  background:
+    radial-gradient(ellipse at 79% 13%, #f7ffd2 0 5%, #f7ffd200 32%),
+    radial-gradient(ellipse at 13% 83%, #25c7d6 0, #25c7d600 39%),
+    linear-gradient(118deg, #48c9dc 0%, #76dfce 38%, #d4ec70 100%);
+}
+.ct-splash-sky::after { opacity: .14; }
+.ct-splash-ribbons i {
+  --ribbon-duration: 8s;
+  --ribbon-delay: 0s;
+  --ribbon-trail: #ffffff45;
+  --ribbon-trail-far: #ffffff24;
+  animation: ctRibbonRide var(--ribbon-duration) cubic-bezier(.45,0,.3,1) var(--ribbon-delay) infinite;
+  filter: drop-shadow(-17px 7px 0 var(--ribbon-trail)) drop-shadow(-34px 14px 0 var(--ribbon-trail-far));
+  will-change: transform, opacity;
+}
+.ct-splash-ribbons i::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -32%;
+  width: 25%;
+  content: "";
+  background: linear-gradient(90deg, transparent, #fff9 48%, transparent);
+  opacity: 0;
+  transform: skewX(-25deg);
+  animation: ctRibbonGlint 5.2s ease-in-out var(--ribbon-delay) infinite;
+  pointer-events: none;
+}
+.ct-splash-ribbons .ribbon-lilac { --ribbon-duration: 7.5s; --ribbon-delay: -1.8s; --ribbon-trail: #55488b52; --ribbon-trail-far: #55488b29; background: #a783d8; }
+.ct-splash-ribbons .ribbon-indigo { --ribbon-duration: 8.4s; --ribbon-delay: -4.1s; --ribbon-trail: #28318152; --ribbon-trail-far: #28318128; background: #3e4eb3; }
+.ct-splash-ribbons .ribbon-coral { --ribbon-duration: 9s; --ribbon-delay: -2.7s; --ribbon-trail: #b6342052; --ribbon-trail-far: #b6342029; background: #fb492b; }
+.ct-splash-ribbons .ribbon-cyan { --ribbon-duration: 7.2s; --ribbon-delay: -5.6s; --ribbon-trail: #04799a55; --ribbon-trail-far: #04799a2b; background: #14c6dc; }
+.ct-splash-ribbons .ribbon-mint { --ribbon-duration: 8.1s; --ribbon-delay: -3.3s; --ribbon-trail: #14734352; --ribbon-trail-far: #14734329; background: #20c47f; }
+.ct-splash-ribbons .ribbon-lime { --ribbon-duration: 9.3s; --ribbon-delay: -6.7s; --ribbon-trail: #899b1d55; --ribbon-trail-far: #899b1d2a; background: #e4f52c; }
+@keyframes ctRibbonRide {
+  0% { transform: translate(-2.6vw, 1.05vh) rotate(-21deg); opacity: 0; }
+  9% { opacity: .92; }
+  49% { transform: translate(0, 0) rotate(-21deg); opacity: 1; }
+  84% { transform: translate(2.8vw, -1.12vh) rotate(-21deg); opacity: .94; }
+  95%,100% { transform: translate(3.3vw, -1.32vh) rotate(-21deg); opacity: 0; }
+}
+@keyframes ctRibbonGlint {
+  0%,12% { left: -32%; opacity: 0; }
+  22% { opacity: .7; }
+  66% { left: 112%; opacity: .45; }
+  78%,100% { left: 130%; opacity: 0; }
+}
+.ct-splash-copy {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: auto;
+  min-width: 0;
+  pointer-events: none;
+  text-align: center;
+}
+.ct-splash-copy h1.ct-splash-wordmark {
+  position: absolute;
+  top: 13.5%;
+  left: 43.3%;
+  width: 42%;
+  margin: 0;
+  color: #102238;
+  font-family: "Arial Narrow", "Avenir Next", Inter, sans-serif;
+  font-size: clamp(100px, 10.6vw, 220px);
+  font-weight: 650;
+  letter-spacing: -.055em;
+  line-height: .76;
+  text-shadow: 0 2px #efffffa6, 0 8px 22px #0828371e;
+  -webkit-text-stroke: 0;
+  white-space: nowrap;
+}
+.ct-splash-tagline {
+  position: absolute;
+  top: 43.5%;
+  left: 43.3%;
+  width: 42%;
+  margin: 0;
+  color: #173e4b;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .19em;
+  text-shadow: 0 1px #f1fff3c7;
+}
+.ct-splash-copy p {
+  position: absolute;
+  top: 61%;
+  left: 43.3%;
+  width: 42%;
+  max-width: 560px;
+  margin: 0;
+  color: #071b2b;
+  font-size: clamp(14px, 1.1vw, 17px);
+  font-weight: 800;
+  letter-spacing: .005em;
+  line-height: 1.48;
+  text-align: center;
+  text-shadow: 0 1px #f5fff0ed, 0 0 10px #eefff2bf;
+}
+.ct-splash-start {
+  position: absolute;
+  z-index: 5;
+  bottom: clamp(42px, 10.5vh, 104px);
+  left: 64.3%;
+  margin: 0;
+  padding: 6px 10px;
+  color: #071722;
+  font-size: clamp(25px, 2.6vw, 36px);
+  font-weight: 950;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+  text-shadow: 0 1px #f7fff2cf;
+  transform: translateX(-50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ct-splash-start:hover { transform: translateX(-50%) scale(1.05); }
+.ct-splash-start:active { transform: translateX(-50%) scale(.97); }
+.ct-splash-close { z-index: 6; }
+@media (max-width: 760px) {
+  .ct-splash-silhouette { left: 1%; height: 94%; }
+  .ct-splash-copy h1.ct-splash-wordmark { top: 12%; left: 39%; width: 59%; font-size: clamp(75px, 10.6vw, 110px); }
+  .ct-splash-tagline { top: 42%; left: 39%; width: 59%; font-size: 10px; }
+  .ct-splash-copy p { top: 56%; left: 39%; width: 59%; font-size: 13px; }
+  .ct-splash-start { bottom: 10%; left: 68%; font-size: 26px; }
+}
+@media (max-width: 520px) {
+  .ct-splash-silhouette { left: -8%; height: 76%; }
+  .ct-splash-copy h1.ct-splash-wordmark { top: 6%; left: 26%; width: 72%; font-size: clamp(56px, 14vw, 84px); }
+  .ct-splash-tagline { top: 26%; left: 27%; width: 70%; font-size: 8px; letter-spacing: .12em; }
+  .ct-splash-copy p { top: 38%; left: 28%; width: 68%; font-size: 12px; line-height: 1.45; }
+  .ct-splash-start { bottom: 10%; left: 66%; font-size: 23px; }
+  .ct-splash-ribbons .ribbon-lilac { top: 24%; height: 3.4vh; }
+  .ct-splash-ribbons .ribbon-indigo { top: 27.5%; height: 1vh; }
+  .ct-splash-ribbons .ribbon-coral { top: 54%; height: 6vh; }
+  .ct-splash-ribbons .ribbon-cyan { top: 59%; height: 1.1vh; }
+  .ct-splash-ribbons .ribbon-mint { top: 64%; height: 1vh; }
+  .ct-splash-ribbons .ribbon-lime { top: 68%; height: 5.5vh; }
+}
+@media (max-height: 680px) and (min-width: 521px) {
+  .ct-splash-copy h1.ct-splash-wordmark { top: 7%; font-size: clamp(83px, 9vw, 145px); }
+  .ct-splash-tagline { top: 39%; }
+  .ct-splash-copy p { top: 52%; font-size: 14px; }
+  .ct-splash-start { bottom: 7%; }
+}
+@media (max-height: 560px) {
+  .ct-splash-silhouette { height: 88%; }
+  .ct-splash-copy h1.ct-splash-wordmark { top: 4%; font-size: clamp(58px, 9vw, 100px); }
+  .ct-splash-tagline { top: 37%; font-size: 9px; }
+  .ct-splash-copy p { top: 52%; font-size: 12px; }
+  .ct-splash-start { bottom: 5%; font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-splash-ribbons i,.ct-splash-ribbons i::after { animation: none !important; transform: rotate(-21deg); opacity: 1; }
+}
