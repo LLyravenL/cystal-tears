@@ -5,7 +5,7 @@ import { paganiHardsub } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
-  ChevronRight, ChevronLeft, X, Sun, Volume2, VolumeX, ArrowUpRight,
+  ChevronRight, ChevronLeft, X, Sun, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
   Users, LogIn, Music, Trash2, Maximize
@@ -25,6 +25,7 @@ import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import { loadKitsuBanner } from "./kitsu-banner-client.js";
 const StatsView = React.lazy(() => import("./StatsPanel.jsx").then((module) => ({ default: module.StatsView })));
 import MusicPage from "./MusicPage.jsx";
+import SettingsPage from "./SettingsPage.jsx";
 import VisualNovels from "./VisualNovels.jsx";
 import VnDiag from "./VnDiag.jsx";
 import { readNavigation } from "./navigation-state.js";
@@ -81,6 +82,7 @@ const SIMILAR_LIMIT = 11;
 
 const SIDEBAR_NAV_GROUPS = [
   { label: "START", items: [["home", "Home", Home]] },
+  { label: "PREFERENCES", items: [["settings", "Site Experience", SlidersHorizontal]] },
   { label: "DISCOVER", items: [["discover", "Discover", Compass]] },
   { label: "YOUR LIBRARY", items: [["list", "My List", Heart], ["stats", "Statistics", BarChart3]] },
   { label: "COMMUNITY", items: [["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["together", "Watch2Gether", Users]] },
@@ -218,6 +220,19 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   const [initialNavigation] = useState(() => readNavigation(window.history.state, location.search));
   const [view, setView] = useState(initialNavigation.view);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
+  const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));
+  const [reducedMotion, setReducedMotion] = useState(() => {
+    if (read("ct-reduced-motion", null) !== null) return read("ct-reduced-motion", false);
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+  const [ambientVisuals, setAmbientVisuals] = useState(() => read("ct-ambient-visuals", true));
+  useEffect(() => { write("ct-interface-sounds", interfaceSounds); }, [interfaceSounds]);
+  useEffect(() => { write("ct-reduced-motion", reducedMotion); }, [reducedMotion]);
+  useEffect(() => { write("ct-ambient-visuals", ambientVisuals); }, [ambientVisuals]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("ct-motion-reduced", reducedMotion);
+    return () => document.documentElement.classList.remove("ct-motion-reduced");
+  }, [reducedMotion]);
   const [titleSyncLaunchId, setTitleSyncLaunchId] = useState(() => {
     const params = new URLSearchParams(location.search);
     const id = params.get("anime") || "";
@@ -996,7 +1011,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {/* The wrapper keeps its place in React; the YouTube API owns everything inside it. */}
       <div className="mr-host" aria-hidden="true"><div id={TAPE_HOST_ID} /></div>
       <CreatorMusic active={view === "creator"} />
-      {view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
+      {ambientVisuals && view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
       <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
@@ -1033,27 +1048,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
               </section>
             ))}
 
-            <section className="sidebar-nav-section sidebar-settings">
-              <div className="nav-label">SETTINGS</div>
-              <button
-                type="button"
-                className={`nav-item nav-music-toggle ${musicEnabled ? "active enabled" : ""}`}
-                onClick={() => setMusicEnabled(!musicEnabled)}
-                aria-pressed={musicEnabled}
-              >
-                <span className="nav-music-control">
-                  <span className="nav-icon">{musicEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}</span>
-                  <span className="nav-music-label">Background Music</span>
-                </span>
-                <span className="nav-music-indicator">
-                  {musicEnabled ? (
-                    <span className="nav-music-bars" aria-hidden="true">
-                      <i /><i /><i />
-                    </span>
-                  ) : <span className="nav-music-off">OFF</span>}
-                </span>
-              </button>
-            </section>
           </div>
 
           <button className="tribute-link" onClick={() => setTribute(true)}>
@@ -1111,6 +1105,17 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
           <div style={{ display: view === "discover" ? "block" : "none" }}>
             <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
           </div>
+
+          {view === "settings" && <SettingsPage
+            musicEnabled={musicEnabled}
+            setMusicEnabled={setMusicEnabled}
+            interfaceSounds={interfaceSounds}
+            setInterfaceSounds={setInterfaceSounds}
+            reducedMotion={reducedMotion}
+            setReducedMotion={setReducedMotion}
+            ambientVisuals={ambientVisuals}
+            setAmbientVisuals={setAmbientVisuals}
+          />}
 
           {view === "search" && (
             <>
