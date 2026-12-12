@@ -2056,3 +2056,89 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
   84% { transform: translate(1.1vw, -.7vh) rotate(-12deg); opacity: .88; }
   100% { transform: translate(1.4vw, -.9vh) rotate(-12deg); opacity: .2; }
 }
+
+/* Final welcome layout: a calm, unobstructed reading area with the race graphics kept low. */
+.ct-splash-copy::before { display: none !important; content: none !important; }
+.ct-splash-copy h1.ct-splash-wordmark {
+  top: 13%; left: 42%; width: max-content;
+  font-family: "Manrope", sans-serif; font-size: clamp(54px, 6vw, 78px);
+  font-weight: 600; letter-spacing: -.06em; line-height: 1.06;
+  color: #102632; text-shadow: 0 1px 0 #effbe8;
+}
+.ct-splash-tagline {
+  top: 25%; left: 42.5%; width: max-content;
+  font-family: "Manrope", sans-serif; font-size: 10px; font-weight: 700;
+  letter-spacing: .2em; color: #234149; text-shadow: 0 1px 0 #effbe8;
+}
+.ct-splash-copy p {
+  top: 33%; left: 42.5%; width: min(46%, 520px); max-width: 520px;
+  font-family: "Manrope", sans-serif; font-size: clamp(13px, 1.1vw, 16px);
+  font-weight: 500; line-height: 1.65; text-align: left;
+  color: #183640; text-shadow: 0 1px 0 #f4ffe9;
+}
+.ct-splash-ribbons i {
+  left: -20%; width: 145%; height: clamp(16px, 3.6vh, 34px);
+  opacity: .7; filter: none;
+  animation: ctProfessionalTrack var(--ribbon-duration, 8s) ease-in-out var(--ribbon-delay, 0s) infinite;
+}
+.ct-splash-ribbons .ribbon-lilac { top: 75%; height: clamp(25px, 4.6vh, 42px); background: #9675c5; }
+.ct-splash-ribbons .ribbon-indigo { top: 80%; height: clamp(8px, 1.2vh, 12px); background: #4256a3; }
+.ct-splash-ribbons .ribbon-coral { top: 85%; height: clamp(20px, 4.1vh, 38px); background: #f05236; }
+.ct-splash-ribbons .ribbon-cyan { top: 90%; height: clamp(7px, 1vh, 10px); background: #20b8c9; }
+.ct-splash-ribbons .ribbon-mint { top: 94%; height: clamp(7px, 1vh, 10px); background: #20ae78; }
+.ct-splash-ribbons .ribbon-lime { top: 97%; height: clamp(21px, 4vh, 37px); background: #d7e928; }
+@keyframes ctProfessionalTrack {
+  0% { transform: translate(-.8vw, .35vh) rotate(-14deg); opacity: .42; }
+  18% { opacity: .74; }
+  52% { transform: translate(0, 0) rotate(-14deg); opacity: .78; }
+  86% { transform: translate(.8vw, -.35vh) rotate(-14deg); opacity: .7; }
+  100% { transform: translate(1vw, -.45vh) rotate(-14deg); opacity: .42; }
+}
+.ct-splash-checker {
+  top: auto; bottom: 0; height: 4%;
+  opacity: .9; background-size: 26px 26px; background-position: 0 0, 13px 13px;
+}
+.ct-settings-screen .ct-splash-start:focus-visible {
+  outline: none;
+  text-decoration: underline;
+  text-decoration-color: #168a97;
+  text-underline-offset: 6px;
+}
+@media (max-width: 760px) {
+  .ct-splash-silhouette { left: -3%; height: 78%; bottom: 0; }
+  .ct-splash-copy h1.ct-splash-wordmark {
+    top: 9%; left: 38%; width: max-content; max-width: 59%;
+    font-size: clamp(34px, 6.5vw, 46px); letter-spacing: -.055em;
+  }
+  .ct-splash-tagline { top: 18%; left: 39%; width: max-content; font-size: 9px; }
+  .ct-splash-copy p { top: 26%; left: 39%; width: 55%; max-width: 55%; font-size: 12px; line-height: 1.55; }
+  .ct-splash-checker { top: auto; bottom: 0; height: 4%; }
+  .ct-splash-ribbons i { left: -22%; width: 150%; animation-name: ctProfessionalTrack; }
+  .ct-splash-ribbons .ribbon-lilac { top: 75%; height: 3.5vh; }
+  .ct-splash-ribbons .ribbon-indigo { top: 80%; height: 1vh; }
+  .ct-splash-ribbons .ribbon-coral { top: 85%; height: 3.2vh; }
+  .ct-splash-ribbons .ribbon-cyan { top: 90%; height: .9vh; }
+  .ct-splash-ribbons .ribbon-mint { top: 94%; height: .9vh; }
+  .ct-splash-ribbons .ribbon-lime { top: 97%; height: 3vh; }
+  .ct-splash-start { left: 65%; bottom: 7%; font-size: 20px; }
+}
+@media (max-width: 520px) {
+  .ct-splash-silhouette { left: -6%; height: 64%; bottom: 0; }
+  .ct-splash-copy h1.ct-splash-wordmark {
+    top: 8%; left: 36%; width: max-content; max-width: 62%;
+    font-size: clamp(26px, 7.5vw, 38px); letter-spacing: -.05em;
+  }
+  .ct-splash-tagline { top: 17%; left: 37%; width: 58%; font-size: 8px; letter-spacing: .12em; }
+  .ct-splash-copy p {
+    top: 23%; left: 37%; width: 58%; max-width: 58%;
+    font-size: 10px; line-height: 1.48;
+  }
+  .ct-splash-checker { height: 4%; }
+  .ct-splash-start { left: 65%; bottom: 7%; font-size: 18px; }
+}
+@media (max-height: 560px) {
+  .ct-splash-copy h1.ct-splash-wordmark { top: 7%; font-size: 42px; }
+  .ct-splash-tagline { top: 19%; }
+  .ct-splash-copy p { top: 27%; font-size: 12px; }
+  .ct-splash-start { bottom: 5%; }
+}
