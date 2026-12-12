@@ -374,7 +374,7 @@ export default function SettingsPage({
       <div className="ct-splash-checker" aria-hidden="true" />
       <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>
       <div className="ct-splash-copy">
-        <h1 id="ct-settings-title" className="ct-splash-wordmark">CRYSTAL<br />TEARS</h1>
+        <h1 id="ct-settings-title" className="ct-splash-wordmark">Crystal Tears</h1>
         <span className="ct-splash-tagline">YOUR LITTLE CORNER OF ANIME</span>
         <p>A comfy corner to find your next anime and keep track of the shows you love. Nothing fancy — just find something good and make yourself at home.</p>
       </div>
@@ -408,9 +408,9 @@ export default function SettingsPage({
         <div className="ct-settings-overview">
           <section className="ct-overview-hero" aria-label="Personalize Crystal Tears">
             <div className="ct-hero-copy">
-              <span className="ct-settings-eyebrow"><i /> THE CRYSTAL ATELIER <b>／</b> SETTINGS</span>
-              <h1 id="ct-settings-title">Make it<br /><em>feel like yours.</em></h1>
-              <p>One small adjustment can change the whole atmosphere. Find your settings, make them yours, and settle in.</p>
+              <span className="ct-settings-eyebrow"><i /> CRYSTAL TEARS <b>／</b> TUNING BAY</span>
+              <h1 id="ct-settings-title">Set things up<br /><em>your way.</em></h1>
+              <p>Change up the look, set your watch defaults, or connect your list. Everything you need is right here.</p>
               <div className="ct-hero-foot"><span className="ct-hero-save"><i /> SAVED ON THIS DEVICE</span><span>13 WAYS TO MAKE IT YOURS</span></div>
             </div>
             <button className="ct-prism-feature" type="button" onClick={() => openPanel("graphics")} aria-label={`Open graphics settings. Current profile: ${PRESET_META[graphics.preset]?.title || "Custom"}`}>
