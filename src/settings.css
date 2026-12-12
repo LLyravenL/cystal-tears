@@ -3081,3 +3081,21 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
   .ct-menu-sheet-close { display: grid; flex: 0 0 auto; }
   .ct-menu-sheet-head { align-items: flex-start; }
 }
+
+/* ---------------------------------------------------------------------------
+   Wheel scrolling over the panel. The rows are full-width hit targets, and with
+   the nested scroll containers some browsers delivered the wheel to the inner
+   surface (which does not scroll) instead of the panel. Hovering a row now
+   scrolls the panel it belongs to; nothing else changes.
+   --------------------------------------------------------------------------- */
+.ct-menu-sheet { overscroll-behavior: contain; }
+.ct-menu-sheet-body, .ct-menu-sheet-body .ct-settings-surface, .ct-menu-sheet-body .ct-settings-panel { touch-action: pan-y; }
+/* The panel itself never clips wheel scrolling away from its body. */
+.ct-menu-sheet-body { overscroll-behavior-y: contain; scroll-behavior: auto; }
+/* Rows and cards are plain targets: no scroll trapping, no sticky hover. */
+.ct-menu .os-setting-row, .ct-menu .os-select-row, .ct-menu .os-range-row,
+.ct-menu .os-info-card, .ct-menu .os-data-card, .ct-menu .os-danger-card,
+.ct-menu .os-connection-row, .ct-menu .os-key-row, .ct-menu .os-preset-card {
+  touch-action: auto;
+  overflow-anchor: auto;
+}
