@@ -383,27 +383,38 @@ export default function SettingsPage({
 
       {!detailView ? <main className="ct-settings-content" key="overview">
         <div className="ct-settings-overview">
-          <div className="ct-overview-intro">
-            <div className="ct-overview-copy">
-              <span className="ct-settings-eyebrow">YOUR SPACE, YOUR RULES</span>
-              <h1 id="ct-settings-title">Settings</h1>
-              <p>Find the controls you need, then make Crystal Tears feel like yours.</p>
+          <section className="ct-overview-hero" aria-label="Personalize Crystal Tears">
+            <div className="ct-hero-copy">
+              <span className="ct-settings-eyebrow"><i /> THE CRYSTAL ATELIER <b>／</b> SETTINGS</span>
+              <h1 id="ct-settings-title">Make it<br /><em>feel like yours.</em></h1>
+              <p>One small adjustment can change the whole atmosphere. Find your settings, make them yours, and settle in.</p>
+              <div className="ct-hero-foot"><span className="ct-hero-save"><i /> SAVED ON THIS DEVICE</span><span>13 WAYS TO MAKE IT YOURS</span></div>
             </div>
-            <div className="ct-overview-note"><i /> Changes save automatically</div>
-          </div>
-          {filteredGroups.length ? filteredGroups.map((group) => <section className="ct-category-group" key={group.title} aria-label={group.title}>
-            <div className="ct-category-group-heading"><h2>{group.title}</h2><span>{group.items.length} {group.items.length === 1 ? "section" : "sections"}</span></div>
-            <div className="ct-category-grid" role="group" aria-label={`${group.title} settings`}>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-settings-category${activeId === item.id ? " is-current" : ""}`} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
-                  <span className="ct-category-icon"><Icon size={20} strokeWidth={1.8} /></span>
-                  <span className="ct-category-copy"><strong>{item.label}</strong><small>{DESCRIPTIONS[item.id]}</small></span>
-                  <ChevronRight className="ct-category-arrow" size={18} aria-hidden="true" />
-                </button>;
-              })}
-            </div>
-          </section>) : <div className="ct-search-empty"><Search size={25} /><h2>No settings found</h2><p>Try another search term, or clear your search to browse every section.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
+            <button className="ct-prism-feature" type="button" onClick={() => openPanel("graphics")} aria-label={`Open graphics settings. Current profile: ${PRESET_META[graphics.preset]?.title || "Custom"}`}>
+              <span className="ct-prism-orbit ct-prism-orbit-one" aria-hidden="true" /><span className="ct-prism-orbit ct-prism-orbit-two" aria-hidden="true" />
+              <span className="ct-prism-caption">YOUR CURRENT VISUAL PROFILE</span>
+              <span className="ct-prism-art" aria-hidden="true"><svg viewBox="0 0 190 210"><defs><linearGradient id="prism-left" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#b9faff"/><stop offset="1" stopColor="#45a8d5"/></linearGradient><linearGradient id="prism-right" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#70d9df"/><stop offset="1" stopColor="#725bd0"/></linearGradient></defs><path d="M95 9 161 58 147 149 95 199 43 149 29 58Z" fill="#8df6f4" fillOpacity=".15" stroke="#d6ffff" strokeOpacity=".8" strokeWidth="2"/><path d="M95 9 95 199 43 149 29 58Z" fill="url(#prism-left)" fillOpacity=".82"/><path d="M95 9 161 58 147 149 95 199Z" fill="url(#prism-right)" fillOpacity=".7"/><path d="m29 58 66 20 66-20M43 149l52-71 52 71M95 9v69m0 121V78" fill="none" stroke="#edffff" strokeOpacity=".7" strokeWidth="1.5"/><path d="m95 78 52 71-52 50-52-50Z" fill="#fff" fillOpacity=".12"/></svg></span>
+              <span className="ct-prism-profile"><small>ACTIVE PROFILE</small><strong>{PRESET_META[graphics.preset]?.title || "CUSTOM"}</strong><span>{graphics.preset === "custom" ? "Fine-tuned for you" : PRESET_META[graphics.preset]?.blurb || "Fine-tuned for you"}<ChevronRight size={15} /></span></span>
+              <span className="ct-prism-corner" aria-hidden="true">01 <i>／</i> 04</span>
+            </button>
+          </section>
+          {filteredGroups.length ? <div className="ct-category-atlas">{filteredGroups.map((group) => {
+            const groupKey = group.title === "Your account" ? "account" : group.title.toLowerCase();
+            return <section className="ct-category-group" data-group={groupKey} key={group.title} aria-label={group.title}>
+              <div className="ct-category-group-heading"><span className="ct-group-kicker">PERSONALIZE / {group.title.toUpperCase()}</span><span className="ct-group-count">{String(group.items.length).padStart(2, "0")} SECTIONS</span></div>
+              <div className="ct-category-grid" role="group" aria-label={`${group.title} settings`}>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const index = allItems.findIndex((entry) => entry.id === item.id);
+                  return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-settings-category${activeId === item.id ? " is-current" : ""}`} data-category={item.id} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
+                    <span className="ct-category-topline"><span className="ct-category-icon"><Icon size={20} strokeWidth={1.8} /></span><span className="ct-category-index">{String(index + 1).padStart(2, "0")}</span></span>
+                    <span className="ct-category-copy"><strong>{item.label}</strong><small>{DESCRIPTIONS[item.id]}</small></span>
+                    <span className="ct-category-open">OPEN SECTION <ChevronRight className="ct-category-arrow" size={15} aria-hidden="true" /></span>
+                  </button>;
+                })}
+              </div>
+            </section>;
+          })}</div> : <div className="ct-search-empty"><Search size={25} /><h2>No settings found</h2><p>Try another search term, or clear your search to browse every section.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
         </div>
       </main> : <main className="ct-settings-content" key={`detail-${activeId}`}>
         <div className="ct-settings-detail">
