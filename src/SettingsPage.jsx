@@ -87,14 +87,17 @@ export default function SettingsPage({
   const [started, setStarted] = useState(false);
   const [activeId, setActiveId] = useState("graphics");
   const [detailView, setDetailView] = useState(false);
+  const [pageLeaving, setPageLeaving] = useState(false);
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
+  const backRef = useRef(null);
   const startRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const optionRefs = useRef({});
+  const transitionTimer = useRef(null);
   const closeCallback = useRef(onClose);
   closeCallback.current = onClose;
   const interfaceSoundRef = useRef(interfaceSounds);
@@ -132,14 +135,16 @@ export default function SettingsPage({
     return () => {
       document.removeEventListener("keydown", shortcuts);
       try { audioRef.current?.close?.(); } catch {}
+      if (transitionTimer.current) window.clearTimeout(transitionTimer.current);
       previousFocus.current?.focus?.({ preventScroll: true });
     };
   }, []);
 
   useEffect(() => {
-    if (started) optionRefs.current[activeId]?.focus({ preventScroll: true });
-    else startRef.current?.focus({ preventScroll: true });
-  }, [started]);
+    if (!started) startRef.current?.focus({ preventScroll: true });
+    else if (detailView) backRef.current?.focus({ preventScroll: true });
+    else optionRefs.current[activeId]?.focus({ preventScroll: true });
+  }, [started, detailView]);
 
   const playTick = () => {
     if (!interfaceSoundRef.current) return;
@@ -164,7 +169,17 @@ export default function SettingsPage({
     setActiveId(id);
     playTick();
   };
-  const openPanel = (id = activeId) => { choosePanel(id); setDetailView(true); };
+  const navigatePage = (showDetails, id = activeId) => {
+    if (transitionTimer.current) return;
+    if (showDetails) choosePanel(id);
+    setPageLeaving(true);
+    transitionTimer.current = window.setTimeout(() => {
+      setDetailView(showDetails);
+      setPageLeaving(false);
+      transitionTimer.current = null;
+    }, reducedMotion ? 0 : 260);
+  };
+  const openPanel = (id = activeId) => navigatePage(true, id);
   const focusPanel = (id) => {
     choosePanel(id);
     optionRefs.current[id]?.focus({ preventScroll: true });
@@ -367,9 +382,9 @@ export default function SettingsPage({
   >
     {!started ? <main className="ct-settings-splash" onClick={() => setStarted(true)} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
       <div className="ct-splash-sky" aria-hidden="true" />
-      <div className="ct-splash-silhouette" aria-hidden="true">
-        <img className="ct-splash-girl-echo" src="/reiko-nagase.png" alt="" />
-        <img className="ct-splash-girl" src="/reiko-nagase.png" alt="" />
+      <div className="ct-splash-character" aria-hidden="true">
+        <span className="ct-splash-character-glow" />
+        <img src="/reiko-ridge-racer.webp" alt="" />
       </div>
       <div className="ct-splash-checker" aria-hidden="true" />
       <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>
@@ -393,25 +408,27 @@ export default function SettingsPage({
       <path className="ct-setting-wave-line" fill="none" stroke="url(#ct-setting-wave-glint)" strokeWidth="4" d="M-40 529 C145 457 236 294 438 397 C647 504 721 669 914 544 C1090 431 1132 326 1306 374 C1455 415 1524 545 1650 427" />
     </svg>
     {graphics.ambientBubbles && graphics.ambientParticles > 0 && <div className="ct-settings-orbs" aria-hidden="true">{Array.from({ length: Math.max(1, Math.min(12, Math.round(graphics.ambientParticles / 8))) }, (_, i) => <i key={i} style={{ "--orb-left": `${i * 8.5}%`, "--orb-size": `${12 + (i % 3) * 9}px`, "--orb-duration": `${11 + i * .9}s`, "--orb-delay": `${-i * .8}s` }} />)}</div>}
+    <div className="ct-menu-character" aria-hidden="true"><span className="ct-menu-character-glow" /><img src="/reiko-ridge-racer.webp" alt="" /></div>
+    <div className="ct-menu-ribbons" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
 
     <div className="ct-settings-frame">
       <header className="ct-settings-header">
         <button ref={closeRef} className="ct-settings-brand" type="button" onClick={onClose} aria-label="Close settings">
-          <span className="ct-brand-orb"><Settings2 size={19} /></span><span><b>CRYSTAL TEARS</b><small>SETTINGS</small></span>
+          <span className="ct-brand-orb"><Settings2 size={19} /></span><span><b>Crystal Tears</b><small>SETTINGS</small></span>
         </button>
         <label className="ct-settings-search"><Search size={18} aria-hidden="true" /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all settings" aria-label="Search settings" /><kbd>/</kbd></label>
         <div className="ct-profile-chip"><span className="ct-profile-avatar">{accountName.slice(0, 1).toUpperCase()}</span><span>{accountName}</span></div>
         <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
       </header>
 
-      {!detailView ? <main className="ct-settings-content" key="overview">
+      {!detailView ? <main className={`ct-settings-content${pageLeaving ? " is-leaving" : ""}`} key="overview">
         <div className="ct-settings-overview">
-          <section className="ct-overview-hero" aria-label="Personalize Crystal Tears">
+          <section className="ct-overview-hero" aria-label="Crystal Tears settings">
             <div className="ct-hero-copy">
-              <span className="ct-settings-eyebrow"><i /> CRYSTAL TEARS <b>／</b> TUNING BAY</span>
-              <h1 id="ct-settings-title">Set things up<br /><em>your way.</em></h1>
-              <p>Change up the look, set your watch defaults, or connect your list. Everything you need is right here.</p>
-              <div className="ct-hero-foot"><span className="ct-hero-save"><i /> SAVED ON THIS DEVICE</span><span>13 WAYS TO MAKE IT YOURS</span></div>
+              <span className="ct-settings-eyebrow"><i /> CRYSTAL TEARS <b>／</b> SETTINGS</span>
+              <h1 id="ct-settings-title">Settings</h1>
+              <p>Choose a section to tune your look, sound, and watch defaults.</p>
+              <div className="ct-hero-foot"><span className="ct-hero-save"><i /> SAVED ON THIS DEVICE</span><span>13 SECTIONS</span></div>
             </div>
             <button className="ct-prism-feature" type="button" onClick={() => openPanel("graphics")} aria-label={`Open graphics settings. Current profile: ${PRESET_META[graphics.preset]?.title || "Custom"}`}>
               <span className="ct-prism-orbit ct-prism-orbit-one" aria-hidden="true" /><span className="ct-prism-orbit ct-prism-orbit-two" aria-hidden="true" />
@@ -424,24 +441,24 @@ export default function SettingsPage({
           {filteredGroups.length ? <div className="ct-category-atlas">{filteredGroups.map((group) => {
             const groupKey = group.title === "Your account" ? "account" : group.title.toLowerCase();
             return <section className="ct-category-group" data-group={groupKey} key={group.title} aria-label={group.title}>
-              <div className="ct-category-group-heading"><span className="ct-group-kicker">PERSONALIZE / {group.title.toUpperCase()}</span><span className="ct-group-count">{String(group.items.length).padStart(2, "0")} SECTIONS</span></div>
+              <div className="ct-category-group-heading"><span className="ct-group-kicker">{group.title}</span><span className="ct-group-count">{String(group.items.length).padStart(2, "0")}</span></div>
               <div className="ct-category-grid" role="group" aria-label={`${group.title} settings`}>
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const index = allItems.findIndex((entry) => entry.id === item.id);
-                  return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-settings-category${activeId === item.id ? " is-current" : ""}`} data-category={item.id} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
+                  return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-settings-category${activeId === item.id ? " is-current" : ""}`} data-category={item.id} style={{ "--menu-order": index }} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
                     <span className="ct-category-topline"><span className="ct-category-icon"><Icon size={20} strokeWidth={1.8} /></span><span className="ct-category-index">{String(index + 1).padStart(2, "0")}</span></span>
                     <span className="ct-category-copy"><strong>{item.label}</strong><small>{DESCRIPTIONS[item.id]}</small></span>
-                    <span className="ct-category-open">OPEN SECTION <ChevronRight className="ct-category-arrow" size={15} aria-hidden="true" /></span>
+                    <span className="ct-category-open">ENTER <ChevronRight className="ct-category-arrow" size={15} aria-hidden="true" /></span>
                   </button>;
                 })}
               </div>
             </section>;
           })}</div> : <div className="ct-search-empty"><Search size={25} /><h2>No settings found</h2><p>Try another search term, or clear your search to browse every section.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
         </div>
-      </main> : <main className="ct-settings-content" key={`detail-${activeId}`}>
+      </main> : <main className={`ct-settings-content${pageLeaving ? " is-leaving" : ""}`} key={`detail-${activeId}`}>
         <div className="ct-settings-detail">
-          <button className="ct-detail-back" type="button" onClick={() => setDetailView(false)}><ChevronLeft size={17} /> All settings</button>
+          <button ref={backRef} className="ct-detail-back" type="button" onClick={() => navigatePage(false)}><ChevronLeft size={17} /> All settings</button>
           <div className="ct-detail-heading">
             <div><span className="ct-settings-eyebrow">{activeGroup.title}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
             <span className="ct-detail-heading-mark"><active.icon size={24} strokeWidth={1.8} /></span>
