@@ -1222,7 +1222,7 @@ function youtubeId(value) {
   return "";
 }
 
-// Fullscreen for the whole room player box (works where the embed's own button does not, and for YouTube).
+// Fullscreen for the whole room player box (works where the embed's own button does not, e.g. Ferrari / YouTube).
 function enterFullscreen(el) {
   const go = el && (el.requestFullscreen || el.webkitRequestFullscreen);
   if (go) go.call(el);
@@ -1256,7 +1256,7 @@ function ScreenSharePlayer({ stream, status }) {
       {!stream && (
         <div className="party-player-overlay">
           <Monitor size={34} />
-          <p>{status === "failed" ? "Could not connect to the host’s screen stream. Ask them to stop and share again." : "Connecting to the host’s screen…"}</p>
+          <p>{status === "failed" ? "Could not connect to the host’s screen stream. Ask them to stop and share again." : "Connecting to the host’s Porsche screen…"}</p>
         </div>
       )}
       {stream && mutedPrompt && (
@@ -1505,7 +1505,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
-  // One server gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
+  // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
 
   function stopScreenShare(notify = true) {
@@ -1644,7 +1644,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
             <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>Synchronized playback</h3><p>When the host picks the primary server, guests follow play, pause and seeking along with them. Other servers share the selection but play independently.</p></span></div>
+            <div><Play size={22} /><span><h3>AniEmbed · synchronized</h3><p>When the host chooses AniEmbed, guests follow play, pause and seeking through AniEmbed’s documented player messaging API. Other anime servers share the selection but play independently.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
@@ -1685,11 +1685,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                   {selection?.type === "youtube" ? (
                     <><span className="synced-badge">SYNCHRONIZED YOUTUBE</span>{isHost ? "You control playback." : "Following the host’s playback."}</>
                   ) : guestReceivingShare ? (
-                    <><span className="synced-badge">LIVE SCREEN SHARE</span>Following the host’s screen.</>
+                    <><span className="synced-badge">LIVE SCREEN SHARE</span>Following the host’s Porsche screen.</>
                   ) : isHost && isPorsche && sharingScreen ? (
-                    <><span className="synced-badge">SHARING YOUR SCREEN</span>Guests see the tab or window you share.</>
+                    <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
                   ) : isAniEmbed ? (
-                    <><span className="synced-badge">SYNCHRONIZED PLAYBACK</span>{isHost ? "Your player controls the room." : "Following the host’s play, pause and seeking."}</>
+                    <><span className="synced-badge">SYNCHRONIZED ANIEMBED</span>{isHost ? "Your player controls the room." : "Following the host’s play, pause and seeking."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (
