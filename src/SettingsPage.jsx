@@ -112,6 +112,9 @@ export default function SettingsPage({
   const [toast, setToast] = useState("");
   // Destructive actions ask inside the panel instead of through window.confirm.
   const [confirming, setConfirming] = useState("");
+  // A panel opened from inside another panel (e.g. Data → View history) remembers
+  // where it came from, so a Back control can return there.
+  const [panelReturn, setPanelReturn] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
   const startRef = useRef(null);
@@ -211,9 +214,18 @@ export default function SettingsPage({
       oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + .085);
     } catch { /* Navigation audio is optional. */ }
   };
-  const choosePanel = (id) => {
+  const choosePanel = (id, { from = "" } = {}) => {
     if (id === activeId) return;
+    setPanelReturn(from);
     setActiveId(id);
+    setInspectedSetting(null);
+    playTick();
+  };
+  const goBackPanel = () => {
+    if (!panelReturn) return;
+    const back = panelReturn;
+    setPanelReturn("");
+    setActiveId(back);
     setInspectedSetting(null);
     playTick();
   };
@@ -448,7 +460,7 @@ export default function SettingsPage({
         <div className="os-data-card"><Database size={20} /><div><strong>{t("Export site settings")}</strong><small>{t("Graphics, sound and playback preferences as a JSON file.")}</small></div><button type="button" onClick={exportSettings}>{t("EXPORT")}</button></div>
         <div className="os-data-card"><Upload size={20} /><div><strong>{t("Import site settings")}</strong><small>{t("Load a previously exported Crystal Tears JSON backup.")}</small></div><button type="button" onClick={() => importRef.current?.click()}>{t("IMPORT")}</button><input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importSettings} /></div>
         <SectionHeading aside="THIS DEVICE">Local watch history</SectionHeading>
-        <div className="os-data-card"><History size={20} /><div><strong>{historyCount} {historyCount === 1 ? "saved title" : "saved titles"}</strong><small>Recent titles and progress stored in this browser.</small></div><button type="button" className="is-muted" onClick={() => choosePanel("history")}>{t("VIEW")}</button></div>
+        <div className="os-data-card"><History size={20} /><div><strong>{historyCount} {historyCount === 1 ? "saved title" : "saved titles"}</strong><small>Recent titles and progress stored in this browser.</small></div><button type="button" className="is-muted" onClick={() => choosePanel("history", { from: "data" })}>{t("VIEW")}</button></div>
         <SectionHeading aside="CANNOT BE UNDONE">Reset</SectionHeading>
         <div className="os-danger-card">
           <div><strong>{t("Restore default settings")}</strong><small>{t("Resets visual, sound and playback preferences. Your account and watch history stay untouched.")}</small></div>
@@ -590,11 +602,12 @@ export default function SettingsPage({
 
         <section className="ct-menu-sheet" aria-label={`${active.label} settings`}>
           <div className="ct-menu-sheet-head">
-            <div>
+            <div className="ct-menu-sheet-title">
+              {panelReturn && <button type="button" className="ct-menu-sheet-back" onClick={goBackPanel} aria-label="Back to the previous panel"><ChevronLeft size={14} />{t("Back")}</button>}
               <span className="ct-menu-kicker">{t(openGroupData.title)}</span>
               <h2>{t(active.label)}</h2>
             </div>
-            <button type="button" className="ct-menu-sheet-close" onClick={() => { setSheetOpen(false); playTick(); }} aria-label="Back to the menu"><X size={16} /></button>
+            <button type="button" className="ct-menu-sheet-close" onClick={() => { setSheetOpen(false); setPanelReturn(""); playTick(); }} aria-label="Back to the menu"><X size={16} /></button>
           </div>
           <div className="ct-menu-sheet-body">
             <div className="ct-settings-surface ct-settings-panel" data-density={graphics.layoutDensity || "comfortable"}>
