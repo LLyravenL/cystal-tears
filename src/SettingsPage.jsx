@@ -7,9 +7,15 @@ import {
   AudioLines, AudioWaveform, BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
   CircleHelp, Clapperboard, Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages,
   Link2, LockKeyhole, MonitorCog, Move, Palette, Search, Settings2, Sparkles, UserRound, Volume2,
-  VolumeX, Waves, X,
+  VolumeX, Upload, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
+import { LANGUAGES, translator } from "./i18n.js";
+import { createContext, useContext } from "react";
+
+// Rows, headings and cards read the language from here, so adding a language
+// never means touching each call site.
+const LangContext = createContext((text) => text);
 import "./settings.css";
 
 const GROUPS = [
@@ -53,6 +59,8 @@ const PRESET_META = {
 };
 
 function SettingsSwitch({ label, description, checked, onChange, icon: Icon = CheckIcon }) {
+  const t = useContext(LangContext);
+  label = t(label); description = t(description);
   return <div className="os-setting-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-row-icon" aria-hidden="true"><Icon size={18} /></span>
     <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
@@ -63,6 +71,8 @@ function SettingsSwitch({ label, description, checked, onChange, icon: Icon = Ch
 function CheckIcon() { return <BadgeCheck size={18} />; }
 
 function SettingsRange({ label, description, value, min = 0, max = 100, unit = "%", onChange }) {
+  const t = useContext(LangContext);
+  label = t(label); description = t(description);
   return <label className="os-range-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-range-icon" aria-hidden="true"><Gauge size={17} /></span>
     <span className="os-range-copy"><strong>{label}</strong><small>{description}</small></span>
@@ -71,15 +81,18 @@ function SettingsRange({ label, description, value, min = 0, max = 100, unit = "
   </label>;
 }
 function SettingsSelect({ label, description, value, options, onChange }) {
+  const t = useContext(LangContext);
+  label = t(label); description = t(description);
   return <label className="os-select-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-row-icon" aria-hidden="true"><Settings2 size={18} /></span>
     <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
     <select value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>{options.map(([key, title]) => <option value={key} key={key}>{title}</option>)}</select>
   </label>;
 }
-function SectionHeading({ children, aside }) { return <div className="os-section-heading"><h3>{children}</h3>{aside && <span>{aside}</span>}</div>; }
+function SectionHeading({ children, aside }) { const t = useContext(LangContext); return <div className="os-section-heading"><h3>{t(children)}</h3>{aside && <span>{t(aside)}</span>}</div>; }
 function InfoCard({ icon: Icon = CircleHelp, title, children, action }) {
-  return <div className="os-info-card"><span className="os-info-icon"><Icon size={19} /></span><div><strong>{title}</strong><p>{children}</p>{action}</div></div>;
+  const t = useContext(LangContext);
+  return <div className="os-info-card"><span className="os-info-icon"><Icon size={19} /></span><div><strong>{t(title)}</strong><p>{children}</p>{action}</div></div>;
 }
 
 export default function SettingsPage({
@@ -88,7 +101,10 @@ export default function SettingsPage({
   interfaceSounds, setInterfaceSounds, interfaceVolume = SOUND_DEFAULTS.interfaceVolume, setInterfaceVolume,
   reducedMotion, setReducedMotion, graphics = GRAPHICS_DEFAULTS, setGraphics,
   watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
+  language = "en", setLanguage,
 }) {
+  // Every label on this screen goes through t(), so a language switch is instant.
+  const t = useMemo(() => translator(language), [language]);
   const [started, setStarted] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [openGroup, setOpenGroup] = useState(GROUPS[1].title);
@@ -98,10 +114,13 @@ export default function SettingsPage({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
+  // Destructive actions ask inside the panel instead of through window.confirm.
+  const [confirming, setConfirming] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
   const startRef = useRef(null);
   const startTimerRef = useRef(null);
+  const importRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const optionRefs = useRef({});
@@ -252,7 +271,7 @@ export default function SettingsPage({
   const setGraphic = (name, value) => setGraphics((current) => ({ ...current, [name]: value, preset: "custom" }));
   const setWatchPref = (name, value) => setWatchPreferences((current) => ({ ...current, [name]: value }));
   const resetSettings = () => {
-    if (!window.confirm("Restore all site settings to their defaults? Your watch history and account connections will not be changed.")) return;
+    setConfirming("");
     setGraphics({ ...GRAPHICS_DEFAULTS });
     setMusicEnabled(true);
     setMusicVolume(SOUND_DEFAULTS.musicVolume);
@@ -276,9 +295,31 @@ export default function SettingsPage({
     setToast("Your settings export is ready.");
   };
   const clearHistory = () => {
-    if (!window.confirm(`Clear ${historyCount} locally saved watch-history ${historyCount === 1 ? "entry" : "entries"}? This cannot be undone.`)) return;
+    setConfirming("");
     onClearHistory?.();
     setToast("Local watch history cleared.");
+  };
+  // Import the same JSON that Export writes, so a backup can be restored.
+  const importSettings = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("bad shape");
+      const wrongFile = !("graphics" in data) && !("watchPreferences" in data) && !("musicVolume" in data);
+      if (wrongFile) throw new Error("not a settings file");
+      if (data.graphics && typeof data.graphics === "object") setGraphics({ ...GRAPHICS_DEFAULTS, ...data.graphics });
+      if (data.watchPreferences && typeof data.watchPreferences === "object") setWatchPreferences({ ...WATCH_DEFAULTS, ...data.watchPreferences });
+      if (typeof data.musicEnabled === "boolean") setMusicEnabled(data.musicEnabled);
+      if (Number.isFinite(Number(data.musicVolume))) setMusicVolume(Number(data.musicVolume));
+      if (typeof data.interfaceSounds === "boolean") setInterfaceSounds(data.interfaceSounds);
+      if (Number.isFinite(Number(data.interfaceVolume))) setInterfaceVolume(Number(data.interfaceVolume));
+      if (typeof data.reducedMotion === "boolean") setReducedMotion(data.reducedMotion);
+      setToast("Settings imported from your backup.");
+    } catch {
+      setToast("That file is not a Crystal Tears settings export.");
+    }
   };
   useEffect(() => {
     if (!toast) return undefined;
@@ -335,6 +376,16 @@ export default function SettingsPage({
         <SettingsSelect label="Layout density" description="Set the general breathing room in control surfaces." value={graphics.layoutDensity || "comfortable"} options={[["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]]} onChange={(value) => setGraphic("layoutDensity", value)} />
         <SettingsSwitch label="Animated transitions" description="Use smooth page transitions and selection movement." icon={Move} checked={graphics.pageTransitions} onChange={(value) => setGraphic("pageTransitions", value)} />
         <InfoCard icon={CircleHelp} title="A note on image quality">Artwork comes from its original source; this option adjusts local display sharpness only.</InfoCard>
+        <SectionHeading aside="GRAPHICS ONLY">Reset</SectionHeading>
+        <div className="os-danger-card">
+          <div><strong>{t("Reset graphics settings")}</strong><small>{t("Puts every visual option back to the default profile. Sound, language and your account are untouched.")}</small></div>
+          {confirming === "graphics"
+            ? <span className="os-confirm-actions">
+                <button type="button" className="is-quiet" onClick={() => setConfirming("")}>{t("CANCEL")}</button>
+                <button type="button" className="is-danger" onClick={() => { setConfirming(""); setGraphics({ ...GRAPHICS_DEFAULTS }); setToast("Graphics settings reset."); }}>{t("RESET")}</button>
+              </span>
+            : <button type="button" onClick={() => setConfirming("graphics")}>{t("RESET")}</button>}
+        </div>
       </>;
       case "sounds": return <>
         <SectionHeading>Sound & volume</SectionHeading>
@@ -377,33 +428,63 @@ export default function SettingsPage({
       case "connected": return <>
         <SectionHeading>Connected accounts</SectionHeading>
         <p className="os-panel-intro">Link an anime profile to sync your library and see account-specific recommendations.</p>
-        {["AniList", "MyAnimeList"].map((provider) => {
-          const connected = Boolean(user && (provider === "AniList" ? /anilist/i.test(accountProvider) : /myanimelist|\bmal\b/i.test(accountProvider)));
-          return <div className="os-connection-row" key={provider}><span className="os-connection-mark">{provider === "AniList" ? "A" : "M"}</span><span><strong>{provider}</strong><small>{connected ? `Connected as ${accountName}` : "Not connected"}</small></span><span className={`os-connection-state${connected ? " is-connected" : ""}`}>{connected ? "CONNECTED" : "AVAILABLE"}</span></div>;
+        {[{ key: "anilist", label: "AniList", mark: "A", endpoint: "/api/auth/login" },
+          { key: "mal", label: "MyAnimeList", mark: "M", endpoint: "/api/mal-auth/login" }].map((provider) => {
+          const connected = Boolean(user && (/anilist/i.test(accountProvider) ? provider.key === "anilist" : /myanimelist|\bmal\b/i.test(accountProvider) && provider.key === "mal"));
+          return <div className="os-connection-row" key={provider.key}>
+            <span className="os-connection-mark">{provider.mark}</span>
+            <span><strong>{provider.label}</strong><small>{connected ? `${t("Connected as")} ${accountName}` : t("Not connected")}</small></span>
+            <span className={`os-connection-state${connected ? " is-connected" : ""}`}>{t(connected ? "CONNECTED" : "NOT LINKED")}</span>
+            <button
+              type="button"
+              className={`os-oauth-button${connected ? " is-connected" : ""}`}
+              onClick={() => { if (!connected) window.location.assign(provider.endpoint); }}
+              disabled={connected}
+            >{t(connected ? "LINKED" : `SIGN IN WITH ${provider.key === "mal" ? "MAL" : "ANILIST"}`)}</button>
+          </div>;
         })}
-        <InfoCard icon={Link2} title="Manage connections securely">Connect or disconnect AniList and MyAnimeList through the Profile sign-in screen.</InfoCard>
+        <InfoCard icon={Link2} title="Managed by your account">Signing in here uses the same secure sign-in as the Profile screen, and links that profile to this device.</InfoCard>
         <button className="os-primary-action" type="button" onClick={onOpenProfile}>Open account connections<ChevronRight size={17} /></button>
       </>;
       case "data": return <>
-        <SectionHeading>Data management</SectionHeading>
-        <p className="os-panel-intro">Your settings and guest watch history stay in this browser. Nothing here deletes your connected account.</p>
-        <div className="os-data-card"><Database size={20} /><div><strong>Export site settings</strong><small>Download your graphics, sound and playback preferences as a JSON file.</small></div><button type="button" onClick={exportSettings}>EXPORT</button></div>
-        <div className="os-data-card"><History size={20} /><div><strong>Local watch history</strong><small>{historyCount} {historyCount === 1 ? "saved title" : "saved titles"} on this device.</small></div><button type="button" className="is-muted" onClick={() => choosePanel("history")}>VIEW</button></div>
-        <SectionHeading>Reset</SectionHeading>
-        <div className="os-danger-card"><div><strong>Restore default settings</strong><small>Resets visual, sound and playback preferences. Your account and watch history stay untouched.</small></div><button type="button" onClick={resetSettings}>RESTORE</button></div>
+        <SectionHeading aside="PORTABLE BACKUP">Backup & transfer</SectionHeading>
+        <p className="os-panel-intro">Export your settings as a JSON file, then import that same file on any device to bring them back. Nothing here touches your connected account.</p>
+        <div className="os-data-card"><Database size={20} /><div><strong>{t("Export site settings")}</strong><small>{t("Graphics, sound and playback preferences as a JSON file.")}</small></div><button type="button" onClick={exportSettings}>{t("EXPORT")}</button></div>
+        <div className="os-data-card"><Upload size={20} /><div><strong>{t("Import site settings")}</strong><small>{t("Load a previously exported Crystal Tears JSON backup.")}</small></div><button type="button" onClick={() => importRef.current?.click()}>{t("IMPORT")}</button><input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importSettings} /></div>
+        <SectionHeading aside="THIS DEVICE">Local watch history</SectionHeading>
+        <div className="os-data-card"><History size={20} /><div><strong>{historyCount} {historyCount === 1 ? "saved title" : "saved titles"}</strong><small>Recent titles and progress stored in this browser.</small></div><button type="button" className="is-muted" onClick={() => choosePanel("history")}>{t("VIEW")}</button></div>
+        <SectionHeading aside="CANNOT BE UNDONE">Reset</SectionHeading>
+        <div className="os-danger-card">
+          <div><strong>{t("Restore default settings")}</strong><small>{t("Resets visual, sound and playback preferences. Your account and watch history stay untouched.")}</small></div>
+          {confirming === "restore"
+            ? <span className="os-confirm-actions">
+                <button type="button" className="is-quiet" onClick={() => setConfirming("")}>{t("CANCEL")}</button>
+                <button type="button" className="is-danger" onClick={resetSettings}>{t("YES, RESTORE")}</button>
+              </span>
+            : <button type="button" onClick={() => setConfirming("restore")}>{t("RESTORE")}</button>}
+        </div>
       </>;
       case "history": return <>
         <SectionHeading>History & progress</SectionHeading>
         <p className="os-panel-intro">Your recent titles and episode progress are remembered locally so you can pick up where you left off.</p>
         <div className="os-history-count"><History size={25} /><span><strong>{historyCount}</strong><small>titles saved on this device</small></span></div>
-        <button className="os-danger-card os-danger-button" type="button" onClick={clearHistory} disabled={!historyCount}><span><strong>Clear local watch history</strong><small>Remove locally saved recent titles and progress from this device.</small></span><span>{historyCount ? "CLEAR" : "EMPTY"}</span></button>
+        <div className="os-danger-card">
+          <div><strong>{t("Clear local watch history")}</strong><small>{t("Removes recent titles and progress saved in this browser. Connected libraries are not touched.")}</small></div>
+          {!historyCount ? <span className="os-confirm-actions"><button type="button" className="is-quiet" disabled>NOTHING SAVED</button></span>
+            : confirming === "history"
+              ? <span className="os-confirm-actions">
+                  <button type="button" className="is-quiet" onClick={() => setConfirming("")}>{t("CANCEL")}</button>
+                  <button type="button" className="is-danger" onClick={clearHistory}>{t("CLEAR IT")}</button>
+                </span>
+              : <button type="button" onClick={() => setConfirming("history")}>{t("CLEAR")}</button>}
+        </div>
         <InfoCard icon={Database} title="Connected libraries are separate">This only clears this browser’s recent-watch list; it does not alter AniList or MyAnimeList.</InfoCard>
       </>;
       case "language": return <>
         <SectionHeading>Language & region</SectionHeading>
         <p className="os-panel-intro">Choose the language used for website controls.</p>
-        <SettingsSelect label="Interface language" description="More interface translations will be added when available." value="en" options={[["en", "English"]]} onChange={() => {}} />
-        <InfoCard icon={Languages} title="Language availability">Crystal Tears is currently available in English.</InfoCard>
+        <SettingsSelect label="Interface language" description="The whole settings screen switches immediately." value={language} options={LANGUAGES} onChange={(value) => { setLanguage?.(value); setToast("Language updated."); }} />
+        <InfoCard icon={Languages} title="Language availability">Crystal Tears is available in English, Russian and Japanese. Names, titles and artwork stay as their creators wrote them.</InfoCard>
       </>;
       case "shortcuts-general": return <ShortcutList title="General shortcuts" rows={[["↑ / ↓", "Move between settings sections"], ["Home", "Jump to the first settings section"], ["End", "Jump to the last settings section"], ["Esc", "Close the settings screen"]]} />;
       case "shortcuts-watching": return <>
@@ -455,9 +536,9 @@ export default function SettingsPage({
         <span className="ct-splash-tagline">YOUR LITTLE CORNER OF ANIME</span>
         <p>A comfy corner to find your next anime and keep track of the shows you love. Nothing fancy — just find something good and make yourself at home.</p>
       </div>
-      <button ref={startRef} className="ct-splash-start" type="button" onClick={startGame}>PRESS START</button>
+      <button ref={startRef} className="ct-splash-start" type="button" onClick={startGame}>{t("PRESS START")}</button>
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
-    </main> : <div className="ct-menu">
+    </main> : <LangContext.Provider value={t}><div className="ct-menu">
       <div className="ct-menu-sky" aria-hidden="true" />
       <div className="ct-menu-stripes" aria-hidden="true"><i /><i /><i /></div>
       <div className="ct-menu-girl" aria-hidden="true"><img src="/menu-artist-racing.webp" alt="" /></div>
@@ -465,8 +546,8 @@ export default function SettingsPage({
       <div className="ct-menu-inner">
         <header className="ct-menu-head">
           <div>
-            <span className="ct-menu-kicker">Crystal Tears</span>
-            <h1 id="ct-settings-title">Settings</h1>
+            <span className="ct-menu-kicker">{t("Crystal Tears")}</span>
+            <h1 id="ct-settings-title">{t("Settings")}</h1>
           </div>
           <button className="ct-menu-close" type="button" onClick={onClose} aria-label="Close settings"><X size={20} /></button>
         </header>
@@ -482,14 +563,14 @@ export default function SettingsPage({
               aria-expanded={isOpen}
               onClick={() => { openGroupMenu(group.title, true); setSheetOpen(false); playTick(); }}
             >
-              <span className="ct-menu-item-name">{group.title}</span>
+              <span className="ct-menu-item-name">{t(group.title)}</span>
               <span className="ct-menu-item-count">{String(index + 1).padStart(2, "0")}</span>
             </button>;
           })}{!groupRail.length && <p className="ct-menu-empty">Nothing matches “{query}”.</p>}</nav>
 
           <section className="ct-menu-pane" aria-label={`${openGroupData.title} options`}>
             <div className="ct-menu-pane-head">
-              <span className="ct-menu-kicker">{openGroupData.title}</span>
+              <span className="ct-menu-kicker">{t(openGroupData.title)}</span>
               <span className="ct-menu-pane-count">{String(listingItems.length).padStart(2, "0")}</span>
             </div>
             <div className="ct-menu-options" role="menu" aria-label={`${openGroupData.title} settings`}>{!groupFiltered ? listingItems.map((item, index) => {
@@ -504,7 +585,7 @@ export default function SettingsPage({
                 onClick={() => { openPanel(item.id); playTick(); }}
               >
                 <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
-                <span className="ct-menu-option-name">{item.label}</span>
+                <span className="ct-menu-option-name">{t(item.label)}</span>
                 <span className="ct-menu-option-count">{String(index + 1).padStart(2, "0")}</span>
               </button>;
             }) : <p className="ct-menu-empty">No options here match “{query}”.</p>}</div>
@@ -514,8 +595,8 @@ export default function SettingsPage({
         <section className="ct-menu-sheet" aria-label={`${active.label} settings`}>
           <div className="ct-menu-sheet-head">
             <div>
-              <span className="ct-menu-kicker">{openGroupData.title}</span>
-              <h2>{active.label}</h2>
+              <span className="ct-menu-kicker">{t(openGroupData.title)}</span>
+              <h2>{t(active.label)}</h2>
             </div>
             <button type="button" className="ct-menu-sheet-close" onClick={() => { setSheetOpen(false); playTick(); }} aria-label="Back to the menu"><X size={16} /></button>
           </div>
@@ -528,7 +609,7 @@ export default function SettingsPage({
       </div>
 
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
-    </div>}
+    </div></LangContext.Provider>}
   </section>;
 }
 
