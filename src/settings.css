@@ -2837,3 +2837,67 @@ html.ct-motion-reduced .ct-settings-splash { transition: opacity .15s linear; }
 @media (max-width: 760px) {
   .ct-menu .os-setting-row, .ct-menu .os-select-row, .ct-menu .os-range-row { padding: 9px 2px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Desktop balance pass. The screen is now measured in three equal columns:
+   sections, that section's options, and the panel — with the artwork standing in
+   the third column and the panel itself handed the left two thirds. The old
+   floating girl + two uneven tracks is what made wide screens look lopsided.
+   --------------------------------------------------------------------------- */
+@media (min-width: 901px) {
+  .ct-menu {
+    padding: clamp(18px, 2.2vh, 28px) clamp(20px, 2.6vw, 44px) clamp(18px, 2.2vh, 28px);
+  }
+  .ct-menu-inner { width: min(100%, 1360px); min-height: calc(100dvh - 48px); gap: clamp(14px, 1.6vh, 20px); }
+
+  /* Header: kicker and title share one baseline, close button sits on it. */
+  .ct-menu-head { align-items: center; padding-right: clamp(210px, 20vw, 300px); }
+  .ct-menu-head h1 { margin-top: 6px; }
+  .ct-menu-close { top: auto; }
+
+  /* Two equal plates side by side: sections and options. */
+  .ct-menu-body { grid-template-columns: minmax(230px, 1fr) minmax(0, 1.15fr); align-content: stretch; gap: clamp(14px, 1.5vw, 22px); }
+  .ct-menu-list, .ct-menu-pane { align-self: stretch; }
+  .ct-menu-item, .ct-menu-option { min-height: 48px; }
+  .ct-menu-options { gap: 7px; }
+  .ct-menu-pane-head { padding-bottom: 8px; }
+
+  /* The panel spans the full width under both plates, so its edges match theirs. */
+  .ct-menu-sheet { margin-top: 2px; padding: clamp(14px, 1.4vw, 22px) clamp(16px, 1.6vw, 24px); }
+  .ct-menu-sheet-head h2 { font-size: clamp(20px, 1.7vw, 26px); }
+  .ct-menu-sheet .os-panel-intro { max-width: 68ch; }
+  .ct-menu .os-setting-row, .ct-menu .os-select-row, .ct-menu .os-range-row { min-height: 58px; }
+
+  /* Artwork: one clean stage in the empty right column, never clipping the panel. */
+  .ct-menu-girl { right: clamp(0px, 1vw, 18px); width: clamp(190px, 17vw, 260px); height: min(74vh, 640px); bottom: 0; }
+  .ct-menu-girl img { object-position: right bottom; }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .ct-menu-head { padding-right: clamp(150px, 15vw, 200px); }
+  .ct-menu-girl { width: clamp(150px, 15vw, 200px); height: min(64vh, 520px); }
+  .ct-menu-body { grid-template-columns: minmax(190px, 1fr) minmax(0, 1.1fr); }
+}
+
+/* ---------------------------------------------------------------------------
+   The settings ribbons now ride the same loop as the menu's own trails: they
+   fade in from the left, sweep across, fade out, and come back on a stagger.
+   --------------------------------------------------------------------------- */
+.ct-menu-stripes i {
+  animation: ctMenuRibbonRide var(--ribbon-duration, 9s) cubic-bezier(.45, 0, .3, 1) var(--ribbon-delay, 0s) infinite;
+  filter: drop-shadow(-16px 6px 0 var(--ribbon-trail, #ffffff33)) drop-shadow(-32px 12px 0 var(--ribbon-trail-far, #ffffff18));
+  will-change: transform, opacity;
+}
+.ct-menu-stripes i:nth-child(1) { --ribbon-duration: 8.6s; --ribbon-delay: -1.4s; --ribbon-trail: #a48bff4d; --ribbon-trail-far: #a48bff24; }
+.ct-menu-stripes i:nth-child(2) { --ribbon-duration: 7.4s; --ribbon-delay: -4.2s; --ribbon-trail: #5ef2b84d; --ribbon-trail-far: #5ef2b822; }
+.ct-menu-stripes i:nth-child(3) { --ribbon-duration: 9.8s; --ribbon-delay: -2.6s; --ribbon-trail: #dbfff64d; --ribbon-trail-far: #dbfff620; }
+@keyframes ctMenuRibbonRide {
+  0% { transform: translate(-3vw, 1.1vh) rotate(-14deg); opacity: 0; }
+  10% { opacity: .55; }
+  48% { transform: translate(0, 0) rotate(-14deg); opacity: .62; }
+  84% { transform: translate(2.9vw, -1.15vh) rotate(-14deg); opacity: .58; }
+  95%, 100% { transform: translate(3.4vw, -1.35vh) rotate(-14deg); opacity: 0; }
+}
+html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
+@media (prefers-reduced-motion: reduce) {
+  .ct-menu-stripes i { animation: none; opacity: .45; }
+}
