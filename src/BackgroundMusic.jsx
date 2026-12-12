@@ -6,8 +6,10 @@ export function announceScene(scene) {
   window.dispatchEvent(new CustomEvent('ct-audio-scene', { detail: scene }));
 }
 
-export default function BackgroundMusic({ enabled }) {
+export default function BackgroundMusic({ enabled, volume = 70 }) {
   const audio = useRef(null);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
   const timer = useRef(null);
   const enabledRef = useRef(enabled);
   const duck = useRef(false);
@@ -22,7 +24,8 @@ export default function BackgroundMusic({ enabled }) {
 
   function fade(ms = 5000) {
     // Mutes the main music on the Creator page
-    const end = (hold.current || vnHold.current || vnPlayer.current) ? 0 : duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
+    const sceneVolume = (hold.current || vnHold.current || vnPlayer.current) ? 0 : duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
+    const end = sceneVolume * Math.max(0, Math.min(1, Number(volumeRef.current) / 100));
 
     clearInterval(timer.current);
     const a = audio.current;
@@ -77,7 +80,7 @@ export default function BackgroundMusic({ enabled }) {
     document.addEventListener('pointerdown', interaction);
     document.addEventListener('keydown', interaction);
 
-    audio.current.volume = 0.7;
+    audio.current.volume = 0.7 * Math.max(0, Math.min(1, Number(volumeRef.current) / 100));
     if (enabledRef.current) start();
 
     return () => {
@@ -100,6 +103,8 @@ export default function BackgroundMusic({ enabled }) {
       start();
     }
   }, [enabled]);
+
+  useEffect(() => { fade(300); }, [volume]);
 
   return (
     <audio
