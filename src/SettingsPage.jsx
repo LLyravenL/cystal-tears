@@ -9,7 +9,7 @@ import "./settings.css";
 
 const GROUPS = [
   { title: "Your account", items: [
-    { id: "profile", label: "Profile & privacy", icon: UserRound, search: "account profile privacy sign in" },
+    { id: "profile", label: "Profile & privacy", icon: UserRound, description: "Your corner of Crystal Tears.", search: "account profile privacy sign in" },
     { id: "connected", label: "Connected accounts", icon: Link2, search: "anilist myanimelist connect accounts" },
     { id: "data", label: "Data management", icon: Database, search: "export backup reset preferences" },
   ] },
@@ -29,6 +29,12 @@ const GROUPS = [
   ] },
 ];
 const PANELS = Object.fromEntries(GROUPS.flatMap((group) => group.items.map((item) => [item.id, item])));
+const DESCRIPTIONS = {
+  profile: "Your little corner of Crystal Tears.", connected: "Keep your anime accounts in sync.", data: "Your settings, exports and device-only history.",
+  browsing: "Make the world around your pages feel just right.", graphics: "Find the sweet spot between speed, shine and detail.", language: "Choose the words you see around the site.",
+  watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.",
+  "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.", "shortcuts-player": "Your video source provides its own playback controls.",
+};
 const PROVIDERS = [
   ["mclaren", "McLaren · AniEmbed"], ["koenigsegg", "Koenigsegg · Anixo"], ["bugatti", "Bugatti"],
   ["astonmartin", "Aston Martin · AniGato"], ["pagani", "Pagani"], ["hennessey", "Hennessey"],
@@ -84,6 +90,7 @@ export default function SettingsPage({
   const [toast, setToast] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
+  const searchRef = useRef(null);
   const audioRef = useRef(null);
   const wheelTime = useRef(0);
   const closeCallback = useRef(onClose);
@@ -104,10 +111,16 @@ export default function SettingsPage({
   useEffect(() => {
     previousFocus.current = document.activeElement;
     closeRef.current?.focus({ preventScroll: true });
-    const escape = (event) => { if (event.key === "Escape") closeCallback.current?.(); };
-    document.addEventListener("keydown", escape);
+    const shortcuts = (event) => {
+      if (event.key === "Escape") closeCallback.current?.();
+      if (event.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", shortcuts);
     return () => {
-      document.removeEventListener("keydown", escape);
+      document.removeEventListener("keydown", shortcuts);
       try { audioRef.current?.close?.(); } catch {}
       previousFocus.current?.focus?.({ preventScroll: true });
     };
@@ -354,9 +367,9 @@ export default function SettingsPage({
     <div className="ct-settings-frame">
       <header className="ct-settings-header">
         <button ref={closeRef} className="ct-settings-brand" type="button" onClick={onClose} aria-label="Close settings">
-          <span className="ct-brand-orb"><Settings2 size={19} /></span><span><b>CRYSTAL TEARS</b><small>SYSTEM SETTINGS</small></span>
+          <span className="ct-brand-orb"><Settings2 size={19} /></span><span><b>CRYSTAL TEARS</b><small>THE SETUP BAY</small></span>
         </button>
-        <label className="ct-settings-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search settings" aria-label="Search settings" /><kbd>/</kbd></label>
+        <label className="ct-settings-search"><Search size={18} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search settings" aria-label="Search settings" /><kbd>/</kbd></label>
         <div className="ct-profile-chip"><span className="ct-profile-avatar">{accountName.slice(0, 1).toUpperCase()}</span><span>{accountName}</span></div>
         <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
       </header>
@@ -382,14 +395,14 @@ export default function SettingsPage({
 
         <main className="ct-settings-main">
           <div className="ct-settings-heading">
-            <div><span className="ct-settings-eyebrow">PREFERENCES <i>／</i> {GROUPS.find((group) => group.items.some((item) => item.id === activeId))?.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>Set up your Crystal Tears experience just the way you like it.</p></div>
+            <div><span className="ct-settings-eyebrow">PREFERENCES <i>／</i> {GROUPS.find((group) => group.items.some((item) => item.id === activeId))?.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
             <span className="ct-settings-heading-mark"><active.icon size={23} /></span>
           </div>
           <div className="ct-settings-panel-scroll" key={activeId}>
             <section className="ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
               {categoryBody()}
             </section>
-            <footer className="ct-settings-panel-footer"><span>CRYSTAL TEARS · PERSONAL SETUP</span><span>CHANGES SAVE AUTOMATICALLY</span></footer>
+            <footer className="ct-settings-panel-footer"><span>MADE FOR YOUR NEXT ADVENTURE</span><span>YOUR CHANGES STAY ON THIS DEVICE</span></footer>
           </div>
         </main>
       </div>
