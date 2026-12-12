@@ -3051,3 +3051,33 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
   .ct-menu-inner { min-height: 0; }
   .ct-menu-sheet-body { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 }
+
+/* ---------------------------------------------------------------------------
+   Getting back. The panel's close button used to be hidden on wide screens, so a
+   panel opened from another panel (Data → View history) had no way out. Both the
+   back control and the close button now show wherever the panel does.
+   --------------------------------------------------------------------------- */
+.ct-menu-sheet-title { display: grid; gap: 3px; min-width: 0; }
+.ct-menu .ct-menu-sheet-back {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  padding: 3px 9px 3px 6px;
+  border: 1px solid #0a2c3833;
+  border-radius: 999px;
+  color: #0a5a6a;
+  background: #e4fbff99;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.ct-menu .ct-menu-sheet-back:hover { border-color: #0a2c3880; color: #062430; background: #eefcff; }
+
+@media (min-width: 761px) {
+  /* The close button is part of the panel identity on every screen size. */
+  .ct-menu-sheet-close { display: grid; flex: 0 0 auto; }
+  .ct-menu-sheet-head { align-items: flex-start; }
+}
