@@ -281,3 +281,43 @@ html .world-backdrop{filter:brightness(var(--ct-background-brightness,100%))}
 html.ct-graphics-no-glass .ct-settings-header,html.ct-graphics-no-glass .ct-settings-sidebar{background:#e7faffef!important;box-shadow:none!important}
 html.ct-graphics-no-glass .ct-settings-panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:#effcff}
 @keyframes ctMarkOrbit{to{rotate:360deg}}
+
+/* Correct stacking and restore the wide, luminous tide from the original room. */
+.ct-settings-screen{background:transparent}
+.ct-settings-sky{z-index:-3}
+.ct-settings-wave-layer{z-index:-2;inset:0;width:100%;height:100%;opacity:1;overflow:visible;filter:drop-shadow(0 -9px 16px #159dc448);pointer-events:none}
+.ct-settings-orbs{z-index:-1}
+.ct-settings-ripple{z-index:0;top:63%;left:68%;width:min(50vw,680px);height:min(17vw,210px);border-width:2px}
+.ct-settings-frame{z-index:1}
+.ct-setting-wave.wave-a{animation:ctWaveBigA 9s ease-in-out infinite alternate}
+.ct-setting-wave.wave-b{animation:ctWaveBigB 7s ease-in-out infinite alternate}
+.ct-setting-wave-line{animation:ctWaveLine 5s ease-in-out infinite alternate;stroke-width:4;filter:drop-shadow(0 1px 3px #fff)}
+.wave-state-0 .wave-a{translate:0 0}.wave-state-1 .wave-a{translate:0 -38px}.wave-state-2 .wave-a{translate:0 30px}
+.wave-state-0 .wave-b{translate:0 0}.wave-state-1 .wave-b{translate:0 25px}.wave-state-2 .wave-b{translate:0 -31px}
+.ct-setting-wave{transition:translate 850ms cubic-bezier(.2,.8,.22,1)}
+.ct-settings-heading{position:relative;background:linear-gradient(180deg,#ffffff22,#ffffff00)}
+.ct-settings-heading h1{font-size:clamp(32px,4vw,48px);color:#0e5c7f;text-shadow:0 1px #fff,0 4px 13px #fff8}
+.ct-settings-heading p{font-size:12px;color:#326c83}
+.ct-settings-panel{background:linear-gradient(145deg,#ffffffb8,#f5fdff96 47%,#ddfaff82);box-shadow:0 19px 48px #176f9333,inset 0 1px #fff,inset 0 -2px 11px #52c8e333;backdrop-filter:blur(var(--ct-settings-glass-blur,20px)) saturate(155%);-webkit-backdrop-filter:blur(var(--ct-settings-glass-blur,20px)) saturate(155%)}
+.ct-settings-panel::after{position:absolute;z-index:0;top:-38%;right:-23%;width:74%;height:37%;content:"";border-radius:50%;background:linear-gradient(180deg,#fff9,#fff0);transform:rotate(-9deg);pointer-events:none}
+.ct-settings-panel>*{position:relative;z-index:1}
+.ct-settings-panel::before{z-index:2;right:18px;width:54px;height:4px;background:linear-gradient(90deg,#e97e64,#f1cc62,#70ced9)}
+.os-preset-card{background:linear-gradient(145deg,#ffffffda 0%,#f4fdffc7 38%,#b8eff5a8 100%);box-shadow:0 5px 14px #3487a321,inset 0 1px #fff}
+.os-preset-card:nth-child(1){background:linear-gradient(145deg,#fff,#e5f8ef 65%,#c8f1df)}
+.os-preset-card:nth-child(2){background:linear-gradient(145deg,#fff,#e4f8fd 65%,#b7eaf4)}
+.os-preset-card:nth-child(3){background:linear-gradient(145deg,#fff,#f1eaff 65%,#d8cefa)}
+.os-preset-card:nth-child(4){background:linear-gradient(145deg,#fffde9,#fff,#c2f1f5)}
+.os-preset-card.is-selected{box-shadow:0 9px 20px #1686ae42,0 0 0 2px #42b8d678,inset 0 1px #fff}
+.os-preset-card strong{font-size:16px;letter-spacing:1.35px}
+.os-preset-card::after{opacity:.45}
+.ct-settings-heading-mark{width:59px;height:59px;flex-basis:59px}
+.ct-settings-heading-mark::before{animation-duration:18s}
+.ct-settings-sidebar{background:linear-gradient(180deg,#f8feff9c,#d4f8ff6d 56%,#b6eddfab)}
+.ct-settings-header{background:linear-gradient(180deg,#ffffffdb,#e9fbffbc)}
+.ct-settings-main{background:linear-gradient(120deg,#ffffff0a,#e8fcff12)}
+@keyframes ctWaveBigA{from{transform:translateX(-3.8%) scaleY(.97)}to{transform:translateX(3.5%) scaleY(1.08)}}
+@keyframes ctWaveBigB{from{transform:translateX(3.4%) scaleY(1.07)}to{transform:translateX(-3.2%) scaleY(.94)}}
+@media(max-width:640px){.ct-settings-wave-layer{height:100%;bottom:0}.ct-settings-ripple{top:74%;left:54%;width:80vw;height:26vw}.ct-settings-panel{background:linear-gradient(145deg,#ffffffd1,#f2fdffbd 47%,#d7f8ff9c)}}
+.ct-settings-heading>div::after{display:none}
+.ct-settings-panel{position:relative}
+.ct-settings-eyebrow{color:#286f8a}
