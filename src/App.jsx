@@ -18,7 +18,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
-import { readLanguage, writeLanguage } from "./i18n.js";
+import { readLanguage, writeLanguage, translator, LangContext } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
@@ -189,7 +189,7 @@ function Thumb({ anime, className = "", banner = false }) {
 class Boundary extends Component {
   state = { error: null };
   static getDerivedStateFromError(error) { return { error }; }
-  render() { return this.state.error ? <div className="fatal glass"><h1>Something went wrong</h1><p>{String(this.state.error.message)}</p><button className="primary" onClick={() => location.reload()}>Reload</button></div> : this.props.children; }
+  render() { return this.state.error ? <div className="fatal glass"><h1>{t("Something went wrong")}</h1><p>{String(this.state.error.message)}</p><button className="primary" onClick={() => location.reload()}>{t("Reload")}</button></div> : this.props.children; }
 }
 
 export default function App() {
@@ -231,6 +231,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
   const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));
   const [language, setLanguageState] = useState(() => readLanguage());
+  const t = useMemo(() => translator(language), [language]);
   const [interfaceVolume, setInterfaceVolume] = useState(() => Math.max(0, Math.min(100, Number(read("ct-interface-volume", SOUND_DEFAULTS.interfaceVolume)) || 0)));
   const [reducedMotion, setReducedMotion] = useState(() => {
     if (read("ct-reduced-motion", null) !== null) return read("ct-reduced-motion", false);
@@ -989,7 +990,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     <header className="topbar glass">
       <button className="icon-button mobile-menu" ref={menuButton} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="site-navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
       {!(view === "home") ? (
-        <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>YOUR LITTLE WORLD OF ANIME</small></span></button>
+        <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>{t("YOUR LITTLE WORLD OF ANIME")}</small></span></button>
       ) : (
         <form className="search" onSubmit={searchSubmit}>
           <Search size={19} />
@@ -1003,6 +1004,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   );
 
   return (
+    <LangContext.Provider value={t}>
     <div className="aero-app theme-light">
       {/* 🟢 CSS OVERRIDES FOR SPOTLIGHT BANNER & REMOVE BUTTON */}
       <style>{`
@@ -1063,32 +1065,32 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
       <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
-        <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label="Main navigation">
-          <button className="sidebar-close" onClick={() => setMenu(false)} aria-label="Close navigation"><X size={20} /></button>
-          <button className="brand" onClick={() => nav("home")} aria-label="Crystal Tears home">
+        <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label={t("Main navigation")}>
+          <button className="sidebar-close" onClick={() => setMenu(false)} aria-label={t("Close navigation")}><X size={20} /></button>
+          <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
             <img className="brand-image" src="/site-icon.jpg" alt="" />
-            <span>Crystal<span className="brand-light">Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
+            <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
           </button>
           
           <div className="sidebar-nav-content">
             {SIDEBAR_NAV_GROUPS.map(({ label, items }) => (
               <section className="sidebar-nav-section" key={label}>
-                <div className="nav-label">{label}</div>
+                <div className="nav-label">{t(label)}</div>
                 <nav aria-label={label.toLowerCase()}>
                   {items.map(([id, itemLabel, Icon]) => (
                     <button key={id} className={`nav-item ${view === id && (id !== "discover" || discoverSearch) ? "active" : ""}`} onClick={() => nav(id)}>
                       <span className="nav-icon"><Icon size={18} /></span>
-                      <span className="nav-item-label">{itemLabel}</span>
+                      <span className="nav-item-label">{t(itemLabel)}</span>
                       {id === "list" && saved.length > 0 && <span className="count">{saved.length}</span>}
                     </button>
                   ))}
                 </nav>
                 {label === "DISCOVER" && (
                   <div className="sidebar-quick-discover">
-                    <div className="nav-label">QUICK BROWSE</div>
+                    <div className="nav-label">{t("QUICK BROWSE")}</div>
                     {QUICK_EXPLORE_ITEMS.map(([quickLabel, Icon]) => (
                       <button key={quickLabel} className={`nav-item ${view === "discover" && !discoverSearch && section === quickLabel ? "selected" : ""}`} onClick={() => nav("discover", quickLabel)}>
-                        <span className="nav-icon"><Icon size={18} /></span><span className="nav-item-label">{quickLabel}</span>
+                        <span className="nav-icon"><Icon size={18} /></span><span className="nav-item-label">{t(quickLabel)}</span>
                       </button>
                     ))}
                   </div>
@@ -1099,17 +1101,17 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           </div>
 
           <button className="tribute-link" onClick={() => setTribute(true)}>
-            <Leaf size={17} /><span>A tribute to Jun Maeda<small>Stories that stay with us</small></span><ChevronRight size={15} />
+            <Leaf size={17} /><span>{t("A tribute to Jun Maeda")}<small>{t("Stories that stay with us")}</small></span><ChevronRight size={15} />
           </button>
 
           <div className="sidebar-developer">
             <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>
               <img src="/site-icon.jpg" alt="" />
-              <span>made by<small>Léloill Lyraven<br />Lenoirmystère</small></span>
+              <span>{t("made by")}<small>Léloill Lyraven<br />Lenoirmystère</small></span>
             </button>
-            <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>Lock the entrance</button>
+            <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>{t("Lock the entrance")}</button>
           </div>
-          <div className="sidebar-foot"><span className="status-dot" /> YOUR ANIME SANCTUARY</div>
+          <div className="sidebar-foot"><span className="status-dot" /> {t("YOUR ANIME SANCTUARY")}</div>
         </aside>
         
         <main className={`workspace view-${view}`}>
@@ -1120,7 +1122,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
               <Spotlight heroes={heroes} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} compact={compact} />
               <div className="home-tools">{pageHeader}</div>
               <div className="discovery-strip">
-                <span><Compass size={17} />Where will you wander?</span>
+                <span><Compass size={17} />{t("Where will you wander?")}</span>
                 {["All", "Action", "Romance", "Fantasy", "Slice of Life"].map((g) => (
                   <button key={g} onClick={() => { setGenre(g); nav("discover"); }}>{g === "All" ? "Explore all" : g}<ChevronRight size={12} /></button>
                 ))}
@@ -1133,11 +1135,11 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                     <Shelf title="For You" subtitle={recLoading ? "Finding recommendations for your profile…" : "A little something for you"} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
-                      <div className="section-heading"><div><h2>For You</h2><p>A little something for you</p></div><Sparkles size={20} /></div>
+                      <div className="section-heading"><div><h2>{t("For You")}</h2><p>{t("A little something for you")}</p></div><Sparkles size={20} /></div>
                       <div className="home-empty">
                         <span className="home-empty-icon"><Heart size={22} /></span>
                         <div><h3>{account.auth.user || saved.length ? "Recommendations unavailable" : "Tell us what you love"}</h3><p>{account.auth.user || saved.length ? recError || "We couldn’t find recommendations right now. Please try again." : "Save a few favourites using the heart to find stories for you."}</p></div>
-                        {account.auth.user || saved.length ? <button className="text-link" onClick={() => setRecRetry(x => x + 1)}>Try again</button> : <button className="text-link" onClick={() => nav("discover")}>Find a favourite <ChevronRight size={15} /></button>}
+                        {account.auth.user || saved.length ? <button className="text-link" onClick={() => setRecRetry(x => x + 1)}>{t("Try again")}</button> : <button className="text-link" onClick={() => nav("discover")}>{t("Find a favourite")} <ChevronRight size={15} /></button>}
                       </div>
                     </>
                   )}
@@ -1194,7 +1196,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           
           {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
           {view === "schedule" && <SchedulePage onWatch={openTitle} />}
-          {view === "stats" && <Suspense fallback={<div className="stats-state" role="status">Loading statistics…</div>}><StatsView account={account} onSignIn={() => nav("profile")} onWatch={openTitle} /></Suspense>}
+          {view === "stats" && <Suspense fallback={<div className="stats-state" role="status">{t("Loading statistics…")}</div>}><StatsView account={account} onSignIn={() => nav("profile")} onWatch={openTitle} /></Suspense>}
           {view === "profile" && <AccountPage account={account} localEntries={allSaved.filter((item) => item.status)} onWatch={openTitle} />}
           
           {view === "creator" && <CreatorPage />}
@@ -1250,7 +1252,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           <footer className="footer">
             <span className="footer-mark"><Leaf size={15} />Crystal Tears</span>
             <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>Léloill Lyraven Lenoirmystère</button>
-            <button onClick={() => setTribute(true)}>Made for the stories that stay <Heart size={12} /></button>
+            <button onClick={() => setTribute(true)}>{t("Made for the stories that stay")} <Heart size={12} /></button>
           </footer>
         </main>
       </div>
@@ -1337,6 +1339,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
         document.body,
       )}
     </div>
+    </LangContext.Provider>
   );
 }
 
@@ -1429,7 +1432,7 @@ export function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fal
   ) : (
     <span className="episode-image-placeholder" aria-label={`Episode ${number}: no picture`}>
       <span>{String(number).padStart(2, "0")}</span>
-      <small>NO PICTURE</small>
+      <small>{t("NO PICTURE")}</small>
     </span>
   );
 }
@@ -1611,7 +1614,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
   return (
     <section className="home-history" aria-label="Continue Watching">
       <div className="section-heading">
-        <div><h2>Continue Watching</h2><p>Your story, right where you left your episode selection.</p></div>
+        <div><h2>{t("Continue Watching")}</h2><p>{t("Your story, right where you left your episode selection.")}</p></div>
         {items.length > 0 && (
           <div className="shelf-actions">
             <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
@@ -1649,8 +1652,8 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
       ) : (
         <div className="home-empty">
           <span className="home-empty-icon"><Play size={23} /></span>
-          <div><h3>Your next chapter awaits</h3><p>Start an anime. Your last selected episode will be waiting here.</p></div>
-          <button className="text-link" onClick={onExplore}>Explore anime <ChevronRight size={15} /></button>
+          <div><h3>{t("Your next chapter awaits")}</h3><p>Start an anime. Your last selected episode will be waiting here.</p></div>
+          <button className="text-link" onClick={onExplore}>{t("Explore anime")} <ChevronRight size={15} /></button>
         </div>
       )}
     </section>
@@ -1673,13 +1676,13 @@ function ServerFolder({ provider, onProvider }) {
     <div className="server-folder" ref={container}>
       <button ref={trigger} className={`server-folder-trigger${open ? " open" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="server-folder-options">
         <span className="folder-icon">{open ? <FolderOpen size={21} /> : <Folder size={21} />}</span>
-        <span><strong>Servers</strong><small>{PROVIDERS[provider].label}{PROVIDERS[provider].note ? ` · ${PROVIDERS[provider].note}` : ""}</small></span>
+        <span><strong>{t("Servers")}</strong><small>{PROVIDERS[provider].label}{PROVIDERS[provider].note ? ` · ${PROVIDERS[provider].note}` : ""}</small></span>
         <span className="folder-count">{Object.keys(PROVIDERS).length}</span>
         <ChevronDown className="folder-chevron" size={16} />
       </button>
       <div id="server-folder-options" className={`server-folder-content${open ? " expanded" : ""}`} inert={!open}>
         <div>
-          <p className="folder-help">Choose a server. If one is unavailable, try another.</p>
+          <p className="folder-help">{t("Choose a server. If one is unavailable, try another.")}</p>
           <div className="server-options" role="radiogroup" aria-label="Playback server">
             {Object.entries(PROVIDERS).map(([key, p]) => (
               <button key={key} role="radio" aria-checked={key === provider} className={key === provider ? "active" : ""} onClick={() => { onProvider(key); setOpen(false); trigger.current?.focus(); }}>
@@ -1696,7 +1699,7 @@ function ServerFolder({ provider, onProvider }) {
 }
 
 function SectionHeading({ title, action }) {
-  return <div className="section-heading"><h2>{title}</h2>{action && <button onClick={action}>See all <ChevronRight size={14} /></button>}</div>;
+  return <div className="section-heading"><h2>{title}</h2>{action && <button onClick={action}>{t("See all")} <ChevronRight size={14} /></button>}</div>;
 }
 
 function PageTitle({ eyebrow, title, subtitle }) {
@@ -1704,11 +1707,11 @@ function PageTitle({ eyebrow, title, subtitle }) {
 }
 
 function ErrorNotice({ text, retry }) {
-  return <div className="error-notice glass" role="alert"><p>{text}</p>{retry && <button onClick={retry}><RefreshCw size={15} />Try again</button>}</div>;
+  return <div className="error-notice glass" role="alert"><p>{text}</p>{retry && <button onClick={retry}><RefreshCw size={15} />{t("Try again")}</button>}</div>;
 }
 
 function Empty({ title = "Nothing here just yet", text, action }) {
-  return <div className="empty-state glass"><span className="empty-orb"><Leaf size={33} /></span><h2>{title}</h2><p>{text}</p>{action && <button className="primary" onClick={action}>Explore anime <ChevronRight size={16} /></button>}</div>;
+  return <div className="empty-state glass"><span className="empty-orb"><Leaf size={33} /></span><h2>{title}</h2><p>{text}</p>{action && <button className="primary" onClick={action}>{t("Explore anime")} <ChevronRight size={16} /></button>}</div>;
 }
 
 // Second line under a card. For You cards from Tenrai have no format, so they show how many
@@ -1787,14 +1790,14 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll 
         <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
-          {onAll && <button onClick={onAll}>See all <ChevronRight size={13} /></button>}
+          {onAll && <button onClick={onAll}>{t("See all")} <ChevronRight size={13} /></button>}
           <HeartRibbon title={title} onLeft={() => moveShelf(ref.current, -1)} onRight={() => moveShelf(ref.current, 1)}/>
         </div>
       </div>
       <div className="shelf-row" ref={ref}>
         {loading ? Array.from({ length: 5 }, (_, i) => <div className="skeleton-card" key={i}><div /><span /><small /></div>) : shown.map((a) => <AnimeCard key={a.id} anime={a} saved={!!saved[a.id]} onWatch={onWatch} onSave={onSave} showPredictionSpace={showPredictionSpace} />)}
       </div>
-      {!loading && !items.length && <p className="muted">No titles available right now.</p>}
+      {!loading && !items.length && <p className="muted">{t("No titles available right now.")}</p>}
     </section>
   );
 }
@@ -1910,8 +1913,8 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
         <div className="watch-header-brand-block">
           <div className="watch-header-brand-row">
             <button className="watch-title-back" onClick={onBack} aria-label="Back to title page" title="Back to title page"><ChevronLeft size={18} /></button>
-            <button className="watch-nav-brand" onClick={onHome} aria-label="Crystal Tears home">
-              <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>A LITTLE ESCAPE, EVERY DAY</small></span>
+            <button className="watch-nav-brand" onClick={onHome} aria-label={t("Crystal Tears home")}>
+              <img src="/site-icon.jpg" alt="" /><span>Crystal<span>Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
             </button>
           </div>
           {!portrait && <div className="watch-header-titleline">
@@ -1920,7 +1923,7 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
             </div>
           </div>}
         </div>
-        <nav className="watch-nav-primary" aria-label="Main navigation">
+        <nav className="watch-nav-primary" aria-label={t("Main navigation")}>
           <button onClick={onHome} aria-label="Home"><Home size={17} /><span>Home</span></button>
           <button onClick={onDiscover} aria-label="Discover"><Compass size={17} /><span>Discover</span></button>
           <button onClick={onList} aria-label="My List"><Heart size={17} /><span>My List</span></button>
@@ -2091,7 +2094,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
-              <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
+              <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
@@ -2111,17 +2114,17 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           <div className="playback-controls">
             {episodeEnabled && (
               <>
-                <button className="soft-button" disabled={episode <= 1 || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode - 1)}><ChevronLeft size={16} />Previous</button>
+                <button className="soft-button" disabled={episode <= 1 || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode - 1)}><ChevronLeft size={16} />{t("Previous")}</button>
                 <span className="episode-current">Episode <strong>{episode}</strong>{total > 0 && <span> / {total}</span>}</span>
-                <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
+                <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>{t("Next")}<ChevronRight size={16} /></button>
               </>
             )}
-            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
-            {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
+            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+            {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
           {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
-          <p className="provider-note">{special?.note || p.note || "Player unavailable? Try another server."} <span>Playback is supplied by third-party players.</span></p>
+          <p className="provider-note">{special?.note || p.note || "Player unavailable? Try another server."} <span>{t("Playback is supplied by third-party players.")}</span></p>
           <div className="watch-details">
             <Thumb anime={detail} />
             <div>
@@ -2143,7 +2146,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
         </section>
         <aside className="episode-panel glass">
           <div className="tabs">{["Episodes", "Details", "Similar"].map((t) => <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
-          {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">Episodes will be available after release.</p> : episodeEnabled ? (
+          {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">{t("Episodes will be available after release.")}</p> : episodeEnabled ? (
             <>
               <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note">Episode artwork</span></div>
               <div className="episode-pagination">
@@ -2181,7 +2184,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
-          {tab === "Similar" && <div className="mini-list">{similar.length ? similar.slice(0, SIMILAR_LIMIT).map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
+          {tab === "Similar" && <div className="mini-list">{similar.length ? similar.slice(0, SIMILAR_LIMIT).map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">{t("No similar titles available yet.")}</p>}</div>}
         </aside>
       </div>
     </div>
@@ -2196,7 +2199,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
-              <div className="unreleased"><CalendarDays size={40} /><h2>Good things are worth waiting for.</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
+              <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
@@ -2216,24 +2219,24 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           <div className="playback-controls">
             {episodeEnabled && (
               <div className="watch-episode-controls" aria-label="Episode navigation">
-                <button className="soft-button" disabled={episode <= 1 || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode - 1)}><ChevronLeft size={16} />Previous</button>
+                <button className="soft-button" disabled={episode <= 1 || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode - 1)}><ChevronLeft size={16} />{t("Previous")}</button>
                 <span className="episode-current watch-visually-hidden">Episode <strong>{episode}</strong>{total > 0 && <span> of {total}</span>}</span>
-                <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>Next<ChevronRight size={16} /></button>
+                <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>{t("Next")}<ChevronRight size={16} /></button>
               </div>
             )}
             <div className="watch-control-extras">
-              {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />Full screen</button>}
-              {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">Subtitled</option><option value="dub">Dubbed</option></select>}
+              {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+              {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
-              <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>Watch with friends</span></button></div>
+              <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>{t("Watch with friends")}</span></button></div>
             </div>
           </div>
-          <p className="provider-note">{special?.note || p.note || "Player unavailable? Try another server."} <span>Playback is supplied by third-party players.</span></p>
+          <p className="provider-note">{special?.note || p.note || "Player unavailable? Try another server."} <span>{t("Playback is supplied by third-party players.")}</span></p>
           {error && <p className="error-text">{error}</p>}
         </section>
         <aside className="episode-panel glass">
           <div className="tabs">{["Episodes", "Details", "Similar"].map((t) => <button key={t} className={tab === t ? "active" : ""} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
-          {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">Episodes will be available after release.</p> : episodeEnabled ? (
+          {tab === "Episodes" && (detail?.status === "NOT_YET_RELEASED" ? <p className="muted">{t("Episodes will be available after release.")}</p> : episodeEnabled ? (
             <>
               <div className="episode-section-heading"><p className="muted">{total ? `${total} ${special?.groups ? "groups" : "episodes"}` : "Episode count not confirmed"}</p><span className="artwork-note">Episode artwork</span></div>
               <div className="episode-pagination">
@@ -2270,7 +2273,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
             </>
           ) : <p className="muted">Select videos using the embedded player’s playlist controls.</p>)}
           {tab === "Details" && <dl className="detail-list">{[["Format", detail?.format], ["Status", detail?.status], ["Episodes", detail?.episodes], ["Studio", detail?.studios?.nodes?.[0]?.name], ["Year", detail?.seasonYear]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not available"}</dd></div>)}</dl>}
-          {tab === "Similar" && <div className="mini-list">{similar.length ? similar.slice(0, SIMILAR_LIMIT).map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">No similar titles available yet.</p>}</div>}
+          {tab === "Similar" && <div className="mini-list">{similar.length ? similar.slice(0, SIMILAR_LIMIT).map((a) => <MiniAnime key={a.id} anime={a} onWatch={onWatch} />) : <p className="muted">{t("No similar titles available yet.")}</p>}</div>}
         </aside>
         <section className="watch-details glass" aria-label="About this anime">
           <Thumb anime={detail} />

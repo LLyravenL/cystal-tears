@@ -1,5 +1,6 @@
-// Site language: English, Russian and Japanese. The settings screen is fully
-// translated; other screens fall back to English until a string is provided.
+// Site language: English, Russian and Japanese.
+// Strings are keyed by their English text, so anything not translated yet simply
+// stays in English instead of showing a placeholder.
 export const LANGUAGES = [
   ["en", "English"],
   ["ru", "Русский"],
@@ -23,11 +24,78 @@ export function writeLanguage(code) {
   return value;
 }
 
-// Strings are keyed by their English text, so a missing translation simply shows
-// English rather than a placeholder.
 const RU = {
+  // Navigation and shell
+  "Home": "Главная",
+  "Discover": "Обзор",
+  "My List": "Мой список",
+  "Statistics": "Статистика",
+  "News & Updates": "Новости",
+  "Schedule": "Расписание",
+  "Watch2Gether": "Смотреть вместе",
+  "Music": "Музыка",
+  "Visual Novels": "Визуальные романы",
+  "Site Experience": "Настройки сайта",
+  "START": "НАЧАЛО",
+  "DISCOVER": "ОБЗОР",
+  "YOUR LIBRARY": "БИБЛИОТЕКА",
+  "COMMUNITY": "СООБЩЕСТВО",
+  "MORE TO EXPLORE": "ЕЩЁ",
+  "PREFERENCES": "НАСТРОЙКИ",
+  "QUICK BROWSE": "БЫСТРЫЙ ОБЗОР",
+  "Popular": "Популярное",
+  "This Season": "Этот сезон",
+  "Upcoming": "Скоро",
+  "A LITTLE ESCAPE, EVERY DAY": "МАЛЕНЬКИЙ ПОБЕГ КАЖДЫЙ ДЕНЬ",
+  "YOUR ANIME SANCTUARY": "ВАШЕ АНИМЕ-УБЕЖИЩЕ",
+  "YOUR LITTLE WORLD OF ANIME": "ВАШ МАЛЕНЬКИЙ МИР АНИМЕ",
+  "A LITTLE ESCAPE": "МАЛЕНЬКИЙ ПОБЕГ",
+  "A tribute to Jun Maeda": "Посвящение Дзюну Маэде",
+  "Stories that stay with us": "Истории, что остаются с нами",
+  "made by": "сделано",
+  "Lock the entrance": "Заблокировать вход",
+  "Sign in": "Войти",
+  "Reload": "Обновить",
+  "Something went wrong": "Что-то пошло не так",
+  "Close navigation": "Закрыть меню",
+  "Crystal Tears home": "На главную Crystal Tears",
+  "Main navigation": "Главное меню",
+  // Home
+  "Continue Watching": "Продолжить просмотр",
+  "For You": "Для вас",
+  "A little something for you": "Кое-что для вас",
+  "Where will you wander?": "Куда отправимся?",
+  "Your next chapter awaits": "Следующая глава ждёт",
+  "Made for the stories that stay": "Создано для историй, что остаются",
+  "Explore anime": "Смотреть аниме",
+  "Find a favourite": "Найти любимое",
+  "See all": "Смотреть все",
+  "Watching": "Просмотр",
+  "Saved": "Сохранено",
+  "Episodes": "Эпизоды",
+  // Watch page
+  "Servers": "Серверы",
+  "Subtitled": "Субтитры",
+  "Dubbed": "Озвучка",
+  "Full screen": "На весь экран",
+  "Previous": "Назад",
+  "Next": "Далее",
+  "Episode": "Эпизод",
+  "Choose a server. If one is unavailable, try another.": "Выберите сервер. Если один недоступен, попробуйте другой.",
+  "Playback is supplied by third-party players.": "Воспроизведение обеспечивают сторонние плееры.",
+  "Episodes will be available after release.": "Эпизоды появятся после выхода.",
+  "No similar titles available yet.": "Похожих тайтлов пока нет.",
+  "No titles available right now.": "Сейчас нет доступных тайтлов.",
+  "NO PICTURE": "НЕТ ИЗОБРАЖЕНИЯ",
+  "Episode artwork": "Кадр эпизода",
+  "Good things are worth waiting for.": "Хорошее стоит подождать.",
+  "Try again": "Повторить",
+  "Watch with friends": "Смотреть с друзьями",
+  "Your story, right where you left your episode selection.": "Ваша история — ровно там, где вы оставили выбор эпизода.",
+  "Search": "Поиск",
+  "Loading statistics…": "Загрузка статистики…",
+  // Settings (shared with the settings screen dictionary)
   "Settings": "Настройки",
-  "Crystal Tears": "Crystal Tears",
   "Your account": "Аккаунт",
   "Preferences": "Предпочтения",
   "Shortcuts": "Сочетания клавиш",
@@ -37,7 +105,6 @@ const RU = {
   "Browsing": "Просмотр",
   "Graphics": "Графика",
   "Language": "Язык",
-  "Watching": "Просмотр видео",
   "History & progress": "История и прогресс",
   "Sounds": "Звуки",
   "Motion": "Движение",
@@ -52,7 +119,6 @@ const RU = {
   "Motion & accessibility": "Движение и доступность",
   "Browsing preferences": "Настройки просмотра",
   "Watching defaults": "Параметры по умолчанию",
-  "Your account": "Ваш аккаунт",
   "Backup & transfer": "Резервная копия и перенос",
   "Local watch history": "История просмотра",
   "Language & region": "Язык и регион",
@@ -80,7 +146,6 @@ const RU = {
   "Reduce motion": "Меньше движения",
   "Floating bubbles": "Плавающие пузыри",
   "Bubble density": "Плотность пузырей",
-  "Parallax scenery": "Параллакс фона",
   "Preferred audio": "Предпочитаемое аудио",
   "Preferred player": "Предпочитаемый плеер",
   "Default audio": "Аудио по умолчанию",
@@ -108,12 +173,84 @@ const RU = {
   "OFF": "ВЫКЛ",
   "Not connected": "Не подключено",
   "Connected as": "Подключено как",
-  "Search": "Поиск",
   "PRESS START": "НАЖМИТЕ START",
+  "Resets visual, sound and playback preferences. Your account and watch history stay untouched.": "Сбрасывает визуальные и звуковые настройки и параметры воспроизведения. Аккаунт и история сохраняются.",
+  "Puts every visual option back to the default profile. Sound, language and your account are untouched.": "Возвращает все визуальные параметры к профилю по умолчанию. Звук, язык и аккаунт не меняются.",
+  "Removes recent titles and progress saved in this browser. Connected libraries are not touched.": "Удаляет недавние тайтлы и прогресс из этого браузера. Подключённые списки не затрагиваются.",
+  "Graphics, sound and playback preferences as a JSON file.": "Графика, звук и параметры воспроизведения в файле JSON.",
+  "Load a previously exported Crystal Tears JSON backup.": "Загрузите ранее сохранённый JSON-бэкап Crystal Tears.",
+  "The whole settings screen switches immediately.": "Экран настроек переключится сразу.",
+  "Crystal Tears is available in English, Russian and Japanese. Names, titles and artwork stay as their creators wrote them.": "Crystal Tears доступен на английском, русском и японском. Названия и обложки остаются в оригинале.",
 };
+
 const JA = {
+  "Home": "ホーム",
+  "Discover": "さがす",
+  "My List": "マイリスト",
+  "Statistics": "統計",
+  "News & Updates": "ニュース",
+  "Schedule": "放送予定",
+  "Watch2Gether": "一緒に視聴",
+  "Music": "音楽",
+  "Visual Novels": "ビジュアルノベル",
+  "Site Experience": "サイト設定",
+  "START": "スタート",
+  "DISCOVER": "さがす",
+  "YOUR LIBRARY": "ライブラリ",
+  "COMMUNITY": "コミュニティ",
+  "MORE TO EXPLORE": "もっと見る",
+  "PREFERENCES": "設定",
+  "QUICK BROWSE": "クイック閲覧",
+  "Popular": "人気",
+  "This Season": "今期",
+  "Upcoming": "近日公開",
+  "A LITTLE ESCAPE, EVERY DAY": "毎日、ちょっとした逃避を",
+  "YOUR ANIME SANCTUARY": "あなたのアニメの居場所",
+  "YOUR LITTLE WORLD OF ANIME": "あなただけのアニメの世界",
+  "A LITTLE ESCAPE": "ちょっとした逃避",
+  "A tribute to Jun Maeda": "麻枝准へのオマージュ",
+  "Stories that stay with us": "心に残る物語",
+  "made by": "制作",
+  "Lock the entrance": "入口をロック",
+  "Sign in": "ログイン",
+  "Reload": "再読み込み",
+  "Something went wrong": "問題が発生しました",
+  "Close navigation": "メニューを閉じる",
+  "Crystal Tears home": "Crystal Tears ホーム",
+  "Main navigation": "メインメニュー",
+  "Continue Watching": "続きを見る",
+  "For You": "あなたへ",
+  "A little something for you": "あなたへのおすすめ",
+  "Where will you wander?": "どこへ行きますか？",
+  "Your next chapter awaits": "次の物語が待っています",
+  "Made for the stories that stay": "心に残る物語のために",
+  "Explore anime": "アニメをさがす",
+  "Find a favourite": "お気に入りを探す",
+  "See all": "すべて見る",
+  "Watching": "視聴",
+  "Saved": "保存済み",
+  "Episodes": "エピソード",
+  "Servers": "サーバー",
+  "Subtitled": "字幕",
+  "Dubbed": "吹き替え",
+  "Full screen": "全画面",
+  "Previous": "前へ",
+  "Next": "次へ",
+  "Episode": "エピソード",
+  "Choose a server. If one is unavailable, try another.": "サーバーを選んでください。使えない場合は別のサーバーをお試しください。",
+  "Playback is supplied by third-party players.": "再生は外部プレイヤーによって提供されます。",
+  "Episodes will be available after release.": "エピソードは公開後に視聴できます。",
+  "No similar titles available yet.": "似ている作品はまだありません。",
+  "No titles available right now.": "現在表示できる作品がありません。",
+  "NO PICTURE": "画像なし",
+  "Episode artwork": "エピソード画像",
+  "Good things are worth waiting for.": "良いものは待つ価値があります。",
+  "Try again": "再試行",
+  "Watch with friends": "友だちと視聴",
+  "Your story, right where you left your episode selection.": "エピソード選択を離れた場所から、そのまま続けられます。",
+  "Search": "検索",
+  "Loading statistics…": "統計を読み込み中…",
   "Settings": "設定",
-  "Crystal Tears": "Crystal Tears",
   "Your account": "アカウント",
   "Preferences": "環境設定",
   "Shortcuts": "ショートカット",
@@ -123,7 +260,6 @@ const JA = {
   "Browsing": "ブラウジング",
   "Graphics": "グラフィック",
   "Language": "言語",
-  "Watching": "視聴",
   "History & progress": "履歴と再生位置",
   "Sounds": "サウンド",
   "Motion": "モーション",
@@ -138,7 +274,6 @@ const JA = {
   "Motion & accessibility": "モーションとアクセシビリティ",
   "Browsing preferences": "ブラウジング設定",
   "Watching defaults": "視聴の初期設定",
-  "Your account": "あなたのアカウント",
   "Backup & transfer": "バックアップと移行",
   "Local watch history": "視聴履歴",
   "Language & region": "言語と地域",
@@ -193,27 +328,7 @@ const JA = {
   "OFF": "オフ",
   "Not connected": "未接続",
   "Connected as": "接続中",
-  "Search": "検索",
   "PRESS START": "PRESS START",
-};
-
-const DICTIONARIES = { en: {}, ru: RU, ja: JA };
-
-export function translator(language) {
-  const table = DICTIONARIES[language] || {};
-  return (text) => (text in table ? table[text] : text);
-}
-
-Object.assign(DICTIONARIES.ru, {
-  "Resets visual, sound and playback preferences. Your account and watch history stay untouched.": "Сбрасывает визуальные и звуковые настройки и параметры воспроизведения. Аккаунт и история сохраняются.",
-  "Puts every visual option back to the default profile. Sound, language and your account are untouched.": "Возвращает все визуальные параметры к профилю по умолчанию. Звук, язык и аккаунт не меняются.",
-  "Removes recent titles and progress saved in this browser. Connected libraries are not touched.": "Удаляет недавние тайтлы и прогресс из этого браузера. Подключённые списки не затрагиваются.",
-  "Graphics, sound and playback preferences as a JSON file.": "Графика, звук и параметры воспроизведения в файле JSON.",
-  "Load a previously exported Crystal Tears JSON backup.": "Загрузите ранее сохранённый JSON-бэкап Crystal Tears.",
-  "The whole settings screen switches immediately.": "Экран настроек переключится сразу.",
-  "Crystal Tears is available in English, Russian and Japanese. Names, titles and artwork stay as their creators wrote them.": "Crystal Tears доступен на английском, русском и японском. Названия и обложки остаются в оригинале.",
-});
-Object.assign(DICTIONARIES.ja, {
   "Resets visual, sound and playback preferences. Your account and watch history stay untouched.": "見た目・サウンド・再生設定を初期値に戻します。アカウントと履歴は保持されます。",
   "Puts every visual option back to the default profile. Sound, language and your account are untouched.": "すべての表示設定を初期プロファイルに戻します。サウンド・言語・アカウントは変更されません。",
   "Removes recent titles and progress saved in this browser. Connected libraries are not touched.": "このブラウザに保存された最近の作品と再生位置を削除します。連携リストは変更されません。",
@@ -221,4 +336,16 @@ Object.assign(DICTIONARIES.ja, {
   "Load a previously exported Crystal Tears JSON backup.": "以前に書き出した Crystal Tears の JSON を読み込みます。",
   "The whole settings screen switches immediately.": "設定画面がすぐに切り替わります。",
   "Crystal Tears is available in English, Russian and Japanese. Names, titles and artwork stay as their creators wrote them.": "Crystal Tears は英語・ロシア語・日本語に対応しています。作品名やアートは原題のままです。",
-});
+};
+
+const DICTIONARIES = { en: {}, ru: RU, ja: JA };
+
+export function translator(language) {
+  const table = DICTIONARIES[language] || {};
+  return (text) => (typeof text === "string" && text in table ? table[text] : text);
+}
+
+// A context so any component can translate without prop drilling.
+import { createContext, useContext } from "react";
+export const LangContext = createContext((text) => text);
+export function useT() { return useContext(LangContext); }
