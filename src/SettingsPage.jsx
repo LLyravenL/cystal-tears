@@ -87,13 +87,11 @@ export default function SettingsPage({
   const [activeId, setActiveId] = useState("graphics");
   const [detailView, setDetailView] = useState(false);
   const [query, setQuery] = useState("");
-  const [wavePulse, setWavePulse] = useState(0);
   const [toast, setToast] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
-  const wheelTime = useRef(0);
   const optionRefs = useRef({});
   const closeCallback = useRef(onClose);
   closeCallback.current = onClose;
@@ -113,7 +111,6 @@ export default function SettingsPage({
   const allItems = GROUPS.flatMap((group) => group.items);
   const selectorItems = visibleItems.length ? visibleItems : allItems;
   const activeGroup = GROUPS.find((group) => group.items.some((item) => item.id === activeId)) || GROUPS[1];
-  const activePosition = Math.max(0, allItems.findIndex((item) => item.id === activeId));
 
   useEffect(() => {
     optionRefs.current[activeId]?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: reducedMotion ? "auto" : "smooth" });
@@ -158,7 +155,6 @@ export default function SettingsPage({
   const choosePanel = (id) => {
     if (id === activeId) return;
     setActiveId(id);
-    setWavePulse((value) => value + 1);
     playTick();
   };
   const openPanel = (id = activeId) => { choosePanel(id); setDetailView(true); };
@@ -207,17 +203,21 @@ export default function SettingsPage({
   }, [toast]);
 
   const onKeyDown = (event) => {
-    const inMenu = event.target.closest?.(".ct-menu-list");
+    const inOverview = Boolean(event.target.closest?.(".ct-settings-overview"));
     const activeIndex = Math.max(0, selectorItems.findIndex((item) => item.id === activeId));
-    if (inMenu && event.key === "ArrowDown") {
+    if (inOverview && selectorItems.length && ["ArrowDown", "ArrowRight"].includes(event.key)) {
       event.preventDefault();
       focusPanel(selectorItems[(activeIndex + 1) % selectorItems.length].id);
-    } else if (inMenu && event.key === "ArrowUp") {
+    } else if (inOverview && selectorItems.length && ["ArrowUp", "ArrowLeft"].includes(event.key)) {
       event.preventDefault();
       focusPanel(selectorItems[(activeIndex - 1 + selectorItems.length) % selectorItems.length].id);
-    } else if (inMenu && event.key === "Home") { event.preventDefault(); focusPanel(selectorItems[0].id); }
-    else if (inMenu && event.key === "End") { event.preventDefault(); focusPanel(selectorItems[selectorItems.length - 1].id); }
-    else if (event.key === "Enter" && event.target === searchRef.current && query.trim()) { event.preventDefault(); openPanel(); }
+    } else if (inOverview && selectorItems.length && event.key === "Home") {
+      event.preventDefault(); focusPanel(selectorItems[0].id);
+    } else if (inOverview && selectorItems.length && event.key === "End") {
+      event.preventDefault(); focusPanel(selectorItems[selectorItems.length - 1].id);
+    } else if (event.key === "Enter" && event.target === searchRef.current && visibleItems.length) {
+      event.preventDefault(); openPanel(visibleItems[0].id);
+    }
     if (event.key === "Tab" && roomRef.current) {
       const focusable = [...roomRef.current.querySelectorAll('button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),[tabindex="0"]')];
       if (!focusable.length) return;
@@ -225,16 +225,6 @@ export default function SettingsPage({
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
-  };
-  const onWheel = (event) => {
-    const now = Date.now();
-    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    if (Math.abs(delta) < 25 || !event.target.closest?.(".ct-menu-list") || now - wheelTime.current < 280 || detailView) return;
-    wheelTime.current = now;
-    const flat = visibleItems.length ? visibleItems : allItems;
-    event.preventDefault();
-    const currentIndex = flat.findIndex((item) => item.id === activeId);
-    choosePanel(flat[(Math.max(0, currentIndex) + (delta > 0 ? 1 : -1) + flat.length) % flat.length].id);
   };
 
   const categoryBody = () => {
@@ -366,88 +356,66 @@ export default function SettingsPage({
     aria-labelledby="ct-settings-title"
     tabIndex={-1}
     onKeyDown={onKeyDown}
-    onWheel={onWheel}
-    style={{ "--ct-settings-glass-blur": `${graphics.glassBlur}px`, "--ct-settings-brightness": `${graphics.backgroundBrightness}%`, "--ct-settings-glow": graphics.glowIntensity / 100, "--ct-settings-density": graphics.layoutDensity || "comfortable" }}
+    style={{ "--ct-settings-glass-blur": `${graphics.glassBlur}px`, "--ct-settings-brightness": `${graphics.backgroundBrightness}%` }}
   >
     <div className="ct-settings-sky" aria-hidden="true" />
-    <svg className={`ct-settings-wave-layer wave-state-${wavePulse % 3}`} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className="ct-settings-wave-layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
-        <linearGradient id="ct-setting-wave-cyan" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#21c5e7" stopOpacity=".56" /><stop offset=".52" stopColor="#55cfee" stopOpacity=".42" /><stop offset="1" stopColor="#377dda" stopOpacity=".24" /></linearGradient>
-        <linearGradient id="ct-setting-wave-mint" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#d5f492" stopOpacity=".34" /><stop offset=".55" stopColor="#77dbbf" stopOpacity=".32" /><stop offset="1" stopColor="#4bbada" stopOpacity=".18" /></linearGradient>
-        <linearGradient id="ct-setting-wave-glint" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#fff" stopOpacity="0" /><stop offset=".45" stopColor="#fff" stopOpacity=".95" /><stop offset=".72" stopColor="#fff" stopOpacity=".56" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id="ct-setting-wave-cyan" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#21c5e7" stopOpacity=".4" /><stop offset=".52" stopColor="#55cfee" stopOpacity=".3" /><stop offset="1" stopColor="#377dda" stopOpacity=".15" /></linearGradient>
+        <linearGradient id="ct-setting-wave-mint" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#d5f492" stopOpacity=".25" /><stop offset=".55" stopColor="#77dbbf" stopOpacity=".22" /><stop offset="1" stopColor="#4bbada" stopOpacity=".12" /></linearGradient>
+        <linearGradient id="ct-setting-wave-glint" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#fff" stopOpacity="0" /><stop offset=".45" stopColor="#fff" stopOpacity=".75" /><stop offset=".72" stopColor="#fff" stopOpacity=".4" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
       </defs>
       <path className="ct-setting-wave wave-a" fill="url(#ct-setting-wave-cyan)" d="M-100 530 C110 455 220 266 438 380 C645 488 720 655 910 530 C1090 410 1115 301 1301 353 C1450 397 1515 520 1700 404 L1700 1090 L-100 1090Z" />
       <path className="ct-setting-wave wave-b" fill="url(#ct-setting-wave-mint)" d="M-100 665 C115 576 240 405 443 497 C665 598 733 777 956 644 C1154 526 1210 432 1376 473 C1506 507 1568 622 1700 542 L1700 1090 L-100 1090Z" />
       <path className="ct-setting-wave-line" fill="none" stroke="url(#ct-setting-wave-glint)" strokeWidth="4" d="M-40 529 C145 457 236 294 438 397 C647 504 721 669 914 544 C1090 431 1132 326 1306 374 C1455 415 1524 545 1650 427" />
     </svg>
-    {graphics.ambientBubbles && graphics.ambientParticles > 0 && <div className="ct-settings-orbs" aria-hidden="true">{Array.from({ length: Math.max(1, Math.min(12, Math.round(graphics.ambientParticles / 8))) }, (_, i) => <i key={i} style={{ "--orb-i": i, "--orb-left": `${i * 8.5}%`, "--orb-size": `${12 + (i % 3) * 9}px`, "--orb-duration": `${11 + i * .9}s`, "--orb-delay": `${-i * .8}s` }} />)}</div>}
-    <div className="ct-settings-ripple" key={wavePulse} aria-hidden="true" />
+    {graphics.ambientBubbles && graphics.ambientParticles > 0 && <div className="ct-settings-orbs" aria-hidden="true">{Array.from({ length: Math.max(1, Math.min(12, Math.round(graphics.ambientParticles / 8))) }, (_, i) => <i key={i} style={{ "--orb-left": `${i * 8.5}%`, "--orb-size": `${12 + (i % 3) * 9}px`, "--orb-duration": `${11 + i * .9}s`, "--orb-delay": `${-i * .8}s` }} />)}</div>}
 
     <div className="ct-settings-frame">
       <header className="ct-settings-header">
         <button ref={closeRef} className="ct-settings-brand" type="button" onClick={onClose} aria-label="Close settings">
-          <span className="ct-brand-orb"><Settings2 size={19} /></span><span><b>CRYSTAL TEARS</b><small>THE SETUP BAY</small></span>
+          <span className="ct-brand-orb"><Settings2 size={19} /></span><span><b>CRYSTAL TEARS</b><small>SETTINGS</small></span>
         </button>
-        <label className="ct-settings-search"><Search size={18} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search settings" aria-label="Search settings" /><kbd>/</kbd></label>
+        <label className="ct-settings-search"><Search size={18} aria-hidden="true" /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search all settings" aria-label="Search settings" /><kbd>/</kbd></label>
         <div className="ct-profile-chip"><span className="ct-profile-avatar">{accountName.slice(0, 1).toUpperCase()}</span><span>{accountName}</span></div>
         <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
       </header>
 
-      {!detailView ? <main className="ct-menu-stage">
-        <section className="ct-menu-command">
-          <div className="ct-menu-kicker"><i /> OPTIONS / THE SETUP BAY</div>
-          <h1 id="ct-settings-title">TUNE<br /><span>YOUR WORLD</span><b>✦</b></h1>
-          <p>Pick a system to tune.<br />Your current setup is {graphics.preset.toUpperCase()}.</p>
-          <div className="ct-menu-dpad" aria-hidden="true"><span>↑</span><div><i>←</i><b>SELECT</b><i>→</i></div><span>↓</span></div>
-          <div className="ct-menu-legend"><span><kbd>↑</kbd><kbd>↓</kbd> SELECT</span><span><kbd>ENTER</kbd> OPEN</span></div>
-        </section>
-
-        <section className="ct-main-menu" aria-label="Settings menu">
-          <div className="ct-main-menu-top"><span>CRYSTAL TEARS <i>/</i> OPTIONS</span><b>{String(activePosition + 1).padStart(2, "0")} <small>OF {String(allItems.length).padStart(2, "0")}</small></b></div>
-          <nav className="ct-menu-list" aria-label="Choose settings category" tabIndex={visibleItems.length ? undefined : 0}>
-            {filteredGroups.map((group, groupIndex) => <section className="ct-menu-group" key={group.title}>
-              <h2><span>0{groupIndex + 1}</span>{group.title}</h2>
+      {!detailView ? <main className="ct-settings-content" key="overview">
+        <div className="ct-settings-overview">
+          <div className="ct-overview-intro">
+            <div className="ct-overview-copy">
+              <span className="ct-settings-eyebrow">YOUR SPACE, YOUR RULES</span>
+              <h1 id="ct-settings-title">Settings</h1>
+              <p>Find the controls you need, then make Crystal Tears feel like yours.</p>
+            </div>
+            <div className="ct-overview-note"><i /> Changes save automatically</div>
+          </div>
+          {filteredGroups.length ? filteredGroups.map((group) => <section className="ct-category-group" key={group.title} aria-label={group.title}>
+            <div className="ct-category-group-heading"><h2>{group.title}</h2><span>{group.items.length} {group.items.length === 1 ? "section" : "sections"}</span></div>
+            <div className="ct-category-grid" role="group" aria-label={`${group.title} settings`}>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const index = allItems.findIndex((entry) => entry.id === item.id);
-                return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-menu-entry${activeId === item.id ? " is-current" : ""}`} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
-                  <span className="ct-menu-entry-number">{String(index + 1).padStart(2, "0")}</span>
-                  <Icon className="ct-menu-entry-icon" size={17} />
-                  <span className="ct-menu-entry-label">{item.label}</span>
-                  <span className="ct-menu-entry-hint">{activeId === item.id ? "SELECT" : ""}</span>
-                  <ChevronRight className="ct-menu-entry-arrow" size={16} />
+                return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-settings-category${activeId === item.id ? " is-current" : ""}`} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
+                  <span className="ct-category-icon"><Icon size={20} strokeWidth={1.8} /></span>
+                  <span className="ct-category-copy"><strong>{item.label}</strong><small>{DESCRIPTIONS[item.id]}</small></span>
+                  <ChevronRight className="ct-category-arrow" size={18} aria-hidden="true" />
                 </button>;
               })}
-            </section>)}
-            {!filteredGroups.length && <div className="ct-option-empty">No settings match “{query}”.</div>}
-          </nav>
-          <div className="ct-menu-bottomline"><span><i /> DEVICE PROFILE / SAVED</span><span>USE THE D-PAD TO BROWSE</span></div>
-        </section>
-
-        <aside className="ct-menu-feature" aria-live="polite">
-          <div className="ct-feature-orbit" aria-hidden="true"><i /><b /><span /></div>
-          <div className="ct-feature-label"><span>OPTION SELECT</span><b>0{activeGroup === GROUPS[0] ? 1 : activeGroup === GROUPS[1] ? 2 : 3} <i>/ 03</i></b></div>
-          <span className="ct-feature-mark"><active.icon size={24} /></span>
-          <span className="ct-feature-small">{activeGroup.title.toUpperCase()} / {String(activePosition + 1).padStart(2, "0")}</span>
-          <h2>{active.label}</h2>
-          <p>{DESCRIPTIONS[activeId]}</p>
-          <button type="button" className="ct-feature-open" onClick={() => openPanel()}><span>OPEN {active.label.toUpperCase()}</span><ChevronRight size={18} /></button>
-          <span className="ct-feature-footer">{String(activePosition + 1).padStart(2, "0")} <i>—</i> {String(allItems.length).padStart(2, "0")} / PERSONALIZE YOUR RIDE</span>
-        </aside>
-      </main> : <main className="ct-settings-main">
-        <div className="ct-detail-toolbar">
-          <button type="button" onClick={() => setDetailView(false)}><ChevronLeft size={16} /> ALL OPTIONS</button>
-          <span>OPTION {String(activePosition + 1).padStart(2, "0")} / {activeGroup.title.toUpperCase()}</span>
+            </div>
+          </section>) : <div className="ct-search-empty"><Search size={25} /><h2>No settings found</h2><p>Try another search term, or clear your search to browse every section.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
         </div>
-        <div className="ct-settings-heading">
-          <div><span className="ct-settings-eyebrow">THE SETUP BAY <i>／</i> {activeGroup.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
-          <span className="ct-settings-heading-mark"><active.icon size={23} /></span>
-        </div>
-        <div className="ct-settings-panel-scroll" key={activeId}>
-          <section className="ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
+      </main> : <main className="ct-settings-content" key={`detail-${activeId}`}>
+        <div className="ct-settings-detail">
+          <button className="ct-detail-back" type="button" onClick={() => setDetailView(false)}><ChevronLeft size={17} /> All settings</button>
+          <div className="ct-detail-heading">
+            <div><span className="ct-settings-eyebrow">{activeGroup.title}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
+            <span className="ct-detail-heading-mark"><active.icon size={24} strokeWidth={1.8} /></span>
+          </div>
+          <section className="ct-settings-surface ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
             {categoryBody()}
           </section>
-          <footer className="ct-settings-panel-footer"><span>MADE FOR YOUR NEXT ADVENTURE</span><span>YOUR CHANGES STAY ON THIS DEVICE</span></footer>
+          <footer className="ct-settings-panel-footer"><span>YOUR CHANGES ARE SAVED ON THIS DEVICE</span><span>CRYSTAL TEARS SETTINGS</span></footer>
         </div>
       </main>}
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
@@ -456,5 +424,5 @@ export default function SettingsPage({
 }
 
 function ShortcutList({ title, rows }) {
-  return <><SectionHeading>{title}</SectionHeading><p className="os-panel-intro">Quick ways to move around the settings screen.</p>{rows.map(([keys, label]) => <div className="os-key-row" key={keys}><span>{label}</span><kbd>{keys}</kbd></div>)}<InfoCard icon={Keyboard} title="Keyboard friendly">The category menu supports arrow navigation, Home, and End.</InfoCard></>;
+  return <><SectionHeading>{title}</SectionHeading><p className="os-panel-intro">Quick ways to move around the settings screen.</p>{rows.map(([keys, label]) => <div className="os-key-row" key={keys}><span>{label}</span><kbd>{keys}</kbd></div>)}<InfoCard icon={Keyboard} title="Keyboard friendly">Browse settings cards with the arrow keys. Home and End jump to the first and last result.</InfoCard></>;
 }
