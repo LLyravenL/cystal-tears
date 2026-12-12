@@ -376,7 +376,7 @@ export default function SettingsPage({
 
   return <section
     ref={roomRef}
-    className="ct-settings-screen"
+    className={`ct-settings-screen${started ? " is-menu-open" : ""}`}
     role="dialog"
     aria-modal="true"
     aria-labelledby="ct-settings-title"
@@ -401,18 +401,7 @@ export default function SettingsPage({
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
     </main> : <>
     <div className="ct-settings-sky" aria-hidden="true" />
-    <svg className="ct-settings-wave-layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="ct-setting-wave-cyan" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#21c5e7" stopOpacity=".4" /><stop offset=".52" stopColor="#55cfee" stopOpacity=".3" /><stop offset="1" stopColor="#377dda" stopOpacity=".15" /></linearGradient>
-        <linearGradient id="ct-setting-wave-mint" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#d5f492" stopOpacity=".25" /><stop offset=".55" stopColor="#77dbbf" stopOpacity=".22" /><stop offset="1" stopColor="#4bbada" stopOpacity=".12" /></linearGradient>
-        <linearGradient id="ct-setting-wave-glint" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#fff" stopOpacity="0" /><stop offset=".45" stopColor="#fff" stopOpacity=".75" /><stop offset=".72" stopColor="#fff" stopOpacity=".4" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
-      </defs>
-      <path className="ct-setting-wave wave-a" fill="url(#ct-setting-wave-cyan)" d="M-100 530 C110 455 220 266 438 380 C645 488 720 655 910 530 C1090 410 1115 301 1301 353 C1450 397 1515 520 1700 404 L1700 1090 L-100 1090Z" />
-      <path className="ct-setting-wave wave-b" fill="url(#ct-setting-wave-mint)" d="M-100 665 C115 576 240 405 443 497 C665 598 733 777 956 644 C1154 526 1210 432 1376 473 C1506 507 1568 622 1700 542 L1700 1090 L-100 1090Z" />
-      <path className="ct-setting-wave-line" fill="none" stroke="url(#ct-setting-wave-glint)" strokeWidth="4" d="M-40 529 C145 457 236 294 438 397 C647 504 721 669 914 544 C1090 431 1132 326 1306 374 C1455 415 1524 545 1650 427" />
-    </svg>
-    {graphics.ambientBubbles && graphics.ambientParticles > 0 && <div className="ct-settings-orbs" aria-hidden="true">{Array.from({ length: Math.max(1, Math.min(12, Math.round(graphics.ambientParticles / 8))) }, (_, i) => <i key={i} style={{ "--orb-left": `${i * 8.5}%`, "--orb-size": `${12 + (i % 3) * 9}px`, "--orb-duration": `${11 + i * .9}s`, "--orb-delay": `${-i * .8}s` }} />)}</div>}
-    <div className="ct-menu-character" aria-hidden="true"><span className="ct-menu-character-glow" /><img src="/reiko-ridge-racer.webp" alt="" /></div>
+    <div className="ct-menu-character" aria-hidden="true"><img src="/reiko-ridge-racer.webp" alt="" /></div>
     <div className="ct-menu-ribbons" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
 
     <div className="ct-settings-frame">
