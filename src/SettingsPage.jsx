@@ -52,7 +52,7 @@ const PRESET_META = {
 };
 
 function SettingsSwitch({ label, description, checked, onChange, icon: Icon = CheckIcon }) {
-  return <div className="os-setting-row">
+  return <div className="os-setting-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-row-icon" aria-hidden="true"><Icon size={18} /></span>
     <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
     <button type="button" className={`os-switch${checked ? " is-on" : ""}`} role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}><i /></button>
@@ -62,7 +62,7 @@ function SettingsSwitch({ label, description, checked, onChange, icon: Icon = Ch
 function CheckIcon() { return <BadgeCheck size={18} />; }
 
 function SettingsRange({ label, description, value, min = 0, max = 100, unit = "%", onChange }) {
-  return <label className="os-range-row">
+  return <label className="os-range-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-range-icon" aria-hidden="true"><Gauge size={17} /></span>
     <span className="os-range-copy"><strong>{label}</strong><small>{description}</small></span>
     <span className="os-range-number">{value}{unit}</span>
@@ -70,7 +70,7 @@ function SettingsRange({ label, description, value, min = 0, max = 100, unit = "
   </label>;
 }
 function SettingsSelect({ label, description, value, options, onChange }) {
-  return <label className="os-select-row">
+  return <label className="os-select-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-row-icon" aria-hidden="true"><Settings2 size={18} /></span>
     <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
     <select value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>{options.map(([key, title]) => <option value={key} key={key}>{title}</option>)}</select>
@@ -90,6 +90,7 @@ export default function SettingsPage({
 }) {
   const [started, setStarted] = useState(false);
   const [activeId, setActiveId] = useState("graphics");
+  const [inspectedSetting, setInspectedSetting] = useState(null);
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
   const roomRef = useRef(null);
@@ -165,11 +166,33 @@ export default function SettingsPage({
   const choosePanel = (id) => {
     if (id === activeId) return;
     setActiveId(id);
+    setInspectedSetting(null);
     playTick();
+  };
+  const inspectSetting = (event) => {
+    const option = event.target.closest?.("[data-setting-label]");
+    if (!option) return;
+    const label = option.dataset.settingLabel;
+    const description = option.dataset.settingDescription || "This setting is saved on this device and takes effect immediately.";
+    setInspectedSetting((current) => current?.label === label && current?.description === description ? current : { label, description });
   };
   const openPanel = (id = activeId) => {
     choosePanel(id);
     optionRefs.current[id]?.focus({ preventScroll: true });
+  };
+  const moveMainOption = (direction) => {
+    if (!selectorItems.length) return;
+    const index = Math.max(0, selectorItems.findIndex((item) => item.id === activeId));
+    focusPanel(selectorItems[(index + direction + selectorItems.length) % selectorItems.length].id);
+  };
+  const moveSuboption = (direction) => {
+    const panel = roomRef.current?.querySelector(".ct-settings-active");
+    const controls = [...(panel?.querySelectorAll("[data-setting-label] button:not([disabled]), [data-setting-label] input:not([disabled]), [data-setting-label] select:not([disabled])") || [])];
+    if (!controls.length) return;
+    const index = controls.indexOf(document.activeElement);
+    const next = index < 0 ? (direction > 0 ? 0 : controls.length - 1) : (index + direction + controls.length) % controls.length;
+    controls[next].focus({ preventScroll: true });
+    playTick();
   };
   const focusPanel = (id) => {
     choosePanel(id);
@@ -248,7 +271,7 @@ export default function SettingsPage({
         <div className="os-preset-grid" role="group" aria-label="Graphics quality preset">
           {Object.entries(PRESET_META).map(([key, preset]) => {
             const Icon = preset.icon;
-            return <button type="button" key={key} onClick={() => setGraphics({ ...GRAPHICS_PRESETS[key] })} className={`os-preset-card${graphics.preset === key ? " is-selected" : ""}`} aria-pressed={graphics.preset === key}>
+            return <button type="button" key={key} onClick={() => setGraphics({ ...GRAPHICS_PRESETS[key] })} className={`os-preset-card${graphics.preset === key ? " is-selected" : ""}`} aria-pressed={graphics.preset === key} data-setting-label={`${preset.title} profile`} data-setting-description={preset.blurb}>
               <span className="os-preset-top"><Icon size={18} /><i>{graphics.preset === key ? "ACTIVE" : key === "ultra" ? "MAX" : ""}</i></span>
               <strong>{preset.title}</strong><small>{preset.blurb}</small>
               <span className="os-preset-meter"><i style={{ width: `${({ low: 25, medium: 50, high: 75, ultra: 100 })[key]}%` }} /></span>
@@ -388,9 +411,9 @@ export default function SettingsPage({
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
     </main> : <>
     <div className="ct-settings-sky" aria-hidden="true" />
+    <div className="ct-menu-ribbons ct-menu-ribbons-back" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
     <div className="ct-menu-character" aria-hidden="true"><img src="/reiko-ridge-racer.webp" alt="" /></div>
-    <div className="ct-menu-ribbons" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
-
+    <div className="ct-menu-ribbons ct-menu-ribbons-front" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
     <div className="ct-settings-frame">
       <header className="ct-settings-header">
         <button ref={closeRef} className="ct-settings-brand" type="button" onClick={onClose} aria-label="Close settings">
@@ -433,7 +456,7 @@ export default function SettingsPage({
             </section>;
           })}</nav> : <div className="ct-search-empty"><Search size={22} /><h2>No settings found</h2><p>Try another search term.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
         </aside>
-        <section className="ct-settings-active" aria-labelledby="ct-settings-title">
+        <section className={`ct-settings-active${inspectedSetting ? " has-inspector-selection" : ""}`} aria-labelledby="ct-settings-title" onClickCapture={inspectSetting} onFocusCapture={inspectSetting} onChangeCapture={inspectSetting}>
           <div className="ct-detail-heading">
             <div><span className="ct-settings-eyebrow">{activeGroup.title}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
             <span className="ct-detail-heading-mark"><active.icon size={22} strokeWidth={1.8} /></span>
@@ -442,11 +465,20 @@ export default function SettingsPage({
             {categoryBody()}
           </section>
           <footer className="ct-settings-panel-footer"><span>CHANGES SAVE AUTOMATICALLY</span><span>CRYSTAL TEARS · SETTINGS</span></footer>
+          <aside className="ct-settings-inspector" aria-live="polite" aria-label="Selected setting details">
+            <span className="ct-inspector-kicker">OPTION DETAILS</span>
+            {inspectedSetting ? <><h2>{inspectedSetting.label}</h2><p>{inspectedSetting.description}</p></> : <><h2>Fine-tune your setup</h2><p>Select a sub-option in the middle panel to see what it changes.</p></>}
+            <span className="ct-inspector-foot"><i /> SAVED ON THIS DEVICE</span>
+            <div className="ct-psp-dpad" role="group" aria-label="Settings navigation pad">
+              <span className="ct-dpad-caption">PSP NAVIGATION</span>
+              <button type="button" className="dpad-up" aria-label="Previous main option" onClick={() => moveMainOption(-1)}>▲</button>
+              <button type="button" className="dpad-left" aria-label="Previous sub-option" onClick={() => moveSuboption(-1)}>◀</button>
+              <span className="dpad-center" aria-hidden="true" />
+              <button type="button" className="dpad-right" aria-label="Next sub-option" onClick={() => moveSuboption(1)}>▶</button>
+              <button type="button" className="dpad-down" aria-label="Next main option" onClick={() => moveMainOption(1)}>▼</button>
+            </div>
+          </aside>
         </section>
-        <aside className="ct-settings-art-note" aria-label="Reiko Nagase, Ridge Racer character">
-          <span>RIDGE RACER · CHARACTER ART</span>
-          <strong>Reiko Nagase</strong>
-        </aside>
       </main>
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>
