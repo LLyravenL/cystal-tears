@@ -374,12 +374,11 @@ export default function SettingsPage({
       <div className="ct-splash-checker" aria-hidden="true" />
       <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>
       <div className="ct-splash-copy">
-        <div className="ct-splash-monogram" aria-hidden="true">CT</div>
-        <h1 id="ct-settings-title" className="ct-splash-wordmark">CRYSTAL TEARS</h1>
+        <h1 id="ct-settings-title" className="ct-splash-wordmark">CRYSTAL<br />TEARS</h1>
         <span className="ct-splash-tagline">YOUR LITTLE CORNER OF ANIME</span>
         <p>A comfy corner to find your next anime and keep track of the shows you love. Nothing fancy — just find something good and make yourself at home.</p>
-        <button ref={startRef} className="ct-splash-start" type="button" onClick={() => setStarted(true)}>PRESS START</button>
       </div>
+      <button ref={startRef} className="ct-splash-start" type="button" onClick={() => setStarted(true)}>PRESS START</button>
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
     </main> : <>
     <div className="ct-settings-sky" aria-hidden="true" />
