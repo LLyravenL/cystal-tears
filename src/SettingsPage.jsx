@@ -382,9 +382,9 @@ export default function SettingsPage({
   >
     {!started ? <main className="ct-settings-splash" onClick={() => setStarted(true)} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
       <div className="ct-splash-sky" aria-hidden="true" />
-      <div className="ct-splash-character" aria-hidden="true">
-        <span className="ct-splash-character-glow" />
-        <img src="/reiko-ridge-racer.webp" alt="" />
+      <div className="ct-splash-silhouette" aria-hidden="true">
+        <img className="ct-splash-girl-echo" src="/reiko-nagase.png" alt="" />
+        <img className="ct-splash-girl" src="/reiko-nagase.png" alt="" />
       </div>
       <div className="ct-splash-checker" aria-hidden="true" />
       <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>
