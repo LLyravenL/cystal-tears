@@ -4,7 +4,7 @@ import "@fontsource/manrope/latin-500.css";
 import "@fontsource/manrope/latin-600.css";
 import "@fontsource/manrope/latin-700.css";
 import {
-  AudioLines, AudioWaveform, BadgeCheck, ChevronLeft, ChevronRight, CircleHelp, Clapperboard,
+  AudioLines, AudioWaveform, BadgeCheck, ChevronRight, CircleHelp, Clapperboard,
   Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages, Link2, LockKeyhole,
   MonitorCog, Move, Palette, Search, Settings2, Sparkles, UserRound, Volume2, VolumeX, Waves, X,
 } from "lucide-react";
@@ -90,18 +90,14 @@ export default function SettingsPage({
 }) {
   const [started, setStarted] = useState(false);
   const [activeId, setActiveId] = useState("graphics");
-  const [detailView, setDetailView] = useState(false);
-  const [pageLeaving, setPageLeaving] = useState(false);
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
-  const backRef = useRef(null);
   const startRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const optionRefs = useRef({});
-  const transitionTimer = useRef(null);
   const closeCallback = useRef(onClose);
   closeCallback.current = onClose;
   const interfaceSoundRef = useRef(interfaceSounds);
@@ -139,16 +135,14 @@ export default function SettingsPage({
     return () => {
       document.removeEventListener("keydown", shortcuts);
       try { audioRef.current?.close?.(); } catch {}
-      if (transitionTimer.current) window.clearTimeout(transitionTimer.current);
       previousFocus.current?.focus?.({ preventScroll: true });
     };
   }, []);
 
   useEffect(() => {
     if (!started) startRef.current?.focus({ preventScroll: true });
-    else if (detailView) backRef.current?.focus({ preventScroll: true });
     else optionRefs.current[activeId]?.focus({ preventScroll: true });
-  }, [started, detailView]);
+  }, [started]);
 
   const playTick = () => {
     if (!interfaceSoundRef.current) return;
@@ -173,17 +167,10 @@ export default function SettingsPage({
     setActiveId(id);
     playTick();
   };
-  const navigatePage = (showDetails, id = activeId) => {
-    if (transitionTimer.current) return;
-    if (showDetails) choosePanel(id);
-    setPageLeaving(true);
-    transitionTimer.current = window.setTimeout(() => {
-      setDetailView(showDetails);
-      setPageLeaving(false);
-      transitionTimer.current = null;
-    }, reducedMotion ? 0 : 260);
+  const openPanel = (id = activeId) => {
+    choosePanel(id);
+    optionRefs.current[id]?.focus({ preventScroll: true });
   };
-  const openPanel = (id = activeId) => navigatePage(true, id);
   const focusPanel = (id) => {
     choosePanel(id);
     optionRefs.current[id]?.focus({ preventScroll: true });
@@ -414,24 +401,21 @@ export default function SettingsPage({
         <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
       </header>
 
-      {!detailView ? <main className={`ct-settings-content${pageLeaving ? " is-leaving" : ""}`} key="overview">
-        <div className="ct-settings-overview">
+      <main className="ct-settings-content ct-settings-workspace">
+        <aside className="ct-settings-overview" aria-label="Settings categories">
           <section className="ct-overview-hero" aria-label="Crystal Tears settings">
             <div className="ct-hero-copy">
               <span className="ct-settings-eyebrow"><i /> CRYSTAL TEARS <b>／</b> SETTINGS</span>
-              <h1 id="ct-settings-title">Settings</h1>
-              <p>Choose a section to tune your look, sound, and watch defaults.</p>
-              <div className="ct-hero-foot"><span className="ct-hero-save"><i /> SAVED ON THIS DEVICE</span><span>13 SECTIONS</span></div>
+              <h1>Settings</h1>
+              <p>Make this space feel like yours.</p>
+              <div className="ct-hero-foot"><span className="ct-hero-save"><i /> SAVED ON THIS DEVICE</span><span>13 OPTIONS</span></div>
             </div>
             <button className="ct-prism-feature" type="button" onClick={() => openPanel("graphics")} aria-label={`Open graphics settings. Current profile: ${PRESET_META[graphics.preset]?.title || "Custom"}`}>
-              <span className="ct-prism-orbit ct-prism-orbit-one" aria-hidden="true" /><span className="ct-prism-orbit ct-prism-orbit-two" aria-hidden="true" />
-              <span className="ct-prism-caption">YOUR CURRENT VISUAL PROFILE</span>
-              <span className="ct-prism-art" aria-hidden="true"><svg viewBox="0 0 190 210"><defs><linearGradient id="prism-left" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#b9faff"/><stop offset="1" stopColor="#45a8d5"/></linearGradient><linearGradient id="prism-right" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#70d9df"/><stop offset="1" stopColor="#725bd0"/></linearGradient></defs><path d="M95 9 161 58 147 149 95 199 43 149 29 58Z" fill="#8df6f4" fillOpacity=".15" stroke="#d6ffff" strokeOpacity=".8" strokeWidth="2"/><path d="M95 9 95 199 43 149 29 58Z" fill="url(#prism-left)" fillOpacity=".82"/><path d="M95 9 161 58 147 149 95 199Z" fill="url(#prism-right)" fillOpacity=".7"/><path d="m29 58 66 20 66-20M43 149l52-71 52 71M95 9v69m0 121V78" fill="none" stroke="#edffff" strokeOpacity=".7" strokeWidth="1.5"/><path d="m95 78 52 71-52 50-52-50Z" fill="#fff" fillOpacity=".12"/></svg></span>
-              <span className="ct-prism-profile"><small>ACTIVE PROFILE</small><strong>{PRESET_META[graphics.preset]?.title || "CUSTOM"}</strong><span>{graphics.preset === "custom" ? "Fine-tuned for you" : PRESET_META[graphics.preset]?.blurb || "Fine-tuned for you"}<ChevronRight size={15} /></span></span>
-              <span className="ct-prism-corner" aria-hidden="true">01 <i>／</i> 04</span>
+              <span className="ct-prism-profile"><small>VISUAL PROFILE</small><strong>{PRESET_META[graphics.preset]?.title || "CUSTOM"}</strong></span>
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
           </section>
-          {filteredGroups.length ? <div className="ct-category-atlas">{filteredGroups.map((group) => {
+          {filteredGroups.length ? <nav className="ct-category-atlas" aria-label="Settings sections">{filteredGroups.map((group) => {
             const groupKey = group.title === "Your account" ? "account" : group.title.toLowerCase();
             return <section className="ct-category-group" data-group={groupKey} key={group.title} aria-label={group.title}>
               <div className="ct-category-group-heading"><span className="ct-group-kicker">{group.title}</span><span className="ct-group-count">{String(group.items.length).padStart(2, "0")}</span></div>
@@ -440,28 +424,30 @@ export default function SettingsPage({
                   const Icon = item.icon;
                   const index = allItems.findIndex((entry) => entry.id === item.id);
                   return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-settings-category${activeId === item.id ? " is-current" : ""}`} data-category={item.id} style={{ "--menu-order": index }} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
-                    <span className="ct-category-topline"><span className="ct-category-icon"><Icon size={20} strokeWidth={1.8} /></span><span className="ct-category-index">{String(index + 1).padStart(2, "0")}</span></span>
+                    <span className="ct-category-topline"><span className="ct-category-icon"><Icon size={18} strokeWidth={1.8} /></span><span className="ct-category-index">{String(index + 1).padStart(2, "0")}</span></span>
                     <span className="ct-category-copy"><strong>{item.label}</strong><small>{DESCRIPTIONS[item.id]}</small></span>
-                    <span className="ct-category-open">ENTER <ChevronRight className="ct-category-arrow" size={15} aria-hidden="true" /></span>
+                    <span className="ct-category-open"><ChevronRight className="ct-category-arrow" size={15} aria-hidden="true" /></span>
                   </button>;
                 })}
               </div>
             </section>;
-          })}</div> : <div className="ct-search-empty"><Search size={25} /><h2>No settings found</h2><p>Try another search term, or clear your search to browse every section.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
-        </div>
-      </main> : <main className={`ct-settings-content${pageLeaving ? " is-leaving" : ""}`} key={`detail-${activeId}`}>
-        <div className="ct-settings-detail">
-          <button ref={backRef} className="ct-detail-back" type="button" onClick={() => navigatePage(false)}><ChevronLeft size={17} /> All settings</button>
+          })}</nav> : <div className="ct-search-empty"><Search size={22} /><h2>No settings found</h2><p>Try another search term.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
+        </aside>
+        <section className="ct-settings-active" aria-labelledby="ct-settings-title">
           <div className="ct-detail-heading">
             <div><span className="ct-settings-eyebrow">{activeGroup.title}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
-            <span className="ct-detail-heading-mark"><active.icon size={24} strokeWidth={1.8} /></span>
+            <span className="ct-detail-heading-mark"><active.icon size={22} strokeWidth={1.8} /></span>
           </div>
           <section className="ct-settings-surface ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
             {categoryBody()}
           </section>
-          <footer className="ct-settings-panel-footer"><span>YOUR CHANGES ARE SAVED ON THIS DEVICE</span><span>CRYSTAL TEARS SETTINGS</span></footer>
-        </div>
-      </main>}
+          <footer className="ct-settings-panel-footer"><span>CHANGES SAVE AUTOMATICALLY</span><span>CRYSTAL TEARS · SETTINGS</span></footer>
+        </section>
+        <aside className="ct-settings-art-note" aria-label="Reiko Nagase, Ridge Racer character">
+          <span>RIDGE RACER · CHARACTER ART</span>
+          <strong>Reiko Nagase</strong>
+        </aside>
+      </main>
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>
     </>}
