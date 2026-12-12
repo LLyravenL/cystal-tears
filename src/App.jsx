@@ -93,20 +93,20 @@ const SIDEBAR_NAV_GROUPS = [
 const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
 
 const PROVIDERS = {
-  mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
-  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
-  bugatti: { label: "Bugatti", bugatti: true, variant: false },
-  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato" },
-  pagani: { label: "Pagani", sdk: true, variant: true },
+  mclaren: { label: "Server 01", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
+  koenigsegg: { label: "Server 02", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
+  bugatti: { label: "Server 03", bugatti: true, variant: false },
+  astonmartin: { label: "Server 04", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato" },
+  pagani: { label: "Server 05", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
-  hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
-  // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
-  porsche: { label: "Porsche", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
-  // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
-  ferrari: { label: "Ferrari", ferrari: true, variant: false },
+  hennessey: { label: "Server 06", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
+  // This route is player-focused and uses AniList IDs with absolute episode numbers.
+  porsche: { label: "Server 07", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
+  // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by the TMDB frame.
+  ferrari: { label: "Server 08", ferrari: true, variant: false },
 };
 
-// Every server stays selectable in Watch2Gether; only McLaren implements synchronized playback.
+// Every server stays selectable in Watch2Gether; only the first one implements synchronized playback.
 const ROOM_PROVIDERS = PROVIDERS;
 
 const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
@@ -1427,7 +1427,7 @@ export function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fal
   );
 }
 
-// Fullscreen for the whole player box (works where the embed’s own button does not, e.g. Ferrari).
+// Fullscreen for the whole player box (works where the embed’s own button does not).
 function enterFullscreen(el) {
   const go = el && (el.requestFullscreen || el.webkitRequestFullscreen);
   if (go) go.call(el);
@@ -1461,11 +1461,11 @@ function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowE
 }
 
 function FerrariFrame({ title, episode, iframeTitle }) {
-  return <TmdbEmbedFrame label="Ferrari" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} />;
+  return <TmdbEmbedFrame label="Server 08" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} />;
 }
 
 function BugattiFrame({ title, episode, iframeTitle }) {
-  return <TmdbEmbedFrame label="Bugatti" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
+  return <TmdbEmbedFrame label="Server 03" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
 export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
