@@ -18,7 +18,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
-import { readLanguage, writeLanguage, translator, LangContext } from "./i18n.js";
+import { readLanguage, writeLanguage, translator, LangContext, useT } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
@@ -128,6 +128,7 @@ function preferenceObject(key, fallback) {
 }
 
 function Thumb({ anime, className = "", banner = false }) {
+  const t = useT();
   // Banner first (when asked for), then the sharpest cover, then the usual one, then the placeholder.
   // A banner that cannot load (for example a missing YouTube trailer still) falls back to the cover,
   // not straight to the placeholder — and every third-party address is followed by the same picture
@@ -189,7 +190,7 @@ function Thumb({ anime, className = "", banner = false }) {
 class Boundary extends Component {
   state = { error: null };
   static getDerivedStateFromError(error) { return { error }; }
-  render() { return this.state.error ? <div className="fatal glass"><h1>{t("Something went wrong")}</h1><p>{String(this.state.error.message)}</p><button className="primary" onClick={() => location.reload()}>{t("Reload")}</button></div> : this.props.children; }
+  render() { return this.state.error ? <div className="fatal glass"><h1>Something went wrong</h1><p>{String(this.state.error.message)}</p><button className="primary" onClick={() => location.reload()}>Reload</button></div> : this.props.children; }
 }
 
 export default function App() {
@@ -1407,6 +1408,7 @@ function CreatorPage() {
 }
 
 function FloatingBubbles({ density = 80 }) {
+  const t = useT();
   const [visible, setVisible] = useState(() => !document.hidden);
   useEffect(() => {
     const handler = () => setVisible(!document.hidden);
@@ -1424,6 +1426,7 @@ function FloatingBubbles({ density = 80 }) {
 
 // Prefer a user-selected title banner, then the episode image and TMDB fallback.
 export function EpisodeThumbnail({ entry, number, animeId, malId, aniListId, fallback, titleBannerOnly = false, titleBannerSources = [] }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const sources = titleBannerOnly ? titleBannerSources : episodeThumbnailSources({ malId, aniListId, animeId, number, thumbnail: entry?.thumbnail, fallback, fallbackThumbnail: entry?.fallbackThumbnail });
   const src = sources[index];
@@ -1610,6 +1613,7 @@ export function HistoryThumb({ anime }) {
 }
 
 function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
+  const t = useT();
   const row = useRef(null);
   return (
     <section className="home-history" aria-label="Continue Watching">
@@ -1661,6 +1665,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
 }
 
 function ServerFolder({ provider, onProvider }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const container = useRef(null);
   const trigger = useRef(null);
@@ -1699,6 +1704,7 @@ function ServerFolder({ provider, onProvider }) {
 }
 
 function SectionHeading({ title, action }) {
+  const t = useT();
   return <div className="section-heading"><h2>{title}</h2>{action && <button onClick={action}>{t("See all")} <ChevronRight size={14} /></button>}</div>;
 }
 
@@ -1707,10 +1713,12 @@ function PageTitle({ eyebrow, title, subtitle }) {
 }
 
 function ErrorNotice({ text, retry }) {
+  const t = useT();
   return <div className="error-notice glass" role="alert"><p>{text}</p>{retry && <button onClick={retry}><RefreshCw size={15} />{t("Try again")}</button>}</div>;
 }
 
 function Empty({ title = "Nothing here just yet", text, action }) {
+  const t = useT();
   return <div className="empty-state glass"><span className="empty-orb"><Leaf size={33} /></span><h2>{title}</h2><p>{text}</p>{action && <button className="primary" onClick={action}>{t("Explore anime")} <ChevronRight size={16} /></button>}</div>;
 }
 
@@ -1779,6 +1787,7 @@ function moveShelf(row, direction) {
 }
 
 function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll }) {
+  const t = useT();
   const ref = useRef(null);
   // A television draws a shelf in one row and scrolls it sideways, so cards beyond the first
   // sixteen are never on screen at once. Not building them is the cheapest frame the stick can get.
@@ -1902,6 +1911,7 @@ function useEpisodeTitleBanner(anime, detail, identitySettled) {
 }
 
 function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome, onDiscover, onList, accountControl }) {
+  const t = useT();
   return (
     <header
       className={`watch-player-header${portrait ? " watch-player-header-portrait" : ""}`}
@@ -1935,6 +1945,7 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
 }
 
 export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
+  const t = useT();
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
   const [settledDetailId, setSettledDetailId] = useState("");
