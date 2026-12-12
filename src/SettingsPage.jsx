@@ -90,6 +90,7 @@ export default function SettingsPage({
   watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
 }) {
   const [started, setStarted] = useState(false);
+  const [launching, setLaunching] = useState(false);
   const [openGroup, setOpenGroup] = useState(GROUPS[1].title);
   const [activeId, setActiveId] = useState("graphics");
   const [inspectedSetting, setInspectedSetting] = useState(null);
@@ -100,6 +101,7 @@ export default function SettingsPage({
   const roomRef = useRef(null);
   const closeRef = useRef(null);
   const startRef = useRef(null);
+  const startTimerRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const optionRefs = useRef({});
@@ -165,6 +167,7 @@ export default function SettingsPage({
     document.addEventListener("keydown", shortcuts);
     return () => {
       document.removeEventListener("keydown", shortcuts);
+      clearTimeout(startTimerRef.current);
       try { audioRef.current?.close?.(); } catch {}
       previousFocus.current?.focus?.({ preventScroll: true });
     };
@@ -419,6 +422,16 @@ export default function SettingsPage({
     }
   };
 
+  const startGame = () => {
+    if (launching || started) return;
+    setLaunching(true);
+    playTick();
+    startTimerRef.current = window.setTimeout(() => {
+      setStarted(true);
+      setLaunching(false);
+    }, 620);
+  };
+
   return <section
     ref={roomRef}
     className={`ct-settings-screen${started ? " is-menu-open" : ""}${started && sheetOpen ? " is-sheet-open" : ""}`}
@@ -429,7 +442,7 @@ export default function SettingsPage({
     onKeyDown={onKeyDown}
     style={{ "--ct-settings-glass-blur": `${graphics.glassBlur}px`, "--ct-settings-brightness": `${graphics.backgroundBrightness}%` }}
   >
-    {!started ? <main className="ct-settings-splash" onClick={() => setStarted(true)} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
+    {!started ? <main className={`ct-settings-splash${launching ? " is-launching" : ""}`} onClick={startGame} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
       <div className="ct-splash-sky" aria-hidden="true" />
       <div className="ct-splash-silhouette" aria-hidden="true">
         <img className="ct-splash-girl-echo" src="/reiko-nagase.png" alt="" />
@@ -442,76 +455,102 @@ export default function SettingsPage({
         <span className="ct-splash-tagline">YOUR LITTLE CORNER OF ANIME</span>
         <p>A comfy corner to find your next anime and keep track of the shows you love. Nothing fancy — just find something good and make yourself at home.</p>
       </div>
-      <button ref={startRef} className="ct-splash-start" type="button" onClick={() => setStarted(true)}>PRESS START</button>
+      <button ref={startRef} className="ct-splash-start" type="button" onClick={(event) => { event.stopPropagation(); startGame(); }} aria-label="Press start to open settings">
+        <span className="ct-splash-start-text">PRESS START</span>
+        <span className="ct-splash-start-caret" aria-hidden="true" />
+      </button>
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
     </main> : <div className="ct-menu">
-      <div className="ct-menu-sky" aria-hidden="true" />
-      <div className="ct-menu-stripes" aria-hidden="true"><i /><i /><i /></div>
-      <div className="ct-menu-girl" aria-hidden="true"><img src="/reiko-ridge-racer.webp" alt="" /></div>
+      <div className="ct-menu-world" aria-hidden="true">
+        <div className="ct-menu-sky" />
+        <div className="ct-menu-ribbons">
+          <svg className="ct-menu-ribbon-band ct-menu-ribbon-back" viewBox="0 0 1600 900" preserveAspectRatio="none">
+            <path className="ct-sheet-ribbon r1" d="M-140 220 C 220 90, 470 330, 760 226 S 1260 70, 1760 210" />
+            <path className="ct-sheet-ribbon r2" d="M-140 470 C 240 372, 470 566, 780 462 S 1280 320, 1760 450" />
+            <path className="ct-sheet-ribbon r3" d="M-140 742 C 250 640, 490 840, 800 736 S 1280 590, 1760 722" />
+          </svg>
+        </div>
+        <div className="ct-menu-split">
+          <div className="ct-menu-girl"><img src="/reiko-nagase.png" alt="Reiko Nagase" /></div>
+        </div>
+        <div className="ct-menu-ribbons ct-menu-ribbons-front">
+          <svg className="ct-menu-ribbon-band" viewBox="0 0 1600 900" preserveAspectRatio="none">
+            <path className="ct-sheet-ribbon r4" d="M-140 320 C 130 240, 300 400, 520 318 S 760 230, 900 300" />
+            <path className="ct-sheet-ribbon r5" d="M-140 620 C 140 536, 320 706, 560 620 S 800 528, 960 596" />
+            <path className="ct-sheet-ribbon r6" d="M-140 830 C 150 748, 340 906, 600 834 S 840 742, 1010 806" />
+          </svg>
+        </div>
+      </div>
 
       <div className="ct-menu-inner">
         <header className="ct-menu-head">
           <div>
-            <span className="ct-menu-kicker">Crystal Tears</span>
+            <span className="ct-menu-kicker">Crystal Tears · Settings</span>
             <h1 id="ct-settings-title">Settings</h1>
           </div>
-          <button className="ct-menu-close" type="button" onClick={onClose} aria-label="Close settings"><X size={20} /></button>
+          <button className="ct-menu-close" type="button" onClick={onClose} aria-label="Close settings"><X size={19} /></button>
         </header>
 
-        <div className="ct-menu-body">
-          <nav className="ct-menu-list" aria-label="Settings sections">{groupRail.map((group, index) => {
-            const isOpen = group.title === openGroupData.title;
-            return <button
-              key={group.title}
-              ref={(node) => { groupRefs.current[group.title] = node; }}
-              type="button"
-              className={`ct-menu-item${isOpen ? " is-active" : ""}`}
-              aria-expanded={isOpen}
-              onClick={() => { openGroupMenu(group.title, true); setSheetOpen(false); playTick(); }}
-            >
-              <span className="ct-menu-item-name">{group.title}</span>
-              <span className="ct-menu-item-count">{String(index + 1).padStart(2, "0")}</span>
-            </button>;
-          })}{!groupRail.length && <p className="ct-menu-empty">Nothing matches “{query}”.</p>}</nav>
-
-          <section className="ct-menu-pane" aria-label={`${openGroupData.title} options`}>
-            <div className="ct-menu-pane-head">
-              <span className="ct-menu-kicker">{openGroupData.title}</span>
-              <span className="ct-menu-pane-count">{String(listingItems.length).padStart(2, "0")}</span>
-            </div>
-            <div className="ct-menu-options" role="menu" aria-label={`${openGroupData.title} settings`}>{!groupFiltered ? listingItems.map((item, index) => {
-              const Icon = item.icon;
+        <div className="ct-menu-cols">
+          <div className="ct-menu-nav">
+            <nav className="ct-menu-list" aria-label="Settings sections">{groupRail.map((group, index) => {
+              const isOpen = group.title === openGroupData.title;
               return <button
-                key={item.id}
-                ref={(node) => { optionRefs.current[item.id] = node; }}
+                key={group.title}
+                ref={(node) => { groupRefs.current[group.title] = node; }}
                 type="button"
-                role="menuitem"
-                aria-current={item.id === activeId ? "true" : undefined}
-                className={`ct-menu-option${item.id === activeId ? " is-selected" : ""}`}
-                onClick={() => { openPanel(item.id); playTick(); }}
+                className={`ct-menu-item${isOpen ? " is-active" : ""}`}
+                aria-expanded={isOpen}
+                onClick={() => { openGroupMenu(group.title, true); setSheetOpen(false); playTick(); }}
               >
-                <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
-                <span className="ct-menu-option-name">{item.label}</span>
-                <span className="ct-menu-option-count">{String(index + 1).padStart(2, "0")}</span>
+                <span className="ct-menu-item-name">{group.title}</span>
+                <span className="ct-menu-item-count">{String(index + 1).padStart(2, "0")}</span>
               </button>;
-            }) : <p className="ct-menu-empty">No options here match “{query}”.</p>}</div>
+            })}{!groupRail.length && <p className="ct-menu-empty">Nothing matches “{query}”.</p>}</nav>
+
+            <section className="ct-menu-pane" aria-label={`${openGroupData.title} options`}>
+              <div className="ct-menu-pane-head">
+                <span className="ct-menu-kicker">{openGroupData.title}</span>
+                <span className="ct-menu-pane-count">{String(listingItems.length).padStart(2, "0")}</span>
+              </div>
+              <div className="ct-menu-options" role="menu" aria-label={`${openGroupData.title} settings`}>{!groupFiltered ? listingItems.map((item, index) => {
+                const Icon = item.icon;
+                return <button
+                  key={item.id}
+                  ref={(node) => { optionRefs.current[item.id] = node; }}
+                  type="button"
+                  role="menuitem"
+                  aria-current={item.id === activeId ? "true" : undefined}
+                  className={`ct-menu-option${item.id === activeId ? " is-selected" : ""}`}
+                  onClick={() => { openPanel(item.id); playTick(); }}
+                >
+                  <span className="ct-menu-option-icon"><Icon size={16} strokeWidth={1.9} aria-hidden="true" /></span>
+                  <span className="ct-menu-option-name">{item.label}</span>
+                  <span className="ct-menu-option-count">{String(index + 1).padStart(2, "0")}</span>
+                </button>;
+              }) : <p className="ct-menu-empty">No options here match “{query}”.</p>}</div>
+            </section>
+          </div>
+
+          <section className="ct-menu-sheet" aria-label={`${active.label} settings`}>
+            <div className="ct-menu-sheet-head">
+              <div>
+                <span className="ct-menu-kicker">{openGroupData.title}</span>
+                <h2>{active.label}</h2>
+              </div>
+              <button type="button" className="ct-menu-sheet-close" onClick={() => { setSheetOpen(false); playTick(); }} aria-label="Back to the menu"><X size={16} /></button>
+            </div>
+            <div className="ct-menu-sheet-body">
+              <div className="ct-settings-surface ct-settings-panel" data-density={graphics.layoutDensity || "comfortable"}>
+                {categoryBody()}
+              </div>
+              <figure className="ct-menu-card">
+                <img src="/reiko-nagase.png" alt="Reiko Nagase, Crystal Tears' racing host" />
+                <figcaption><strong>Reiko Nagase</strong><small>Your host in this menu · settings apply everywhere</small></figcaption>
+              </figure>
+            </div>
           </section>
         </div>
-
-        <section className="ct-menu-sheet" aria-label={`${active.label} settings`}>
-          <div className="ct-menu-sheet-head">
-            <div>
-              <span className="ct-menu-kicker">{openGroupData.title}</span>
-              <h2>{active.label}</h2>
-            </div>
-            <button type="button" className="ct-menu-sheet-close" onClick={() => { setSheetOpen(false); playTick(); }} aria-label="Back to the menu"><X size={16} /></button>
-          </div>
-          <div className="ct-menu-sheet-body">
-            <div className="ct-settings-surface ct-settings-panel" data-density={graphics.layoutDensity || "comfortable"}>
-              {categoryBody()}
-            </div>
-          </div>
-        </section>
       </div>
 
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
