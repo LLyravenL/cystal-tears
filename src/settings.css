@@ -973,7 +973,7 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
   .ct-splash-hint { right: 12px; bottom: 10px; font-size: 7px; }
 }
 
-/* Match the supplied title-screen proportions; use the supplied Reiko render as the silhouette. */
+/* Match the supplied title-screen proportions, using the supplied render as the silhouette. */
 .ct-splash-silhouette {
   position: absolute;
   z-index: 1;
@@ -1608,7 +1608,7 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
   .ct-settings-toast { right: 11px; bottom: 11px; left: 11px; text-align: center; }
 }
 
-/* Ridge-era menu direction: warm race stripes, clean type, and Reiko in full color. */
+/* Menu direction: race stripes, clean type, and the artwork in full colour. */
 .ct-settings-screen {
   --ct-text: #1b2834;
   --ct-muted: #465a63;
@@ -2031,7 +2031,7 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
 .os-section-heading h3 { font-weight: 600; }
 
 @media (max-width: 520px) {
-  /* Leave the upper-right text field clear of Reiko and the moving ribbons. */
+  /* Leave the upper-right text field clear of the artwork and the moving ribbons. */
   .ct-splash-silhouette { left: -6%; bottom: 0; height: 64%; }
   .ct-splash-copy::before { display: none; }
   .ct-splash-copy h1.ct-splash-wordmark {
@@ -2199,7 +2199,7 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
   }
 }
 
-/* Console settings layout: persistent category rail, contextual controls, and Reiko as the right-side art stage. */
+/* Console settings layout: persistent category rail, contextual controls, and artwork as the right-side stage. */
 .ct-settings-screen.is-menu-open {
   --room-ink: #19343b;
   --room-muted: #6d827f;
@@ -2553,8 +2553,8 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
 /* ============================================================================
    Settings menu, Ridge Racer style: after PRESS START the screen becomes a
    quiet race menu — a title plate of sections on the left, that section's
-   options beside it, and the chosen panel opening in place. Reiko stands behind
-   the plates, crystal ribbons trail past her, and the palette is the site's own
+   options beside it, and the chosen panel opening in place. Artwork stands behind
+   the plates, crystal ribbons trail past it, and the palette is the site's own
    cyan/teal/mint. One layout for phones, tablets and desktops.
    ============================================================================ */
 .ct-settings-screen.is-menu-open {
