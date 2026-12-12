@@ -321,3 +321,31 @@ html.ct-graphics-no-glass .ct-settings-panel{backdrop-filter:none;-webkit-backdr
 .ct-settings-heading>div::after{display:none}
 .ct-settings-panel{position:relative}
 .ct-settings-eyebrow{color:#286f8a}
+
+/* Sidebar navigation gets the condensed, high-speed menu lettering instead of default app text. */
+.ct-settings-sidebar{counter-reset:ct-nav-group}
+.ct-nav-group{counter-increment:ct-nav-group}
+.ct-nav-group h2{font-family:"Arial Narrow","Roboto Condensed",Impact,sans-serif;font-size:9px;font-weight:900;letter-spacing:1.55px;text-transform:uppercase;color:#246983}
+.ct-nav-group h2::before{display:grid;width:20px;height:15px;flex:0 0 20px;place-items:center;content:"0" counter(ct-nav-group);border:1px solid #df9b56;border-radius:5px 2px 5px 2px;color:#b36b2e;background:linear-gradient(145deg,#fff8de,#ffd89f70);box-shadow:0 2px 5px #b7773721;font:900 7px/1 "Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:.3px}
+.ct-nav-item{grid-template-columns:23px minmax(0,1fr) 16px;gap:9px;min-height:46px;padding-right:9px;padding-left:13px;border-radius:9px 16px 9px 16px}
+.ct-nav-item span{font-family:"Arial Narrow","Roboto Condensed",Impact,sans-serif;font-size:13px;font-stretch:condensed;font-weight:900;letter-spacing:.72px;text-transform:uppercase;color:#286780;-webkit-text-stroke:.22px currentColor;text-shadow:0 1px #fff9;transition:color .18s ease,letter-spacing .22s ease,transform .22s ease}
+.ct-nav-item>svg:first-child{width:18px;height:18px;color:#34859a;transition:transform .24s cubic-bezier(.2,.8,.2,1),color .18s}
+.ct-nav-item .ct-nav-chevron{color:#6b9cac}
+.ct-nav-item:hover{transform:translateX(4px) skewX(-1deg);background:linear-gradient(95deg,#ffffffdd,#d9f8ffad);box-shadow:0 4px 12px #2b829e25,inset 0 1px #fff}
+.ct-nav-item:hover span{color:#124f6c;letter-spacing:.9px}
+.ct-nav-item:hover>svg:first-child{color:#087f9f;transform:translateX(2px) scale(1.04)}
+.ct-nav-item.is-active{border-radius:8px 17px 8px 17px;box-shadow:inset 4px 0 #e99146,0 6px 16px #2588a638,inset 0 1px #fff;background:linear-gradient(105deg,#fffce8,#ffffffd9 43%,#a9ecf5ba)}
+.ct-nav-item.is-active span{color:#105b77;letter-spacing:1px;-webkit-text-stroke:0;text-shadow:0 1px #fff}
+.ct-nav-item.is-active>svg:first-child{color:#0782a4;transform:scale(1.08)}
+.ct-nav-item.is-active::after{right:34px;bottom:5px;left:46px;height:2px;border-radius:2px;background:linear-gradient(90deg,#e89149,#e7bf59 45%,transparent)}
+.ct-nav-item .ct-nav-chevron{transition:transform .2s,color .2s}
+.ct-nav-item:hover .ct-nav-chevron{transform:translateX(2px);color:#1584a2}
+.ct-sidebar-version{font-family:"Arial Narrow","Roboto Condensed",Impact,sans-serif;font-size:8px;letter-spacing:1.65px}
+@media(max-width:640px){
+  .ct-nav-group{counter-increment:none}
+  .ct-nav-group h2{display:none}
+  .ct-nav-item{min-height:38px;gap:6px;padding:0 11px;border-radius:8px 13px 8px 13px}
+  .ct-nav-item span{font-size:10px;letter-spacing:.45px;-webkit-text-stroke:.15px currentColor}
+  .ct-nav-item.is-active span{letter-spacing:.65px}
+  .ct-nav-item:hover{transform:translateY(-1px)}
+}
