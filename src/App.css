@@ -4003,3 +4003,55 @@ svg {
 }
 .sidebar-quick-discover .nav-icon { width: 20px; height: 20px; flex-basis: 20px; }
 .sidebar-quick-discover .nav-item.selected { background: rgba(255, 255, 255, .62); color: #145b70; }
+
+/* Settings are real: these rules make the preferences actually change the site. */
+:root { --ct-background-brightness: 100%; --ct-glass-blur: 16px; --ct-glow-strength: .65; }
+.world-backdrop { filter: brightness(var(--ct-background-brightness)); transition: filter .3s ease; }
+.glass,
+.sidebar,
+.app-frame > *,
+.spotlight,
+.anime-card { transition: backdrop-filter .25s ease, box-shadow .25s ease; }
+.glass { backdrop-filter: blur(var(--ct-glass-blur)) saturate(160%); -webkit-backdrop-filter: blur(var(--ct-glass-blur)) saturate(160%); }
+
+html.ct-graphics-no-glass .glass,
+html.ct-graphics-no-glass .sidebar,
+html.ct-graphics-no-glass .app-frame > * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html.ct-graphics-no-glass .glass,
+html.ct-graphics-no-glass .sidebar { background: #f4fffff0; }
+
+html.ct-graphics-no-shadows .glass,
+html.ct-graphics-no-shadows .anime-card,
+html.ct-graphics-no-shadows .sidebar,
+html.ct-graphics-no-shadows .spotlight { box-shadow: none !important; }
+
+html.ct-graphics-no-glow * { text-shadow: none !important; }
+html.ct-graphics-no-glow .aero-app { --glow-strength: 0; }
+
+html.ct-graphics-no-parallax .spotlight-image,
+html.ct-graphics-no-parallax .spotlight { transform: none !important; }
+
+html.ct-graphics-no-transitions *,
+html.ct-graphics-no-transitions *::before,
+html.ct-graphics-no-transitions *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }
+
+html.ct-motion-reduced *,
+html.ct-motion-reduced *::before,
+html.ct-motion-reduced *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+
+html.ct-artwork-soft img,
+html.ct-artwork-soft .anime-card img,
+html.ct-artwork-soft .spotlight-image img { filter: contrast(.94) saturate(.92); }
+html.ct-artwork-balanced img,
+html.ct-artwork-balanced .anime-card img { filter: contrast(.98) saturate(.98); }
+
+/* Interface scale + layout density come from the settings menu and apply site-wide. */
+.aero-app { font-size: calc(1rem * var(--ct-interface-scale, 1)); }
+html[data-ct-density="compact"] .shelf { padding-bottom: 6px; }
+html[data-ct-density="compact"] .anime-card figcaption,
+html[data-ct-density="compact"] .anime-card .card-meta { padding-block: 6px; }
+html[data-ct-density="compact"] .shelf-row { gap: 9px; }
+html[data-ct-density="spacious"] .shelf { padding-bottom: 22px; }
+html[data-ct-density="spacious"] .anime-card figcaption,
+html[data-ct-density="spacious"] .anime-card .card-meta { padding-block: 13px; }
+html[data-ct-density="spacious"] .shelf-row { gap: 17px; }
