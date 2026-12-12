@@ -3016,3 +3016,38 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
   .ct-menu .os-confirm-actions { flex-wrap: wrap; }
   .ct-menu .os-confirm-actions button { flex: 1 1 auto; }
 }
+
+/* ---------------------------------------------------------------------------
+   Touch scrolling. Tablets often report a laptop-width viewport, so they were
+   getting the desktop layout: there the shell was locked and only the panel
+   scrolled. The shell now scrolls on touch screens at any width, and the panel
+   gets momentum plus a little room at the bottom so nothing is left unreachable.
+   --------------------------------------------------------------------------- */
+@media (min-width: 761px) {
+  .ct-menu {
+    height: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .ct-menu-inner { min-height: 0; }
+  .ct-menu-sheet-body {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-bottom: 4px;
+    scrollbar-gutter: stable;
+  }
+  /* A finger scrolls the panel; a mouse still uses the bar. */
+  .ct-menu-sheet-body::-webkit-scrollbar, .ct-menu::-webkit-scrollbar { width: 10px; height: 10px; }
+  .ct-menu-sheet-body::-webkit-scrollbar-thumb, .ct-menu::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: #0a2c3852 padding-box; }
+  .ct-menu-sheet-body::-webkit-scrollbar-thumb:hover, .ct-menu::-webkit-scrollbar-thumb:hover { background: #0a2c3899 padding-box; }
+}
+/* Coarse pointers (finger or pen) get the roomier scrolling shell everywhere. */
+@media (pointer: coarse) {
+  .ct-menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .ct-menu-inner { min-height: 0; }
+  .ct-menu-sheet-body { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+}
