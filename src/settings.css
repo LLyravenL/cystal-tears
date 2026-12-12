@@ -1976,10 +1976,8 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
 }
 
 
-/* Keep the original PRESS START welcome screen; the supplied Reiko render belongs after entry. */
-.ct-settings-splash { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-
-/* The large page-wide splash halo was spilling over the checker and ribbons. Keep blur local to copy. */
+/* Clear title typography: use a crisp text glow, never a page-sized backdrop blur. */
+.ct-settings-splash { font-family: "Manrope", sans-serif; }
 .ct-splash-copy::before {
   display: none;
   content: none;
@@ -1988,39 +1986,24 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
 }
 .ct-splash-copy h1.ct-splash-wordmark,
 .ct-splash-tagline,
-.ct-splash-copy p {
-  isolation: isolate;
+.ct-splash-copy p,
+.ct-splash-start {
+  font-family: "Manrope", sans-serif;
+  text-shadow: 0 1px 1px #f3ffe7, 0 0 12px #f3ffe77a;
 }
-.ct-splash-copy h1.ct-splash-wordmark { width: max-content; }
-.ct-splash-copy h1.ct-splash-wordmark::before,
-.ct-splash-tagline::before,
-.ct-splash-copy p::before {
-  position: absolute;
-  z-index: -1;
-  content: "";
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #f4fff1a6 0, #f2ffe973 40%, transparent 75%);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  -webkit-mask-image: radial-gradient(ellipse, #000 15%, #0009 48%, transparent 77%);
-  mask-image: radial-gradient(ellipse, #000 15%, #0009 48%, transparent 77%);
-  pointer-events: none;
-}
-.ct-splash-copy h1.ct-splash-wordmark::before { inset: -6px -12px; }
-.ct-splash-tagline::before { inset: -6px -9px; }
-.ct-splash-copy p::before { inset: -7px -12px; }
 .ct-splash-copy h1.ct-splash-wordmark {
-  font-family: "Rajdhani", sans-serif;
+  width: max-content;
   font-size: clamp(58px, 6.5vw, 108px);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -.055em;
+  line-height: 1;
+  color: #102530;
 }
-.ct-splash-tagline,.ct-splash-copy p,.ct-splash-start {
-  font-family: "Rajdhani", sans-serif;
-}
-.ct-splash-copy p { font-weight: 500; }
-.ct-splash-tagline { font-weight: 700; }
-.ct-settings-screen { font-family: "Rajdhani", sans-serif; }
+.ct-splash-tagline { font-size: 10px; font-weight: 700; color: #203b43; }
+.ct-splash-copy p { font-size: clamp(14px, 1.1vw, 17px); font-weight: 500; color: #142f3a; }
+.ct-splash-start { font-weight: 600; letter-spacing: .015em; }
+.ct-splash-ribbons i { filter: none; }
+.ct-settings-screen { font-family: "Manrope", sans-serif; }
 .ct-settings-brand b,.ct-settings-brand small,
 .ct-hero-copy h1,.ct-hero-copy>p,
 .ct-group-kicker,.ct-group-count,
@@ -2032,12 +2015,44 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
 .os-range-copy strong,.os-range-copy small,
 .os-info-card strong,.os-info-card p,
 .os-key-row,.ct-detail-back,.ct-settings-panel-footer {
-  font-family: "Rajdhani", sans-serif;
+  font-family: "Manrope", sans-serif;
 }
-.ct-settings-brand b { font-size: 21px; font-weight: 500; letter-spacing: -.035em; }
-.ct-hero-copy h1,.ct-detail-heading h1 { font-weight: 500; letter-spacing: -.045em; }
-.ct-category-copy strong { font-weight: 500; }
+.ct-settings-brand b { font-size: 19px; font-weight: 600; letter-spacing: -.035em; }
+.ct-hero-copy h1,.ct-detail-heading h1 { font-weight: 600; letter-spacing: -.045em; }
+.ct-category-copy strong { font-weight: 600; }
 .os-section-heading h3 { font-weight: 600; }
+
 @media (max-width: 520px) {
-  .ct-splash-copy h1.ct-splash-wordmark { width: max-content; }
+  /* Leave the upper-right text field clear of Reiko and the moving ribbons. */
+  .ct-splash-silhouette { left: -6%; bottom: 0; height: 64%; }
+  .ct-splash-copy::before { display: none; }
+  .ct-splash-copy h1.ct-splash-wordmark {
+    top: 8%; left: 36%; width: max-content; max-width: 62%;
+    font-size: clamp(26px, 7.5vw, 38px); font-weight: 600; letter-spacing: -.055em;
+    white-space: nowrap; line-height: 1.05;
+  }
+  .ct-splash-tagline { top: 16.5%; left: 39%; width: 56%; font-size: 8px; letter-spacing: .12em; }
+  .ct-splash-copy p {
+    top: 23%; left: 39%; width: 56%; max-width: 56%;
+    font-size: 11px; font-weight: 500; line-height: 1.48; text-align: left;
+  }
+  .ct-splash-checker { top: 51%; height: 6%; }
+  .ct-splash-ribbons i {
+    left: -22%; width: 150%; height: 3.2vh;
+    animation-name: ctMobileRibbonRide;
+  }
+  .ct-splash-ribbons .ribbon-lilac { top: 65%; height: 3.4vh; }
+  .ct-splash-ribbons .ribbon-indigo { top: 70%; height: 1.1vh; }
+  .ct-splash-ribbons .ribbon-coral { top: 77%; height: 3.8vh; }
+  .ct-splash-ribbons .ribbon-cyan { top: 82%; height: 1.1vh; }
+  .ct-splash-ribbons .ribbon-mint { top: 88%; height: 1.1vh; }
+  .ct-splash-ribbons .ribbon-lime { top: 94%; height: 3.2vh; }
+  .ct-splash-start { bottom: 7%; left: 64%; font-size: 19px; }
+}
+@keyframes ctMobileRibbonRide {
+  0% { transform: translate(-1.2vw, .7vh) rotate(-12deg); opacity: .2; }
+  15% { opacity: .9; }
+  54% { transform: translate(0, 0) rotate(-12deg); opacity: .92; }
+  84% { transform: translate(1.1vw, -.7vh) rotate(-12deg); opacity: .88; }
+  100% { transform: translate(1.4vw, -.9vh) rotate(-12deg); opacity: .2; }
 }
