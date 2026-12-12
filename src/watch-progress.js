@@ -21,7 +21,7 @@ function fractionFromState(data) {
 
 const PLAYER_EVENTS = new Set(["time", "timeupdate", "progress", "play", "pause", "seeked", "ended"]);
 
-// This source does not publish a payload schema, so accept the common player-event
+// AniGato does not publish a payload schema, so accept the common player-event
 // envelopes while still requiring the exact iframe origin and source.
 function anigatoProgress(message) {
   if (!message || typeof message !== "object") return null;

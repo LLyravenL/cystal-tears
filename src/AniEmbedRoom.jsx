@@ -60,12 +60,12 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
   }, [telemetry]);
 
   const sendCommand = useCallback((name, data = {}) => {
-    if (!frame.current?.contentWindow || !playerOrigin) return Promise.reject(new Error("The player is not ready."));
+    if (!frame.current?.contentWindow || !playerOrigin) return Promise.reject(new Error("AniEmbed player is not ready."));
     const id = requestId();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.current.delete(id);
-        reject(new Error(`The player did not respond to ${name}.`));
+        reject(new Error(`AniEmbed did not respond to ${name}.`));
       }, 6000);
       pending.current.set(id, { resolve, reject, timer, name });
       try {
@@ -111,7 +111,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
       acceptSnapshot(snapshotFrom(state));
       setError("");
     } catch (e) {
-      setError(e.message || "Could not read the playback state.");
+      setError(e.message || "Could not read AniEmbed playback state.");
     }
   }, [acceptSnapshot, sendCommand]);
 
@@ -127,7 +127,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
         clearTimeout(request.timer);
         pending.current.delete(message.requestId);
         if (message.data?.ok) request.resolve(message.data.state ?? message.data);
-        else request.reject(new Error(typeof message.data?.error === "string" ? message.data.error : `The ${request.name} command failed.`));
+        else request.reject(new Error(typeof message.data?.error === "string" ? message.data.error : `AniEmbed ${request.name} command failed.`));
         return;
       }
       if (message.name === "ready") {
@@ -136,7 +136,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
       }
       if (message.name === "error") {
         const detail = message.data?.message || message.data?.error;
-        setError(typeof detail === "string" ? detail : "The player reported a playback error.");
+        setError(typeof detail === "string" ? detail : "AniEmbed reported a playback error.");
         return;
       }
       if (["progress", "play", "pause", "seeked", "ended"].includes(message.name)) {
@@ -149,7 +149,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
       window.removeEventListener("message", onMessage);
       for (const request of pending.current.values()) {
         clearTimeout(request.timer);
-        request.reject(new Error("The room player was closed."));
+        request.reject(new Error("AniEmbed room player was closed."));
       }
       pending.current.clear();
     };
@@ -192,7 +192,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
         }
         if (!cancelled) setError("");
       } catch (e) {
-        if (!cancelled) setError(e.message || "Could not follow the host’s playback.");
+        if (!cancelled) setError(e.message || "Could not follow the host’s AniEmbed playback.");
       } finally {
         applying.current = false;
       }
@@ -208,7 +208,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
         <iframe
           ref={frame}
           src={src}
-          title={`${selection.title} — synchronized room player`}
+          title={`${selection.title} — synchronized AniEmbed room player`}
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
@@ -216,8 +216,8 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
         />
       </div>
       <div className="aniembed-sync-status" aria-live="polite">
-        <strong><Radio size={14} />{isHost ? "SYNC · HOST CONTROLS" : "SYNC · FOLLOWING HOST"}</strong>
-        <span>{!ready ? "Connecting to the player…" : isHost ? "Your player controls the room. Progress updates automatically." : "Play, pause and position follow the room host."}</span>
+        <strong><Radio size={14} />{isHost ? "ANIEMBED SYNC · HOST CONTROLS" : "ANIEMBED SYNC · FOLLOWING HOST"}</strong>
+        <span>{!ready ? "Connecting to AniEmbed…" : isHost ? "Your player controls the room. Progress updates automatically." : "Play, pause and position follow the room host."}</span>
         {!isHost && <small>Each browser may need one click to allow playback.</small>}
         {error && <small className="error-text" role="status">{error}</small>}
       </div>
