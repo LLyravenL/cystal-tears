@@ -85,6 +85,7 @@ export default function SettingsPage({
   watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
 }) {
   const [activeId, setActiveId] = useState("graphics");
+  const [detailView, setDetailView] = useState(false);
   const [query, setQuery] = useState("");
   const [wavePulse, setWavePulse] = useState(0);
   const [toast, setToast] = useState("");
@@ -160,6 +161,11 @@ export default function SettingsPage({
     setWavePulse((value) => value + 1);
     playTick();
   };
+  const openPanel = (id = activeId) => { choosePanel(id); setDetailView(true); };
+  const focusPanel = (id) => {
+    choosePanel(id);
+    optionRefs.current[id]?.focus({ preventScroll: true });
+  };
   useEffect(() => {
     if (query.trim() && visibleItems.length && !visibleItems.some((item) => item.id === activeId)) choosePanel(visibleItems[0].id);
   }, [query]);
@@ -201,19 +207,19 @@ export default function SettingsPage({
   }, [toast]);
 
   const onKeyDown = (event) => {
-    const inSelector = event.target.closest?.(".ct-option-track");
-    if (inSelector && ["ArrowDown", "ArrowRight"].includes(event.key)) {
+    const inMenu = event.target.closest?.(".ct-menu-list");
+    const activeIndex = Math.max(0, selectorItems.findIndex((item) => item.id === activeId));
+    if (inMenu && event.key === "ArrowDown") {
       event.preventDefault();
-      const next = (Math.max(0, selectorItems.findIndex((item) => item.id === activeId)) + 1) % selectorItems.length;
-      choosePanel(selectorItems[next].id);
-    } else if (inSelector && ["ArrowUp", "ArrowLeft"].includes(event.key)) {
+      focusPanel(selectorItems[(activeIndex + 1) % selectorItems.length].id);
+    } else if (inMenu && event.key === "ArrowUp") {
       event.preventDefault();
-      const currentIndex = Math.max(0, selectorItems.findIndex((item) => item.id === activeId));
-      choosePanel(selectorItems[(currentIndex - 1 + selectorItems.length) % selectorItems.length].id);
-    } else if (inSelector && event.key === "Home") { event.preventDefault(); choosePanel(selectorItems[0].id); }
-    else if (inSelector && event.key === "End") { event.preventDefault(); choosePanel(selectorItems[selectorItems.length - 1].id); }
+      focusPanel(selectorItems[(activeIndex - 1 + selectorItems.length) % selectorItems.length].id);
+    } else if (inMenu && event.key === "Home") { event.preventDefault(); focusPanel(selectorItems[0].id); }
+    else if (inMenu && event.key === "End") { event.preventDefault(); focusPanel(selectorItems[selectorItems.length - 1].id); }
+    else if (event.key === "Enter" && event.target === searchRef.current && query.trim()) { event.preventDefault(); openPanel(); }
     if (event.key === "Tab" && roomRef.current) {
-      const focusable = [...roomRef.current.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex="0"]')];
+      const focusable = [...roomRef.current.querySelectorAll('button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),[tabindex="0"]')];
       if (!focusable.length) return;
       const first = focusable[0], last = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -223,7 +229,7 @@ export default function SettingsPage({
   const onWheel = (event) => {
     const now = Date.now();
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    if (Math.abs(delta) < 25 || !event.target.closest?.(".ct-option-track") || now - wheelTime.current < 280) return;
+    if (Math.abs(delta) < 25 || !event.target.closest?.(".ct-menu-list") || now - wheelTime.current < 280 || detailView) return;
     wheelTime.current = now;
     const flat = visibleItems.length ? visibleItems : allItems;
     event.preventDefault();
@@ -387,44 +393,63 @@ export default function SettingsPage({
         <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
       </header>
 
-      <div className="ct-settings-layout ct-settings-no-rail">
-        <section className="ct-option-dock" aria-label="Choose a settings section">
-          <div className="ct-dock-topline"><span><i /> OPTIONS / TUNE YOUR WORLD</span><b>{String(activePosition + 1).padStart(2, "0")} <small>/ {String(allItems.length).padStart(2, "0")}</small></b></div>
-          <div className="ct-dock-row">
-            <button className="ct-dock-arrow" type="button" aria-label="Previous settings section" onClick={() => { const index = Math.max(0, selectorItems.findIndex((item) => item.id === activeId)); choosePanel(selectorItems[(index - 1 + selectorItems.length) % selectorItems.length].id); }}><ChevronLeft size={20} /></button>
-            <nav className="ct-option-track" aria-label="Settings sections">
-              {filteredGroups.map((group) => <div className="ct-option-group" key={group.title}>
-                <span className="ct-option-group-name">{group.title}</span>
-                <div className="ct-option-group-items">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const index = allItems.findIndex((entry) => entry.id === item.id);
-                    return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" aria-current={activeId === item.id ? "page" : undefined} aria-label={`${item.label} settings`} tabIndex={activeId === item.id ? 0 : -1} className={`ct-option-tile${activeId === item.id ? " is-active" : ""}`} onClick={() => choosePanel(item.id)}>
-                      <span className="ct-option-tile-index">{String(index + 1).padStart(2, "0")}</span><span className="ct-option-tile-icon"><Icon size={18} /></span><span className="ct-option-tile-title">{item.label}</span><span className="ct-option-tile-chevron"><ChevronRight size={13} /></span>
-                    </button>;
-                  })}
-                </div>
-              </div>)}
-              {!filteredGroups.length && <div className="ct-option-empty">No sections match “{query}”.</div>}
-            </nav>
-            <button className="ct-dock-arrow" type="button" aria-label="Next settings section" onClick={() => { const index = Math.max(0, selectorItems.findIndex((item) => item.id === activeId)); choosePanel(selectorItems[(index + 1) % selectorItems.length].id); }}><ChevronRight size={20} /></button>
-          </div>
-          <div className="ct-dock-progress" aria-hidden="true"><i style={{ width: `${((activePosition + 1) / allItems.length) * 100}%` }} /></div>
+      {!detailView ? <main className="ct-menu-stage">
+        <section className="ct-menu-command">
+          <div className="ct-menu-kicker"><i /> OPTIONS / THE SETUP BAY</div>
+          <h1 id="ct-settings-title">TUNE<br /><span>YOUR WORLD</span><b>✦</b></h1>
+          <p>Pick a system to tune.<br />Your current setup is {graphics.preset.toUpperCase()}.</p>
+          <div className="ct-menu-dpad" aria-hidden="true"><span>↑</span><div><i>←</i><b>SELECT</b><i>→</i></div><span>↓</span></div>
+          <div className="ct-menu-legend"><span><kbd>↑</kbd><kbd>↓</kbd> SELECT</span><span><kbd>ENTER</kbd> OPEN</span></div>
         </section>
 
-        <main className="ct-settings-main">
-          <div className="ct-settings-heading">
-            <div><span className="ct-settings-eyebrow">THE SETUP BAY <i>／</i> {activeGroup.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
-            <span className="ct-settings-heading-mark"><active.icon size={23} /></span>
-          </div>
-          <div className="ct-settings-panel-scroll" key={activeId}>
-            <section className="ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
-              {categoryBody()}
-            </section>
-            <footer className="ct-settings-panel-footer"><span>MADE FOR YOUR NEXT ADVENTURE</span><span>YOUR CHANGES STAY ON THIS DEVICE</span></footer>
-          </div>
-        </main>
-      </div>
+        <section className="ct-main-menu" aria-label="Settings menu">
+          <div className="ct-main-menu-top"><span>CRYSTAL TEARS <i>/</i> OPTIONS</span><b>{String(activePosition + 1).padStart(2, "0")} <small>OF {String(allItems.length).padStart(2, "0")}</small></b></div>
+          <nav className="ct-menu-list" aria-label="Choose settings category" tabIndex={visibleItems.length ? undefined : 0}>
+            {filteredGroups.map((group, groupIndex) => <section className="ct-menu-group" key={group.title}>
+              <h2><span>0{groupIndex + 1}</span>{group.title}</h2>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const index = allItems.findIndex((entry) => entry.id === item.id);
+                return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" tabIndex={activeId === item.id ? 0 : -1} aria-current={activeId === item.id ? "page" : undefined} className={`ct-menu-entry${activeId === item.id ? " is-current" : ""}`} onFocus={() => choosePanel(item.id)} onClick={() => openPanel(item.id)}>
+                  <span className="ct-menu-entry-number">{String(index + 1).padStart(2, "0")}</span>
+                  <Icon className="ct-menu-entry-icon" size={17} />
+                  <span className="ct-menu-entry-label">{item.label}</span>
+                  <span className="ct-menu-entry-hint">{activeId === item.id ? "SELECT" : ""}</span>
+                  <ChevronRight className="ct-menu-entry-arrow" size={16} />
+                </button>;
+              })}
+            </section>)}
+            {!filteredGroups.length && <div className="ct-option-empty">No settings match “{query}”.</div>}
+          </nav>
+          <div className="ct-menu-bottomline"><span><i /> DEVICE PROFILE / SAVED</span><span>USE THE D-PAD TO BROWSE</span></div>
+        </section>
+
+        <aside className="ct-menu-feature" aria-live="polite">
+          <div className="ct-feature-orbit" aria-hidden="true"><i /><b /><span /></div>
+          <div className="ct-feature-label"><span>OPTION SELECT</span><b>0{activeGroup === GROUPS[0] ? 1 : activeGroup === GROUPS[1] ? 2 : 3} <i>/ 03</i></b></div>
+          <span className="ct-feature-mark"><active.icon size={24} /></span>
+          <span className="ct-feature-small">{activeGroup.title.toUpperCase()} / {String(activePosition + 1).padStart(2, "0")}</span>
+          <h2>{active.label}</h2>
+          <p>{DESCRIPTIONS[activeId]}</p>
+          <button type="button" className="ct-feature-open" onClick={() => openPanel()}><span>OPEN {active.label.toUpperCase()}</span><ChevronRight size={18} /></button>
+          <span className="ct-feature-footer">{String(activePosition + 1).padStart(2, "0")} <i>—</i> {String(allItems.length).padStart(2, "0")} / PERSONALIZE YOUR RIDE</span>
+        </aside>
+      </main> : <main className="ct-settings-main">
+        <div className="ct-detail-toolbar">
+          <button type="button" onClick={() => setDetailView(false)}><ChevronLeft size={16} /> ALL OPTIONS</button>
+          <span>OPTION {String(activePosition + 1).padStart(2, "0")} / {activeGroup.title.toUpperCase()}</span>
+        </div>
+        <div className="ct-settings-heading">
+          <div><span className="ct-settings-eyebrow">THE SETUP BAY <i>／</i> {activeGroup.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
+          <span className="ct-settings-heading-mark"><active.icon size={23} /></span>
+        </div>
+        <div className="ct-settings-panel-scroll" key={activeId}>
+          <section className="ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
+            {categoryBody()}
+          </section>
+          <footer className="ct-settings-panel-footer"><span>MADE FOR YOUR NEXT ADVENTURE</span><span>YOUR CHANGES STAY ON THIS DEVICE</span></footer>
+        </div>
+      </main>}
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>
   </section>;
