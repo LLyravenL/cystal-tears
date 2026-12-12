@@ -83,11 +83,12 @@ const SIMILAR_LIMIT = 11;
 
 const SIDEBAR_NAV_GROUPS = [
   { label: "START", items: [["home", "Home", Home]] },
-  { label: "PREFERENCES", items: [["settings", "Site Experience", SlidersHorizontal]] },
   { label: "DISCOVER", items: [["discover", "Discover", Compass]] },
   { label: "YOUR LIBRARY", items: [["list", "My List", Heart], ["stats", "Statistics", BarChart3]] },
   { label: "COMMUNITY", items: [["news", "News & Updates", Newspaper], ["schedule", "Schedule", CalendarDays], ["together", "Watch2Gether", Users]] },
   { label: "MORE TO EXPLORE", items: [["music", "Music", Music], ["visual-novels", "Visual Novels", BookOpen]] },
+  // Site Experience sits last on purpose: the settings doorway stays quiet and out of the way.
+  { label: "PREFERENCES", items: [["settings", "Site Experience", SlidersHorizontal]] },
 ];
 const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
 

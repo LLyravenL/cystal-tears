@@ -90,6 +90,7 @@ export default function SettingsPage({
   watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
 }) {
   const [started, setStarted] = useState(false);
+  const [launching, setLaunching] = useState(false);
   const [openGroup, setOpenGroup] = useState(GROUPS[1].title);
   const [activeId, setActiveId] = useState("graphics");
   const [inspectedSetting, setInspectedSetting] = useState(null);
@@ -100,6 +101,7 @@ export default function SettingsPage({
   const roomRef = useRef(null);
   const closeRef = useRef(null);
   const startRef = useRef(null);
+  const startTimerRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const optionRefs = useRef({});
@@ -165,6 +167,7 @@ export default function SettingsPage({
     document.addEventListener("keydown", shortcuts);
     return () => {
       document.removeEventListener("keydown", shortcuts);
+      clearTimeout(startTimerRef.current);
       try { audioRef.current?.close?.(); } catch {}
       previousFocus.current?.focus?.({ preventScroll: true });
     };
@@ -419,6 +422,16 @@ export default function SettingsPage({
     }
   };
 
+  const startGame = () => {
+    if (launching || started) return;
+    setLaunching(true);
+    playTick();
+    startTimerRef.current = window.setTimeout(() => {
+      setStarted(true);
+      setLaunching(false);
+    }, 620);
+  };
+
   return <section
     ref={roomRef}
     className={`ct-settings-screen${started ? " is-menu-open" : ""}${started && sheetOpen ? " is-sheet-open" : ""}`}
@@ -429,7 +442,7 @@ export default function SettingsPage({
     onKeyDown={onKeyDown}
     style={{ "--ct-settings-glass-blur": `${graphics.glassBlur}px`, "--ct-settings-brightness": `${graphics.backgroundBrightness}%` }}
   >
-    {!started ? <main className="ct-settings-splash" onClick={() => setStarted(true)} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
+    {!started ? <main className={`ct-settings-splash${launching ? " is-launching" : ""}`} onClick={startGame} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
       <div className="ct-splash-sky" aria-hidden="true" />
       <div className="ct-splash-silhouette" aria-hidden="true">
         <img className="ct-splash-girl-echo" src="/reiko-nagase.png" alt="" />
@@ -442,7 +455,10 @@ export default function SettingsPage({
         <span className="ct-splash-tagline">YOUR LITTLE CORNER OF ANIME</span>
         <p>A comfy corner to find your next anime and keep track of the shows you love. Nothing fancy — just find something good and make yourself at home.</p>
       </div>
-      <button ref={startRef} className="ct-splash-start" type="button" onClick={() => setStarted(true)}>PRESS START</button>
+      <button ref={startRef} className="ct-splash-start" type="button" onClick={(event) => { event.stopPropagation(); startGame(); }} aria-label="Press start to open settings">
+        <span className="ct-splash-start-text">PRESS START</span>
+        <span className="ct-splash-start-caret" aria-hidden="true" />
+      </button>
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
     </main> : <div className="ct-menu">
       <div className="ct-menu-world" aria-hidden="true">
