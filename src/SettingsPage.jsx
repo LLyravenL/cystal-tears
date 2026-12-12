@@ -4,9 +4,10 @@ import "@fontsource/manrope/latin-500.css";
 import "@fontsource/manrope/latin-600.css";
 import "@fontsource/manrope/latin-700.css";
 import {
-  AudioLines, AudioWaveform, BadgeCheck, ChevronRight, CircleHelp, Clapperboard,
-  Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages, Link2, LockKeyhole,
-  MonitorCog, Move, Palette, Search, Settings2, Sparkles, UserRound, Volume2, VolumeX, Waves, X,
+  AudioLines, AudioWaveform, BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
+  CircleHelp, Clapperboard, Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages,
+  Link2, LockKeyhole, MonitorCog, Move, Palette, Search, Settings2, Sparkles, UserRound, Volume2,
+  VolumeX, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import "./settings.css";
@@ -89,15 +90,20 @@ export default function SettingsPage({
   watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
 }) {
   const [started, setStarted] = useState(false);
+  const [openGroup, setOpenGroup] = useState(GROUPS[1].title);
   const [activeId, setActiveId] = useState("graphics");
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
+  // The console layout is a desktop idea; small screens keep the stacked settings room they already have.
+  const [consoleMode, setConsoleMode] = useState(true);
   const roomRef = useRef(null);
   const closeRef = useRef(null);
   const startRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const optionRefs = useRef({});
+  const groupRefs = useRef({});
+  const padRef = useRef(null);
   const closeCallback = useRef(onClose);
   closeCallback.current = onClose;
   const interfaceSoundRef = useRef(interfaceSounds);
@@ -116,10 +122,44 @@ export default function SettingsPage({
   const allItems = GROUPS.flatMap((group) => group.items);
   const selectorItems = visibleItems.length ? visibleItems : allItems;
   const activeGroup = GROUPS.find((group) => group.items.some((item) => item.id === activeId)) || GROUPS[1];
+  // Desktop console: box one lists the groups, box two lists that group's options and box three
+  // expands whichever option is chosen. One group is always "open", exactly like the reference art.
+  const openGroupData = GROUPS.find((group) => group.title === openGroup) || activeGroup;
+  const openIndex = Math.max(0, GROUPS.findIndex((group) => group.title === openGroupData.title));
+  const groupNumber = String(openIndex + 1).padStart(2, "0");
+  const groupRail = GROUPS.map((group) => ({ ...group, items: !query.trim() ? group.items : group.items.filter((item) => visibleItems.some((entry) => entry.id === item.id)) })).filter((group) => group.items.length);
+  const searchMatches = visibleItems.length ? visibleItems : allItems;
+  const activeOptionIndex = Math.max(0, openGroupData.items.findIndex((item) => item.id === activeId));
+  const optionNumber = String(activeOptionIndex + 1).padStart(2, "0");
+  // While searching, box two narrows to the matching options so the console stays a funnel.
+  const listingItems = query.trim()
+    ? openGroupData.items.filter((item) => visibleItems.some((entry) => entry.id === item.id))
+    : openGroupData.items;
+  const groupFiltered = Boolean(query.trim()) && !listingItems.length;
+  const openGroupCount = openGroupData.items.length;
+  const groupSummary = openGroupData.title === "Your account"
+    ? "Sign-in, saved data and the accounts you link."
+    : openGroupData.title === "Preferences"
+      ? "Everyday comfort: looks, sound, language and motion."
+      : "Keyboard and player keys you can lean on.";
+
+  useEffect(() => {
+    const owner = GROUPS.find((group) => group.items.some((item) => item.id === activeId));
+    if (owner && owner.title !== openGroup) setOpenGroup(owner.title);
+  }, [activeId]);
 
   useEffect(() => {
     optionRefs.current[activeId]?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: reducedMotion ? "auto" : "smooth" });
   }, [activeId, query, reducedMotion]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const query900 = window.matchMedia("(max-width: 900px)");
+    const sync = () => setConsoleMode(!query900.matches);
+    sync();
+    query900.addEventListener("change", sync);
+    return () => query900.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     previousFocus.current = document.activeElement;
@@ -175,8 +215,35 @@ export default function SettingsPage({
     choosePanel(id);
     optionRefs.current[id]?.focus({ preventScroll: true });
   };
+  // Box one moves the console: the chosen group takes over box two and the chosen option fills box three.
+  const openGroupMenu = (title, focus = false) => {
+    if (title === openGroup) return;
+    setOpenGroup(title);
+    playTick();
+    const group = GROUPS.find((entry) => entry.title === title);
+    const first = group?.items[0];
+    if (first && !group.items.some((item) => item.id === activeId)) setActiveId(first.id);
+    if (focus) window.requestAnimationFrame(() => groupRefs.current[title]?.focus({ preventScroll: true }));
+  };
+  const stepOption = (direction) => {
+    if (!searchMatches.length) return;
+    const at = Math.max(0, searchMatches.findIndex((item) => item.id === activeId));
+    const next = searchMatches[(at + direction + searchMatches.length) % searchMatches.length];
+    choosePanel(next.id);
+    window.requestAnimationFrame(() => optionRefs.current[next.id]?.focus({ preventScroll: true }));
+  };
+  const stepGroup = (direction) => {
+    const list = groupRail.length ? groupRail : GROUPS;
+    const at = Math.max(0, list.findIndex((group) => group.title === openGroupData.title));
+    openGroupMenu(list[(at + direction + list.length) % list.length].title, true);
+  };
   useEffect(() => {
     if (query.trim() && visibleItems.length && !visibleItems.some((item) => item.id === activeId)) choosePanel(visibleItems[0].id);
+  }, [query]);
+  useEffect(() => {
+    if (!query.trim()) return;
+    const owner = GROUPS.find((group) => group.items.some((item) => item.id === activeId));
+    if (owner && owner.title !== openGroup) setOpenGroup(owner.title);
   }, [query]);
   const setGraphic = (name, value) => setGraphics((current) => ({ ...current, [name]: value, preset: "custom" }));
   const setWatchPref = (name, value) => setWatchPreferences((current) => ({ ...current, [name]: value }));
@@ -216,19 +283,29 @@ export default function SettingsPage({
   }, [toast]);
 
   const onKeyDown = (event) => {
-    const inOverview = Boolean(event.target.closest?.(".ct-settings-overview"));
-    const activeIndex = Math.max(0, selectorItems.findIndex((item) => item.id === activeId));
-    if (inOverview && selectorItems.length && ["ArrowDown", "ArrowRight"].includes(event.key)) {
+    const target = event.target;
+    const inOverview = Boolean(target.closest?.(".ct-console-groups, .ct-settings-overview"));
+    const inMenu = Boolean(target.closest?.(".ct-console-menu"));
+    const inDetail = Boolean(target.closest?.(".ct-console-detail"));
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+    if (inOverview && !typing && ["ArrowDown", "ArrowRight"].includes(event.key)) {
+      event.preventDefault(); stepGroup(1);
+    } else if (inOverview && !typing && ["ArrowUp", "ArrowLeft"].includes(event.key)) {
+      event.preventDefault(); stepGroup(-1);
+    } else if (inOverview && !typing && event.key === "Home") {
+      event.preventDefault(); openGroupMenu(GROUPS[0].title, true);
+    } else if (inOverview && !typing && event.key === "End") {
+      event.preventDefault(); openGroupMenu(GROUPS[GROUPS.length - 1].title, true);
+    } else if (inMenu && !typing && ["ArrowDown", "ArrowRight"].includes(event.key)) {
+      event.preventDefault(); stepOption(1);
+    } else if (inMenu && !typing && ["ArrowUp", "ArrowLeft"].includes(event.key)) {
+      event.preventDefault(); stepOption(-1);
+    } else if (inMenu && !typing && ["Enter", " "].includes(event.key)) {
+      event.preventDefault(); openPanel(activeId);
+    } else if (inDetail && !typing && ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.key) && !target.closest?.(".ct-console-pad")) {
       event.preventDefault();
-      focusPanel(selectorItems[(activeIndex + 1) % selectorItems.length].id);
-    } else if (inOverview && selectorItems.length && ["ArrowUp", "ArrowLeft"].includes(event.key)) {
-      event.preventDefault();
-      focusPanel(selectorItems[(activeIndex - 1 + selectorItems.length) % selectorItems.length].id);
-    } else if (inOverview && selectorItems.length && event.key === "Home") {
-      event.preventDefault(); focusPanel(selectorItems[0].id);
-    } else if (inOverview && selectorItems.length && event.key === "End") {
-      event.preventDefault(); focusPanel(selectorItems[selectorItems.length - 1].id);
-    } else if (event.key === "Enter" && event.target === searchRef.current && visibleItems.length) {
+      if (["ArrowUp", "ArrowLeft"].includes(event.key)) stepOption(-1); else stepOption(1);
+    } else if (event.key === "Enter" && target === searchRef.current && visibleItems.length) {
       event.preventDefault(); openPanel(visibleItems[0].id);
     }
     if (event.key === "Tab" && roomRef.current) {
@@ -401,7 +478,107 @@ export default function SettingsPage({
         <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
       </header>
 
-      <main className="ct-settings-content ct-settings-workspace">
+{consoleMode ? <>
+      <main className="ct-settings-content ct-settings-workspace ct-console" data-console={consoleMode ? "desktop" : "compact"}>
+        <div className="ct-console-stage" aria-hidden="true">
+          <div className="ct-console-sky" />
+          <div className="ct-console-ribbons">
+            <svg className="ct-ribbon-field ct-ribbon-back" viewBox="0 0 1600 900" preserveAspectRatio="none">
+              <path className="ct-ribbon ct-ribbon-a" d="M-140 236 C 200 96, 420 330, 700 236 S 1200 96, 1760 226" />
+              <path className="ct-ribbon ct-ribbon-b" d="M-140 452 C 220 356, 430 540, 730 448 S 1220 316, 1760 430" />
+              <path className="ct-ribbon ct-ribbon-c" d="M-140 726 C 240 626, 470 826, 780 726 S 1260 580, 1760 700" />
+            </svg>
+            <div className="ct-console-girl"><img src="/reiko-ridge-racer.webp" alt="" /></div>
+            <svg className="ct-ribbon-field ct-ribbon-front" viewBox="0 0 1600 900" preserveAspectRatio="none">
+              <path className="ct-ribbon ct-ribbon-d" d="M-140 604 C 110 516, 300 690, 520 606 S 770 500, 900 570" />
+              <path className="ct-ribbon ct-ribbon-e" d="M-140 812 C 130 728, 300 892, 560 818 S 800 726, 950 790" />
+              <path className="ct-ribbon ct-ribbon-f" d="M-140 390 C 110 306, 280 470, 500 386 S 740 296, 870 372" />
+            </svg>
+          </div>
+        </div>
+
+        <aside className={`ct-console-plate ct-console-groups${query.trim() && groupFiltered ? " is-searching" : ""}`} aria-label="Settings groups">
+          <div className="ct-plate-head">
+            <span className="ct-console-checker" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
+            <span className="ct-plate-kicker">Crystal Tears</span>
+          </div>
+          <h1 id="ct-settings-title" className="ct-plate-title">Settings</h1>
+          <div className="ct-console-groups-list" role="menu" aria-label="Settings groups">{groupRail.map((group) => {
+            const isOpen = group.title === openGroupData.title;
+            return <button
+              key={group.title}
+              ref={(node) => { groupRefs.current[group.title] = node; }}
+              type="button"
+              role="menuitem"
+              className={`ct-console-group${isOpen ? " is-open" : ""}`}
+              aria-expanded={isOpen}
+              onClick={() => openGroupMenu(group.title, true)}
+            >
+              <span className="ct-console-group-label">{group.title}</span>
+            </button>;
+          })}</div>
+          {!groupRail.length && <div className="ct-search-empty"><Search size={22} /><h2>No settings found</h2><p>Try another search term.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
+          <div className="ct-console-foot" aria-hidden="true"><span><i /> Saved on this device</span><span>{String(allItems.length).padStart(2, "0")} options</span></div>
+        </aside>
+
+        <aside className="ct-console-plate ct-console-menu" aria-label={`${openGroupData.title} options`}>
+          <div className="ct-plate-head">
+            <span className="ct-plate-kicker">{groupNumber} · {openGroupData.title}</span>
+            <span className="ct-plate-count">{String(listingItems.length).padStart(2, "0")}</span>
+          </div>
+          <h2 className="ct-plate-title ct-plate-title-sm">{openGroupData.title}</h2>
+          <p className="ct-plate-note">{groupSummary}</p>
+          <div className="ct-console-menu-list" role="menu" aria-label={`${openGroupData.title} settings`}>
+            {!groupFiltered ? listingItems.map((item, index) => {
+              const Icon = item.icon;
+              return <button
+                key={item.id}
+                ref={(node) => { optionRefs.current[item.id] = node; }}
+                type="button"
+                role="menuitem"
+                tabIndex={item.id === activeId ? 0 : -1}
+                aria-current={item.id === activeId ? "true" : undefined}
+                className={`ct-console-option${item.id === activeId ? " is-current" : ""}`}
+                onClick={() => openPanel(item.id)}
+              >
+                <span className="ct-console-option-icon"><Icon size={16} strokeWidth={1.85} aria-hidden="true" /></span>
+                <span className="ct-console-option-copy"><strong>{item.label}</strong><small>{DESCRIPTIONS[item.id]}</small></span>
+                <span className="ct-console-option-meta">{String(index + 1).padStart(2, "0")}</span>
+              </button>;
+            }) : <p className="ct-console-menu-empty">No options here match “{query}”.</p>}
+          </div>
+          <div className="ct-console-language" aria-hidden="true"><small>Chosen</small><span>{active.label}</span></div>
+        </aside>
+
+        <section className="ct-console-plate ct-console-detail" aria-label={`${active.label} settings`}>
+          <div className="ct-console-detail-title">
+            <h2>{active.label}</h2>
+            <span className="ct-console-badge"><b>CT</b><small>Crystal Tears</small></span>
+          </div>
+          <p className="ct-console-detail-lede">{DESCRIPTIONS[activeId]}</p>
+          <div className="ct-console-detail-body">
+            <section className="ct-settings-surface ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
+              {categoryBody()}
+            </section>
+          </div>
+        </section>
+
+        <div className="ct-console-corner">
+          <div className="ct-console-stage-note">
+            <span className="ct-stage-kicker">Now selecting</span>
+            <strong>{active.label}</strong>
+            <small>{openGroupData.title} · {optionNumber}／{String(openGroupCount).padStart(2, "0")}</small>
+          </div>
+          {consoleMode && <div className="ct-console-pad" ref={padRef} role="group" aria-label="Console navigation">
+            <button type="button" className="ct-pad-key ct-pad-up" aria-label="Previous group" onClick={() => stepGroup(-1)}><ChevronUp size={14} aria-hidden="true" /></button>
+            <button type="button" className="ct-pad-key ct-pad-right" aria-label="Next option" onClick={() => stepOption(1)}><ChevronRight size={14} aria-hidden="true" /></button>
+            <button type="button" className="ct-pad-key ct-pad-left" aria-label="Previous option" onClick={() => stepOption(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
+            <button type="button" className="ct-pad-key ct-pad-down" aria-label="Next group" onClick={() => stepGroup(1)}><ChevronDown size={14} aria-hidden="true" /></button>
+            <button type="button" className="ct-pad-key ct-pad-center" aria-label="Open selected option" onClick={() => { openPanel(activeId); playTick(); }}><i /></button>
+          </div>}
+        </div>
+      </main>
+      </> :       <main className="ct-settings-content ct-settings-workspace">
         <aside className="ct-settings-overview" aria-label="Settings categories">
           <section className="ct-overview-hero" aria-label="Crystal Tears settings">
             <div className="ct-hero-copy">
@@ -447,7 +624,7 @@ export default function SettingsPage({
           <span>RIDGE RACER · CHARACTER ART</span>
           <strong>Reiko Nagase</strong>
         </aside>
-      </main>
+      </main>}
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>
     </>}
