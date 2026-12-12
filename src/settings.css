@@ -2954,11 +2954,8 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
    the panel scrolls inside itself instead.
    --------------------------------------------------------------------------- */
 @media (min-width: 761px) {
-  .ct-menu-inner { min-height: 0; }
   .ct-menu-body { flex: 0 0 auto; }
-  .ct-menu-sheet { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-  .ct-menu-sheet-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  /* The section plates stay put while the panel scrolls. */
+  /* The section plates stay put while the page scrolls. */
   .ct-menu-list, .ct-menu-pane { align-self: start; }
 }
 
@@ -3017,85 +3014,32 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
   .ct-menu .os-confirm-actions button { flex: 1 1 auto; }
 }
 
-/* ---------------------------------------------------------------------------
-   Touch scrolling. Tablets often report a laptop-width viewport, so they were
-   getting the desktop layout: there the shell was locked and only the panel
-   scrolled. The shell now scrolls on touch screens at any width, and the panel
-   gets momentum plus a little room at the bottom so nothing is left unreachable.
-   --------------------------------------------------------------------------- */
+/* The fixed screen is the last scroll container, so the page inside it scrolls
+   even though the screen itself is full-height and clipped. */
+.ct-settings-screen.is-menu-open { overflow: hidden; }
 @media (min-width: 761px) {
-  .ct-menu {
-    height: 100%;
-    max-height: 100dvh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-    touch-action: pan-y;
-  }
-  .ct-menu-inner { min-height: 0; }
-  .ct-menu-sheet-body {
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-    touch-action: pan-y;
-    padding-bottom: 4px;
-    scrollbar-gutter: stable;
-  }
-  /* A finger scrolls the panel; a mouse still uses the bar. */
-  .ct-menu-sheet-body::-webkit-scrollbar, .ct-menu::-webkit-scrollbar { width: 10px; height: 10px; }
-  .ct-menu-sheet-body::-webkit-scrollbar-thumb, .ct-menu::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: #0a2c3852 padding-box; }
-  .ct-menu-sheet-body::-webkit-scrollbar-thumb:hover, .ct-menu::-webkit-scrollbar-thumb:hover { background: #0a2c3899 padding-box; }
-}
-/* Coarse pointers (finger or pen) get the roomier scrolling shell everywhere. */
-@media (pointer: coarse) {
-  .ct-menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-  .ct-menu-inner { min-height: 0; }
-  .ct-menu-sheet-body { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .ct-menu { height: 100%; max-height: 100dvh; overflow-y: auto; overflow-x: hidden; }
+  /* Growing with the content is what makes the outer box scrollable. */
+  .ct-menu-inner { min-height: 100%; }
+  .ct-menu-sheet { flex: 0 0 auto; }
+  .ct-menu-sheet-body { display: block; overflow: visible; }
 }
 
-/* ---------------------------------------------------------------------------
-   Getting back. The panel's close button used to be hidden on wide screens, so a
-   panel opened from another panel (Data → View history) had no way out. Both the
-   back control and the close button now show wherever the panel does.
-   --------------------------------------------------------------------------- */
-.ct-menu-sheet-title { display: grid; gap: 3px; min-width: 0; }
-.ct-menu .ct-menu-sheet-back {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 4px;
-  padding: 3px 9px 3px 6px;
-  border: 1px solid #0a2c3833;
-  border-radius: 999px;
-  color: #0a5a6a;
-  background: #e4fbff99;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .04em;
-  cursor: pointer;
-}
-.ct-menu .ct-menu-sheet-back:hover { border-color: #0a2c3880; color: #062430; background: #eefcff; }
-
+/* The two plates size to their content; only the page scrolls. */
 @media (min-width: 761px) {
-  /* The close button is part of the panel identity on every screen size. */
-  .ct-menu-sheet-close { display: grid; flex: 0 0 auto; }
-  .ct-menu-sheet-head { align-items: flex-start; }
+  .ct-menu-body { align-content: start; align-items: start; }
+  .ct-menu-list, .ct-menu-pane { max-height: none; overflow: visible; }
+  /* Sticky plates so the option list never scrolls out of reach. */
+  .ct-menu-nav { position: sticky; top: 0; align-self: start; }
 }
 
-/* ---------------------------------------------------------------------------
-   Wheel scrolling over the panel. The rows are full-width hit targets, and with
-   the nested scroll containers some browsers delivered the wheel to the inner
-   surface (which does not scroll) instead of the panel. Hovering a row now
-   scrolls the panel it belongs to; nothing else changes.
-   --------------------------------------------------------------------------- */
-.ct-menu-sheet { overscroll-behavior: contain; }
-.ct-menu-sheet-body, .ct-menu-sheet-body .ct-settings-surface, .ct-menu-sheet-body .ct-settings-panel { touch-action: pan-y; }
-/* The panel itself never clips wheel scrolling away from its body. */
-.ct-menu-sheet-body { overscroll-behavior-y: contain; scroll-behavior: auto; }
-/* Rows and cards are plain targets: no scroll trapping, no sticky hover. */
-.ct-menu .os-setting-row, .ct-menu .os-select-row, .ct-menu .os-range-row,
-.ct-menu .os-info-card, .ct-menu .os-data-card, .ct-menu .os-danger-card,
-.ct-menu .os-connection-row, .ct-menu .os-key-row, .ct-menu .os-preset-card {
-  touch-action: auto;
-  overflow-anchor: auto;
+/* Guard: only one box may scroll. On phones the sheet overlays, so it keeps its
+   own scroll; everywhere else the page is the single scroller. */
+@media (min-width: 761px) {
+  .ct-menu .ct-menu-sheet, .ct-menu .ct-menu-sheet-body, .ct-menu .ct-settings-surface {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .ct-menu { overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+  .ct-menu .ct-menu-nav, .ct-menu .ct-menu-list, .ct-menu .ct-menu-options { overflow: visible !important; }
 }
