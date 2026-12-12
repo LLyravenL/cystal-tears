@@ -2886,3 +2886,80 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
   .ct-sheet-ribbon { animation: none !important; }
   .ct-menu * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------------------------------------------------------------------------
+   PRESS START blinks like an arcade cabinet, and the screen wipes into the
+   menu when it is pressed: a flash, the panels rise, and the girl settles in.
+   --------------------------------------------------------------------------- */
+.ct-splash-start {
+  gap: 10px;
+  animation: ctStartBlink 2.4s steps(1, end) infinite;
+}
+.ct-splash-start-text { display: inline-block; }
+.ct-splash-start-caret {
+  width: 12px;
+  height: 12px;
+  border-top: 3px solid currentColor;
+  border-right: 3px solid currentColor;
+  opacity: .85;
+  transform: rotate(45deg);
+  animation: ctStartNudge 2.4s ease-in-out infinite;
+}
+/* Blink as a dimming of the whole line, not a hard on/off, so it stays readable. */
+@keyframes ctStartBlink {
+  0%, 18%, 42%, 100% { opacity: 1; }
+  26%, 56% { opacity: .22; }
+  74% { opacity: .45; }
+}
+@keyframes ctStartNudge {
+  0%, 60%, 100% { transform: rotate(45deg) translateY(-3px); }
+  30% { transform: rotate(45deg) translateY(1px); }
+}
+.ct-splash-start:hover { animation-play-state: paused; }
+
+/* Launch: the splash fades and slides up while a bright band sweeps across. */
+.ct-settings-splash { transition: opacity .42s ease, transform .5s cubic-bezier(.3, .9, .2, 1), filter .42s ease; }
+.ct-settings-splash::after {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  content: "";
+  opacity: 0;
+  background: linear-gradient(105deg, #3fe0f0 0%, #5ef2b8 38%, #a48bff 72%, #ff6b4f 100%);
+  pointer-events: none;
+}
+.ct-settings-splash.is-launching { opacity: 0; filter: blur(6px); transform: scale(1.035) translateY(-8px); }
+.ct-settings-splash.is-launching::after { animation: ctLaunchSweep .62s cubic-bezier(.5, 0, .2, 1) both; }
+.ct-settings-splash.is-launching .ct-splash-start { animation: none; opacity: 1; transform: translateX(-50%) scale(1.1); }
+@keyframes ctLaunchSweep {
+  0% { opacity: 0; transform: translateX(-100%); }
+  22% { opacity: .92; }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+
+/* The menu arrives after the wipe: panels rise in sequence, girl last. */
+.ct-menu-inner { animation: ctMenuIn .52s cubic-bezier(.22, .92, .24, 1) both .16s; }
+.ct-menu-head { animation: ctMenuRise .46s cubic-bezier(.22, .92, .24, 1) both; }
+.ct-menu-nav { animation: ctMenuRise .5s cubic-bezier(.22, .92, .24, 1) both .06s; }
+.ct-menu-sheet { animation: ctMenuRise .54s cubic-bezier(.22, .92, .24, 1) both .12s; }
+.ct-menu-girl img { animation: ctGirlIn .78s cubic-bezier(.18, .9, .22, 1) both .1s; }
+.ct-menu-ribbons { animation: ctRibbonsIn .8s ease both .1s; }
+@keyframes ctMenuIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ctMenuRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ctGirlIn { from { opacity: 0; transform: translateY(26px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes ctRibbonsIn { from { opacity: 0; } to { opacity: 1; } }
+
+html.ct-motion-reduced .ct-splash-start,
+html.ct-motion-reduced .ct-splash-start-caret,
+html.ct-motion-reduced .ct-menu-inner,
+html.ct-motion-reduced .ct-menu-head,
+html.ct-motion-reduced .ct-menu-nav,
+html.ct-motion-reduced .ct-menu-sheet,
+html.ct-motion-reduced .ct-menu-girl img,
+html.ct-motion-reduced .ct-menu-ribbons { animation: none; }
+html.ct-motion-reduced .ct-settings-splash { transition: opacity .15s linear; }
+@media (prefers-reduced-motion: reduce) {
+  .ct-splash-start, .ct-splash-start-caret, .ct-menu-inner, .ct-menu-head,
+  .ct-menu-nav, .ct-menu-sheet, .ct-menu-girl img, .ct-menu-ribbons { animation: none; }
+  .ct-settings-splash { transition: opacity .15s linear; }
+}
