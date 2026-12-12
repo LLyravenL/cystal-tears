@@ -53,7 +53,7 @@ const PRESET_META = {
 };
 
 function SettingsSwitch({ label, description, checked, onChange, icon: Icon = CheckIcon }) {
-  return <div className="os-setting-row">
+  return <div className="os-setting-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-row-icon" aria-hidden="true"><Icon size={18} /></span>
     <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
     <button type="button" className={`os-switch${checked ? " is-on" : ""}`} role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}><i /></button>
@@ -63,7 +63,7 @@ function SettingsSwitch({ label, description, checked, onChange, icon: Icon = Ch
 function CheckIcon() { return <BadgeCheck size={18} />; }
 
 function SettingsRange({ label, description, value, min = 0, max = 100, unit = "%", onChange }) {
-  return <label className="os-range-row">
+  return <label className="os-range-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-range-icon" aria-hidden="true"><Gauge size={17} /></span>
     <span className="os-range-copy"><strong>{label}</strong><small>{description}</small></span>
     <span className="os-range-number">{value}{unit}</span>
@@ -71,7 +71,7 @@ function SettingsRange({ label, description, value, min = 0, max = 100, unit = "
   </label>;
 }
 function SettingsSelect({ label, description, value, options, onChange }) {
-  return <label className="os-select-row">
+  return <label className="os-select-row" data-setting-label={label} data-setting-description={description}>
     <span className="os-row-icon" aria-hidden="true"><Settings2 size={18} /></span>
     <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
     <select value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>{options.map(([key, title]) => <option value={key} key={key}>{title}</option>)}</select>
@@ -92,6 +92,7 @@ export default function SettingsPage({
   const [started, setStarted] = useState(false);
   const [openGroup, setOpenGroup] = useState(GROUPS[1].title);
   const [activeId, setActiveId] = useState("graphics");
+  const [inspectedSetting, setInspectedSetting] = useState(null);
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
   // The console layout is a desktop idea; small screens keep the stacked settings room they already have.
@@ -205,7 +206,15 @@ export default function SettingsPage({
   const choosePanel = (id) => {
     if (id === activeId) return;
     setActiveId(id);
+    setInspectedSetting(null);
     playTick();
+  };
+  const inspectSetting = (event) => {
+    const option = event.target.closest?.("[data-setting-label]");
+    if (!option) return;
+    const label = option.dataset.settingLabel;
+    const description = option.dataset.settingDescription || "This option is saved on this device and takes effect immediately.";
+    setInspectedSetting((current) => current?.label === label && current?.description === description ? current : { label, description });
   };
   const openPanel = (id = activeId) => {
     choosePanel(id);
@@ -219,6 +228,7 @@ export default function SettingsPage({
   const openGroupMenu = (title, focus = false) => {
     if (title === openGroup) return;
     setOpenGroup(title);
+    setInspectedSetting(null);
     playTick();
     const group = GROUPS.find((entry) => entry.title === title);
     const first = group?.items[0];
@@ -325,7 +335,7 @@ export default function SettingsPage({
         <div className="os-preset-grid" role="group" aria-label="Graphics quality preset">
           {Object.entries(PRESET_META).map(([key, preset]) => {
             const Icon = preset.icon;
-            return <button type="button" key={key} onClick={() => setGraphics({ ...GRAPHICS_PRESETS[key] })} className={`os-preset-card${graphics.preset === key ? " is-selected" : ""}`} aria-pressed={graphics.preset === key}>
+            return <button type="button" key={key} onClick={() => setGraphics({ ...GRAPHICS_PRESETS[key] })} className={`os-preset-card${graphics.preset === key ? " is-selected" : ""}`} aria-pressed={graphics.preset === key} data-setting-label={`${preset.title} profile`} data-setting-description={preset.blurb}>
               <span className="os-preset-top"><Icon size={18} /><i>{graphics.preset === key ? "ACTIVE" : key === "ultra" ? "MAX" : ""}</i></span>
               <strong>{preset.title}</strong><small>{preset.blurb}</small>
               <span className="os-preset-meter"><i style={{ width: `${({ low: 25, medium: 50, high: 75, ultra: 100 })[key]}%` }} /></span>
@@ -550,12 +560,15 @@ export default function SettingsPage({
           <div className="ct-console-language" aria-hidden="true"><small>Chosen</small><span>{active.label}</span></div>
         </aside>
 
-        <section className="ct-console-plate ct-console-detail" aria-label={`${active.label} settings`}>
+        <section className="ct-console-plate ct-console-detail" aria-label={`${active.label} settings`} onClickCapture={inspectSetting} onFocusCapture={inspectSetting} onChangeCapture={inspectSetting}>
           <div className="ct-console-detail-title">
             <h2>{active.label}</h2>
             <span className="ct-console-badge"><b>CT</b><small>Crystal Tears</small></span>
           </div>
           <p className="ct-console-detail-lede">{DESCRIPTIONS[activeId]}</p>
+          {inspectedSetting && <aside className="ct-console-option-inspector" aria-live="polite" aria-label="Selected setting details">
+            <span>OPTION DETAILS</span><strong>{inspectedSetting.label}</strong><p>{inspectedSetting.description}</p>
+          </aside>}
           <div className="ct-console-detail-body">
             <section className="ct-settings-surface ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
               {categoryBody()}
