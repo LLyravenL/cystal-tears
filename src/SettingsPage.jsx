@@ -352,14 +352,15 @@ export default function SettingsPage({
     style={{ "--ct-settings-glass-blur": `${graphics.glassBlur}px`, "--ct-settings-brightness": `${graphics.backgroundBrightness}%`, "--ct-settings-glow": graphics.glowIntensity / 100, "--ct-settings-density": graphics.layoutDensity || "comfortable" }}
   >
     <div className="ct-settings-sky" aria-hidden="true" />
-    <svg className="ct-settings-wave-layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className={`ct-settings-wave-layer wave-state-${wavePulse % 3}`} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
-        <linearGradient id="ct-setting-wave-cyan" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#70def8" stopOpacity=".29" /><stop offset="1" stopColor="#73bfff" stopOpacity=".08" /></linearGradient>
-        <linearGradient id="ct-setting-wave-glint" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".75" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id="ct-setting-wave-cyan" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#21c5e7" stopOpacity=".56" /><stop offset=".52" stopColor="#55cfee" stopOpacity=".42" /><stop offset="1" stopColor="#377dda" stopOpacity=".24" /></linearGradient>
+        <linearGradient id="ct-setting-wave-mint" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#d5f492" stopOpacity=".34" /><stop offset=".55" stopColor="#77dbbf" stopOpacity=".32" /><stop offset="1" stopColor="#4bbada" stopOpacity=".18" /></linearGradient>
+        <linearGradient id="ct-setting-wave-glint" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#fff" stopOpacity="0" /><stop offset=".45" stopColor="#fff" stopOpacity=".95" /><stop offset=".72" stopColor="#fff" stopOpacity=".56" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
       </defs>
-      <path className="ct-setting-wave wave-a" fill="url(#ct-setting-wave-cyan)" d="M-80 680 C180 550 260 740 520 660 C795 575 860 485 1090 580 C1335 682 1470 590 1680 520 L1680 1060 L-80 1060Z" />
-      <path className="ct-setting-wave wave-b" fill="url(#ct-setting-wave-cyan)" d="M-80 770 C180 685 295 865 558 760 C820 655 917 610 1130 704 C1365 808 1474 720 1680 655 L1680 1060 L-80 1060Z" />
-      <path className="ct-setting-wave-line" fill="none" stroke="url(#ct-setting-wave-glint)" strokeWidth="2" d="M-40 701 C180 575 270 758 528 674 C790 591 875 515 1090 606 C1320 704 1465 626 1650 553" />
+      <path className="ct-setting-wave wave-a" fill="url(#ct-setting-wave-cyan)" d="M-100 530 C110 455 220 266 438 380 C645 488 720 655 910 530 C1090 410 1115 301 1301 353 C1450 397 1515 520 1700 404 L1700 1090 L-100 1090Z" />
+      <path className="ct-setting-wave wave-b" fill="url(#ct-setting-wave-mint)" d="M-100 665 C115 576 240 405 443 497 C665 598 733 777 956 644 C1154 526 1210 432 1376 473 C1506 507 1568 622 1700 542 L1700 1090 L-100 1090Z" />
+      <path className="ct-setting-wave-line" fill="none" stroke="url(#ct-setting-wave-glint)" strokeWidth="4" d="M-40 529 C145 457 236 294 438 397 C647 504 721 669 914 544 C1090 431 1132 326 1306 374 C1455 415 1524 545 1650 427" />
     </svg>
     {graphics.ambientBubbles && graphics.ambientParticles > 0 && <div className="ct-settings-orbs" aria-hidden="true">{Array.from({ length: Math.max(1, Math.min(12, Math.round(graphics.ambientParticles / 8))) }, (_, i) => <i key={i} style={{ "--orb-i": i, "--orb-left": `${i * 8.5}%`, "--orb-size": `${12 + (i % 3) * 9}px`, "--orb-duration": `${11 + i * .9}s`, "--orb-delay": `${-i * .8}s` }} />)}</div>}
     <div className="ct-settings-ripple" key={wavePulse} aria-hidden="true" />
@@ -395,7 +396,7 @@ export default function SettingsPage({
 
         <main className="ct-settings-main">
           <div className="ct-settings-heading">
-            <div><span className="ct-settings-eyebrow">PREFERENCES <i>／</i> {GROUPS.find((group) => group.items.some((item) => item.id === activeId))?.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
+            <div><span className="ct-settings-eyebrow">THE SETUP BAY <i>／</i> {GROUPS.find((group) => group.items.some((item) => item.id === activeId))?.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
             <span className="ct-settings-heading-mark"><active.icon size={23} /></span>
           </div>
           <div className="ct-settings-panel-scroll" key={activeId}>
