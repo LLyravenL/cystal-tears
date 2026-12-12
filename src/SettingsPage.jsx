@@ -41,9 +41,9 @@ const DESCRIPTIONS = {
   "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.", "shortcuts-player": "Your video source provides its own playback controls.",
 };
 const PROVIDERS = [
-  ["mclaren", "McLaren · AniEmbed"], ["koenigsegg", "Koenigsegg · Anixo"], ["bugatti", "Bugatti"],
-  ["astonmartin", "Aston Martin · AniGato"], ["pagani", "Pagani"], ["hennessey", "Hennessey"],
-  ["porsche", "Porsche · Lunar"], ["ferrari", "Ferrari"],
+  ["mclaren", "Server 01"], ["koenigsegg", "Server 02"], ["bugatti", "Server 03"],
+  ["astonmartin", "Server 04"], ["pagani", "Server 05"], ["hennessey", "Server 06"],
+  ["porsche", "Server 07"], ["ferrari", "Server 08"],
 ];
 const PRESET_META = {
   low: { title: "LOW", blurb: "Speed first · fewer effects", icon: Gauge },
@@ -445,8 +445,8 @@ export default function SettingsPage({
     {!started ? <main className={`ct-settings-splash${launching ? " is-launching" : ""}`} onClick={startGame} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
       <div className="ct-splash-sky" aria-hidden="true" />
       <div className="ct-splash-silhouette" aria-hidden="true">
-        <img className="ct-splash-girl-echo" src="/reiko-nagase.png" alt="" />
-        <img className="ct-splash-girl" src="/reiko-nagase.png" alt="" />
+        <img className="ct-splash-girl-echo" src="/menu-artist.png" alt="" />
+        <img className="ct-splash-girl" src="/menu-artist.png" alt="" />
       </div>
       <div className="ct-splash-checker" aria-hidden="true" />
       <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>
@@ -460,7 +460,7 @@ export default function SettingsPage({
     </main> : <div className="ct-menu">
       <div className="ct-menu-sky" aria-hidden="true" />
       <div className="ct-menu-stripes" aria-hidden="true"><i /><i /><i /></div>
-      <div className="ct-menu-girl" aria-hidden="true"><img src="/reiko-ridge-racer.webp" alt="" /></div>
+      <div className="ct-menu-girl" aria-hidden="true"><img src="/menu-artist-racing.webp" alt="" /></div>
 
       <div className="ct-menu-inner">
         <header className="ct-menu-head">
