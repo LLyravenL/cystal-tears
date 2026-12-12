@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import "@fontsource/rajdhani/latin-300.css";
+import "@fontsource/rajdhani/latin-400.css";
+import "@fontsource/rajdhani/latin-500.css";
+import "@fontsource/rajdhani/latin-600.css";
 import {
   AudioLines, AudioWaveform, BadgeCheck, ChevronLeft, ChevronRight, CircleHelp, Clapperboard,
   Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages, Link2, LockKeyhole,
