@@ -1,6 +1,6 @@
 import { sharedVn } from './vn-share.js';
 // Per-history-entry state survives refresh without sending a fresh tab to an old page.
-const VIEWS = new Set(['home','discover','search','list','news','schedule','stats','profile','creator','together','title','watch','music','visual-novels']);
+const VIEWS = new Set(['home','discover','search','list','news','schedule','stats','profile','creator','together','title','watch','music','visual-novels','settings']);
 const text = (value, fallback) => typeof value === 'string' ? value : fallback;
 export function readNavigation(state, search = '') {
   const saved = state?.ctNav || {};

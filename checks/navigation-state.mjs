@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readNavigation, readVnNavigation } from '../src/navigation-state.js';
 assert.equal(readNavigation(null).view,'home');
+assert.equal(readNavigation({ctNav:{view:'settings'}}).view,'settings','Site-wide settings restores as a valid view');
 assert.equal(readNavigation({ctNav:{view:'unknown'}}).view,'home');
 for (const view of ['title','watch']) assert.equal(readNavigation({ctNav:{view}}).view,'home','Missing title data cannot restore an empty screen');
 const state={ctNav:{view:'watch',selected:{id:101},episode:12,variant:'dub',provider:'porsche',returnView:'list',search:'AIR',query:'AIR',discoverSearch:false,genre:'Drama'}};
