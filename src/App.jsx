@@ -18,6 +18,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
+import { readLanguage, writeLanguage } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
@@ -229,6 +230,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [view, setView] = useState(initialNavigation.view);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
   const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));
+  const [language, setLanguageState] = useState(() => readLanguage());
   const [interfaceVolume, setInterfaceVolume] = useState(() => Math.max(0, Math.min(100, Number(read("ct-interface-volume", SOUND_DEFAULTS.interfaceVolume)) || 0)));
   const [reducedMotion, setReducedMotion] = useState(() => {
     if (read("ct-reduced-motion", null) !== null) return read("ct-reduced-motion", false);
@@ -243,6 +245,9 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   });
   const [watchPreferences, setWatchPreferences] = useState(() => preferenceObject("ct-watch-preferences", WATCH_DEFAULTS));
   useEffect(() => { write("ct-interface-sounds", interfaceSounds); }, [interfaceSounds]);
+  // The chosen language is remembered and stamped on <html lang> for the browser.
+  const setLanguage = (value) => setLanguageState(writeLanguage(value));
+  useEffect(() => { writeLanguage(language); }, [language]);
   useEffect(() => { write("ct-interface-volume", interfaceVolume); }, [interfaceVolume]);
   useEffect(() => { write("ct-reduced-motion", reducedMotion); }, [reducedMotion]);
   useEffect(() => {
@@ -1308,6 +1313,8 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           setInterfaceVolume={setInterfaceVolume}
           reducedMotion={reducedMotion}
           setReducedMotion={setReducedMotion}
+          language={language}
+          setLanguage={setLanguage}
           graphics={graphics}
           setGraphics={setGraphics}
           watchPreferences={watchPreferences}
