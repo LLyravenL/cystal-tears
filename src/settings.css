@@ -1978,3 +1978,66 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
 
 /* Keep the original PRESS START welcome screen; the supplied Reiko render belongs after entry. */
 .ct-settings-splash { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+
+/* The large page-wide splash halo was spilling over the checker and ribbons. Keep blur local to copy. */
+.ct-splash-copy::before {
+  display: none;
+  content: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ct-splash-copy h1.ct-splash-wordmark,
+.ct-splash-tagline,
+.ct-splash-copy p {
+  isolation: isolate;
+}
+.ct-splash-copy h1.ct-splash-wordmark { width: max-content; }
+.ct-splash-copy h1.ct-splash-wordmark::before,
+.ct-splash-tagline::before,
+.ct-splash-copy p::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #f4fff1a6 0, #f2ffe973 40%, transparent 75%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  -webkit-mask-image: radial-gradient(ellipse, #000 15%, #0009 48%, transparent 77%);
+  mask-image: radial-gradient(ellipse, #000 15%, #0009 48%, transparent 77%);
+  pointer-events: none;
+}
+.ct-splash-copy h1.ct-splash-wordmark::before { inset: -6px -12px; }
+.ct-splash-tagline::before { inset: -6px -9px; }
+.ct-splash-copy p::before { inset: -7px -12px; }
+.ct-splash-copy h1.ct-splash-wordmark {
+  font-family: "Rajdhani", sans-serif;
+  font-size: clamp(58px, 6.5vw, 108px);
+  font-weight: 500;
+  letter-spacing: -.055em;
+}
+.ct-splash-tagline,.ct-splash-copy p,.ct-splash-start {
+  font-family: "Rajdhani", sans-serif;
+}
+.ct-splash-copy p { font-weight: 500; }
+.ct-splash-tagline { font-weight: 700; }
+.ct-settings-screen { font-family: "Rajdhani", sans-serif; }
+.ct-settings-brand b,.ct-settings-brand small,
+.ct-hero-copy h1,.ct-hero-copy>p,
+.ct-group-kicker,.ct-group-count,
+.ct-category-copy strong,.ct-category-copy small,.ct-category-open,
+.ct-detail-heading h1,.ct-detail-heading p,
+.os-section-heading h3,.os-section-heading>span,.os-panel-intro,
+.os-preset-card strong,.os-preset-card small,
+.os-row-copy strong,.os-row-copy small,
+.os-range-copy strong,.os-range-copy small,
+.os-info-card strong,.os-info-card p,
+.os-key-row,.ct-detail-back,.ct-settings-panel-footer {
+  font-family: "Rajdhani", sans-serif;
+}
+.ct-settings-brand b { font-size: 21px; font-weight: 500; letter-spacing: -.035em; }
+.ct-hero-copy h1,.ct-detail-heading h1 { font-weight: 500; letter-spacing: -.045em; }
+.ct-category-copy strong { font-weight: 500; }
+.os-section-heading h3 { font-weight: 600; }
+@media (max-width: 520px) {
+  .ct-splash-copy h1.ct-splash-wordmark { width: max-content; }
+}
