@@ -84,12 +84,14 @@ export default function SettingsPage({
   reducedMotion, setReducedMotion, graphics = GRAPHICS_DEFAULTS, setGraphics,
   watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
 }) {
+  const [started, setStarted] = useState(false);
   const [activeId, setActiveId] = useState("graphics");
   const [detailView, setDetailView] = useState(false);
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
+  const startRef = useRef(null);
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const optionRefs = useRef({});
@@ -118,7 +120,7 @@ export default function SettingsPage({
 
   useEffect(() => {
     previousFocus.current = document.activeElement;
-    closeRef.current?.focus({ preventScroll: true });
+    startRef.current?.focus({ preventScroll: true });
     const shortcuts = (event) => {
       if (event.key === "Escape") closeCallback.current?.();
       if (event.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
@@ -133,6 +135,11 @@ export default function SettingsPage({
       previousFocus.current?.focus?.({ preventScroll: true });
     };
   }, []);
+
+  useEffect(() => {
+    if (started) optionRefs.current[activeId]?.focus({ preventScroll: true });
+    else startRef.current?.focus({ preventScroll: true });
+  }, [started]);
 
   const playTick = () => {
     if (!interfaceSoundRef.current) return;
@@ -358,6 +365,34 @@ export default function SettingsPage({
     onKeyDown={onKeyDown}
     style={{ "--ct-settings-glass-blur": `${graphics.glassBlur}px`, "--ct-settings-brightness": `${graphics.backgroundBrightness}%` }}
   >
+    {!started ? <main className="ct-settings-splash" onClick={() => setStarted(true)} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
+      <div className="ct-splash-sky" aria-hidden="true" />
+      <svg className="ct-splash-silhouette" viewBox="0 0 400 900" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+        <g className="ct-silhouette-shadow" transform="translate(19 3)">
+          <path d="M176 32c-50-5-88 29-91 78-2 31 7 51 19 68-27 7-56 20-72 45-20 32-13 75-5 119l17 103-5 120-35 227c-2 19 4 31 19 33 18 2 25-12 30-29l64-211 24-127 13 125 54 213c5 18 15 28 30 24 15-4 19-17 15-35l-45-253 4-115c15-36 18-77 9-111-8-31-29-56-53-70 15-16 23-39 22-65-2-43-27-76-66-79z" />
+          <path d="M111 210c-32 8-51 30-55 65l-10 96c-2 17 4 29 15 31 11 2 19-8 22-22l21-84 33-36z" />
+          <path d="M192 216c31 8 51 29 56 61l17 98c3 17-2 29-13 32-12 4-21-6-25-19l-28-82-34-32z" />
+        </g>
+        <g className="ct-silhouette-main">
+          <path d="M176 32c-50-5-88 29-91 78-2 31 7 51 19 68-27 7-56 20-72 45-20 32-13 75-5 119l17 103-5 120-35 227c-2 19 4 31 19 33 18 2 25-12 30-29l64-211 24-127 13 125 54 213c5 18 15 28 30 24 15-4 19-17 15-35l-45-253 4-115c15-36 18-77 9-111-8-31-29-56-53-70 15-16 23-39 22-65-2-43-27-76-66-79z" />
+          <path d="M111 210c-32 8-51 30-55 65l-10 96c-2 17 4 29 15 31 11 2 19-8 22-22l21-84 33-36z" />
+          <path d="M192 216c31 8 51 29 56 61l17 98c3 17-2 29-13 32-12 4-21-6-25-19l-28-82-34-32z" />
+          <path d="M90 77c-8-45 27-79 74-77 41 2 72 31 72 70 0 13-3 23-7 32-4-28-14-38-26-51-8 22-41 34-83 32-8 23-7 46 4 64-23-9-36-34-34-70z" />
+        </g>
+      </svg>
+      <div className="ct-splash-checker" aria-hidden="true" />
+      <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>
+      <div className="ct-splash-copy">
+        <div className="ct-splash-monogram" aria-hidden="true">CT</div>
+        <span className="ct-splash-wordmark">CRYSTAL TEARS</span>
+        <span className="ct-splash-tagline">YOUR LITTLE CORNER OF ANIME</span>
+        <h1 id="ct-settings-title">A good place<br /><em>to get lost.</em></h1>
+        <p>A little place to find your next anime, keep track of the shows you love, and make it all feel like yours. Come on in — we’ll save your spot.</p>
+        <button ref={startRef} className="ct-splash-start" type="button" onClick={() => setStarted(true)}>PRESS START <ChevronRight size={21} /></button>
+      </div>
+      <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
+      <span className="ct-splash-hint" aria-hidden="true">CLICK ANYWHERE TO CONTINUE <i>✦</i></span>
+    </main> : <>
     <div className="ct-settings-sky" aria-hidden="true" />
     <svg className="ct-settings-wave-layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
@@ -431,6 +466,7 @@ export default function SettingsPage({
       </main>}
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>
+    </>}
   </section>;
 }
 
