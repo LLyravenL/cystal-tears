@@ -1,67 +1,120 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, AudioWaveform, Check, ChevronDown, ChevronUp, Eye, Move, Settings2, Volume2, VolumeX, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AudioLines, AudioWaveform, BadgeCheck, ChevronRight, CircleHelp, Clapperboard, Command,
+  Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages, Link2, LockKeyhole,
+  MonitorCog, Move, Palette, Search, Settings2, Sparkles, UserRound, Volume2, VolumeX, Waves, X,
+} from "lucide-react";
+import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import "./settings.css";
 
-const PANELS = [
-  { id: "sound", title: "Sound", subtitle: "The soundtrack to your little world.", accent: "#eb586e", number: "01", icon: AudioWaveform },
-  { id: "motion", title: "Motion", subtitle: "A little speed, never too much.", accent: "#8b5cf6", number: "02", icon: Move },
-  { id: "visuals", title: "Visuals", subtitle: "Shape the atmosphere around you.", accent: "#23a873", number: "03", icon: Eye },
+const GROUPS = [
+  { title: "Your account", items: [
+    { id: "profile", label: "Profile & privacy", icon: UserRound, search: "account profile privacy sign in" },
+    { id: "connected", label: "Connected accounts", icon: Link2, search: "anilist myanimelist connect accounts" },
+    { id: "data", label: "Data management", icon: Database, search: "export backup reset preferences" },
+  ] },
+  { title: "Preferences", items: [
+    { id: "browsing", label: "Browsing", icon: Compass, search: "browsing bubbles ambient effects" },
+    { id: "graphics", label: "Graphics", icon: MonitorCog, search: "graphics quality low medium high ultra visuals waves glass" },
+    { id: "language", label: "Language", icon: Languages, search: "language locale interface english" },
+    { id: "watching", label: "Watching", icon: Clapperboard, search: "watching provider subtitles dub playback" },
+    { id: "history", label: "History & progress", icon: History, search: "watch history progress clear local" },
+    { id: "sounds", label: "Sounds", icon: AudioWaveform, search: "sounds audio music volume tick" },
+    { id: "motion", label: "Motion", icon: Move, search: "motion animation accessibility reduced" },
+  ] },
+  { title: "Shortcuts", items: [
+    { id: "shortcuts-general", label: "General", icon: Keyboard, search: "keyboard shortcuts general navigation arrows home end" },
+    { id: "shortcuts-watching", label: "Watching", icon: Clapperboard, search: "keyboard shortcuts watching episode" },
+    { id: "shortcuts-player", label: "Player", icon: Gamepad2, search: "keyboard shortcuts player controls" },
+  ] },
 ];
+const PANELS = Object.fromEntries(GROUPS.flatMap((group) => group.items.map((item) => [item.id, item])));
+const PROVIDERS = [
+  ["mclaren", "McLaren · AniEmbed"], ["koenigsegg", "Koenigsegg · Anixo"], ["bugatti", "Bugatti"],
+  ["astonmartin", "Aston Martin · AniGato"], ["pagani", "Pagani"], ["hennessey", "Hennessey"],
+  ["porsche", "Porsche · Lunar"], ["ferrari", "Ferrari"],
+];
+const PRESET_META = {
+  low: { title: "LOW", blurb: "Speed first · fewer effects", icon: Gauge },
+  medium: { title: "MEDIUM", blurb: "Balanced everyday setup", icon: Settings2 },
+  high: { title: "HIGH", blurb: "Full visual experience", icon: Sparkles },
+  ultra: { title: "ULTRA", blurb: "Maximum atmosphere", icon: BadgeCheck },
+};
 
-function SettingToggle({ label, description, checked, onChange, icon: Icon, accent }) {
-  return (
-    <div className="aero-setting-row">
-      <span className="aero-setting-icon" style={{ "--row-accent": accent }} aria-hidden="true"><Icon size={19} /></span>
-      <span className="aero-setting-copy"><strong>{label}</strong><small>{description}</small></span>
-      <button
-        className={`aero-toggle${checked ? " is-on" : ""}`}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-      ><span className="aero-toggle-knob" /></button>
-      <span className={`aero-toggle-label${checked ? " is-on" : ""}`}>{checked ? "ON" : "OFF"}</span>
-    </div>
-  );
+function SettingsSwitch({ label, description, checked, onChange, icon: Icon = CheckIcon }) {
+  return <div className="os-setting-row">
+    <span className="os-row-icon" aria-hidden="true"><Icon size={18} /></span>
+    <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
+    <button type="button" className={`os-switch${checked ? " is-on" : ""}`} role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}><i /></button>
+    <span className={`os-state${checked ? " is-on" : ""}`}>{checked ? "ON" : "OFF"}</span>
+  </div>;
+}
+function CheckIcon() { return <BadgeCheck size={18} />; }
+
+function SettingsRange({ label, description, value, min = 0, max = 100, unit = "%", onChange }) {
+  return <label className="os-range-row">
+    <span className="os-range-icon" aria-hidden="true"><Gauge size={17} /></span>
+    <span className="os-range-copy"><strong>{label}</strong><small>{description}</small></span>
+    <span className="os-range-number">{value}{unit}</span>
+    <input type="range" min={min} max={max} value={value} aria-label={label} onChange={(event) => onChange(Number(event.target.value))} />
+  </label>;
+}
+function SettingsSelect({ label, description, value, options, onChange }) {
+  return <label className="os-select-row">
+    <span className="os-row-icon" aria-hidden="true"><Settings2 size={18} /></span>
+    <span className="os-row-copy"><strong>{label}</strong><small>{description}</small></span>
+    <select value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>{options.map(([key, title]) => <option value={key} key={key}>{title}</option>)}</select>
+  </label>;
+}
+function SectionHeading({ children, aside }) { return <div className="os-section-heading"><h3>{children}</h3>{aside && <span>{aside}</span>}</div>; }
+function InfoCard({ icon: Icon = CircleHelp, title, children, action }) {
+  return <div className="os-info-card"><span className="os-info-icon"><Icon size={19} /></span><div><strong>{title}</strong><p>{children}</p>{action}</div></div>;
 }
 
 export default function SettingsPage({
-  onClose,
-  musicEnabled,
-  setMusicEnabled,
-  interfaceSounds,
-  setInterfaceSounds,
-  reducedMotion,
-  setReducedMotion,
-  ambientVisuals,
-  setAmbientVisuals,
+  onClose, onOpenProfile, onClearHistory, historyCount = 0, account,
+  musicEnabled, setMusicEnabled, musicVolume = SOUND_DEFAULTS.musicVolume, setMusicVolume,
+  interfaceSounds, setInterfaceSounds, interfaceVolume = SOUND_DEFAULTS.interfaceVolume, setInterfaceVolume,
+  reducedMotion, setReducedMotion, graphics = GRAPHICS_DEFAULTS, setGraphics,
+  watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
 }) {
-  const [active, setActive] = useState(0);
+  const [activeId, setActiveId] = useState("graphics");
+  const [query, setQuery] = useState("");
   const [wavePulse, setWavePulse] = useState(0);
-  const audioRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const [toast, setToast] = useState("");
   const roomRef = useRef(null);
   const closeRef = useRef(null);
-  const lastTouchY = useRef(null);
-  const wheelLocked = useRef(false);
-  const current = PANELS[active];
+  const audioRef = useRef(null);
+  const wheelTime = useRef(0);
+  const closeCallback = useRef(onClose);
+  closeCallback.current = onClose;
+  const interfaceSoundRef = useRef(interfaceSounds);
+  interfaceSoundRef.current = interfaceSounds;
+  const previousFocus = useRef(null);
+  const active = PANELS[activeId] || PANELS.graphics;
+  const user = account?.auth?.user;
+  const accountName = user?.name || "Guest";
+  const accountProvider = account?.provider || account?.auth?.provider || "";
+  const filteredGroups = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    if (!search) return GROUPS;
+    return GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => `${item.label} ${item.search} ${group.title}`.toLowerCase().includes(search)) })).filter((group) => group.items.length);
+  }, [query]);
 
   useEffect(() => {
-    const previousFocus = document.activeElement;
+    previousFocus.current = document.activeElement;
     closeRef.current?.focus({ preventScroll: true });
-    const onEscape = (event) => { if (event.key === "Escape") onCloseRef.current?.(); };
-    document.addEventListener("keydown", onEscape);
+    const escape = (event) => { if (event.key === "Escape") closeCallback.current?.(); };
+    document.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("keydown", onEscape);
+      document.removeEventListener("keydown", escape);
       try { audioRef.current?.close?.(); } catch {}
-      previousFocus?.focus?.({ preventScroll: true });
+      previousFocus.current?.focus?.({ preventScroll: true });
     };
   }, []);
 
-  const tick = useCallback(() => {
-    if (!interfaceSounds) return;
+  const playTick = () => {
+    if (!interfaceSoundRef.current) return;
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return;
@@ -70,167 +123,281 @@ export default function SettingsPage({
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(710, context.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(430, context.currentTime + 0.075);
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.045, context.currentTime + 0.009);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.09);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.095);
-    } catch { /* Optional UI audio never blocks navigation. */ }
-  }, [interfaceSounds]);
-
-  const selectPanel = useCallback((index) => {
-    const next = (index + PANELS.length) % PANELS.length;
-    if (next === active) return;
-    setActive(next);
-    setWavePulse((pulse) => pulse + 1);
-    tick();
-  }, [active, tick]);
-
-  const moveBy = useCallback((delta) => selectPanel(active + delta), [active, selectPanel]);
-  const onWheel = (event) => {
-    if (Math.abs(event.deltaY) < 18 || wheelLocked.current) return;
-    event.preventDefault();
-    wheelLocked.current = true;
-    moveBy(event.deltaY > 0 ? 1 : -1);
-    window.setTimeout(() => { wheelLocked.current = false; }, 560);
+      oscillator.frequency.setValueAtTime(740, context.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(480, context.currentTime + .07);
+      gain.gain.setValueAtTime(.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.0001, .035 * (interfaceVolume / 35)), context.currentTime + .008);
+      gain.gain.exponentialRampToValueAtTime(.0001, context.currentTime + .08);
+      oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + .085);
+    } catch { /* Navigation audio is optional. */ }
   };
+  const choosePanel = (id) => {
+    if (id === activeId) return;
+    setActiveId(id);
+    setWavePulse((value) => value + 1);
+    playTick();
+  };
+  const setGraphic = (name, value) => setGraphics((current) => ({ ...current, [name]: value, preset: "custom" }));
+  const setWatchPref = (name, value) => setWatchPreferences((current) => ({ ...current, [name]: value }));
+  const resetSettings = () => {
+    if (!window.confirm("Restore all site settings to their defaults? Your watch history and account connections will not be changed.")) return;
+    setGraphics({ ...GRAPHICS_DEFAULTS });
+    setMusicEnabled(true);
+    setMusicVolume(SOUND_DEFAULTS.musicVolume);
+    setInterfaceSounds(true);
+    setInterfaceVolume(SOUND_DEFAULTS.interfaceVolume);
+    setReducedMotion(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    setWatchPreferences({ ...WATCH_DEFAULTS });
+    setToast("Settings restored to defaults.");
+  };
+  const exportSettings = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      musicEnabled, musicVolume, interfaceSounds, interfaceVolume, reducedMotion,
+      graphics, watchPreferences,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "crystal-tears-settings.json"; link.click();
+    URL.revokeObjectURL(url);
+    setToast("Your settings export is ready.");
+  };
+  const clearHistory = () => {
+    if (!window.confirm(`Clear ${historyCount} locally saved watch-history ${historyCount === 1 ? "entry" : "entries"}? This cannot be undone.`)) return;
+    onClearHistory?.();
+    setToast("Local watch history cleared.");
+  };
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(""), 2800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   const onKeyDown = (event) => {
-    if (event.key === "ArrowDown" || event.key === "PageDown") { event.preventDefault(); moveBy(1); }
-    else if (event.key === "ArrowUp" || event.key === "PageUp") { event.preventDefault(); moveBy(-1); }
-    else if (event.key === "Home") { event.preventDefault(); selectPanel(0); }
-    else if (event.key === "End") { event.preventDefault(); selectPanel(PANELS.length - 1); }
-    else if (event.key === "Tab" && roomRef.current) {
-      const focusable = [...roomRef.current.querySelectorAll('button:not([disabled]), [tabindex="0"]')];
+    if (event.key === "ArrowDown" && event.target.closest?.(".os-nav")) {
+      event.preventDefault();
+      const all = GROUPS.flatMap((group) => group.items);
+      const next = (all.findIndex((item) => item.id === activeId) + 1) % all.length;
+      choosePanel(all[next].id);
+    } else if (event.key === "ArrowUp" && event.target.closest?.(".os-nav")) {
+      event.preventDefault();
+      const all = GROUPS.flatMap((group) => group.items);
+      const currentIndex = all.findIndex((item) => item.id === activeId);
+      choosePanel(all[(currentIndex - 1 + all.length) % all.length].id);
+    } else if (event.key === "Home" && event.target.closest?.(".os-nav")) { event.preventDefault(); choosePanel("profile"); }
+    else if (event.key === "End" && event.target.closest?.(".os-nav")) { event.preventDefault(); choosePanel("shortcuts-player"); }
+    if (event.key === "Tab" && roomRef.current) {
+      const focusable = [...roomRef.current.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex="0"]')];
       if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
+      const first = focusable[0], last = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   };
-  const onTouchStart = (event) => { lastTouchY.current = event.touches[0]?.clientY ?? null; };
-  const onTouchEnd = (event) => {
-    const endY = event.changedTouches[0]?.clientY;
-    if (lastTouchY.current == null || endY == null) return;
-    const delta = lastTouchY.current - endY;
-    if (Math.abs(delta) > 44) moveBy(delta > 0 ? 1 : -1);
-    lastTouchY.current = null;
+  const onWheel = (event) => {
+    const now = Date.now();
+    if (Math.abs(event.deltaY) < 35 || !event.target.closest?.(".os-nav-scroll") || now - wheelTime.current < 320) return;
+    wheelTime.current = now;
+    const flat = filteredGroups.flatMap((group) => group.items);
+    if (!flat.length) return;
+    event.preventDefault();
+    const currentIndex = flat.findIndex((item) => item.id === activeId);
+    choosePanel(flat[(currentIndex + (event.deltaY > 0 ? 1 : -1) + flat.length) % flat.length].id);
   };
 
-  return (
-    <section
-      ref={roomRef}
-      className="aero-settings-room"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="aero-settings-title"
-      tabIndex={-1}
-      onWheel={onWheel}
-      onKeyDown={onKeyDown}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
-      style={{ "--panel-accent": current.accent, "--panel-index": active }}
-    >
-      <div className="aero-sky" aria-hidden="true" />
-      <div className="aero-cloud aero-cloud-one" aria-hidden="true" />
-      <div className="aero-cloud aero-cloud-two" aria-hidden="true" />
-      <div className="aero-sun-glow" aria-hidden="true" />
-      <svg className={`aero-wave-field phase-${active}`} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="aero-wave-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#72e5ff" stopOpacity=".67" /><stop offset=".55" stopColor="#25a9ff" stopOpacity=".27" /><stop offset="1" stopColor="#ffffff" stopOpacity=".12" /></linearGradient>
-          <linearGradient id="aero-wave-white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" stopOpacity=".82" /><stop offset="1" stopColor="#a9f2ff" stopOpacity=".09" /></linearGradient>
-          <linearGradient id="aero-wave-lime" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#e6ffaf" stopOpacity=".1" /><stop offset=".55" stopColor="#baff70" stopOpacity=".35" /><stop offset="1" stopColor="#ffffff" stopOpacity=".12" /></linearGradient>
-        </defs>
-        <path className="aero-wave aero-wave-back" fill="url(#aero-wave-white)" d="M-80 595 C175 470 272 707 520 608 C770 507 832 433 1092 542 C1318 637 1442 563 1680 459 L1680 1050 L-80 1050Z" />
-        <path className="aero-wave aero-wave-mid" fill="url(#aero-wave-blue)" d="M-80 684 C168 594 302 767 536 684 C810 586 886 501 1092 610 C1322 731 1476 676 1680 574 L1680 1050 L-80 1050Z" />
-        <path className="aero-wave aero-wave-front" fill="url(#aero-wave-lime)" d="M-80 747 C179 657 315 855 582 751 C817 659 969 641 1165 728 C1363 816 1501 779 1680 716 L1680 1050 L-80 1050Z" />
-        <path className="aero-wave-highlight" fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="3" d="M-40 618 C175 498 274 727 527 630 C770 538 851 468 1090 568 C1314 661 1463 589 1640 493" />
-      </svg>
-      <div className="aero-bubble-field" aria-hidden="true">
-        {Array.from({ length: 16 }, (_, index) => <i key={index} style={{ "--bubble-index": index, "--bubble-size": `${14 + (index % 4) * 7}px`, "--bubble-left": `${(index * 6.7) % 100}%`, "--bubble-duration": `${10 + index * 0.8}s`, "--bubble-delay": `${-index * 0.79}s` }} />)}
-      </div>
-      <div className="aero-wave-ripple" key={wavePulse} aria-hidden="true" />
+  const categoryBody = () => {
+    switch (activeId) {
+      case "graphics": return <>
+        <SectionHeading aside="PRESETS APPLY A COMPLETE VISUAL PROFILE">Graphics quality</SectionHeading>
+        <p className="os-panel-intro">Choose a game-style preset, then fine-tune every visual effect below. Editing any option switches the profile to Custom.</p>
+        <div className="os-preset-grid" role="group" aria-label="Graphics quality preset">
+          {Object.entries(PRESET_META).map(([key, preset]) => {
+            const Icon = preset.icon;
+            return <button type="button" key={key} onClick={() => setGraphics({ ...GRAPHICS_PRESETS[key] })} className={`os-preset-card${graphics.preset === key ? " is-selected" : ""}`} aria-pressed={graphics.preset === key}>
+              <span className="os-preset-top"><Icon size={18} /><i>{graphics.preset === key ? "ACTIVE" : key === "ultra" ? "MAX" : ""}</i></span>
+              <strong>{preset.title}</strong><small>{preset.blurb}</small>
+              <span className="os-preset-meter"><i style={{ width: `${({ low: 25, medium: 50, high: 75, ultra: 100 })[key]}%` }} /></span>
+            </button>;
+          })}
+        </div>
+        {graphics.preset === "custom" && <div className="os-custom-note"><Settings2 size={14} /> CUSTOM PROFILE <span>Individual values are in control</span></div>}
+        <SectionHeading aside="BACKGROUND & ATMOSPHERE">Environment</SectionHeading>
+        <SettingsSwitch label="Animated wave backdrop" description="Show the flowing water ribbons behind full-screen settings." icon={Waves} checked={graphics.backgroundWaves} onChange={(value) => setGraphic("backgroundWaves", value)} />
+        <SettingsSwitch label="Floating glass bubbles" description="Decorative bubbles drift through the website background." icon={Sparkles} checked={graphics.ambientBubbles} onChange={(value) => setGraphic("ambientBubbles", value)} />
+        <SettingsSwitch label="Parallax scenery" description="Allow decorative backdrops to shift gently with the page." icon={Move} checked={graphics.parallaxBackdrop} onChange={(value) => setGraphic("parallaxBackdrop", value)} />
+        <SettingsRange label="Particle density" description="How many ambient bubbles appear at once." value={graphics.ambientParticles} onChange={(value) => setGraphic("ambientParticles", value)} />
+        <SettingsRange label="Background brightness" description="Adjust the luminosity of the site’s ambient backdrop." value={graphics.backgroundBrightness} onChange={(value) => setGraphic("backgroundBrightness", value)} />
+        <SectionHeading aside="SURFACES & LIGHT">Interface rendering</SectionHeading>
+        <SettingsSwitch label="Frosted glass panels" description="Use translucent glass surfaces and background blur." icon={MonitorCog} checked={graphics.glassPanels} onChange={(value) => setGraphic("glassPanels", value)} />
+        <SettingsRange label="Glass blur quality" description="Lower values are lighter on older devices." value={graphics.glassBlur} max={32} unit=" px" onChange={(value) => setGraphic("glassBlur", value)} />
+        <SettingsSwitch label="Specular reflections" description="Add glossy highlights to glass and control surfaces." icon={Eye} checked={graphics.reflections} onChange={(value) => setGraphic("reflections", value)} />
+        <SettingsSwitch label="Soft depth shadows" description="Give cards and controls a little lift from the background." icon={Palette} checked={graphics.softShadows} onChange={(value) => setGraphic("softShadows", value)} />
+        <SettingsSwitch label="Glow and bloom" description="Add a soft luminous edge to selected interface details." icon={Sparkles} checked={graphics.glowEffects} onChange={(value) => setGraphic("glowEffects", value)} />
+        <SettingsRange label="Glow intensity" description="Set the strength of highlights and ambient light." value={graphics.glowIntensity} onChange={(value) => setGraphic("glowIntensity", value)} />
+        <SectionHeading aside="DETAIL & MOTION">Fine tuning</SectionHeading>
+        <SettingsSelect label="Artwork sharpness" description="Choose how cover and banner artwork is rendered." value={graphics.artworkQuality} options={[["soft", "Soft"], ["balanced", "Balanced"], ["crisp", "Crisp"]]} onChange={(value) => setGraphic("artworkQuality", value)} />
+        <SettingsSelect label="Layout density" description="Set the general breathing room in control surfaces." value={graphics.layoutDensity || "comfortable"} options={[["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]]} onChange={(value) => setGraphic("layoutDensity", value)} />
+        <SettingsSwitch label="Animated transitions" description="Use smooth page transitions and selection movement." icon={Move} checked={graphics.pageTransitions} onChange={(value) => setGraphic("pageTransitions", value)} />
+        <InfoCard icon={CircleHelp} title="A note on image quality">Artwork comes from its original source; this option adjusts local display sharpness only.</InfoCard>
+      </>;
+      case "sounds": return <>
+        <SectionHeading>Sound & volume</SectionHeading>
+        <p className="os-panel-intro">Set the site soundtrack and small interface cues independently.</p>
+        <SettingsSwitch label="Background music" description="Keep the Crystal Tears soundtrack playing as you browse." icon={musicEnabled ? Volume2 : VolumeX} checked={musicEnabled} onChange={setMusicEnabled} />
+        <SettingsRange label="Music volume" description="The site soundtrack fades with page context at this level." value={musicVolume} onChange={setMusicVolume} />
+        <SettingsSwitch label="Interface sounds" description="Play a soft tick as you move through settings." icon={AudioLines} checked={interfaceSounds} onChange={setInterfaceSounds} />
+        <SettingsRange label="Interface sound level" description="Set the volume of navigation cues." value={interfaceVolume} onChange={setInterfaceVolume} />
+        <InfoCard icon={AudioWaveform} title="Sound is optional">Your browser may require one tap before it allows the background soundtrack to start.</InfoCard>
+      </>;
+      case "motion": return <>
+        <SectionHeading>Motion & accessibility</SectionHeading>
+        <p className="os-panel-intro">Keep the interface lively, or dial back movement across the site.</p>
+        <SettingsSwitch label="Reduce motion" description="Reduce transitions and animated interface details everywhere." icon={Move} checked={reducedMotion} onChange={setReducedMotion} />
+        <SettingsSwitch label="Animated transitions" description="Allow animated page changes and category movement." icon={Waves} checked={graphics.pageTransitions} onChange={(value) => setGraphic("pageTransitions", value)} />
+        <InfoCard icon={BadgeCheck} title="Accessibility comes first">Your device’s Reduce Motion setting is respected even when this switch is off.</InfoCard>
+      </>;
+      case "browsing": return <>
+        <SectionHeading>Browsing preferences</SectionHeading>
+        <p className="os-panel-intro">Tune the ambient details around pages. These options never hide anime artwork or page content.</p>
+        <SettingsSwitch label="Floating bubbles" description="Show the soft ambient bubbles in the site background." icon={Sparkles} checked={graphics.ambientBubbles} onChange={(value) => setGraphic("ambientBubbles", value)} />
+        <SettingsRange label="Bubble density" description="Control how many glass bubbles float at once." value={graphics.ambientParticles} onChange={(value) => setGraphic("ambientParticles", value)} />
+        <SettingsSwitch label="Parallax scenery" description="Let decorative backdrops shift gently as you explore." icon={Move} checked={graphics.parallaxBackdrop} onChange={(value) => setGraphic("parallaxBackdrop", value)} />
+        <InfoCard icon={Compass} title="A calm place to wander">Turn ambient details off whenever you want a quieter page.</InfoCard>
+      </>;
+      case "watching": return <>
+        <SectionHeading>Watching defaults</SectionHeading>
+        <p className="os-panel-intro">These defaults are used when you open a title. You can still change both on each watch page.</p>
+        <SettingsSelect label="Preferred audio" description="The default audio choice for newly opened titles." value={watchPreferences.defaultVariant === "dub" ? "dub" : "sub"} options={[["sub", "Subtitled"], ["dub", "Dubbed"]]} onChange={(value) => setWatchPref("defaultVariant", value)} />
+        <SettingsSelect label="Preferred player" description="The default provider when opening a title to watch." value={PROVIDERS.some(([key]) => key === watchPreferences.defaultProvider) ? watchPreferences.defaultProvider : "mclaren"} options={PROVIDERS} onChange={(value) => setWatchPref("defaultProvider", value)} />
+        <InfoCard icon={Clapperboard} title="You’re always in control">The selected provider and audio can still be changed from the watch page.</InfoCard>
+      </>;
+      case "profile": return <>
+        <SectionHeading>Your account</SectionHeading>
+        <div className="os-account-card"><span className="os-avatar">{accountName.slice(0, 1).toUpperCase()}</span><div><strong>{accountName}</strong><small>{user ? `Connected with ${accountProvider || "your anime profile"}` : "Browsing as a guest"}</small></div><span className={`os-account-dot${user ? " is-connected" : ""}`} /></div>
+        <InfoCard icon={LockKeyhole} title="Stored on this device">Your site preferences are saved locally in this browser.</InfoCard>
+        <InfoCard icon={UserRound} title="Profile & privacy">Manage profile details and anime-account privacy from the Profile section.</InfoCard>
+        <button className="os-primary-action" type="button" onClick={onOpenProfile}>{user ? "Manage profile" : "Sign in or create a profile"}<ChevronRight size={17} /></button>
+      </>;
+      case "connected": return <>
+        <SectionHeading>Connected accounts</SectionHeading>
+        <p className="os-panel-intro">Link an anime profile to sync your library and see account-specific recommendations.</p>
+        {["AniList", "MyAnimeList"].map((provider) => {
+          const connected = Boolean(user && (provider === "AniList" ? /anilist/i.test(accountProvider) : /myanimelist|\bmal\b/i.test(accountProvider)));
+          return <div className="os-connection-row" key={provider}><span className="os-connection-mark">{provider === "AniList" ? "A" : "M"}</span><span><strong>{provider}</strong><small>{connected ? `Connected as ${accountName}` : "Not connected"}</small></span><span className={`os-connection-state${connected ? " is-connected" : ""}`}>{connected ? "CONNECTED" : "AVAILABLE"}</span></div>;
+        })}
+        <InfoCard icon={Link2} title="Manage connections securely">Connect or disconnect AniList and MyAnimeList through the Profile sign-in screen.</InfoCard>
+        <button className="os-primary-action" type="button" onClick={onOpenProfile}>Open account connections<ChevronRight size={17} /></button>
+      </>;
+      case "data": return <>
+        <SectionHeading>Data management</SectionHeading>
+        <p className="os-panel-intro">Your settings and guest watch history stay in this browser. Nothing here deletes your connected account.</p>
+        <div className="os-data-card"><Database size={20} /><div><strong>Export site settings</strong><small>Download your graphics, sound and playback preferences as a JSON file.</small></div><button type="button" onClick={exportSettings}>EXPORT</button></div>
+        <div className="os-data-card"><History size={20} /><div><strong>Local watch history</strong><small>{historyCount} {historyCount === 1 ? "saved title" : "saved titles"} on this device.</small></div><button type="button" className="is-muted" onClick={() => choosePanel("history")}>VIEW</button></div>
+        <SectionHeading>Reset</SectionHeading>
+        <div className="os-danger-card"><div><strong>Restore default settings</strong><small>Resets visual, sound and playback preferences. Your account and watch history stay untouched.</small></div><button type="button" onClick={resetSettings}>RESTORE</button></div>
+      </>;
+      case "history": return <>
+        <SectionHeading>History & progress</SectionHeading>
+        <p className="os-panel-intro">Your recent titles and episode progress are remembered locally so you can pick up where you left off.</p>
+        <div className="os-history-count"><History size={25} /><span><strong>{historyCount}</strong><small>titles saved on this device</small></span></div>
+        <button className="os-danger-card os-danger-button" type="button" onClick={clearHistory} disabled={!historyCount}><span><strong>Clear local watch history</strong><small>Remove locally saved recent titles and progress from this device.</small></span><span>{historyCount ? "CLEAR" : "EMPTY"}</span></button>
+        <InfoCard icon={Database} title="Connected libraries are separate">This only clears this browser’s recent-watch list; it does not alter AniList or MyAnimeList.</InfoCard>
+      </>;
+      case "language": return <>
+        <SectionHeading>Language & region</SectionHeading>
+        <p className="os-panel-intro">Choose the language used for website controls.</p>
+        <SettingsSelect label="Interface language" description="More interface translations will be added when available." value="en" options={[["en", "English"]]} onChange={() => {}} />
+        <InfoCard icon={Languages} title="Language availability">Crystal Tears is currently available in English.</InfoCard>
+      </>;
+      case "shortcuts-general": return <ShortcutList title="General shortcuts" rows={[["↑ / ↓", "Move between settings sections"], ["Home", "Jump to the first settings section"], ["End", "Jump to the last settings section"], ["Esc", "Close the settings screen"]]} />;
+      case "shortcuts-watching": return <>
+        <SectionHeading>Watching shortcuts</SectionHeading>
+        <InfoCard icon={Clapperboard} title="Shortcuts depend on the provider">Video providers run inside their own player frames, so their playback keys can differ. Use the controls shown by the selected provider.</InfoCard>
+        <SettingsSelect label="Default audio" description="Choose the audio track preference used for new titles." value={watchPreferences.defaultVariant === "dub" ? "dub" : "sub"} options={[["sub", "Subtitled"], ["dub", "Dubbed"]]} onChange={(value) => setWatchPref("defaultVariant", value)} />
+      </>;
+      case "shortcuts-player": return <>
+        <SectionHeading>Player controls</SectionHeading>
+        <InfoCard icon={Gamepad2} title="Your player, your controls">The player is supplied by the selected video source. For reliable controls across providers, use the on-screen buttons.</InfoCard>
+        <div className="os-key-row"><span>FULL SCREEN</span><kbd>Player control</kbd></div>
+        <div className="os-key-row"><span>CAPTIONS & AUDIO</span><kbd>Provider menu</kbd></div>
+        <div className="os-key-row"><span>PLAYBACK SEEK</span><kbd>Provider controls</kbd></div>
+      </>;
+      default: return <ShortcutList title="Watching shortcuts" rows={[["↑ / ↓", "Move through settings sections"], ["Esc", "Close settings"]]} />;
+    }
+  };
 
-      <div className="aero-settings-shell">
-        <aside className="aero-settings-rail" aria-label="Settings navigation">
-          <button ref={closeRef} className="aero-settings-mark" type="button" onClick={onClose} aria-label="Close settings and return to the site">
-            <img src="/site-icon.jpg" alt="" /><span className="aero-mark-glint" />
-          </button>
-          <div className="aero-rail-caption">EXPERIENCE</div>
-          <nav className="aero-category-list" aria-label="Settings categories">
-            {PANELS.map((panel, index) => {
-              const Icon = panel.icon;
-              return <button
-                key={panel.id}
-                type="button"
-                className={`aero-category${active === index ? " is-active" : ""}`}
-                aria-current={active === index ? "page" : undefined}
-                aria-label={`${panel.title} settings`}
-                onClick={() => selectPanel(index)}
-                style={{ "--category-accent": panel.accent }}
-              >
-                <span className="aero-category-number">{panel.number}</span>
-                <span className="aero-category-icon"><Icon size={19} /></span>
-                <span className="aero-category-name">{panel.title}</span>
-                <span className="aero-category-gloss" />
-              </button>;
-            })}
-          </nav>
-          <div className="aero-rail-bottom"><span className="aero-online-dot" />LOCAL SETTINGS</div>
+  return <section
+    ref={roomRef}
+    className="ct-settings-screen"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ct-settings-title"
+    tabIndex={-1}
+    onKeyDown={onKeyDown}
+    onWheel={onWheel}
+    style={{ "--ct-settings-glass-blur": `${graphics.glassBlur}px`, "--ct-settings-brightness": `${graphics.backgroundBrightness}%`, "--ct-settings-glow": graphics.glowIntensity / 100, "--ct-settings-density": graphics.layoutDensity || "comfortable" }}
+  >
+    <div className="ct-settings-sky" aria-hidden="true" />
+    <svg className="ct-settings-wave-layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="ct-setting-wave-cyan" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#70def8" stopOpacity=".29" /><stop offset="1" stopColor="#73bfff" stopOpacity=".08" /></linearGradient>
+        <linearGradient id="ct-setting-wave-glint" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".75" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+      </defs>
+      <path className="ct-setting-wave wave-a" fill="url(#ct-setting-wave-cyan)" d="M-80 680 C180 550 260 740 520 660 C795 575 860 485 1090 580 C1335 682 1470 590 1680 520 L1680 1060 L-80 1060Z" />
+      <path className="ct-setting-wave wave-b" fill="url(#ct-setting-wave-cyan)" d="M-80 770 C180 685 295 865 558 760 C820 655 917 610 1130 704 C1365 808 1474 720 1680 655 L1680 1060 L-80 1060Z" />
+      <path className="ct-setting-wave-line" fill="none" stroke="url(#ct-setting-wave-glint)" strokeWidth="2" d="M-40 701 C180 575 270 758 528 674 C790 591 875 515 1090 606 C1320 704 1465 626 1650 553" />
+    </svg>
+    {graphics.ambientBubbles && graphics.ambientParticles > 0 && <div className="ct-settings-orbs" aria-hidden="true">{Array.from({ length: Math.max(1, Math.min(12, Math.round(graphics.ambientParticles / 8))) }, (_, i) => <i key={i} style={{ "--orb-i": i, "--orb-left": `${i * 8.5}%`, "--orb-size": `${12 + (i % 3) * 9}px`, "--orb-duration": `${11 + i * .9}s`, "--orb-delay": `${-i * .8}s` }} />)}</div>}
+    <div className="ct-settings-ripple" key={wavePulse} aria-hidden="true" />
+
+    <div className="ct-settings-frame">
+      <header className="ct-settings-header">
+        <button ref={closeRef} className="ct-settings-brand" type="button" onClick={onClose} aria-label="Close settings">
+          <span className="ct-brand-orb"><Settings2 size={19} /></span><span><b>CRYSTAL TEARS</b><small>SYSTEM SETTINGS</small></span>
+        </button>
+        <label className="ct-settings-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search settings" aria-label="Search settings" /><kbd>/</kbd></label>
+        <div className="ct-profile-chip"><span className="ct-profile-avatar">{accountName.slice(0, 1).toUpperCase()}</span><span>{accountName}</span></div>
+        <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
+      </header>
+
+      <div className="ct-settings-layout">
+        <aside className="ct-settings-sidebar" aria-label="Settings navigation">
+          <div className="ct-sidebar-scroll os-nav-scroll">
+            {filteredGroups.map((group) => <section className="ct-nav-group" key={group.title}>
+              <h2>{group.title}</h2>
+              <nav className="os-nav" aria-label={group.title}>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return <button key={item.id} type="button" className={`ct-nav-item${activeId === item.id ? " is-active" : ""}`} aria-current={activeId === item.id ? "page" : undefined} onClick={() => choosePanel(item.id)}>
+                    <Icon size={18} /><span>{item.label}</span><ChevronRight className="ct-nav-chevron" size={15} />
+                  </button>;
+                })}
+              </nav>
+            </section>)}
+            {!filteredGroups.length && <div className="ct-no-results">No settings found for “{query}”.</div>}
+          </div>
+          <div className="ct-sidebar-version"><span className="ct-status-dot" />SAVED ON THIS DEVICE</div>
         </aside>
 
-        <main className="aero-settings-main">
-          <header className="aero-settings-topbar">
-            <div className="aero-brand-lockup"><span className="aero-brand-orb"><Settings2 size={18} /></span><span>CRYSTAL TEARS <i>·</i> SYSTEM SETUP</span></div>
-            <div className="aero-speed-readout"><span>PROFILE</span><b>{current.number}</b><span>/ 03</span></div>
-            <button className="aero-close-button" type="button" onClick={onClose}><span>BACK TO SITE</span><X size={17} /></button>
-          </header>
-
-          <div className="aero-settings-content">
-            <div className="aero-copy-column">
-              <div className="aero-page-kicker"><span className="aero-kicker-line" />GLOBAL PREFERENCES / {current.number}</div>
-              <h1 id="aero-settings-title">SITE<br /><span>EXPERIENCE</span><b>✦</b></h1>
-              <p className="aero-page-description">Tune the feel of your little world.<br />Changes are saved on this device.</p>
-              <div className="aero-scroll-cue"><span className="aero-scroll-ring"><ChevronDown size={14} /></span><span>SCROLL OR SWIPE<br /><b>TO CHANGE CATEGORY</b></span></div>
-            </div>
-
-            <section className="aero-control-card" aria-label={`${current.title} settings`} aria-live="polite">
-              <div className="aero-card-gloss" aria-hidden="true" />
-              <div className="aero-card-topline"><span className="aero-card-status"><i /> SETTINGS ACTIVE</span><span className="aero-card-index">{current.number}<small> / 03</small></span></div>
-              <div className="aero-card-heading">
-                <span className="aero-large-icon" style={{ "--category-accent": current.accent }}><current.icon size={28} /></span>
-                <div><span className="aero-card-eyebrow">CATEGORY / {current.number}</span><h2 key={`heading-${active}`}>{current.title}</h2><p>{current.subtitle}</p></div>
-              </div>
-              <div className="aero-control-list" key={`list-${active}`}>
-                {current.id === "sound" && <>
-                  <SettingToggle label="Background music" description="Let the site soundtrack play between pages." checked={musicEnabled} onChange={setMusicEnabled} icon={musicEnabled ? Volume2 : VolumeX} accent={current.accent} />
-                  <SettingToggle label="Navigation sound" description="A soft sonic tick as you move through settings." checked={interfaceSounds} onChange={setInterfaceSounds} icon={AudioLines} accent={current.accent} />
-                </>}
-                {current.id === "motion" && <>
-                  <SettingToggle label="Reduce motion" description="Soften transitions and animated details across the site." checked={reducedMotion} onChange={setReducedMotion} icon={Move} accent={current.accent} />
-                  <div className="aero-info-pill"><Check size={15} /> Your device’s accessibility preference is respected too.</div>
-                </>}
-                {current.id === "visuals" && <>
-                  <SettingToggle label="Ambient bubbles" description="Show the soft floating details around your pages." checked={ambientVisuals} onChange={setAmbientVisuals} icon={Eye} accent={current.accent} />
-                  <div className="aero-info-pill"><Check size={15} /> Artwork and page backgrounds are unchanged.</div>
-                </>}
-              </div>
-              <div className="aero-card-bottom"><span>CRYSTAL TEARS OS</span><span>PERSONALIZED FOR YOU <i>✦</i></span></div>
-            </section>
-
-            <div className="aero-orbit-art" aria-hidden="true">
-              <span className="aero-orbit orbit-one" /><span className="aero-orbit orbit-two" /><span className="aero-orbit orbit-three" />
-              <span className="aero-glass-sphere"><i /><b /></span><span className="aero-orbit-caption">FEEL THE FLOW</span>
-            </div>
+        <main className="ct-settings-main">
+          <div className="ct-settings-heading">
+            <div><span className="ct-settings-eyebrow">PREFERENCES <i>／</i> {GROUPS.find((group) => group.items.some((item) => item.id === activeId))?.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>Set up your Crystal Tears experience just the way you like it.</p></div>
+            <span className="ct-settings-heading-mark"><active.icon size={23} /></span>
           </div>
-
-          <footer className="aero-settings-footer"><span>01 — SOUND</span><span className="aero-footer-track"><i style={{ transform: `translateX(${active * 100}%)` }} /></span><span>03 — VISUALS</span><span className="aero-footer-note">A LITTLE ESCAPE, EVERY DAY</span></footer>
+          <div className="ct-settings-panel-scroll" key={activeId}>
+            <section className="ct-settings-panel" aria-label={`${active.label} settings`} data-density={graphics.layoutDensity || "comfortable"}>
+              {categoryBody()}
+            </section>
+            <footer className="ct-settings-panel-footer"><span>CRYSTAL TEARS · PERSONAL SETUP</span><span>CHANGES SAVE AUTOMATICALLY</span></footer>
+          </div>
         </main>
       </div>
-    </section>
-  );
+      {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
+    </div>
+  </section>;
+}
+
+function ShortcutList({ title, rows }) {
+  return <><SectionHeading>{title}</SectionHeading><p className="os-panel-intro">Quick ways to move around the settings screen.</p>{rows.map(([keys, label]) => <div className="os-key-row" key={keys}><span>{label}</span><kbd>{keys}</kbd></div>)}<InfoCard icon={Keyboard} title="Keyboard friendly">The category menu supports arrow navigation, Home, and End.</InfoCard></>;
 }
