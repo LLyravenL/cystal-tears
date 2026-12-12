@@ -17,6 +17,7 @@ import { createPortal } from "react-dom";
 import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
+import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
@@ -119,6 +120,10 @@ const clean = (s) => (s || "").replace(/<br\s*\/?\s*>/gi, " ").replace(/<[^>]*>/
 
 function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(key)); return x ?? fallback; } catch { return fallback; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+function preferenceObject(key, fallback) {
+  const saved = read(key, null);
+  return saved && typeof saved === "object" && !Array.isArray(saved) ? { ...fallback, ...saved } : { ...fallback };
+}
 
 function Thumb({ anime, className = "", banner = false }) {
   // Banner first (when asked for), then the sharpest cover, then the usual one, then the placeholder.
@@ -189,14 +194,16 @@ export default function App() {
   const [musicEnabled, setMusicEnabled] = useState(() => {
     try { const saved = localStorage.getItem("ct-music-enabled"); return saved !== null ? JSON.parse(saved) : true; } catch { return true; }
   });
+  const [musicVolume, setMusicVolume] = useState(() => Math.max(0, Math.min(100, Number(read("ct-music-volume", SOUND_DEFAULTS.musicVolume)) || 0)));
 
   useEffect(() => { localStorage.setItem("ct-music-enabled", JSON.stringify(musicEnabled)); }, [musicEnabled]);
+  useEffect(() => { write("ct-music-volume", musicVolume); }, [musicVolume]);
 
   return (
     <Boundary>
-      <BackgroundMusic enabled={musicEnabled} />
+      <BackgroundMusic enabled={musicEnabled} volume={musicVolume} />
       <AccessGate>
-        <AeroApp musicEnabled={musicEnabled} setMusicEnabled={setMusicEnabled} />
+        <AeroApp musicEnabled={musicEnabled} setMusicEnabled={setMusicEnabled} musicVolume={musicVolume} setMusicVolume={setMusicVolume} />
       </AccessGate>
     </Boundary>
   );
@@ -215,24 +222,54 @@ function useLandscapeWatch() {
   return landscape;
 }
 
-function AeroApp({ musicEnabled, setMusicEnabled }) {
+function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume }) {
   const landscapeWatch = useLandscapeWatch();
   const [initialNavigation] = useState(() => readNavigation(window.history.state, location.search));
   const [view, setView] = useState(initialNavigation.view);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
   const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));
+  const [interfaceVolume, setInterfaceVolume] = useState(() => Math.max(0, Math.min(100, Number(read("ct-interface-volume", SOUND_DEFAULTS.interfaceVolume)) || 0)));
   const [reducedMotion, setReducedMotion] = useState(() => {
     if (read("ct-reduced-motion", null) !== null) return read("ct-reduced-motion", false);
     return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   });
-  const [ambientVisuals, setAmbientVisuals] = useState(() => read("ct-ambient-visuals", true));
+  const [graphics, setGraphics] = useState(() => {
+    const saved = read("ct-graphics-preferences", null);
+    const legacyBubbles = read("ct-ambient-visuals", true);
+    return saved && typeof saved === "object" && !Array.isArray(saved)
+      ? { ...GRAPHICS_DEFAULTS, ...saved }
+      : { ...GRAPHICS_DEFAULTS, ambientBubbles: legacyBubbles };
+  });
+  const [watchPreferences, setWatchPreferences] = useState(() => preferenceObject("ct-watch-preferences", WATCH_DEFAULTS));
   useEffect(() => { write("ct-interface-sounds", interfaceSounds); }, [interfaceSounds]);
+  useEffect(() => { write("ct-interface-volume", interfaceVolume); }, [interfaceVolume]);
   useEffect(() => { write("ct-reduced-motion", reducedMotion); }, [reducedMotion]);
-  useEffect(() => { write("ct-ambient-visuals", ambientVisuals); }, [ambientVisuals]);
   useEffect(() => {
-    document.documentElement.classList.toggle("ct-motion-reduced", reducedMotion);
-    return () => document.documentElement.classList.remove("ct-motion-reduced");
-  }, [reducedMotion]);
+    write("ct-graphics-preferences", graphics);
+    write("ct-ambient-visuals", graphics.ambientBubbles);
+  }, [graphics]);
+  useEffect(() => { write("ct-watch-preferences", watchPreferences); }, [watchPreferences]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("ct-motion-reduced", reducedMotion);
+    root.classList.toggle("ct-graphics-no-waves", !graphics.backgroundWaves);
+    root.classList.toggle("ct-graphics-no-glass", !graphics.glassPanels);
+    root.classList.toggle("ct-graphics-no-reflections", !graphics.reflections);
+    root.classList.toggle("ct-graphics-no-shadows", !graphics.softShadows);
+    root.classList.toggle("ct-graphics-no-glow", !graphics.glowEffects);
+    root.classList.toggle("ct-graphics-no-parallax", !graphics.parallaxBackdrop);
+    root.classList.toggle("ct-graphics-no-transitions", !graphics.pageTransitions);
+    root.classList.toggle("ct-graphics-low", graphics.preset === "low");
+    root.classList.toggle("ct-artwork-soft", graphics.artworkQuality === "soft");
+    root.classList.toggle("ct-artwork-balanced", graphics.artworkQuality === "balanced");
+    root.style.setProperty("--ct-background-brightness", `${graphics.backgroundBrightness}%`);
+    root.style.setProperty("--ct-glass-blur", `${graphics.glassBlur}px`);
+    root.style.setProperty("--ct-glow-strength", `${graphics.glowIntensity / 100}`);
+    return () => {
+      ["ct-motion-reduced","ct-graphics-no-waves","ct-graphics-no-glass","ct-graphics-no-reflections","ct-graphics-no-shadows","ct-graphics-no-glow","ct-graphics-no-parallax","ct-graphics-no-transitions","ct-graphics-low","ct-artwork-soft","ct-artwork-balanced"].forEach((name) => root.classList.remove(name));
+      ["--ct-background-brightness","--ct-glass-blur","--ct-glow-strength"].forEach((name) => root.style.removeProperty(name));
+    };
+  }, [reducedMotion, graphics]);
   const [titleSyncLaunchId, setTitleSyncLaunchId] = useState(() => {
     const params = new URLSearchParams(location.search);
     const id = params.get("anime") || "";
@@ -889,7 +926,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     setHistory((prev) => [{ id: anime.id, idAniList: anime.idAniList, title: anime.title, coverImage: anime.coverImage || { large: coverOf(anime) }, bannerImage: anime.bannerImage, episode: ep, variant: recordedVariant, updatedAt: Date.now(), episodes: anime.episodes, format: anime.format, seasonYear: anime.seasonYear }, ...prev.filter((x) => String(x.id) !== String(anime.id))].slice(0, 30));
   }
   
-  function openTitle(anime, ep = 1, v = "sub") {
+  function openTitle(anime, ep = 1, v = watchPreferences.defaultVariant === "dub" ? "dub" : "sub") {
     if (view !== "title") setReturnView(view);
     const aniListId = anime.idAniList || getAniListId(anime.idMal || anime.id);
     // The same rule here as in the list: a card from AniList carries an AniList number in `id`, and
@@ -904,6 +941,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     setSelected(enrichedAnime); 
     setEpisode(ep); 
     setVariant(v); 
+    setProvider(PROVIDERS[watchPreferences.defaultProvider] ? watchPreferences.defaultProvider : "mclaren");
     nav("title"); 
   }
   
@@ -915,12 +953,13 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
     nav("together");
   }
   
-  function watch(anime, ep = 1, v = "sub") {
+  function watch(anime, ep = 1, v = watchPreferences.defaultVariant === "dub" ? "dub" : "sub") {
     const aniListId = anime.idAniList || getAniListId(anime.idMal || anime.id);
     const enrichedAnime = { ...anime, idAniList: aniListId || anime.id };
     setSelected(enrichedAnime); 
     setEpisode(ep); 
     setVariant(v); 
+    setProvider(PROVIDERS[watchPreferences.defaultProvider] ? watchPreferences.defaultProvider : "mclaren");
     if (anime.status !== "NOT_YET_RELEASED") record(enrichedAnime, ep, v); 
     nav("watch"); 
   }
@@ -1011,7 +1050,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
       {/* The wrapper keeps its place in React; the YouTube API owns everything inside it. */}
       <div className="mr-host" aria-hidden="true"><div id={TAPE_HOST_ID} /></div>
       <CreatorMusic active={view === "creator"} />
-      {ambientVisuals && view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles />}
+      {graphics.ambientBubbles && graphics.ambientParticles > 0 && view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles density={graphics.ambientParticles} />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
       <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
@@ -1257,12 +1296,22 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
         <SettingsPage
           musicEnabled={musicEnabled}
           setMusicEnabled={setMusicEnabled}
+          musicVolume={musicVolume}
+          setMusicVolume={setMusicVolume}
           interfaceSounds={interfaceSounds}
           setInterfaceSounds={setInterfaceSounds}
+          interfaceVolume={interfaceVolume}
+          setInterfaceVolume={setInterfaceVolume}
           reducedMotion={reducedMotion}
           setReducedMotion={setReducedMotion}
-          ambientVisuals={ambientVisuals}
-          setAmbientVisuals={setAmbientVisuals}
+          graphics={graphics}
+          setGraphics={setGraphics}
+          watchPreferences={watchPreferences}
+          setWatchPreferences={setWatchPreferences}
+          account={account}
+          historyCount={history.length}
+          onClearHistory={() => setHistory([])}
+          onOpenProfile={() => nav("profile")}
           onClose={() => nav("home")}
         />,
         document.body,
@@ -1343,7 +1392,7 @@ function CreatorPage() {
   );
 }
 
-function FloatingBubbles() {
+function FloatingBubbles({ density = 80 }) {
   const [visible, setVisible] = useState(() => !document.hidden);
   useEffect(() => {
     const handler = () => setVisible(!document.hidden);
@@ -1352,7 +1401,7 @@ function FloatingBubbles() {
   }, []);
   return createPortal(
     <div className={`floating-bubbles${visible ? "" : " paused"}`} aria-hidden="true">
-      {Array.from({ length: 10 }, (_, i) => (
+      {Array.from({ length: Math.max(1, Math.min(10, Math.round(density / 10))) }, (_, i) => (
         <i key={i} style={{ left: `${60 + ((i * 17) % 40)}vw`, top: "-70px", width: `${28 + (i % 3) * 13}px`, height: `${28 + (i % 3) * 13}px`, animationDelay: `${-i * 3.7}s`, animationDuration: `${20 + (i % 4) * 3}s` }} />
       ))}
     </div>, document.body
