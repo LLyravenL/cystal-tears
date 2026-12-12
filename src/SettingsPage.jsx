@@ -197,32 +197,6 @@ export default function SettingsPage({
     else optionRefs.current[activeId]?.focus({ preventScroll: true });
   }, [started]);
 
-  // One wheel handler for the whole menu: rows keep their click behaviour, but a
-  // wheel over them scrolls the panel (or the shell) as if the pointer were on it.
-  useEffect(() => {
-    const host = menuRef.current;
-    if (!host || !started) return undefined;
-    const onWheel = (event) => {
-      if (event.ctrlKey) return;                      // pinch-zoom stays the browser's
-      const candidates = scrollableAncestors(event, host);
-      if (!candidates.length) return;
-      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
-      for (const scroller of candidates) {
-        const before = scroller.scrollTop;
-        const limit = scroller.scrollHeight - scroller.clientHeight;
-        const next = Math.max(0, Math.min(limit, before + delta));
-        if (next !== before) {
-          scroller.scrollTop = next;
-          event.preventDefault();
-          return;
-        }
-      }
-      // Every box is already at its end: let the browser decide.
-    };
-    host.addEventListener("wheel", onWheel, { passive: false });
-    return () => host.removeEventListener("wheel", onWheel);
-  }, [started]);
-
   const playTick = () => {
     if (!interfaceSoundRef.current) return;
     try {
@@ -649,26 +623,6 @@ export default function SettingsPage({
   </section></LangContext.Provider>;
 }
 
-
-// Wheel and trackpad scrolling must never be swallowed by the rows. A row is a
-// full-width click target, and when the box under the pointer is not the thing
-// that scrolls, some browsers drop the wheel on a container that cannot move.
-// This walks up to every scrollable box and gives the delta to the first one
-// that can actually move, so hovering a row scrolls exactly like hovering the
-// background. Clicking a row is untouched.
-function scrollableAncestors(event, root) {
-  const found = [];
-  let node = event.target instanceof Element ? event.target : null;
-  while (node && node !== root) {
-    if (node.scrollHeight > node.clientHeight + 1) {
-      const style = typeof getComputedStyle === "function" ? getComputedStyle(node) : null;
-      const overflow = style ? `${style.overflowY}` : "";
-      if (overflow === "auto" || overflow === "scroll" || overflow === "overlay") found.push(node);
-    }
-    node = node.parentElement;
-  }
-  return found;
-}
 
 function ShortcutList({ title, rows }) {
   return <><SectionHeading>{title}</SectionHeading><p className="os-panel-intro">Quick ways to move around the settings screen.</p>{rows.map(([keys, label]) => <div className="os-key-row" key={keys}><span>{label}</span><kbd>{keys}</kbd></div>)}<InfoCard icon={Keyboard} title="Keyboard friendly">Browse settings cards with the arrow keys. Home and End jump to the first and last result.</InfoCard></>;
