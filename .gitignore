@@ -21,3 +21,6 @@ data/vn-owner-keys.json
 
 # Local browser checks and build-tool scratch files
 .cache/
+
+# Agent scratch space (local renders, throwaway harnesses)
+.arena/
