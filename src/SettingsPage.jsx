@@ -10,12 +10,8 @@ import {
   VolumeX, Upload, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
-import { LANGUAGES, translator } from "./i18n.js";
-import { createContext, useContext } from "react";
-
-// Rows, headings and cards read the language from here, so adding a language
-// never means touching each call site.
-const LangContext = createContext((text) => text);
+import { LANGUAGES, translator, LangContext } from "./i18n.js";
+import { useContext } from "react";
 import "./settings.css";
 
 const GROUPS = [
@@ -513,7 +509,7 @@ export default function SettingsPage({
     }, 620);
   };
 
-  return <section
+  return <LangContext.Provider value={t}><section
     ref={roomRef}
     className={`ct-settings-screen${started ? " is-menu-open" : ""}${started && sheetOpen ? " is-sheet-open" : ""}`}
     role="dialog"
@@ -538,7 +534,7 @@ export default function SettingsPage({
       </div>
       <button ref={startRef} className="ct-splash-start" type="button" onClick={startGame}>{t("PRESS START")}</button>
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
-    </main> : <LangContext.Provider value={t}><div className="ct-menu">
+    </main> : <div className="ct-menu">
       <div className="ct-menu-sky" aria-hidden="true" />
       <div className="ct-menu-stripes" aria-hidden="true"><i /><i /><i /></div>
       <div className="ct-menu-girl" aria-hidden="true"><img src="/menu-artist-racing.webp" alt="" /></div>
@@ -609,8 +605,8 @@ export default function SettingsPage({
       </div>
 
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
-    </div></LangContext.Provider>}
-  </section>;
+    </div>}
+  </section></LangContext.Provider>;
 }
 
 function ShortcutList({ title, rows }) {
