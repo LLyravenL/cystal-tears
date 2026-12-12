@@ -10,6 +10,10 @@
     <meta name="apple-mobile-web-app-title" content="Crystal Tears" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The menu artwork is the one picture the settings screen cannot do without:
+         fetch it with the page, at high priority, so it never fades in late. -->
+    <link rel="preload" as="image" href="/menu-artist.png" fetchpriority="high" />
+    <link rel="preload" as="image" href="/menu-artist-racing.webp" fetchpriority="low" />
     <!-- The station streams, the cover art lookups and the video thumbnails are the only origins
          this page talks to directly. Naming them here saves a DNS + TLS round trip on the first
          song, which on a slow phone is most of the wait before anything appears. -->
