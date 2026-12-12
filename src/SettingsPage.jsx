@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AudioLines, AudioWaveform, BadgeCheck, ChevronRight, CircleHelp, Clapperboard, Command,
+  AudioLines, AudioWaveform, BadgeCheck, ChevronLeft, ChevronRight, CircleHelp, Clapperboard,
   Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages, Link2, LockKeyhole,
   MonitorCog, Move, Palette, Search, Settings2, Sparkles, UserRound, Volume2, VolumeX, Waves, X,
 } from "lucide-react";
@@ -93,6 +93,7 @@ export default function SettingsPage({
   const searchRef = useRef(null);
   const audioRef = useRef(null);
   const wheelTime = useRef(0);
+  const optionRefs = useRef({});
   const closeCallback = useRef(onClose);
   closeCallback.current = onClose;
   const interfaceSoundRef = useRef(interfaceSounds);
@@ -107,6 +108,15 @@ export default function SettingsPage({
     if (!search) return GROUPS;
     return GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => `${item.label} ${item.search} ${group.title}`.toLowerCase().includes(search)) })).filter((group) => group.items.length);
   }, [query]);
+  const visibleItems = filteredGroups.flatMap((group) => group.items);
+  const allItems = GROUPS.flatMap((group) => group.items);
+  const selectorItems = visibleItems.length ? visibleItems : allItems;
+  const activeGroup = GROUPS.find((group) => group.items.some((item) => item.id === activeId)) || GROUPS[1];
+  const activePosition = Math.max(0, allItems.findIndex((item) => item.id === activeId));
+
+  useEffect(() => {
+    optionRefs.current[activeId]?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: reducedMotion ? "auto" : "smooth" });
+  }, [activeId, query, reducedMotion]);
 
   useEffect(() => {
     previousFocus.current = document.activeElement;
@@ -150,6 +160,9 @@ export default function SettingsPage({
     setWavePulse((value) => value + 1);
     playTick();
   };
+  useEffect(() => {
+    if (query.trim() && visibleItems.length && !visibleItems.some((item) => item.id === activeId)) choosePanel(visibleItems[0].id);
+  }, [query]);
   const setGraphic = (name, value) => setGraphics((current) => ({ ...current, [name]: value, preset: "custom" }));
   const setWatchPref = (name, value) => setWatchPreferences((current) => ({ ...current, [name]: value }));
   const resetSettings = () => {
@@ -188,18 +201,17 @@ export default function SettingsPage({
   }, [toast]);
 
   const onKeyDown = (event) => {
-    if (event.key === "ArrowDown" && event.target.closest?.(".os-nav")) {
+    const inSelector = event.target.closest?.(".ct-option-track");
+    if (inSelector && ["ArrowDown", "ArrowRight"].includes(event.key)) {
       event.preventDefault();
-      const all = GROUPS.flatMap((group) => group.items);
-      const next = (all.findIndex((item) => item.id === activeId) + 1) % all.length;
-      choosePanel(all[next].id);
-    } else if (event.key === "ArrowUp" && event.target.closest?.(".os-nav")) {
+      const next = (Math.max(0, selectorItems.findIndex((item) => item.id === activeId)) + 1) % selectorItems.length;
+      choosePanel(selectorItems[next].id);
+    } else if (inSelector && ["ArrowUp", "ArrowLeft"].includes(event.key)) {
       event.preventDefault();
-      const all = GROUPS.flatMap((group) => group.items);
-      const currentIndex = all.findIndex((item) => item.id === activeId);
-      choosePanel(all[(currentIndex - 1 + all.length) % all.length].id);
-    } else if (event.key === "Home" && event.target.closest?.(".os-nav")) { event.preventDefault(); choosePanel("profile"); }
-    else if (event.key === "End" && event.target.closest?.(".os-nav")) { event.preventDefault(); choosePanel("shortcuts-player"); }
+      const currentIndex = Math.max(0, selectorItems.findIndex((item) => item.id === activeId));
+      choosePanel(selectorItems[(currentIndex - 1 + selectorItems.length) % selectorItems.length].id);
+    } else if (inSelector && event.key === "Home") { event.preventDefault(); choosePanel(selectorItems[0].id); }
+    else if (inSelector && event.key === "End") { event.preventDefault(); choosePanel(selectorItems[selectorItems.length - 1].id); }
     if (event.key === "Tab" && roomRef.current) {
       const focusable = [...roomRef.current.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex="0"]')];
       if (!focusable.length) return;
@@ -210,13 +222,13 @@ export default function SettingsPage({
   };
   const onWheel = (event) => {
     const now = Date.now();
-    if (Math.abs(event.deltaY) < 35 || !event.target.closest?.(".os-nav-scroll") || now - wheelTime.current < 320) return;
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (Math.abs(delta) < 25 || !event.target.closest?.(".ct-option-track") || now - wheelTime.current < 280) return;
     wheelTime.current = now;
-    const flat = filteredGroups.flatMap((group) => group.items);
-    if (!flat.length) return;
+    const flat = visibleItems.length ? visibleItems : allItems;
     event.preventDefault();
     const currentIndex = flat.findIndex((item) => item.id === activeId);
-    choosePanel(flat[(currentIndex + (event.deltaY > 0 ? 1 : -1) + flat.length) % flat.length].id);
+    choosePanel(flat[(Math.max(0, currentIndex) + (delta > 0 ? 1 : -1) + flat.length) % flat.length].id);
   };
 
   const categoryBody = () => {
@@ -375,28 +387,34 @@ export default function SettingsPage({
         <button className="ct-settings-close" type="button" onClick={onClose} aria-label="Close settings"><X size={21} /></button>
       </header>
 
-      <div className="ct-settings-layout">
-        <aside className="ct-settings-sidebar" aria-label="Settings navigation">
-          <div className="ct-sidebar-scroll os-nav-scroll">
-            {filteredGroups.map((group) => <section className="ct-nav-group" key={group.title}>
-              <h2>{group.title}</h2>
-              <nav className="os-nav" aria-label={group.title}>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return <button key={item.id} type="button" className={`ct-nav-item${activeId === item.id ? " is-active" : ""}`} aria-current={activeId === item.id ? "page" : undefined} onClick={() => choosePanel(item.id)}>
-                    <Icon size={18} /><span>{item.label}</span><ChevronRight className="ct-nav-chevron" size={15} />
-                  </button>;
-                })}
-              </nav>
-            </section>)}
-            {!filteredGroups.length && <div className="ct-no-results">No settings found for “{query}”.</div>}
+      <div className="ct-settings-layout ct-settings-no-rail">
+        <section className="ct-option-dock" aria-label="Choose a settings section">
+          <div className="ct-dock-topline"><span><i /> OPTIONS / TUNE YOUR WORLD</span><b>{String(activePosition + 1).padStart(2, "0")} <small>/ {String(allItems.length).padStart(2, "0")}</small></b></div>
+          <div className="ct-dock-row">
+            <button className="ct-dock-arrow" type="button" aria-label="Previous settings section" onClick={() => { const index = Math.max(0, selectorItems.findIndex((item) => item.id === activeId)); choosePanel(selectorItems[(index - 1 + selectorItems.length) % selectorItems.length].id); }}><ChevronLeft size={20} /></button>
+            <nav className="ct-option-track" aria-label="Settings sections">
+              {filteredGroups.map((group) => <div className="ct-option-group" key={group.title}>
+                <span className="ct-option-group-name">{group.title}</span>
+                <div className="ct-option-group-items">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const index = allItems.findIndex((entry) => entry.id === item.id);
+                    return <button ref={(node) => { optionRefs.current[item.id] = node; }} key={item.id} type="button" aria-current={activeId === item.id ? "page" : undefined} aria-label={`${item.label} settings`} tabIndex={activeId === item.id ? 0 : -1} className={`ct-option-tile${activeId === item.id ? " is-active" : ""}`} onClick={() => choosePanel(item.id)}>
+                      <span className="ct-option-tile-index">{String(index + 1).padStart(2, "0")}</span><span className="ct-option-tile-icon"><Icon size={18} /></span><span className="ct-option-tile-title">{item.label}</span><span className="ct-option-tile-chevron"><ChevronRight size={13} /></span>
+                    </button>;
+                  })}
+                </div>
+              </div>)}
+              {!filteredGroups.length && <div className="ct-option-empty">No sections match “{query}”.</div>}
+            </nav>
+            <button className="ct-dock-arrow" type="button" aria-label="Next settings section" onClick={() => { const index = Math.max(0, selectorItems.findIndex((item) => item.id === activeId)); choosePanel(selectorItems[(index + 1) % selectorItems.length].id); }}><ChevronRight size={20} /></button>
           </div>
-          <div className="ct-sidebar-version"><span className="ct-status-dot" />SAVED ON THIS DEVICE</div>
-        </aside>
+          <div className="ct-dock-progress" aria-hidden="true"><i style={{ width: `${((activePosition + 1) / allItems.length) * 100}%` }} /></div>
+        </section>
 
         <main className="ct-settings-main">
           <div className="ct-settings-heading">
-            <div><span className="ct-settings-eyebrow">THE SETUP BAY <i>／</i> {GROUPS.find((group) => group.items.some((item) => item.id === activeId))?.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
+            <div><span className="ct-settings-eyebrow">THE SETUP BAY <i>／</i> {activeGroup.title.toUpperCase()}</span><h1 id="ct-settings-title">{active.label}</h1><p>{DESCRIPTIONS[activeId]}</p></div>
             <span className="ct-settings-heading-mark"><active.icon size={23} /></span>
           </div>
           <div className="ct-settings-panel-scroll" key={activeId}>
