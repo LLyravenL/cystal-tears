@@ -253,7 +253,7 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
   useEffect(() => { announceScene(view); }, [view]);
   // The sound room is a full-screen page: the site behind it must not scroll under it.
   useEffect(() => {
-    if (view !== "music" && view !== "visual-novels") return undefined;
+    if (view !== "music" && view !== "visual-novels" && view !== "settings") return undefined;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
@@ -1106,17 +1106,6 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
           </div>
 
-          {view === "settings" && <SettingsPage
-            musicEnabled={musicEnabled}
-            setMusicEnabled={setMusicEnabled}
-            interfaceSounds={interfaceSounds}
-            setInterfaceSounds={setInterfaceSounds}
-            reducedMotion={reducedMotion}
-            setReducedMotion={setReducedMotion}
-            ambientVisuals={ambientVisuals}
-            setAmbientVisuals={setAmbientVisuals}
-          />}
-
           {view === "search" && (
             <>
               <PageTitle eyebrow="A STORY IS WAITING" title={`Results for “${query}”`} subtitle="A little curiosity goes a long way." />
@@ -1261,6 +1250,20 @@ function AeroApp({ musicEnabled, setMusicEnabled }) {
             const malId = match.idMal || getMalId(aniListId) || match.id;
             openTitle({ id: malId, idAniList: aniListId, idMal: malId, title: match.title || {}, coverImage: { large: match.cover }, bannerImage: match.bannerImage, seasonYear: match.seasonYear, format: match.format }, 1);
           }}
+        />,
+        document.body,
+      )}
+      {view === "settings" && createPortal(
+        <SettingsPage
+          musicEnabled={musicEnabled}
+          setMusicEnabled={setMusicEnabled}
+          interfaceSounds={interfaceSounds}
+          setInterfaceSounds={setInterfaceSounds}
+          reducedMotion={reducedMotion}
+          setReducedMotion={setReducedMotion}
+          ambientVisuals={ambientVisuals}
+          setAmbientVisuals={setAmbientVisuals}
+          onClose={() => nav("home")}
         />,
         document.body,
       )}
