@@ -129,6 +129,7 @@ export default function SettingsPage({
   const interfaceSoundRef = useRef(interfaceSounds);
   interfaceSoundRef.current = interfaceSounds;
   const previousFocus = useRef(null);
+  const menuRef = useRef(null);
   const active = PANELS[activeId] || PANELS.graphics;
   const user = account?.auth?.user;
   const accountName = user?.name || "Guest";
@@ -194,6 +195,32 @@ export default function SettingsPage({
   useEffect(() => {
     if (!started) startRef.current?.focus({ preventScroll: true });
     else optionRefs.current[activeId]?.focus({ preventScroll: true });
+  }, [started]);
+
+  // One wheel handler for the whole menu: rows keep their click behaviour, but a
+  // wheel over them scrolls the panel (or the shell) as if the pointer were on it.
+  useEffect(() => {
+    const host = menuRef.current;
+    if (!host || !started) return undefined;
+    const onWheel = (event) => {
+      if (event.ctrlKey) return;                      // pinch-zoom stays the browser's
+      const candidates = scrollableAncestors(event, host);
+      if (!candidates.length) return;
+      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+      for (const scroller of candidates) {
+        const before = scroller.scrollTop;
+        const limit = scroller.scrollHeight - scroller.clientHeight;
+        const next = Math.max(0, Math.min(limit, before + delta));
+        if (next !== before) {
+          scroller.scrollTop = next;
+          event.preventDefault();
+          return;
+        }
+      }
+      // Every box is already at its end: let the browser decide.
+    };
+    host.addEventListener("wheel", onWheel, { passive: false });
+    return () => host.removeEventListener("wheel", onWheel);
   }, [started]);
 
   const playTick = () => {
@@ -546,7 +573,7 @@ export default function SettingsPage({
       </div>
       <button ref={startRef} className="ct-splash-start" type="button" onClick={startGame}>{t("PRESS START")}</button>
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
-    </main> : <div className="ct-menu">
+    </main> : <div className="ct-menu" ref={menuRef}>
       <div className="ct-menu-sky" aria-hidden="true" />
       <div className="ct-menu-stripes" aria-hidden="true"><i /><i /><i /></div>
       <div className="ct-menu-girl" aria-hidden="true"><img src="/menu-artist-racing.webp" alt="" /></div>
@@ -620,6 +647,27 @@ export default function SettingsPage({
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>}
   </section></LangContext.Provider>;
+}
+
+
+// Wheel and trackpad scrolling must never be swallowed by the rows. A row is a
+// full-width click target, and when the box under the pointer is not the thing
+// that scrolls, some browsers drop the wheel on a container that cannot move.
+// This walks up to every scrollable box and gives the delta to the first one
+// that can actually move, so hovering a row scrolls exactly like hovering the
+// background. Clicking a row is untouched.
+function scrollableAncestors(event, root) {
+  const found = [];
+  let node = event.target instanceof Element ? event.target : null;
+  while (node && node !== root) {
+    if (node.scrollHeight > node.clientHeight + 1) {
+      const style = typeof getComputedStyle === "function" ? getComputedStyle(node) : null;
+      const overflow = style ? `${style.overflowY}` : "";
+      if (overflow === "auto" || overflow === "scroll" || overflow === "overlay") found.push(node);
+    }
+    node = node.parentElement;
+  }
+  return found;
 }
 
 function ShortcutList({ title, rows }) {
