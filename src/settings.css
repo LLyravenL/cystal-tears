@@ -2122,3 +2122,79 @@ html.ct-graphics-no-glow .ct-settings-category.is-current,html.ct-graphics-no-gl
   .ct-splash-ribbons .ribbon-mint { top: 64%; height: 1vh; }
   .ct-splash-ribbons .ribbon-lime { top: 68%; height: 5.5vh; }
 }
+
+/* Keep the welcome copy in normal flow so the title and tagline cannot collide. */
+.ct-settings-splash .ct-splash-copy {
+  top: 14%;
+  left: 42%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(12px, 1.8vh, 20px);
+  width: min(52%, 660px);
+  min-width: 0;
+  height: auto;
+}
+.ct-settings-splash .ct-splash-copy > .ct-splash-wordmark,
+.ct-settings-splash .ct-splash-copy > .ct-splash-tagline,
+.ct-settings-splash .ct-splash-copy > p {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+}
+.ct-settings-splash .ct-splash-copy > .ct-splash-wordmark {
+  font-size: clamp(38px, 6vw, 78px);
+  line-height: 1.08;
+  white-space: nowrap;
+}
+.ct-settings-splash .ct-splash-copy > .ct-splash-tagline {
+  font-size: clamp(8px, .8vw, 10px);
+  line-height: 1.5;
+}
+.ct-settings-splash .ct-splash-copy > p {
+  width: min(100%, 520px);
+  font-size: clamp(13px, 1.1vw, 16px);
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .ct-settings-splash .ct-splash-copy {
+    top: 12%;
+    left: 38%;
+    width: 60%;
+    gap: 13px;
+  }
+  .ct-settings-splash .ct-splash-copy > .ct-splash-wordmark {
+    font-size: clamp(30px, 6.4vw, 48px);
+  }
+  .ct-settings-splash .ct-splash-copy > .ct-splash-tagline {
+    font-size: 9px;
+    letter-spacing: .13em;
+  }
+  .ct-settings-splash .ct-splash-copy > p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+@media (max-width: 520px) {
+  .ct-settings-splash .ct-splash-copy {
+    top: 10%;
+    left: 37%;
+    width: 61%;
+    gap: 11px;
+  }
+  .ct-settings-splash .ct-splash-copy > .ct-splash-wordmark {
+    font-size: clamp(27px, 7.4vw, 36px);
+    letter-spacing: -.05em;
+  }
+  .ct-settings-splash .ct-splash-copy > .ct-splash-tagline {
+    font-size: 8px;
+    letter-spacing: .1em;
+  }
+  .ct-settings-splash .ct-splash-copy > p {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+}
