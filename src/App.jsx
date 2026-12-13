@@ -110,8 +110,8 @@ const PROVIDERS = {
 // Every server stays selectable in Watch2Gether; only McLaren implements synchronized playback.
 const ROOM_PROVIDERS = PROVIDERS;
 
-// Titles are localised by the language in effect: English keeps the English name,
-// Russian uses the romaji reading, Japanese prefers the native title.
+// Titles are localised by the language in effect: English and Russian keep the
+// English name, Japanese prefers the native title.
 let currentLanguage = "en";
 export function setTitleLanguage(language) { currentLanguage = language; }
 const titleOf = (a) => (typeof a?.title === "object"
