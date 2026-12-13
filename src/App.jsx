@@ -18,7 +18,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
-import { readLanguage, writeLanguage, translator, LangContext, useT } from "./i18n.js";
+import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
 import { episodeThumbnailSources } from "./episode-art.js";
@@ -110,7 +110,13 @@ const PROVIDERS = {
 // Every server stays selectable in Watch2Gether; only McLaren implements synchronized playback.
 const ROOM_PROVIDERS = PROVIDERS;
 
-const titleOf = (a) => a?.title?.english || a?.title?.romaji || a?.title || "Untitled anime";
+// Titles are localised by the language in effect: English keeps the English name,
+// Russian uses the romaji reading, Japanese prefers the native title.
+let currentLanguage = "en";
+export function setTitleLanguage(language) { currentLanguage = language; }
+const titleOf = (a) => (typeof a?.title === "object"
+  ? (localisedTitle(a, currentLanguage) || "Untitled anime")
+  : (a?.title || "Untitled anime"));
 const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url || WORLD;
 // The featured spotlight can carry the series' own wordmark and a small keepsake from the show.
 // Both are optional: without them the slide looks exactly as it did before.
@@ -249,7 +255,10 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   useEffect(() => { write("ct-interface-sounds", interfaceSounds); }, [interfaceSounds]);
   // The chosen language is remembered and stamped on <html lang> for the browser.
   const setLanguage = (value) => setLanguageState(writeLanguage(value));
-  useEffect(() => { writeLanguage(language); }, [language]);
+  useEffect(() => { writeLanguage(language); setTitleLanguage(language); }, [language]);
+  // Translate the whole rendered page — every screen, including the ones that do
+  // not import a translator — and keep it translated as content streams in.
+  useEffect(() => watchAndTranslate(t), [t]);
   useEffect(() => { write("ct-interface-volume", interfaceVolume); }, [interfaceVolume]);
   useEffect(() => { write("ct-reduced-motion", reducedMotion); }, [reducedMotion]);
   useEffect(() => {
