@@ -801,17 +801,16 @@ export function translatorWithValues(language) {
 export const LangContext = createContext((text) => text);
 export function useT() { return useContext(LangContext); }
 
-// Anime titles: the UI language decides which title script is shown.
-// English keeps the English title, Russian keeps romaji (which reads better in
-// Cyrillic UI than English), Japanese prefers the native title.
+// Anime titles: only Japanese switches script. English and Russian both keep the
+// English title — Russian readers expect the name they recognise, and a romaji
+// reading in a Cyrillic sentence reads worse than the English one.
 export function localisedTitle(anime, language) {
   const title = anime?.title || {};
   const english = title.english || (typeof title === "string" ? title : "");
   const romaji = title.romaji || "";
   const native = title.native || "";
   const fallback = english || romaji || native || anime?.name || "";
-  if (language === "ja") return native || romaji || english || fallback;
-  if (language === "ru") return romaji || english || native || fallback;
+  if (language === "ja") return native || english || romaji || fallback;
   return english || romaji || native || fallback;
 }
 
