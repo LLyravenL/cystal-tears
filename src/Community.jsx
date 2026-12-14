@@ -13,6 +13,7 @@ import VnRoomBrowser from "./VnRoomBrowser.jsx";
 import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
 import { specialEpisodeTotal, specialEpisodeWarning } from "./specials.js";
+import { announceEpisodeProgress } from "./watch-progress.js";
 import { GIF_PROVIDER, gifEnabled, gifKey, gifNeedsKey, gifUrl, searchGifs, setGifKey } from "./gifs.js";
 import {
   accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount, saveDisplayName, withDisplayName,
@@ -1233,9 +1234,27 @@ const canFullscreen = () =>
 const isYouTubeSpecial = (s) => !!s && ["youtube", "list", "playlist"].includes(s.type);
 const RTC_ICE_SERVERS = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
 
-function ScreenSharePlayer({ stream, status }) {
+function ScreenSharePlayer({ stream, status, animeId, episode }) {
   const videoRef = useRef(null);
   const [mutedPrompt, setMutedPrompt] = useState(false);
+  // A shared screen is a live stream of somebody else's tab, so it has no clock and no duration: the
+  // one thing that can be measured is how long the guest has actually been watching it. That is what
+  // the bar shows — real minutes on this episode in this room, never an estimate of the host's video.
+  const watched = useRef(0);
+  useEffect(() => {
+    if (!stream || !animeId) return undefined;
+    watched.current = 0;
+    const timer = setInterval(() => {
+      const video = videoRef.current;
+      const playing = video && !video.paused && !video.ended && video.readyState >= 2;
+      if (!playing) return;
+      watched.current += 1;
+      // Against the episode's own length when the room knows it, so a finished episode shows a full bar.
+      const runtime = Number(episode?.runtimeSeconds) || Number(episode?.duration) || 0;
+      if (runtime > 0) announceEpisodeProgress(animeId, episode?.number || 1, Math.min(1, watched.current / runtime));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [stream, animeId, episode]);
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return undefined;
@@ -1669,7 +1688,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                 {selection?.type === "youtube" ? (
                   <SyncedYouTube key={`${selection.videoId}-${selection.revision || 0}-${isHost}`} videoId={selection.videoId} isHost={isHost} playback={room.playback} onPublish={(data) => { send("room:playback", {...data,videoId:selection.videoId,revision:selection.revision}).catch(() => {}); }} />
                 ) : guestReceivingShare ? (
-                  <ScreenSharePlayer stream={remoteStream} status={rtcStatus} />
+                  <ScreenSharePlayer stream={remoteStream} status={rtcStatus} animeId={selection.animeId} episode={{ number: selection.episode, runtimeSeconds: roomSpecial?.runtimeSeconds }} />
                 ) : selection?.type === "anime" ? (
                   renderAnime(selection, {
                     isHost,
