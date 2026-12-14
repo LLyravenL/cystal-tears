@@ -1504,6 +1504,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
+  // Pagani (ani.pm) has a two-way player API, so its room is host-synchronized too.
+  const isSynced = isAniEmbed || (selection?.type === "anime" && selection.provider === "pagani" && !roomSpecial);
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
@@ -1688,8 +1690,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                     <><span className="synced-badge">LIVE SCREEN SHARE</span>Following the host’s Porsche screen.</>
                   ) : isHost && isPorsche && sharingScreen ? (
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
-                  ) : isAniEmbed ? (
-                    <><span className="synced-badge">SYNCHRONIZED ANIEMBED</span>{isHost ? "Your player controls the room." : "Following the host’s play, pause and seeking."}</>
+                  ) : isSynced ? (
+                    <><span className="synced-badge">{isAniEmbed ? "SYNCHRONIZED ANIEMBED" : "SYNCHRONIZED ANI.PM"}</span>{isHost ? "Your player controls the room." : "Following the host’s play, pause and seeking."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (
