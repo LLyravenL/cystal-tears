@@ -37,6 +37,8 @@ export const SPECIAL = {
   622: {
     type: "list",
     parts: true,
+    // Progress bars are fed by the part player itself, not by a frame we can listen to.
+    progress: "parts",
     titleBannerCovers: true,
     episodes: [
       { number: 1, title: "The Truth Buried in Sand", ids: ["TxFeMySt0N8", "XabhF0dIm7E", "sm543LiMfVY", "OQP5q0WvjXs"] },
