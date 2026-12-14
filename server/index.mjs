@@ -644,6 +644,9 @@ const io = new Server(http, {
 siteAccess.attach(io);
 // Servers whose room player reports its own clock, so the room can follow the host. Everything else
 // only shares the anime/episode/server selection.
+// Mehari: providers whose room player can be driven by the host. Pagani and McLaren speak to their
+// frames directly; a part-based title is a YouTube player we own, so it reports a part and a clock the
+// host can hand to every guest.
 const SYNCED_PROVIDERS = new Set(["mclaren", "pagani"]);
 const rooms = new Map();
 const allowedProviders = new Set([
@@ -856,7 +859,18 @@ io.on("connection", (socket) => {
     const time = Number(data.time);
     if (!Number.isFinite(time) || time < 0 || time > 86400)
       throw new Error("Invalid playback time.");
-    room.playback = { videoId:room.selection.videoId, revision:room.selection.revision, playing: data.playing === true, ended: data.ended === true && data.playing !== true, time, updatedAt: Date.now() };
+    // A part-based title has no single video id; the part the host is on is what guests follow, and it
+    // is validated the same way a time is.
+    const part = Number(data.part);
+    room.playback = {
+      videoId: room.selection.videoId,
+      revision: room.selection.revision,
+      ...(Number.isInteger(part) && part >= 0 && part < 64 ? { part } : {}),
+      playing: data.playing === true,
+      ended: data.ended === true && data.playing !== true,
+      time,
+      updatedAt: Date.now(),
+    };
     io.to(room.code).emit("room:playback", { ...room.playback, serverTime: Date.now() });
     ack({ ok: true });
   });
