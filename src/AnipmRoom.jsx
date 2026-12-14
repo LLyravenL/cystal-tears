@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
 import { hostJumped, shouldSeek } from "./aniembed-sync.js";
-import { anipmUrl, createAnipmClient, readAnipmMessage } from "./anipm-sync.js";
+import { anipmUrl, createAnipmClient, isAnipmOrigin, readAnipmMessage } from "./anipm-sync.js";
 
 // Pagani (ani.pm) publishes a real player API, so unlike the other third-party servers this room
 // player is genuinely synchronized: the host's play, pause, seek and episode all reach the guests
@@ -71,6 +71,15 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
     }
   }, [accept]);
 
+  // If the API never answers, say so plainly instead of sitting on "Connecting…" forever — that is
+  // exactly how a silently failed origin check used to look. The stream keeps playing either way.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!handshaken.current) setError("This player is not answering the room API, so guests can only watch independently.");
+    }, 12000);
+    return () => clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (hostJumped(latestTelemetry.current, telemetry)) hostSeekRevision.current += 1;
     latestTelemetry.current = telemetry;
@@ -81,6 +90,8 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
     const onMessage = (event) => {
       const message = readAnipmMessage(event, frame.current);
       if (!message) return;
+      // The frame may have redirected (ani.pm -> anipm.pk); pin to whichever host answered.
+      if (isAnipmOrigin(event.origin)) client.current.pin(event.origin);
       if (message.kind === "reply") { client.current.settle(message); return; }
       const { event: name, data } = message;
       if (!name) return;

@@ -51,6 +51,7 @@ import "./watch-performance.css";
 import "./aniembed-room.css";
 import AnigatoProbePanel from "./AnigatoProbePanel.jsx";
 import AnipmRoom from "./AnipmRoom.jsx";
+import AnigatoRoom from "./AnigatoRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
@@ -1511,6 +1512,9 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   // Pagani exposes a real player API, so its room player is host-synchronized like McLaren's.
   if (!special && provider === "pagani")
     return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  // Aston Martin only reports its clock, so it follows the host by reloading at ?t=.
+  if (!special && provider === "astonmartin")
+    return <AnigatoRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
     <>
       <div className="player-frame-inner">
