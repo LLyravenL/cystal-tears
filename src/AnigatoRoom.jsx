@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio, SkipForward } from "lucide-react";
-import { hostTarget, hostIsStalled, readAnigatoTime, shouldFollow, isAnigatoOrigin, ANIGATO_ORIGINS, FOLLOW_LEAD } from "./anigato-follow.js";
+import { hostTarget, hostIsStalled, readAnigatoTime, ANIGATO_ORIGINS, FOLLOW_LEAD } from "./anigato-follow.js";
 
 // Aston Martin (AniGato / 1337Embed) is a one-way player: it reports `time` and accepts no command.
 // The room therefore runs in follow mode — the host watches normally and everyone else's frame is
 // reloaded at the host's position with `?t=SECONDS` when they fall behind, gain ahead, or the host
 // jumps. A guest can also press "Catch up" to do it by hand.
+function behindLabel(target) {
+  return target === null ? "your copy is not reporting" : "your own playback stays independent";
+}
+
 function formatTime(seconds) {
   const total = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(total / 60);
@@ -16,8 +20,6 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
   const frame = useRef(null);
   const local = useRef({ time: null, duration: null });
   const publishedAt = useRef(0);
-  const lastReloadAt = useRef(null);
-  const hostSeekRevision = useRef(0);
   const previousTelemetry = useRef(null);
   const receivedAt = useRef(0);
   const latestTelemetry = useRef(null);
@@ -68,11 +70,6 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
   // Telemetry: a host jump means the host sought, which is the one case worth following quickly.
   useEffect(() => {
     const previous = latestTelemetry.current;
-    if (previous && telemetry && Number.isFinite(previous.time) && Number.isFinite(telemetry.time)) {
-      const elapsed = Math.max(0, (telemetry.updatedAt - previous.updatedAt) / 1000);
-      const expected = previous.time + elapsed;
-      if (Math.abs(telemetry.time - expected) > 4) hostSeekRevision.current += 1;
-    }
     setStalled(hostIsStalled(previous, telemetry));
     latestTelemetry.current = telemetry;
     receivedAt.current = Date.now();
@@ -115,31 +112,9 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
     return () => clearInterval(timer);
   }, [isHost, publish]);
 
-  // Guest loop: reload at the host's second only when the gap is big enough to be worth a reload.
-  useEffect(() => {
-    if (isHost) return undefined;
-    const timer = setInterval(() => {
-      const host = latestTelemetry.current;
-      if (!host || stalled) return;
-      // With no beat from our own frame, fall back to "start offset + time since the load" so a
-      // follow is still possible; it is approximate, which is why the threshold never reloads twice.
-      if (local.current.time === null && clockStart.current !== null) {
-        local.current.time = clockBase.current + (performance.now() - clockStart.current) / 1000;
-      }
-      const target = hostTarget(host, receivedAt.current);
-      const hostSeek = hostSeekRevision.current > 0;
-      if (!shouldFollow({ current: local.current.time, target, lastReloadAt: lastReloadAt.current, now: performance.now(), hostSeek })) {
-        if (hostSeek) hostSeekRevision.current = 0;
-        return;
-      }
-      hostSeekRevision.current = 0;
-      lastReloadAt.current = performance.now();
-      expectingStart.current = Math.max(0, Math.round((target ?? 0) + FOLLOW_LEAD));
-      setMount((previous) => ({ key: previous.key + 1, at: expectingStart.current }));
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [isHost, stalled]);
-
+  // Nothing reloads this frame on its own. A reload restarts the episode on hosts that ignore a
+  // start offset, and even where it is honoured it costs a re-resolve and a few seconds of buffer,
+  // so following is a deliberate act: the guest presses Catch up to host.
   const silent = !ready;
   // Read from the prop, not the ref: a ref written inside an effect never re-renders, so the label
   // would go stale between telemetry updates. Shown so a room that is not following says why.
@@ -148,7 +123,6 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
   const catchUp = () => {
     const host = latestTelemetry.current;
     const target = hostTarget(host, receivedAt.current);
-    lastReloadAt.current = performance.now();
     expectingStart.current = Math.max(0, Math.round((target ?? 0) + FOLLOW_LEAD));
     setMount((previous) => ({ key: previous.key + 1, at: expectingStart.current }));
   };
@@ -174,13 +148,13 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
             ? silent
               ? "Waiting for the player to report its position…"
               : "Your playback sets the position. This server accepts no commands, so guests catch up by reloading."
-            : stalled
-              ? "The host has paused. Your player is free to keep going."
-              : startIgnored
-                ? "This server ignores a start offset, so catching up restarts the episode instead. Watch your own copy and keep the room for chat."
+            : startIgnored
+              ? "This server ignores a start offset, so catching up restarts the episode instead. Watch your own copy and keep the room for chat."
+              : stalled
+                ? "The host has paused. Your player plays independently."
                 : targetLabel === null
                   ? "Waiting for the host's position…"
-                  : `Host is at ${formatTime(targetLabel)}. Your player catches up to it; play and pause stay yours.`}
+                  : `Host is at ${formatTime(targetLabel)} and ${behindLabel(targetLabel)}. Nothing moves on its own — press Catch up when you want to.`}
         </span>
         {!isHost && (
           <button type="button" className="room-catchup" onClick={catchUp}>
