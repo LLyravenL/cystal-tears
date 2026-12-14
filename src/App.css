@@ -4055,3 +4055,39 @@ html[data-ct-density="spacious"] .shelf { padding-bottom: 22px; }
 html[data-ct-density="spacious"] .anime-card figcaption,
 html[data-ct-density="spacious"] .anime-card .card-meta { padding-block: 13px; }
 html[data-ct-density="spacious"] .shelf-row { gap: 17px; }
+
+/* Sidebar scrolling on older phones.
+   The cost here is repaint, not layout: a 16px backdrop blur over the whole panel is redrawn on
+   every scroll frame, and the blurred layer is the size of the panel, so a phone GPU drops frames
+   continuously. Nothing is removed or restyled — the blur stays while the menu is still, and is
+   dropped only while it is being scrolled. `contain` and `will-change` keep the work inside the
+   panel, and the scroll chain is cut so the page behind never moves instead. */
+.sidebar {
+  contain: layout paint;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.sidebar-nav-content {
+  contain: content;
+  /* The rail is a long list of buttons; promoting it keeps hover repaints off the panel itself. */
+  transform: translateZ(0);
+}
+@media (max-width: 760px) {
+  .sidebar {
+    contain: strict;
+  }
+  .sidebar-nav-content,
+  .sidebar-developer,
+  .sidebar-foot {
+    contain: layout style paint;
+  }
+}
+.sidebar.is-scrolling,
+.sidebar.is-scrolling .glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.sidebar.is-scrolling {
+  box-shadow: inset 0 1px 0 #fff9 !important;
+}
