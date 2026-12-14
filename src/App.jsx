@@ -11,7 +11,7 @@ import {
   Users, LogIn, Music, Trash2, Maximize
 } from "lucide-react";
 import "./App.css";
-import { scrollShelf } from "./shelf-scroll.js";
+import { stepShelf } from "./shelf-scroll.js";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
 import { createPortal } from "react-dom";
 import BaselineTribute from "./BaselineTribute.jsx";
@@ -282,13 +282,15 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     root.classList.toggle("ct-graphics-low", graphics.preset === "low");
     root.classList.toggle("ct-artwork-soft", graphics.artworkQuality === "soft");
     root.classList.toggle("ct-artwork-balanced", graphics.artworkQuality === "balanced");
+    root.classList.toggle("ct-girl-silhouette", graphics.silhouetteArt === true);
+    root.classList.toggle("ct-menu-no-art", graphics.menuArt === false);
     root.style.setProperty("--ct-background-brightness", `${graphics.backgroundBrightness}%`);
     root.style.setProperty("--ct-glass-blur", `${graphics.glassBlur}px`);
     root.style.setProperty("--ct-glow-strength", `${graphics.glowIntensity / 100}`);
     root.style.setProperty("--ct-interface-scale", `${(graphics.interfaceScale || 100) / 100}`);
     root.dataset.ctDensity = graphics.layoutDensity || "comfortable";
     return () => {
-      ["ct-motion-reduced","ct-graphics-no-waves","ct-graphics-no-glass","ct-graphics-no-reflections","ct-graphics-no-shadows","ct-graphics-no-glow","ct-graphics-no-parallax","ct-graphics-no-transitions","ct-graphics-low","ct-artwork-soft","ct-artwork-balanced"].forEach((name) => root.classList.remove(name));
+      ["ct-motion-reduced","ct-graphics-no-waves","ct-graphics-no-glass","ct-graphics-no-reflections","ct-graphics-no-shadows","ct-graphics-no-glow","ct-graphics-no-parallax","ct-graphics-no-transitions","ct-graphics-low","ct-artwork-soft","ct-artwork-balanced","ct-girl-silhouette","ct-menu-no-art"].forEach((name) => root.classList.remove(name));
       ["--ct-background-brightness","--ct-glass-blur","--ct-glow-strength","--ct-interface-scale"].forEach((name) => root.style.removeProperty(name));
       delete root.dataset.ctDensity;
     };
@@ -1821,8 +1823,9 @@ function HeartRibbon({title,onLeft,onRight}) {
   </div>;
 }
 
+// One title moves per tap, whether the row is being dragged on a phone or nudged with the arrows.
 function moveShelf(row, direction) {
-  scrollShelf(row, direction, window.matchMedia("(max-width: 600px)").matches, scrollBehaviour());
+  stepShelf(row, direction, scrollBehaviour());
 }
 
 function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll }) {
