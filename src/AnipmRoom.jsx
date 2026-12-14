@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Radio } from "lucide-react";
 import { hostJumped, shouldSeek, HOST_SEEK_GAP } from "./room-sync.js";
 import { anipmUrl, ANIPM_ALLOW, createAnipmClient, isAnipmOrigin, readAnipmMessage } from "./anipm-sync.js";
-import { PAGANI_RETRY_MS } from "./pagani-subs.js";
+import { PAGANI_RETRY_MS, paganiPlan } from "./pagani-subs.js";
 
 // Pagani (ani.pm) publishes a real player API, so unlike the other third-party servers this room
 // player is genuinely synchronized: the host's play, pause, seek and episode all reach the guests
@@ -21,10 +21,11 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   const callback = useRef(onTelemetry);
   const selectionRef = useRef(selection);
   const [ready, setReady] = useState(false);
-  // 0: burned-in subtitles preferred, 1: plain (ani.pm's own default). A hard-sub frame that never
-  // answers is retried plainly once; the room keeps working either way, and a plain frame that also
-  // never answers is reported through the existing status line instead of a third attempt.
+  // Which frame in the plan is showing: hard subtitles on each of ani.pm's published mirrors, then the
+  // plain embed on the main one. A frame that never answers moves to the next entry; the room keeps
+  // working on whichever one answers, and the last one reporting nothing is the existing status line.
   const [attempt, setAttempt] = useState(0);
+  const plan = useMemo(() => paganiPlan(), []);
   // A new title, episode or audio language starts again from the preference, not from the fallback.
   const attemptKey = `${id}-${episode}-${variant}`;
   const attemptKeyRef = useRef(attemptKey);
@@ -41,11 +42,13 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   callback.current = onTelemetry;
   selectionRef.current = selection;
 
+  const framePlan = plan[Math.min(attempt, plan.length - 1)];
   const src = anipmUrl(
     id,
     episode,
     variant,
-    { ...(attempt === 0 ? { hardsub: "1" } : {}), ...(seek !== null ? { start: Math.max(0, Math.round(seek)) } : {}) },
+    { ...(framePlan.hard ? { hardsub: "1" } : {}), ...(seek !== null ? { start: Math.max(0, Math.round(seek)) } : {}) },
+    { origin: framePlan.origin },
   );
 
   if (!client.current) client.current = createAnipmClient(frame);
@@ -139,15 +142,14 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   // The embed posts `loaded` when its document is up; the iframe's own load is the fallback.
   const handleLoad = () => { void handshake(); };
 
-  // A hard-sub version that never says hello is the one case worth retrying, and it is retried the
-  // same way the plain player does it: once, plainly, with no subtitle preference. Never twice.
+  // A frame that has not said hello within the window is replaced by the next one in the plan: the next
+  // mirror, and finally the plain embed. It never loops, and a frame that answered is never replaced.
   useEffect(() => {
-    if (attempt !== 0) return undefined;
     const timer = setTimeout(() => {
-      if (!handshaken.current) setAttempt(1);
+      if (!handshaken.current && attempt + 1 < plan.length) setAttempt(attempt + 1);
     }, PAGANI_RETRY_MS);
     return () => clearTimeout(timer);
-  }, [attempt, attemptKey]);
+  }, [attempt, attemptKey, plan]);
 
   // A long loop asks the frame for its clock. Host: publish. Guest: follow.
   useEffect(() => {
