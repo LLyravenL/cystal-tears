@@ -14,6 +14,6 @@ export default function BilibiliFrame({ special, episode, title }) {
       sandbox="allow-scripts allow-same-origin allow-presentation"
       allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" />
     <a className="bilibili-native-link" href={urls.watch} target="_blank" rel="noopener noreferrer"
-      title="If the embed stays black, try the selected episode on Bilibili. Availability or sign-in restrictions may still apply."><span>Open in Bilibili</span><ArrowUpRight size={13} aria-hidden="true" /></a>
+      title="If the embed stays black, try the selected episode on this server again later. Availability or sign-in restrictions may still apply."><span>Open in Bilibili</span><ArrowUpRight size={13} aria-hidden="true" /></a>
   </div>;
 }
