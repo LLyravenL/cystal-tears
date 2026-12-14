@@ -1264,6 +1264,23 @@ function ScreenSharePlayer({ stream, status, animeId, episode }) {
 }
 
 // 🟢 WATCH TOGETHER PAGE
+// What pressing a search result in a room should select. Kept outside the component so the rule is
+// exercised directly: a title that plays as parts has no single video id, and reading `ids[0]` for it
+// used to throw, which is why pressing Hourglass of Summer in a room did nothing at all.
+export function roomSelectionFor(special, a) {
+  const aid = a?.idAniList || getAniListId(a?.id) || a?.id;
+  const sp = special?.[aid];
+  const singleVideo = sp && sp.type !== "list" && sp.type !== "playlist" && sp.type !== "parts" ? sp.id : "";
+  if (sp?.type === "youtube" || (sp?.type === "list" && !sp.parts && !sp.roomEpisodes)) {
+    const videoId = singleVideo || sp.ids?.[0] || "";
+    if (videoId) return { type: "youtube", videoId };
+  }
+  const episodes = sp?.parts || sp?.roomEpisodes ? specialEpisodeTotal(sp) : a?.episodes || null;
+  // A title with its own player is not a McLaren title: the room must select the server that can play it.
+  const provider = sp?.parts || sp?.aniPM ? "pagani" : "mclaren";
+  return { type: "anime", animeId: aid, episode: 1, episodes, variant: "sub", provider };
+}
+
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
   const [name, setName] = useState(() => user?.name || sessionStorage.getItem("ct-room-name") || "");
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room") || "");
@@ -1465,7 +1482,11 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
     try { await send("room:select", data); setError(""); setResults([]); }
     catch (e) { setError(e.message); }
   }
-  function selectAnime(a) { const aid = a.idAniList || getAniListId(a.id) || a.id; const sp = special[aid]; if (sp?.type === "youtube" || (sp?.type === "list" && !sp.roomEpisodes)) { choose({ type: "youtube", videoId: sp.id || sp.ids[0] }); return; } choose({ type: "anime", animeId: aid, title: title(a), cover: cover(a), episode: 1, episodes: sp?.roomEpisodes ? specialEpisodeTotal(sp) : a.episodes || null, variant: "sub", provider: "mclaren" }); }
+  function selectAnime(a) {
+    const next = roomSelectionFor(special, a);
+    choose(next.type === "youtube" ? next : { ...next, title: title(a), cover: cover(a) });
+  }
+
   async function find(e) { e.preventDefault(); if (!query.trim()) return; setSearchBusy(true); setError(""); try { setResults(await searchAnime(query.trim())); } catch (e) { setError(e.message); } finally { setSearchBusy(false); } }
   async function chat(e) { e.preventDefault(); if (!text.trim()) return; try { await send("room:chat", { text }); setText(""); } catch (e) { setError(e.message); } }
   // Stores a pasted KLIPY key for this browser and loads the panel with it straight away.
