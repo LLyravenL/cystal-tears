@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Radio } from "lucide-react";
-import { hostJumped, shouldSeek, HOST_SEEK_GAP } from "./room-sync.js";
+import { Radio, SkipForward } from "lucide-react";
 import { anixoSnapshot, anixoUrl, isAnixoOrigin, readAnixoMessage, ANIXO_ORIGINS } from "./anixo-sync.js";
 
 // Koenigsegg (anixo.buzz) both reports its clock and accepts commands, so its room is genuinely
@@ -12,7 +11,6 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
   const local = useRef({ time: null, playing: null });
   const latestTelemetry = useRef(null);
   const receivedAt = useRef(0);
-  const hostSeekRevision = useRef(0);
   const lastSeekAt = useRef(null);
   const applying = useRef(false);
   const publishedAt = useRef(0);
@@ -62,7 +60,6 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
   }, [isHost, publishHost]);
 
   useEffect(() => {
-    if (hostJumped(latestTelemetry.current, telemetry, HOST_SEEK_GAP)) hostSeekRevision.current += 1;
     latestTelemetry.current = telemetry;
     receivedAt.current = Date.now();
   }, [telemetry]);
@@ -91,7 +88,8 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
   }, [accept]);
 
   // Host: ask for a snapshot on a slow loop in case a beat is missed. Guest: follow play/pause at
-  // once, and correct the position only once it has drifted past the limit.
+  // once. Position is never corrected automatically — a seek the guest did not ask for is a jump
+  // nobody wanted, so the guest presses Catch up when they want to be in step.
   // A room that hears nothing should say that rather than appear merely out of step.
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -114,25 +112,29 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
       if (Date.now() - (receivedAt.current || 0) < 250) return;
       const age = Math.max(0, (host.serverTime - host.updatedAt) / 1000) + Math.max(0, (Date.now() - (receivedAt.current || Date.now())) / 1000);
       const target = Math.min(86400, host.time + (host.playing === true ? age : 0));
-      const hostSeek = hostSeekRevision.current > 0;
       applying.current = true;
-      // Transport first: a pause the guest is missing should not wait behind a position check.
+      // Transport only. A pause the guest is missing is corrected at once; the position is theirs
+      // until they ask otherwise.
       if (host.playing === true && local.current.playing !== true) send({ command: "play" });
       else if (host.playing === false && local.current.playing !== false) send({ command: "pause" });
-      const stillBuffering = buffering.current && performance.now() - bufferingSince.current < 20000;
-      if (shouldSeek({ current: local.current.time, target, lastSeekAt: lastSeekAt.current, now: performance.now(), hostSeek, buffering: stillBuffering })) {
-        lastSeekAt.current = performance.now();
-        // Trust the instruction rather than waiting to be told it happened. Without this the next
-        // tick still reads the old position and fires the same seek again, and again.
-        local.current = { ...local.current, time: target };
-        send({ command: "seek", time: Math.round(target) });
-      }
-      if (hostSeek) hostSeekRevision.current = 0;
       applying.current = false;
     };
     const timer = setInterval(tick, isHost ? 2000 : 1000);
     return () => clearInterval(timer);
   }, [isHost, ready, send]);
+
+  const catchUp = useCallback(() => {
+    const host = latestTelemetry.current;
+    if (!host || !Number.isFinite(host.time)) return;
+    const age = Math.max(0, (host.serverTime - host.updatedAt) / 1000) + Math.max(0, (Date.now() - (receivedAt.current || Date.now())) / 1000);
+    const target = Math.min(86400, host.time + (host.playing === true ? age : 0));
+    // Trust the instruction: the next pass must not read the old position and seek again.
+    local.current = { ...local.current, time: target };
+    lastSeekAt.current = performance.now();
+    send({ command: "seek", time: Math.round(target) });
+    if (host.playing === true) send({ command: "play" });
+    else if (host.playing === false) send({ command: "pause" });
+  }, [send]);
 
   return (
     <div className="room-synced">
@@ -151,9 +153,14 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
         <strong><Radio size={14} />{isHost ? "KOENIGSEGG SYNC · HOST CONTROLS" : "KOENIGSEGG SYNC · FOLLOWING HOST"}</strong>
         <span>
           {isHost
-            ? "Your play, pause and position set the room."
-            : "Play and pause follow the host at once. Position corrects only when it has drifted."}
+            ? "Your play and pause set the room. Guests choose when to match your position."
+            : "Play and pause follow the host. Press Catch up to match their position."}
         </span>
+        {!isHost && (
+          <button type="button" className="room-catchup" onClick={catchUp}>
+            <SkipForward size={12} />Catch up to host
+          </button>
+        )}
         {error && <small className="error-text" role="status">{error}</small>}
       </div>
     </div>
