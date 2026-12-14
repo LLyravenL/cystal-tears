@@ -648,6 +648,8 @@ siteAccess.attach(io);
 // frames directly; a part-based title is a YouTube player we own, so it reports a part and a clock the
 // host can hand to every guest.
 const SYNCED_PROVIDERS = new Set(["mclaren", "pagani"]);
+// A part-based title has no provider of its own, so the selection names it. Both shapes are accepted.
+const PART_PROVIDERS = new Set(["pagani"]);
 const rooms = new Map();
 const allowedProviders = new Set([
   "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
@@ -709,6 +711,8 @@ function normalizeSelection(value) {
     episodes: Number.isInteger(value.episodes) && value.episodes > 0 && value.episodes <= 100000 ? value.episodes : null,
     variant: value.variant === "dub" ? "dub" : "sub",
     provider, title: smallText(value.title, 180) || "Shared anime", cover: safeURL(value.cover),
+    // Kept so the room can tell a video list (synced by parts) from a third-party embed.
+    ...(value.videoList === true ? { videoList: true } : {}),
   };
 }
 function depart(socket) {
@@ -876,15 +880,34 @@ io.on("connection", (socket) => {
   });
   event("room:telemetry", (data, ack) => {
     const room = rooms.get(socket.data.room), sel = room?.selection;
-    if (!room || room.hostId !== socket.id || sel?.type !== "anime" || !SYNCED_PROVIDERS.has(sel.provider))
+    if (!room || room.hostId !== socket.id || sel?.type !== "anime")
+      throw Error("Only the room host can publish playback.");
+    // A video-list title (parts, or one video per episode) is the YouTube player we own, and it is
+    // synced like the rest: the host publishes which part it is on and where its clock is.
+    const videoList = sel.videoList === true;
+    if (!videoList && !SYNCED_PROVIDERS.has(sel.provider))
       throw Error("Only this provider’s room host can publish progress.");
-    if (data.animeId !== sel.animeId || data.episode !== sel.episode || data.variant !== sel.variant)
+    // Exactly the fields the message carries: the part player sends a part and a clock, the other
+    // providers send their episode fields. Checking all five used to reject every part-player message.
+    if (data.animeId !== sel.animeId || data.episode !== sel.episode) {
       throw Error("Progress does not match the room selection.");
+    }
+    if (data.variant !== undefined && data.variant !== sel.variant) {
+      throw Error("Progress does not match the room selection.");
+    }
     if (typeof data.time !== "number" || !Number.isFinite(data.time) || data.time < 0 || data.time > 86400)
       throw Error("Invalid position.");
     if (room.telemetry && Date.now() - room.telemetry.updatedAt < 400)
       return ack({ ok: true });
-    room.telemetry = { time: data.time, playing: typeof data.playing === "boolean" ? data.playing : null, updatedAt: Date.now(), serverTime: Date.now() };
+    const part = Number(data.part);
+    room.telemetry = {
+      time: data.time,
+      playing: typeof data.playing === "boolean" ? data.playing : null,
+      ...(Number.isInteger(part) && part >= 0 && part < 64 ? { part } : {}),
+      ...(data.ended === true ? { ended: true } : {}),
+      updatedAt: Date.now(),
+      serverTime: Date.now(),
+    };
     io.to(room.code).emit("room:telemetry", room.telemetry);
     ack({ ok: true });
   });
