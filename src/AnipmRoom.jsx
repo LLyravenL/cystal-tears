@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
 import { hostJumped, shouldSeek, HOST_SEEK_GAP } from "./room-sync.js";
-import { anipmUrl, createAnipmClient, isAnipmOrigin, readAnipmMessage } from "./anipm-sync.js";
+import { anipmUrl, ANIPM_ALLOW, createAnipmClient, isAnipmOrigin, readAnipmMessage } from "./anipm-sync.js";
 
 // Pagani (ani.pm) publishes a real player API, so unlike the other third-party servers this room
 // player is genuinely synchronized: the host's play, pause, seek and episode all reach the guests
@@ -188,7 +188,7 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
           key={`${id}-${episode}-${variant}-${seek ?? "live"}`}
           src={src}
           title={`${selection.title} — synchronized Pagani room player`}
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock"
+          allow={ANIPM_ALLOW}
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
           onLoad={handleLoad}
