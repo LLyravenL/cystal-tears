@@ -3356,3 +3356,70 @@ html.ct-girl-silhouette .ct-splash-girl-echo {
   filter: brightness(0) saturate(0) opacity(.82) drop-shadow(0 10px 16px #0528332e);
 }
 html.ct-girl-silhouette .ct-splash-girl-echo { opacity: .18; }
+
+/* ============================================================================
+   Phones: the guarantee that the page can always be scrolled.
+   Both settings pages are overlays inside fixed ancestors, and something in that
+   chain keeps clipping them. This declares, on phones only, that the scrolling
+   page is sized to what is left of the screen and that anything inside it which
+   would otherwise be cut is allowed to keep going.
+   ============================================================================ */
+@media (max-width: 760px) {
+  /* The screen itself must not be shorter than the browser's visible area, and must not be taller. */
+  .ct-settings-screen.is-menu-open {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+  .ct-settings-screen.is-menu-open .ct-menu {
+    height: 100%;
+    max-height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .ct-settings-screen.is-menu-open .ct-menu-inner,
+  .ct-settings-screen.is-menu-open .ct-menu-body {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    flex: 0 0 auto;
+  }
+  .ct-settings-screen.is-menu-open .ct-menu > * {
+    flex-shrink: 0;
+  }
+  /* The overlay page: same guarantee, on the sheet rather than the menu. */
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+    background: #e9f7ef;
+  }
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet .ct-settings-surface,
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet .ct-settings-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}
