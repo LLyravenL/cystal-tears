@@ -644,7 +644,7 @@ const io = new Server(http, {
 siteAccess.attach(io);
 // Servers whose room player reports its own clock, so the room can follow the host. Everything else
 // only shares the anime/episode/server selection.
-const SYNCED_PROVIDERS = new Set(["mclaren", "pagani"]);
+const SYNCED_PROVIDERS = new Set(["mclaren", "pagani", "astonmartin"]);
 const rooms = new Map();
 const allowedProviders = new Set([
   "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
