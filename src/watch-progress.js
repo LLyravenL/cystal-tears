@@ -52,12 +52,11 @@ function anipmProgress(message) {
 
 // A bar represents a real player position, never the fact that an episode was opened.
 export function progressFromMessage(event, frame, origin, protocol = "aniembed") {
-  if (!origin) return null;
   if (protocol === "anipm") {
     // Pagani's player lives in a frame of its own choosing and can redirect to another host, and
     // its messages name their own namespace, so the origin list plus that namespace identify it.
     if (!ANIPM_ORIGINS.includes(String(event.origin || "").toLowerCase())) return null;
-  } else if (!frame || event.source !== frame.contentWindow || event.origin !== origin) {
+  } else if (!origin || !frame || event.source !== frame.contentWindow || event.origin !== origin) {
     return null;
   }
   const message = messageData(event.data);
@@ -88,12 +87,17 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => {
-    if (!animeId || special || !protocol || !src) return undefined;
-    let origin;
-    try { origin = new URL(src).origin; } catch { return undefined; }
-    // An SDK player (Pagani) mounts into our own element rather than an iframe we hold, so there is
-    // no frame to match. Those messages are identified by their own namespace instead.
-    const ownFrame = protocol === "anipm" ? null : frameRef.current?.querySelector("iframe");
+    if (!animeId || special || !protocol) return undefined;
+    // An SDK player (Pagani) mounts into our own element rather than an iframe we hold, and it has
+    // no `src` of ours at all — the watch page leaves `src` empty for those servers. It identifies
+    // itself by its own message namespace, so it needs no frame and no origin from us.
+    const isSdk = protocol === "anipm";
+    let origin = "";
+    if (!isSdk) {
+      if (!src) return undefined;
+      try { origin = new URL(src).origin; } catch { return undefined; }
+    }
+    const ownFrame = isSdk ? null : frameRef.current?.querySelector("iframe");
     const receive = (event) => {
       const fraction = progressFromMessage(event, ownFrame, origin, protocol);
       if (fraction === null || !Number.isInteger(episode) || episode < 1 || episode > MAX_EPISODES) return;

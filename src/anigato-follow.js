@@ -19,7 +19,16 @@ export const PAUSE_WINDOW_MS = 12000;
 // Small lead so the guest is not already behind when its reload finishes resolving.
 export const FOLLOW_LEAD = 2;
 
-export function readAnigatoTime(event, frame, origins = []) {
+// The embed is served from whichever host the platform currently uses, and the URL we point at is
+// not always the host that answers (ani.pm redirects to anipm.pk). Trusting only `new URL(src).origin`
+// silently drops every beat, which also stops the host publishing any telemetry at all.
+export const ANIGATO_ORIGINS = ["https://anigato.lol", "https://1337embed.wtf", "https://anipm.pk", "https://ani.pm"];
+
+export function isAnigatoOrigin(origin) {
+  return ANIGATO_ORIGINS.includes(String(origin || "").toLowerCase());
+}
+
+export function readAnigatoTime(event, frame, origins = ANIGATO_ORIGINS) {
   if (!frame || !frame.contentWindow || event.source !== frame.contentWindow) return null;
   const allowed = origins.filter(Boolean).map((value) => String(value).toLowerCase());
   if (allowed.length && !allowed.includes(String(event.origin || "").toLowerCase())) return null;
