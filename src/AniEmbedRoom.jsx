@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
-import { hostJumped, shouldSeek } from "./room-sync.js";
+import { hostJumped, shouldSeek, HOST_SEEK_GAP } from "./room-sync.js";
 
 const MAX_TIME = 86400;
 const EVENT_NAMES = new Set(["ready", "progress", "play", "pause", "seeked", "ended", "error", "command-result"]);
@@ -54,7 +54,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
   })();
 
   useEffect(() => {
-    if (hostJumped(latestTelemetry.current, telemetry)) hostSeekRevision.current += 1;
+    if (hostJumped(latestTelemetry.current, telemetry, HOST_SEEK_GAP)) hostSeekRevision.current += 1;
     latestTelemetry.current = telemetry;
     received.current = performance.now();
   }, [telemetry]);
