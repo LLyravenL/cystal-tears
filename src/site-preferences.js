@@ -15,6 +15,10 @@ export const GRAPHICS_DEFAULTS = {
   interfaceScale: 100,
   artworkQuality: "crisp",
   layoutDensity: "comfortable",
+  // The menu artist as a flat dark shadow: readable on the weakest profile, and a look some prefer.
+  silhouetteArt: false,
+  // Decorative artwork on the preferences screens.
+  menuArt: true,
 };
 
 export const GRAPHICS_PRESETS = {
