@@ -4090,3 +4090,87 @@ html[data-ct-density="spacious"] .shelf-row { gap: 17px; }
 .sidebar.is-scrolling {
   box-shadow: inset 0 1px 0 #fff9 !important;
 }
+
+/* ---------------------------------------------------------------------------
+   Part players: a title whose episodes are several YouTube videos. The stage
+   keeps the 16:9 box the player card already reserves, and the bar under it is
+   the only new furniture: which part is playing, and a way back to any part.
+   --------------------------------------------------------------------------- */
+.youtube-parts {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.youtube-parts-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #000;
+}
+.youtube-parts-host,
+.youtube-parts-host iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.youtube-parts-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #e9f7ef;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.youtube-parts-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 9px;
+  background: #061a24;
+  color: #cfe9f2;
+  border-top: 1px solid #ffffff2e;
+  font-size: 10px;
+  flex: 0 0 auto;
+}
+.youtube-parts-label {
+  margin-right: 2px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 9px;
+  opacity: 0.85;
+}
+.youtube-part {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #ffffff3d;
+  background: #ffffff14;
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.youtube-part:hover { background: #ffffff2b; }
+.youtube-part.is-current {
+  background: #5fd8b6;
+  border-color: #5fd8b6;
+  color: #062a24;
+  font-weight: 700;
+}
+.youtube-parts-done {
+  width: 100%;
+  color: #9fd9c4;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.player-frame:fullscreen .youtube-parts-bar,
+.player-frame:-webkit-full-screen .youtube-parts-bar { font-size: 12px; }

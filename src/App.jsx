@@ -76,7 +76,7 @@ import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
 import { artLadder, artMemory, artProxy, artPicture, sharpenArt } from './art.js';
 import {
-  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialYoutubeId, specialEpisodeWarning, megaplayUrl,
+  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialEpisodeParts, specialEpisodeName, specialYoutubeId, specialEpisodeWarning, megaplayUrl,
 } from "./specials.js";
 
 const WORLD = "/aero-world.jpg";
@@ -1513,6 +1513,125 @@ function BugattiFrame({ title, episode, iframeTitle }) {
   return <TmdbEmbedFrame label="Bugatti" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
+// A title that plays as several YouTube parts per episode. The parts play in order, each one starting
+// itself, and the last part's end stops the episode: nothing runs on into the next episode, which is a
+// press the viewer makes. Their position inside the episode is remembered per title and episode, so
+// coming back to it resumes the part they were on rather than the first one.
+//
+// The IFrame API is loaded once for the whole document; a second script would replace the first one's
+// player objects and the callbacks would stop arriving.
+let youtubeApiPromise = null;
+function loadYouTubeApi() {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (youtubeApiPromise) return youtubeApiPromise;
+  youtubeApiPromise = new Promise((resolve) => {
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { previous?.(); resolve(window.YT || null); };
+    if (!document.querySelector("script[data-aero-youtube-api]")) {
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.dataset.aeroYoutubeApi = "true";
+      document.head.appendChild(script);
+    }
+  });
+  return youtubeApiPromise;
+}
+
+const PART_POSITION_PREFIX = "ct-part-position-v1:";
+
+function readPartPosition(animeId, episode) {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(`${PART_POSITION_PREFIX}${animeId}:${episode}`) || "null");
+    const part = Number(raw?.part);
+    return Number.isFinite(part) && part >= 0 ? part : 0;
+  } catch { return 0; }
+}
+
+function savePartPosition(animeId, episode, part) {
+  try { window.localStorage.setItem(`${PART_POSITION_PREFIX}${animeId}:${episode}`, JSON.stringify({ part })); } catch { /* a full or blocked store is not fatal */ }
+}
+
+function YouTubeParts({ animeId, episode, ids, title }) {
+  const t = useT();
+  const host = useRef(null);
+  const player = useRef(null);
+  const [part, setPart] = useState(() => Math.min(readPartPosition(animeId, episode), Math.max(0, ids.length - 1)));
+  const [finished, setFinished] = useState(false);
+  const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
+  const last = ids.length - 1;
+
+  // A new episode starts at its first part, whatever was remembered for the previous one.
+  const key = `${animeId}:${episode}`;
+  const keyRef = useRef(key);
+  if (keyRef.current !== key) {
+    keyRef.current = key;
+    if (part !== 0) setPart(0);
+    if (finished) setFinished(false);
+  }
+
+  useEffect(() => { savePartPosition(animeId, episode, part); }, [animeId, episode, part]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadYouTubeApi().then((YT) => {
+      if (cancelled || !YT?.Player || !host.current) return;
+      const done = (nextPart) => {
+        if (cancelled) return;
+        if (nextPart <= last) { setPart(nextPart); return; }
+        // The end of an episode: stop here and let the viewer choose the next one.
+        setFinished(true);
+      };
+      player.current?.destroy?.();
+      player.current = new YT.Player(host.current, {
+        videoId: ids[part] || ids[0],
+        // The next part starts on its own; the first part of an episode waits for nothing either, so
+        // pressing an episode is enough to start watching it.
+        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, origin: window.location.origin },
+        events: {
+          onReady: (event) => { if (!cancelled) { setReady(true); setError(""); event.target.playVideo?.(); } },
+          onStateChange: (event) => {
+            if (cancelled) return;
+            const YTState = window.YT?.PlayerState || {};
+            if (event.data === YTState.ENDED) done(part + 1);
+          },
+          onError: () => { if (!cancelled) setError("This part could not be played. Try the next episode or another server."); },
+        },
+      });
+    }).catch(() => { if (!cancelled) setError("The video player could not load. Try another server."); });
+    return () => { cancelled = true; try { player.current?.destroy?.(); } catch {} player.current = null; };
+  }, [animeId, episode, ids, part, last]);
+
+  if (!ids.length) return <p className="player-error">No video is configured for this episode yet.</p>;
+  return (
+    <div className="youtube-parts">
+      <div className="youtube-parts-stage">
+        <div ref={host} className="youtube-parts-host" title={title} />
+        {!ready && !error && <p className="youtube-parts-loading">Loading part {part + 1} of {ids.length}…</p>}
+        {error && <p className="player-error">{error}</p>}
+      </div>
+      <div className="youtube-parts-bar">
+        <span className="youtube-parts-label">
+          {t("Part")}: <strong>{part + 1} / {ids.length}</strong>
+        </span>
+        {ids.map((id, index) => (
+          <button
+            key={id}
+            type="button"
+            className={`youtube-part${index === part ? " is-current" : ""}`}
+            aria-current={index === part ? "true" : undefined}
+            onClick={() => { setFinished(false); setPart(index); }}
+          >
+            {index + 1}
+          </button>
+        ))}
+        {finished && <span className="youtube-parts-done">Part {ids.length} of {ids.length} finished — choose the next episode to keep watching.</span>}
+      </div>
+    </div>
+  );
+}
+
 export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
   const independentFrame = useRef(null);
@@ -1527,9 +1646,19 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   // reliably, so it feeds the progress bar and nothing else.
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
+  else if (special?.parts) src = "";
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
+  else if (special?.parts) return (
+    <YouTubeParts
+      key={`${id}-${episode}`}
+      animeId={id}
+      episode={episode}
+      ids={specialEpisodeParts(special, episode)}
+      title={`${selection.title || "Anime"} — part player`}
+    />
+  );
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Lamborghini room player`} />;
   else if (p.aniPM) return <AniPM id={id} episode={episode} variant={variant} />; // the plain player, not the room
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
@@ -2111,6 +2240,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
+  else if (special?.parts) src = "";
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=${special.manualStart ? 0 : 1}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
 
@@ -2168,12 +2298,21 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               />
               <h1 className={playerLogoReady ? "watch-visually-hidden" : ""}>{titleOf(detail)}</h1>
             </div>
-            <span>{special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
+            <span>{special?.parts ? specialEpisodeName(special, episode) || `Episode ${episode}` : special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
           </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
+
+            ) : special?.parts ? (
+              <YouTubeParts
+                key={`${playerId}-${episode}`}
+                animeId={playerId}
+                episode={episode}
+                ids={specialEpisodeParts(special, episode)}
+                title={`${titleOf(anime)} — part player`}
+              />
 
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
@@ -2279,6 +2418,15 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
           <div className="player-frame" ref={frameRef}>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
+
+            ) : special?.parts ? (
+              <YouTubeParts
+                key={`${playerId}-${episode}`}
+                animeId={playerId}
+                episode={episode}
+                ids={specialEpisodeParts(special, episode)}
+                title={`${titleOf(anime)} — part player`}
+              />
 
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
