@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
-import { hostJumped, shouldSeek } from "./room-sync.js";
+import { hostJumped, shouldSeek, HOST_SEEK_GAP } from "./room-sync.js";
 import { anipmUrl, createAnipmClient, isAnipmOrigin, readAnipmMessage } from "./anipm-sync.js";
 
 // Pagani (ani.pm) publishes a real player API, so unlike the other third-party servers this room
@@ -84,7 +84,7 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   }, []);
 
   useEffect(() => {
-    if (hostJumped(latestTelemetry.current, telemetry)) hostSeekRevision.current += 1;
+    if (hostJumped(latestTelemetry.current, telemetry, HOST_SEEK_GAP)) hostSeekRevision.current += 1;
     latestTelemetry.current = telemetry;
   }, [telemetry]);
 
@@ -163,6 +163,8 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
           buffering: stillBuffering,
         })) {
           lastSeekAt.current = performance.now();
+          // Trust the instruction rather than re-reading an old position and seeking again.
+          local.current = { ...local.current, time: target };
           const result = await client.current.send("seek", { time: target });
           if (!cancelled) accept(result);
         }
