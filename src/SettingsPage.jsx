@@ -10,7 +10,7 @@ import {
   VolumeX, Upload, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
-import { artFor } from "./menu-art.js";
+import { MENU_ART } from "./menu-art.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
 import { useContext } from "react";
 import "./settings.css";
@@ -383,7 +383,7 @@ export default function SettingsPage({
         <SettingsRange label="Glow intensity" description="Set the strength of highlights and ambient light." value={graphics.glowIntensity} onChange={(value) => setGraphic("glowIntensity", value)} />
         <SectionHeading aside="DETAIL & MOTION">Fine tuning</SectionHeading>
         <SettingsSelect label="Artwork sharpness" description="Choose how cover and banner artwork is rendered." value={graphics.artworkQuality} options={[["soft", "Soft"], ["balanced", "Balanced"], ["crisp", "Crisp"]]} onChange={(value) => setGraphic("artworkQuality", value)} />
-        <SettingsSwitch label="Artist as a flat shadow" description="Draw the menu artist as a solid dark silhouette instead of a full-colour illustration. Available on every profile, including low." icon={UserCog} checked={graphics.silhouetteArt === true} onChange={(value) => setGraphic("silhouetteArt", value)} />
+        <SettingsSwitch label="Artist as a flat shadow" description="Draw the artist on the PRESS START screen as a solid dark silhouette. Works on every profile, including low and medium." icon={UserCog} checked={graphics.silhouetteArt === true} onChange={(value) => setGraphic("silhouetteArt", value)} />
         <SettingsSwitch label="Menu artwork" description="Show decorative artwork beside the settings screens." icon={Image} checked={graphics.menuArt !== false} onChange={(value) => setGraphic("menuArt", value)} />
         <SettingsSelect label="Layout density" description="Set the general breathing room in control surfaces." value={graphics.layoutDensity || "comfortable"} options={[["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]]} onChange={(value) => setGraphic("layoutDensity", value)} />
         <SettingsSwitch label="Animated transitions" description="Use smooth page transitions and selection movement." icon={Move} checked={graphics.pageTransitions} onChange={(value) => setGraphic("pageTransitions", value)} />
@@ -621,7 +621,7 @@ export default function SettingsPage({
         </section>
       </div>
 
-      {graphics.menuArt !== false && <MenuArt groupTitle={activeGroup.title} sectionId={active.id} reduced={reducedMotion} paused={false} />}
+      {graphics.menuArt !== false && <MenuArt reduced={reducedMotion} />}
 
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>}
@@ -629,24 +629,22 @@ export default function SettingsPage({
 }
 
 
-// Cross-fades between the two figures chosen for the open settings group. Both are already in the
-// document, so a swap is an opacity change rather than an image download mid-fade.
-function MenuArt({ groupTitle, sectionId, reduced, paused }) {
+// The same two figures for every section, cross-fading so the artwork is never dead still. Both are
+// already in the document, so a swap is an opacity change rather than a download mid-fade.
+function MenuArt({ reduced }) {
   const [frame, setFrame] = useState(0);
   const [shown, setShown] = useState(true);
-  const art = useMemo(() => artFor(groupTitle, sectionId), [groupTitle, sectionId]);
-  useEffect(() => { setFrame(0); setShown(true); }, [groupTitle, sectionId]);
   useEffect(() => {
-    if (reduced || paused || art.length < 2) return undefined;
+    if (reduced || MENU_ART.length < 2) return undefined;
     const timer = setInterval(() => {
       setShown(false);
-      setTimeout(() => { setFrame((current) => (current + 1) % art.length); setShown(true); }, 520);
+      setTimeout(() => { setFrame((current) => (current + 1) % MENU_ART.length); setShown(true); }, 520);
     }, 7000);
     return () => clearInterval(timer);
-  }, [art, reduced, paused]);
+  }, [reduced]);
   return (
-    <div className="ct-menu-art" aria-hidden="true" data-art={groupTitle}>
-      {art.map((src, index) => (
+    <div className="ct-menu-art" aria-hidden="true">
+      {MENU_ART.map((src, index) => (
         <i key={src} className={index === frame && shown ? "is-on" : ""} style={{ backgroundImage: `url(${src})` }} />
       ))}
     </div>
