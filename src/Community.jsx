@@ -1280,7 +1280,8 @@ export function roomSelectionFor(special, a) {
   const episodes = sp?.parts || sp?.roomEpisodes ? specialEpisodeTotal(sp) : sp?.type === "list" ? specialEpisodeTotal(sp) : a?.episodes || null;
   // A title with its own player is not a McLaren title: the room must select the server that can play it.
   const provider = sp?.parts || sp?.type === "list" ? "pagani" : sp?.aniPM ? "pagani" : "mclaren";
-  return { type: "anime", animeId: aid, episode: 1, episodes, variant: "sub", provider };
+  const videoList = !!sp && (sp.parts === true || sp.type === "list");
+  return { type: "anime", animeId: aid, episode: 1, episodes, variant: "sub", provider, ...(videoList ? { videoList: true } : {}) };
 }
 
 export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialSelection, onSeedUsed, providers, renderAnime, searchAnime, special }) {
