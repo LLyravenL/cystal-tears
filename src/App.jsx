@@ -1,7 +1,8 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
-import { anipmUrl, ANIPM_ALLOW } from "./anipm-sync.js";
+import { anipmUrl, ANIPM_ALLOW, messageData } from "./anipm-sync.js";
+import { PAGANI_RETRY_MS, paganiSignal } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
@@ -101,7 +102,8 @@ const PROVIDERS = {
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
   // treat it as an optional start offset, and a host that ignores it simply starts at the top.
   astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato" },
-  pagani: { label: "Pagani", sdk: true, variant: true, progress: "anipm" },
+  // Pagani frames ani.pm's own player page; the flag marks the player whose subtitle version we choose.
+  pagani: { label: "Pagani", aniPM: true, variant: true, progress: "anipm" },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
@@ -1517,7 +1519,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
   // These two servers own the room: their players speak a real protocol, so they are chosen before
   // the plain-player branches below ever get a chance to return an unsynchronized frame.
-  if (!special && provider === "pagani")
+  if (!special && (provider === "pagani" || p.aniPM))
     return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   // Aston Martin stays an independent player: its frame accepts no commands, and its host ignores
   // every start offset tried, so a follow attempt only ever restarted the episode for guests.
@@ -1529,7 +1531,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Lamborghini room player`} />;
-  else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />; // the plain player, not the room
+  else if (p.aniPM) return <AniPM id={id} episode={episode} variant={variant} />; // the plain player, not the room
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
@@ -1863,32 +1865,63 @@ function MiniAnime({ anime, onWatch }) {
   );
 }
 
-// Pagani, built as a plain embed of ani.pm's own player page rather than through their SDK script.
+// Pagani: ani.pm's own player page, framed directly, asked for burned-in subtitles first and plainly
+// second.
 //
-// The SDK route mounted their script, which then decided on its own whether a title was servable, and
-// on titles like Hourglass of Summer it decided no while their own page played them. An iframe asks
-// no such question: the URL below is the exact embed their developer page documents and the exact one
-// their own watch pages frame, framed with the permissions it asks for. Whatever it plays for a
-// visitor on ani.pm is what it plays here, because it is the same document with the same arguments.
+// The hard-sub preference goes out with the first frame, so an episode that has a burned-in version
+// plays it, as asked. The second frame is their documented soft fallback, and it is the one their own
+// site serves to a visitor who opens the title there. A frame that has gone quiet for
+// PAGANI_RETRY_MS, or that reports an error, gets that second attempt; after it there is nothing left
+// to try, and the note below says so plainly instead of leaving a blank player.
 function AniPM({ id, episode, variant }) {
-  const [failed, setFailed] = useState(false);
-  const src = anipmUrl(id, episode, variant, {}, { api: false });
-  if (failed)
+  const [attempt, setAttempt] = useState(0); // 0: hard preferred, 1: plain
+  const [silent, setSilent] = useState(false);
+  const hard = attempt === 0;
+  const src = anipmUrl(id, episode, variant, hard ? { hardsub: "1" } : {}, { api: false });
+
+  useEffect(() => {
+    let cancelled = false;
+    setSilent(false);
+    // A frame has no error event of its own, so silence is the only failure signal available to us.
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      if (attempt === 0) setAttempt(1);
+      else setSilent(true);
+    }, PAGANI_RETRY_MS);
+    const onMessage = (event) => {
+      if (cancelled) return;
+      const signal = paganiSignal(messageData(event.data));
+      if (!signal) return;
+      clearTimeout(timer);
+      if (signal === "failed") {
+        if (attempt === 0) setAttempt(1);
+        else setSilent(true);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [id, episode, variant, attempt]);
+
+  if (silent)
     return (
       <p className="player-error">
-        This title did not load from this server. Try another server.
+        This title did not start on this server. Try another server, or open it on ani.pm.
       </p>
     );
+
   return (
     <iframe
-      key={`${id}-${episode}-${variant}`}
+      key={`${id}-${episode}-${variant}-${attempt}`}
       className="anipm-embed"
       title="Anime player"
       src={src}
       allow={ANIPM_ALLOW}
       allowFullScreen
       referrerPolicy="strict-origin-when-cross-origin"
-      onError={() => setFailed(true)}
     />
   );
 }
@@ -2071,7 +2104,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
 
   else if (p.bugatti) src = "";
-  else if (!p.sdk && !p.ferrari) src = p.url(playerId, episode, variant);
+  else if (!p.aniPM && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
   const episodeProgress = useEpisodeProgress({ animeId: playerId, episode, provider, protocol: p.progress, special, src, frameRef });
@@ -2133,7 +2166,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
 
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
-            ) : !special && p.sdk ? (
+            ) : !special && p.aniPM ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
 
             ) : !special && p.ferrari ? (
@@ -2238,7 +2271,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
 
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
-            ) : !special && p.sdk ? (
+            ) : !special && p.aniPM ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
 
             ) : !special && p.ferrari ? (
