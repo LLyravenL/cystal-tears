@@ -49,6 +49,7 @@ import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
 import "./aniembed-room.css";
+import AnigatoProbePanel from "./AnigatoProbePanel.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
@@ -97,7 +98,7 @@ const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", bugatti: true, variant: false },
-  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato" },
+  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato", probe: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
@@ -1492,6 +1493,7 @@ function BugattiFrame({ title, episode, iframeTitle }) {
 
 export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
+  const independentFrame = useRef(null);
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
@@ -1506,9 +1508,12 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   if (!special && provider === "mclaren")
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
-    <div className="player-frame-inner">
-      <iframe key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
-    </div>
+    <>
+      <div className="player-frame-inner">
+        <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+      </div>
+      {p.probe && <AnigatoProbePanel frame={independentFrame} src={src} />}
+    </>
   );
 }
 
