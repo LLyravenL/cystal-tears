@@ -3043,3 +3043,63 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
   .ct-menu { overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
   .ct-menu .ct-menu-nav, .ct-menu .ct-menu-list, .ct-menu .ct-menu-options { overflow: visible !important; }
 }
+
+/* ============================================================================
+   Phone fixes: the preferences sheet could not be scrolled, and PRESS START
+   sat under the bottom edge.
+   ============================================================================ */
+
+/* The sheet is a flex column whose body says `flex: 1`. A flex item cannot shrink below its own
+   content unless its automatic minimum is cleared, so the body grew to the full length of the
+   options list, pushed past the sheet, and was clipped by `overflow: hidden`. The list was
+   therefore unscrollable and its last rows unreachable — on every phone, not just slow ones. */
+.ct-menu-sheet { min-height: 0; }
+.ct-menu-sheet-body { min-height: 0; }
+
+@media (max-width: 760px) {
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet {
+    min-height: 0;
+    /* Keep the panel's own edges clear of a notch and the home indicator. */
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+  }
+  /* Momentum for the outer menu too, with room to scroll past the last row. */
+  .ct-menu {
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* PRESS START is positioned from the bottom of the splash, which is clipped. On a short phone the
+   button landed on or past the bottom edge. It now sits above the safe area, and the splash grows
+   rather than clipping when the viewport is very short. */
+.ct-settings-splash { overflow: hidden auto; }
+.ct-splash-start { bottom: calc(clamp(42px, 10.5vh, 104px) + env(safe-area-inset-bottom, 0px)); }
+.ct-splash-hint { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 760px) {
+  .ct-splash-start { bottom: calc(10% + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 520px) {
+  .ct-splash-start { bottom: calc(12% + env(safe-area-inset-bottom, 0px)); }
+}
+/* Short screens: the artwork is decorative, so the copy and the button move up together instead of
+   the button dropping off the bottom. */
+@media (max-height: 620px) {
+  .ct-splash-copy p { font-size: 11px; line-height: 1.4; }
+  .ct-splash-start { bottom: calc(16% + env(safe-area-inset-bottom, 0px)); font-size: clamp(20px, 5vw, 26px); }
+}
+@media (max-height: 480px) {
+  .ct-splash-copy h1.ct-splash-wordmark { font-size: clamp(40px, 9vw, 64px); }
+  .ct-splash-tagline { display: none; }
+  .ct-splash-copy p { display: none; }
+  .ct-splash-start { bottom: calc(14% + env(safe-area-inset-bottom, 0px)); }
+}
