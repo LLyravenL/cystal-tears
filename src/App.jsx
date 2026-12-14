@@ -48,7 +48,7 @@ import "./batch-one.css";
 import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
-import "./aniembed-room.css";
+import "./room-synced.css";
 import AnigatoProbePanel from "./AnigatoProbePanel.jsx";
 import AnipmRoom from "./AnipmRoom.jsx";
 import AnigatoRoom from "./AnigatoRoom.jsx";
@@ -100,11 +100,10 @@ const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", bugatti: true, variant: false },
-  // 1337Embed is the documented embed for this platform: it accepts `t=` (a whole second to start
-  // at, which is the only steering the frame allows) and posts `time` beats. anigato.lol documents
-  // neither, so follow mode needs the 1337Embed host.
-  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://1337embed.wtf/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato", probe: true },
-  pagani: { label: "Pagani", sdk: true, variant: true },
+  // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
+  // treat it as an optional start offset, and a host that ignores it simply starts at the top.
+  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato", probe: true },
+  pagani: { label: "Pagani", sdk: true, variant: true, progress: "anipm" },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
@@ -1511,7 +1510,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
-  else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
+  else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Lamborghini room player`} />;
   else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />; // the plain player, not the room
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
@@ -2133,7 +2132,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
             ) : special?.type === "bilibili" ? (
-              <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
+              <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
             ) : !special && p.sdk ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
 
@@ -2238,7 +2237,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
             ) : special?.type === "bilibili" ? (
-              <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Bilibili player`} />
+              <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
             ) : !special && p.sdk ? (
               <AniPM id={playerId} episode={episode} variant={variant} />
 

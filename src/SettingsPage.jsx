@@ -43,9 +43,9 @@ const DESCRIPTIONS = {
   "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.", "shortcuts-player": "Your video source provides its own playback controls.",
 };
 const PROVIDERS = [
-  ["mclaren", "McLaren · AniEmbed"], ["koenigsegg", "Koenigsegg · Anixo"], ["bugatti", "Bugatti"],
-  ["astonmartin", "Aston Martin · AniGato"], ["pagani", "Pagani"], ["hennessey", "Hennessey"],
-  ["porsche", "Porsche · Lunar"], ["ferrari", "Ferrari"],
+  ["mclaren", "McLaren"], ["koenigsegg", "Koenigsegg"], ["bugatti", "Bugatti"],
+  ["astonmartin", "Aston Martin"], ["pagani", "Pagani"], ["hennessey", "Hennessey"],
+  ["porsche", "Porsche"], ["ferrari", "Ferrari"],
 ];
 const PRESET_META = {
   low: { title: "LOW", blurb: "Speed first · fewer effects", icon: Gauge },
