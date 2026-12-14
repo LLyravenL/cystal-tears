@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
-import { hostJumped, shouldSeek } from "./room-sync.js";
-import { anixoSnapshot, anixoUrl, readAnixoMessage } from "./anixo-sync.js";
+import { hostJumped, shouldSeek, HOST_SEEK_GAP } from "./room-sync.js";
+import { anixoSnapshot, anixoUrl, isAnixoOrigin, readAnixoMessage, ANIXO_ORIGINS } from "./anixo-sync.js";
 
 // Koenigsegg (anixo.buzz) both reports its clock and accepts commands, so its room is genuinely
 // synchronized: the host's play, pause and position drive the room, and a guest corrects only when
@@ -26,12 +26,15 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
   selectionRef.current = selection;
 
   const src = anixoUrl(id, episode, variant);
-  const origin = (() => { try { return new URL(src).origin; } catch { return ""; } })();
+  // Pin to whichever host actually answers; until then a command goes out unscoped, and its payload
+  // is nothing but a play/pause/seek instruction, so an unscoped first send leaks nothing.
+  const pinned = useRef("");
+  const allowed = useRef([...ANIXO_ORIGINS]);
 
   const send = useCallback((payload) => {
-    if (!frame.current?.contentWindow || !origin) return;
-    try { frame.current.contentWindow.postMessage(payload, origin); } catch { /* a dead frame settles below */ }
-  }, [origin]);
+    if (!frame.current?.contentWindow) return;
+    try { frame.current.contentWindow.postMessage(payload, pinned.current || "*"); } catch { /* a dead frame settles below */ }
+  }, []);
 
   const publishHost = useCallback((snapshot, force = false) => {
     if (!isHost || !snapshot || snapshot.time === null) return;
@@ -59,15 +62,19 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
   }, [isHost, publishHost]);
 
   useEffect(() => {
-    if (hostJumped(latestTelemetry.current, telemetry)) hostSeekRevision.current += 1;
+    if (hostJumped(latestTelemetry.current, telemetry, HOST_SEEK_GAP)) hostSeekRevision.current += 1;
     latestTelemetry.current = telemetry;
     receivedAt.current = Date.now();
   }, [telemetry]);
 
   useLayoutEffect(() => {
     const onMessage = (event) => {
-      const message = readAnixoMessage(event, frame.current, [origin]);
+      const message = readAnixoMessage(event, frame.current, allowed.current);
       if (!message) return;
+      if (isAnixoOrigin(event.origin)) {
+        pinned.current = event.origin;
+        if (!allowed.current.includes(event.origin)) allowed.current = [...allowed.current, event.origin];
+      }
       if (message.name === "ready") { setReady(true); setError(""); return; }
       if (message.name === "seeking" || message.name === "error") {
         buffering.current = message.name === "seeking";
@@ -81,10 +88,18 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [accept, origin]);
+  }, [accept]);
 
   // Host: ask for a snapshot on a slow loop in case a beat is missed. Guest: follow play/pause at
   // once, and correct the position only once it has drifted past the limit.
+  // A room that hears nothing should say that rather than appear merely out of step.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!ready) setError("This player is not answering the room yet. Guests can watch independently.");
+    }, 14000);
+    return () => clearTimeout(timer);
+  }, [ready]);
+
   useEffect(() => {
     if (!ready) return undefined;
     const tick = () => {
@@ -94,6 +109,9 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
       }
       const host = latestTelemetry.current;
       if (!host || applying.current) return;
+      // Never act on a reading that is still in flight: reacting to a half-arrived update is what
+      // makes a guest seek somewhere the host has already left.
+      if (Date.now() - (receivedAt.current || 0) < 250) return;
       const age = Math.max(0, (host.serverTime - host.updatedAt) / 1000) + Math.max(0, (Date.now() - (receivedAt.current || Date.now())) / 1000);
       const target = Math.min(86400, host.time + (host.playing === true ? age : 0));
       const hostSeek = hostSeekRevision.current > 0;
@@ -104,12 +122,15 @@ export default function KoenigseggRoom({ selection, isHost, telemetry, onTelemet
       const stillBuffering = buffering.current && performance.now() - bufferingSince.current < 20000;
       if (shouldSeek({ current: local.current.time, target, lastSeekAt: lastSeekAt.current, now: performance.now(), hostSeek, buffering: stillBuffering })) {
         lastSeekAt.current = performance.now();
+        // Trust the instruction rather than waiting to be told it happened. Without this the next
+        // tick still reads the old position and fires the same seek again, and again.
+        local.current = { ...local.current, time: target };
         send({ command: "seek", time: Math.round(target) });
       }
       if (hostSeek) hostSeekRevision.current = 0;
       applying.current = false;
     };
-    const timer = setInterval(tick, isHost ? 4000 : 1500);
+    const timer = setInterval(tick, isHost ? 2000 : 1000);
     return () => clearInterval(timer);
   }, [isHost, ready, send]);
 

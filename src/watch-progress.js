@@ -52,14 +52,24 @@ function anipmProgress(message) {
 
 // Koenigsegg posts `{type:"aniembed:timeupdate", currentTime, duration}` while it plays.
 function anixoProgress(message) {
-  if (!message || typeof message !== "object" || typeof message.type !== "string") return null;
-  if (message.type !== "aniembed:timeupdate") return null;
-  return fractionFromState({ time: message.currentTime, duration: message.duration });
+  if (!message || typeof message !== "object") return null;
+  const named = (typeof message.type === "string" && message.type === "aniembed:timeupdate")
+    || (message.source === "jwplayer" && message.event === "timeupdate");
+  if (!named) return null;
+  return fractionFromState({ time: message.currentTime ?? message.time, duration: message.duration });
 }
 
 // A bar represents a real player position, never the fact that an episode was opened.
+const ANIXO_HOSTS = ["https://anixo.buzz", "https://www.anixo.buzz", "https://anixo.online", "https://player.anixo.online"];
+
 export function progressFromMessage(event, frame, origin, protocol = "aniembed") {
-  if (protocol === "anipm") {
+  if (protocol === "anixo") {
+    // Frame when we have it, exact host when we do not: messages arrive before React commits the
+    // card's iframe, and dropping those means the very first progress report is always lost.
+    const fromFrame = frame ? event.source === frame.contentWindow : false;
+    const fromHost = ANIXO_HOSTS.includes(String(event.origin || "").toLowerCase());
+    if (!fromFrame && !(fromHost && !frame)) return null;
+  } else if (protocol === "anipm") {
     // Pagani's player lives in a frame of its own choosing and can redirect to another host, and
     // its messages name their own namespace, so the origin list plus that namespace identify it.
     if (!ANIPM_ORIGINS.includes(String(event.origin || "").toLowerCase())) return null;
@@ -99,15 +109,17 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
     // An SDK player (Pagani) mounts into our own element rather than an iframe we hold, and it has
     // no `src` of ours at all — the watch page leaves `src` empty for those servers. It identifies
     // itself by its own message namespace, so it needs no frame and no origin from us.
-    const isSdk = protocol === "anipm";
+    const isSdk = protocol === "anipm" || protocol === "anixo";
     let origin = "";
     if (!isSdk) {
       if (!src) return undefined;
       try { origin = new URL(src).origin; } catch { return undefined; }
     }
-    const ownFrame = isSdk ? null : frameRef.current?.querySelector("iframe");
+    // Koenigsegg is a normal iframe, so its frame is found in the player card. It may not exist on
+    // the first render, so it is looked up per message instead of once when the effect runs.
+    const frameOf = () => (isSdk ? null : frameRef.current?.querySelector("iframe") || null);
     const receive = (event) => {
-      const fraction = progressFromMessage(event, ownFrame, origin, protocol);
+      const fraction = progressFromMessage(event, frameOf(), origin, protocol);
       if (fraction === null || !Number.isInteger(episode) || episode < 1 || episode > MAX_EPISODES) return;
       setProgress((previous) => {
         if (previous[episode] === fraction) return previous;
