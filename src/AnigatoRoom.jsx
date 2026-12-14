@@ -39,17 +39,20 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
   // is sent and whichever is honoured takes effect. An ignored offset is indistinguishable from a
   // reload at zero, which is why this is not assumed to work.
   const startAt = mount.at === null ? null : Math.max(0, Math.round(mount.at));
+  // Query synonyms and a hash fragment: a player that ignores one may read another, and a fragment
+  // is handled by different code than a query string. This is the last shape available to us.
   const frameSrc = startAt === null
     ? src
-    : `${src}${src.includes("?") ? "&" : "?"}t=${startAt}&start=${startAt}&time=${startAt}`;
+    : `${src}${src.includes("?") ? "&" : "?"}t=${startAt}&start=${startAt}&time=${startAt}#t=${startAt}`;
 
   // A guest's clock when the frame stays quiet: reload offset + wall time since the load. Publishing
   // from this keeps a room working even against a host whose beats never arrive.
   const clockStart = useRef(null);
   const clockBase = useRef(0);
 
-  // Set when a reload asked for a start offset and the frame came back near the beginning anyway.
-  const [startIgnored, setStartIgnored] = useState(false);
+  // null: not tried yet. true: the host honours an offset. false: it does not, so the control is
+  // switched off rather than restarting an episode every time it is pressed.
+  const [steerable, setSteerable] = useState(null);
   const expectingStart = useRef(null);
 
   const publish = useCallback((time, duration, force = false) => {
@@ -90,8 +93,7 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
       // the frame's own resume point and a poster that starts at zero before loading.
       if (expectingStart.current !== null) {
         const asked = expectingStart.current;
-        if (data.time < asked - 12) setStartIgnored(true);
-        else setStartIgnored(false);
+        setSteerable(data.time >= asked - 12);
         expectingStart.current = null;
       }
       if (isHost) { setReady(true); publish(data.time, data.duration); }
@@ -148,15 +150,15 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
             ? silent
               ? "Waiting for the player to report its position…"
               : "Your playback sets the position. This server accepts no commands, so guests catch up by reloading."
-            : startIgnored
-              ? "This server ignores a start offset, so catching up restarts the episode instead. Watch your own copy and keep the room for chat."
+            : steerable === false
+              ? "This server ignores a start offset, so catching up would restart the episode. Watch your own copy and use the room for chat."
               : stalled
                 ? "The host has paused. Your player plays independently."
                 : targetLabel === null
                   ? "Waiting for the host's position…"
                   : `Host is at ${formatTime(targetLabel)} and ${behindLabel(targetLabel)}. Nothing moves on its own — press Catch up when you want to.`}
         </span>
-        {!isHost && (
+        {!isHost && steerable !== false && (
           <button type="button" className="room-catchup" onClick={catchUp}>
             <SkipForward size={12} />Catch up to host
           </button>

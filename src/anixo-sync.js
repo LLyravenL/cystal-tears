@@ -7,7 +7,15 @@
 // despite the shared word — the shapes below are matched exactly so the two never mix.
 
 export const ANIXO_NS = "aniembed:";
+// The document can be served from a host other than the one in the URL, the way Pagani's player
+// redirects (ani.pm -> anipm.pk). Trusting only `new URL(src).origin` drops every message and the
+// room sits silent with nothing to explain it.
+export const ANIXO_ORIGINS = ["https://anixo.buzz", "https://www.anixo.buzz", "https://anixo.online", "https://player.anixo.online"];
 export const ANIXO_EVENTS = new Set(["ready", "play", "pause", "timeupdate", "ended", "error", "seeked", "seeking"]);
+
+export function isAnixoOrigin(origin) {
+  return ANIXO_ORIGINS.includes(String(origin || "").toLowerCase());
+}
 
 export function anixoUrl(id, episode, variant) {
   const track = variant === "dub" ? "dub" : "sub";
@@ -20,10 +28,13 @@ export function readAnixoMessage(event, frame, origins = []) {
   const allowed = origins.filter(Boolean).map((value) => String(value).toLowerCase());
   if (allowed.length && !allowed.includes(String(event.origin || "").toLowerCase())) return null;
   const data = event.data;
-  if (!data || typeof data !== "object" || typeof data.type !== "string") return null;
-  if (!data.type.startsWith(ANIXO_NS)) return null;
-  const name = data.type.slice(ANIXO_NS.length);
-  if (!ANIXO_EVENTS.has(name)) return null;
+  if (!data || typeof data !== "object") return null;
+  // Two documented shapes: the `aniembed:` prefixed type, and the engine's own `source:"jwplayer"`
+  // envelope. Either is accepted; nothing else is.
+  let name = "";
+  if (typeof data.type === "string" && data.type.startsWith(ANIXO_NS)) name = data.type.slice(ANIXO_NS.length);
+  else if (data.source === "jwplayer" && typeof data.event === "string") name = data.event;
+  if (!name || !ANIXO_EVENTS.has(name)) return null;
   const time = Number.isFinite(data.currentTime) && data.currentTime >= 0 && data.currentTime <= 86400 ? data.currentTime : null;
   const duration = Number.isFinite(data.duration) && data.duration > 0 ? data.duration : null;
   return { name, time, duration };
@@ -31,7 +42,8 @@ export function readAnixoMessage(event, frame, origins = []) {
 
 export function anixoSnapshot(state, name = "") {
   if (!state || typeof state !== "object") return null;
-  const time = Number.isFinite(state.currentTime) && state.currentTime >= 0 ? state.currentTime : null;
+  const raw = Number.isFinite(state.currentTime) ? state.currentTime : state.time;
+  const time = Number.isFinite(raw) && raw >= 0 ? raw : null;
   let playing = typeof state.paused === "boolean" ? !state.paused : null;
   if (name === "play") playing = true;
   if (name === "pause" || name === "ended") playing = false;
