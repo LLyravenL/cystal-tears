@@ -1317,7 +1317,9 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const normalizeRoom = (r) => ({
     ...r,
     playback: { ...r.playback, serverTime: r.serverTime },
-    telemetry: r.telemetry ? { ...r.telemetry, serverTime: r.serverTime } : null,
+    // A guest that joins late gets the host's last published clock, which was taken at that publish,
+    // not now. Keeping its own timestamp lets the player work out how far the host has moved since.
+    telemetry: r.telemetry ? { ...r.telemetry, serverTime: r.telemetry.serverTime || r.serverTime } : null,
   });
   
   useEffect(() => {
