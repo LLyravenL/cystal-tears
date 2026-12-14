@@ -49,9 +49,7 @@ import "./title-responsive.css";
 import "./polish.css";
 import "./watch-performance.css";
 import "./room-synced.css";
-import AnigatoProbePanel from "./AnigatoProbePanel.jsx";
 import AnipmRoom from "./AnipmRoom.jsx";
-import AnigatoRoom from "./AnigatoRoom.jsx";
 import KoenigseggRoom from "./KoenigseggRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress } from "./watch-progress.js";
@@ -103,7 +101,7 @@ const PROVIDERS = {
   bugatti: { label: "Bugatti", bugatti: true, variant: false },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
   // treat it as an optional start offset, and a host that ignores it simply starts at the top.
-  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato", probe: true },
+  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato" },
   pagani: { label: "Pagani", sdk: true, variant: true, progress: "anipm" },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
@@ -1504,8 +1502,8 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   // the plain-player branches below ever get a chance to return an unsynchronized frame.
   if (!special && provider === "pagani")
     return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
-  if (!special && provider === "astonmartin")
-    return <AnigatoRoom src={PROVIDERS.astonmartin.url(id, episode, variant)} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  // Aston Martin stays an independent player: its frame accepts no commands, and its host ignores
+  // every start offset tried, so a follow attempt only ever restarted the episode for guests.
   // Koenigsegg reports its clock and accepts commands, so its room is host-synchronized too.
   if (!special && provider === "koenigsegg")
     return <KoenigseggRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
@@ -1526,7 +1524,6 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
       <div className="player-frame-inner">
         <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
       </div>
-      {p.probe && <AnigatoProbePanel frame={independentFrame} src={src} />}
     </>
   );
 }
