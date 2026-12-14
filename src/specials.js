@@ -3,7 +3,7 @@
 export const SPECIAL = {
   // Twins Hinahima is MAL-only; the app uses its MAL id when no AniList mapping exists.
   60521: { type: "megaplay", id: 60521, note: "Jesko" },
-  9391: { type: "bilibili", id: "BV11kJH6XEwj", count: 26, note: "Bilibili (fan sub)" },
+  9391: { type: "bilibili", id: "BV11kJH6XEwj", count: 26, note: "Lamborghini (fan sub)" },
   19533: { type: "list", ids: ["IWvuVVU8t5s", "0gwgXPmmFqU", "u4Ljs9caI_U"], note: "3 YouTube episodes" },
   // The existing John Doe playlist, verified by episode title and number (51 videos).
   // Keep explicit IDs: playlist ordering can change or a video may become unavailable.
