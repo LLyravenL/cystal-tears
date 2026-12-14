@@ -100,7 +100,10 @@ const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
   bugatti: { label: "Bugatti", bugatti: true, variant: false },
-  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://anigato.lol/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato", probe: true },
+  // 1337Embed is the documented embed for this platform: it accepts `t=` (a whole second to start
+  // at, which is the only steering the frame allows) and posts `time` beats. anigato.lol documents
+  // neither, so follow mode needs the 1337Embed host.
+  astonmartin: { label: "Aston Martin", url: (id, ep, v) => `https://1337embed.wtf/embed/anime/${id}/${ep}?audio=${v === "dub" ? "dub" : "sub"}&watermark=CrystalTears`, variant: true, referrerPolicy: "origin", progress: "anigato", probe: true },
   pagani: { label: "Pagani", sdk: true, variant: true },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
@@ -1497,24 +1500,24 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
   const independentFrame = useRef(null);
   const special = SPECIAL[id] || SPECIAL[getAniListId(id)], p = PROVIDERS[provider] || PROVIDERS.mclaren;
+  // These two servers own the room: their players speak a real protocol, so they are chosen before
+  // the plain-player branches below ever get a chance to return an unsynchronized frame.
+  if (!special && provider === "pagani")
+    return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  if (!special && provider === "astonmartin")
+    return <AnigatoRoom src={PROVIDERS.astonmartin.url(id, episode, variant)} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Bilibili room player`} />;
-  else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />;
+  else if (p.sdk) return <AniPM id={id} episode={episode} variant={variant} />; // the plain player, not the room
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   if (!special && provider === "mclaren")
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
-  // Pagani exposes a real player API, so its room player is host-synchronized like McLaren's.
-  if (!special && provider === "pagani")
-    return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
-  // Aston Martin only reports its clock, so it follows the host by reloading at ?t=.
-  if (!special && provider === "astonmartin")
-    return <AnigatoRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
     <>
       <div className="player-frame-inner">
