@@ -1,0 +1,131 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Radio, SkipForward } from "lucide-react";
+import { hostTarget, hostIsStalled, readAnigatoTime, shouldFollow, FOLLOW_LEAD } from "./anigato-follow.js";
+
+// Aston Martin (AniGato / 1337Embed) is a one-way player: it reports `time` and accepts no command.
+// The room therefore runs in follow mode — the host watches normally and everyone else's frame is
+// reloaded at the host's position with `?t=SECONDS` when they fall behind, gain ahead, or the host
+// jumps. A guest can also press "Catch up" to do it by hand.
+export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelemetry }) {
+  const frame = useRef(null);
+  const local = useRef({ time: null, duration: null });
+  const publishedAt = useRef(0);
+  const lastReloadAt = useRef(null);
+  const hostSeekRevision = useRef(0);
+  const previousTelemetry = useRef(null);
+  const receivedAt = useRef(0);
+  const latestTelemetry = useRef(null);
+  const selectionRef = useRef(selection);
+  const callback = useRef(onTelemetry);
+  const [ready, setReady] = useState(false);
+  const [stalled, setStalled] = useState(false);
+  const [mount, setMount] = useState({ key: 0, at: null });
+  selectionRef.current = selection;
+  callback.current = onTelemetry;
+
+  const origin = (() => { try { return new URL(src).origin; } catch { return ""; } })();
+  // The embed can be served from a host other than the one in the URL, so allow both and pin to
+  // whichever answered — this is what silenced Pagani before the origin was fixed.
+  const allowed = useRef([origin]);
+  const frameSrc = mount.at === null ? src : `${src}${src.includes("?") ? "&" : "?"}t=${Math.max(0, Math.round(mount.at))}`;
+
+  const publish = useCallback((time, duration, force = false) => {
+    if (!isHost || time === null) return;
+    const now = performance.now();
+    if (!force && now - publishedAt.current < 1100) return;
+    publishedAt.current = now;
+    callback.current?.({
+      animeId: selectionRef.current.animeId,
+      episode: selectionRef.current.episode,
+      variant: selectionRef.current.variant,
+      time,
+      playing: true,
+      duration,
+    });
+  }, [isHost]);
+
+  // Telemetry: a host jump means the host sought, which is the one case worth following quickly.
+  useEffect(() => {
+    const previous = latestTelemetry.current;
+    if (previous && telemetry && Number.isFinite(previous.time) && Number.isFinite(telemetry.time)) {
+      const elapsed = Math.max(0, (telemetry.updatedAt - previous.updatedAt) / 1000);
+      const expected = previous.time + elapsed;
+      if (Math.abs(telemetry.time - expected) > 4) hostSeekRevision.current += 1;
+    }
+    setStalled(hostIsStalled(previous, telemetry));
+    latestTelemetry.current = telemetry;
+    receivedAt.current = Date.now();
+  }, [telemetry]);
+
+  useLayoutEffect(() => {
+    const onMessage = (event) => {
+      const data = readAnigatoTime(event, frame.current, allowed.current);
+      if (!data) return;
+      if (event.origin && !allowed.current.includes(event.origin)) {
+        allowed.current = [...allowed.current, event.origin];
+      }
+      local.current = { time: data.time, duration: data.duration };
+      if (isHost) { setReady(true); publish(data.time, data.duration); }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [isHost, publish]);
+
+  // Guest loop: reload at the host's second only when the gap is big enough to be worth a reload.
+  useEffect(() => {
+    if (isHost) return undefined;
+    const timer = setInterval(() => {
+      const host = latestTelemetry.current;
+      if (!host || stalled) return;
+      const target = hostTarget(host, receivedAt.current);
+      const hostSeek = hostSeekRevision.current > 0;
+      if (!shouldFollow({ current: local.current.time, target, lastReloadAt: lastReloadAt.current, now: performance.now(), hostSeek })) {
+        if (hostSeek) hostSeekRevision.current = 0;
+        return;
+      }
+      hostSeekRevision.current = 0;
+      lastReloadAt.current = performance.now();
+      setMount((previous) => ({ key: previous.key + 1, at: Math.max(0, Math.round((target ?? 0) + FOLLOW_LEAD)) }));
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [isHost, stalled]);
+
+  const catchUp = () => {
+    const host = latestTelemetry.current;
+    const target = hostTarget(host, receivedAt.current);
+    lastReloadAt.current = performance.now();
+    setMount((previous) => ({ key: previous.key + 1, at: Math.max(0, Math.round((target ?? 0) + FOLLOW_LEAD)) }));
+  };
+
+  return (
+    <div className="aniembed-room">
+      <div className="aniembed-screen">
+        <iframe
+          ref={frame}
+          key={`${selection.animeId}-${selection.episode}-${selection.variant}-${mount.key}`}
+          src={frameSrc}
+          title={`${selection.title} — following the host on AniGato`}
+          allow="autoplay; fullscreen; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="origin"
+          onLoad={() => setReady(true)}
+        />
+      </div>
+      <div className="aniembed-sync-status" aria-live="polite">
+        <strong><Radio size={14} />{isHost ? "ANIGATO FOLLOW · HOST" : "ANIGATO FOLLOW · CHASING HOST"}</strong>
+        <span>
+          {isHost
+            ? "Your playback sets the position. This server accepts no commands, so guests catch up by reloading."
+            : stalled
+              ? "The host has paused. Your player is free to keep going."
+              : "Your player follows the host's position. Play/pause cannot be mirrored on this server."}
+        </span>
+        {!isHost && (
+          <button type="button" className="anigato-catchup" onClick={catchUp}>
+            <SkipForward size={12} />Catch up to host
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
