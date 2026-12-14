@@ -3179,57 +3179,12 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
 .ct-menu .os-select-row select:focus-visible { border-color: #062430; outline: 2px solid #6fe3ea; outline-offset: 1px; }
 
 /* ============================================================================
-   Menu artwork: the empty lower half of a phone screen, used for the official
-   Ridge Racer figures, cross-fading between them so it never looks static.
+   The artist in the menu. Two static pictures, as they have always been: the
+   standing figure behind the panels and the one on the start screen. There is no
+   slideshow and no cross-fade.
    ============================================================================ */
-.ct-menu-art {
-  position: absolute;
-  right: clamp(4px, 1.4vw, 22px);
-  bottom: 0;
-  width: clamp(120px, 16vw, 220px);
-  height: min(56%, 420px);
-  pointer-events: none;
-  z-index: 0;
-  opacity: .96;
-}
-.ct-menu-art i {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  background-position: right bottom;
-  background-repeat: no-repeat;
-  background-size: contain;
-  filter: drop-shadow(0 12px 20px #05283340);
-  transition: opacity .9s ease;
-  will-change: opacity;
-}
-.ct-menu-art i.is-on { opacity: 1; }
-/* Phones: the figures stand in the space under the options, where nothing has to be reachable. */
-@media (max-width: 760px) {
-  .ct-menu-art {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: 100%;
-    height: clamp(180px, 34vh, 300px);
-    margin-top: 16px;
-    opacity: 1;
-  }
-  .ct-menu-art i {
-    background-position: center bottom;
-    filter: drop-shadow(0 10px 18px #05283330);
-  }
-}
-/* A flat shadow instead — on the PRESS START screen only. The artwork inside the menu keeps its
-   real colour whatever this is set to. */
-html.ct-girl-silhouette .ct-splash-girl,
-html.ct-girl-silhouette .ct-splash-girl-echo {
-  filter: brightness(0) saturate(0) opacity(.82) drop-shadow(0 10px 16px #0528332e);
-}
-html.ct-girl-silhouette .ct-splash-girl-echo { opacity: .18; }
-html.ct-menu-no-art .ct-menu-art { display: none; }
-/* Lowest profile: skip the fade work entirely and hold the first figure. */
-html.ct-graphics-low .ct-menu-art i { transition: none; }
+.ct-menu-girl { opacity: .96; }
+html.ct-menu-no-art .ct-menu-girl { display: none; }
 
 /* ============================================================================
    Palette, at panel level.
@@ -3300,3 +3255,104 @@ html.ct-graphics-low .ct-menu-art i { transition: none; }
   letter-spacing: .14em;
 }
 .ct-menu .ct-settings-surface.ct-settings-panel .os-section-heading > span { color: #0b6979; }
+
+/* ============================================================================
+   The panel page: it is an overlay with its own scroll, and that scroll was
+   being taken away one rule later by a desktop-only guard that leaked.
+   ============================================================================ */
+@media (max-width: 760px) {
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet {
+    overscroll-behavior: contain;
+    background: #eefaf6;
+  }
+  /* On a very short screen the sheet head is the only fixed part; the body keeps the rest. */
+  .ct-settings-screen.is-sheet-open .ct-menu-sheet-head { flex: 0 0 auto; }
+}
+
+/* ============================================================================
+   Palette, third pass — and this one reaches the parts the others did not.
+   The dark blue behind the panel page was a literal `#0f5565` on the sheet, and
+   the panel was a separate surface with its own colour. Both now use a soft
+   green family that sits beside the cyan menu instead of fighting it.
+   ============================================================================ */
+.ct-menu-sky {
+  background:
+    radial-gradient(ellipse at 74% 12%, #cdf7e4 0, transparent 46%),
+    radial-gradient(ellipse at 16% 92%, #2aa37c66 0, transparent 52%),
+    linear-gradient(150deg, #5fd8b6 0%, #33bfa4 50%, #1c9c8b 100%);
+}
+.ct-menu { background: transparent; }
+
+/* The panel page behind the cards. */
+.ct-settings-screen.is-sheet-open .ct-menu-sheet { background: #e9f7ef; }
+
+/* The card surface itself: soft green-white, green hairlines. */
+.ct-menu .ct-settings-surface.ct-settings-panel {
+  border-color: #1d6b5733;
+  background: #f4fdf7;
+  box-shadow: 0 10px 24px #1d6b571a;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-setting-row,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-select-row,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-row {
+  border-bottom-color: #1d6b5722;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-setting-row:hover,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-select-row:hover,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-row:hover {
+  background: #d7f4e4a8;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-row-icon,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-icon,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-icon {
+  border-color: #1d6b5733;
+  color: #157a5f;
+  background: #d9f6e6;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-row-copy strong { color: #10352b; }
+.ct-menu .ct-settings-surface.ct-settings-panel .os-row-copy small,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-copy small { color: #4a7d6b; }
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-card {
+  border-color: #1d6b5733;
+  background: #e2f8ec;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-card strong { color: #10352b; }
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-card p { color: #4a7d6b; }
+.ct-menu .ct-settings-surface.ct-settings-panel .os-section-heading {
+  border-bottom-color: #1d6b5740;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-section-heading h3 { color: #10352b; }
+.ct-menu .ct-settings-surface.ct-settings-panel .os-section-heading > span { color: #157a5f; }
+/* The panel page's own heading, above the card. */
+.ct-settings-screen.is-sheet-open .ct-menu-sheet-head h2 { color: #10352b; }
+.ct-settings-screen.is-sheet-open .ct-menu-sheet-head .ct-menu-kicker { color: #157a5f; }
+.ct-settings-screen.is-sheet-open .ct-menu-sheet-close {
+  border-color: #1d6b5755;
+  color: #10352b;
+  background: #f4fdf7;
+}
+/* Selects and inputs on the green surface. */
+.ct-menu .ct-settings-surface.ct-settings-panel select,
+.ct-menu .ct-settings-surface.ct-settings-panel input[type="text"] {
+  border-color: #1d6b573d;
+  color: #10352b;
+  background: #ffffff;
+}
+
+/* The flat-shadow switch: the artist on the PRESS START screen only. The standing artist in the
+   menu keeps its real colour whatever this says. */
+html.ct-girl-silhouette .ct-splash-girl,
+html.ct-girl-silhouette .ct-splash-girl-echo {
+  filter: brightness(0) saturate(0) opacity(.82) drop-shadow(0 10px 16px #0528332e);
+}
+html.ct-girl-silhouette .ct-splash-girl-echo { opacity: .18; }
