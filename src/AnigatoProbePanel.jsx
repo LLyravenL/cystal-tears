@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { createProbe } from "./anigato-probe.js";
+import { createProbe } from "./room-probe.js";
 
 // A field test for the AniGato / 1337Embed frame: fire candidate control messages at it and read
 // back whatever answers. This exists because the embed's docs promise no command channel, while its
@@ -30,10 +30,10 @@ export default function AnigatoProbePanel({ frame, src }) {
   };
 
   return (
-    <section className="anigato-probe" aria-label="AniGato control-message test">
+    <section className="room-probe" aria-label="Player control-message test">
       <header>
         <strong>{state === "running" ? "Asking the frame…" : state === "done" ? "Test finished" : "Does this player take commands?"}</strong>
-        <span className="anigato-probe-actions">
+        <span className="room-probe-actions">
           <button type="button" onClick={run} disabled={state === "running"}>{state === "done" ? "Run again" : "Run test"}</button>
           {rows.length > 0 && <button type="button" onClick={copy}>Copy JSON</button>}
         </span>
@@ -46,7 +46,7 @@ export default function AnigatoProbePanel({ frame, src }) {
         </p>
       )}
       {state !== "idle" && (
-        <p className={replies.length ? "anigato-probe-verdict found" : "anigato-probe-verdict"}>
+        <p className={replies.length ? "room-probe-verdict found" : "room-probe-verdict"}>
           {replies.length
             ? `${replies.length} undocumented repl${replies.length === 1 ? "y" : "ies"} — the frame is talking back.`
             : state === "done"
@@ -55,7 +55,7 @@ export default function AnigatoProbePanel({ frame, src }) {
         </p>
       )}
       {rows.length > 0 && (
-        <ol className="anigato-probe-log">
+        <ol className="room-probe-log">
           {rows.slice(-40).map((row, index) => (
             <li key={`${row.at}-${index}`} className={`kind-${row.kind}`}>
               <b>{row.step}</b>
