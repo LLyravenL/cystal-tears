@@ -4116,6 +4116,16 @@ html[data-ct-density="spacious"] .shelf-row { gap: 17px; }
   border: 0;
   display: block;
 }
+/* A browser that refuses to start a guest's video leaves the part bar saying "following the host"
+   with nothing playing. One press starts it, on the same glass style as the rest of the player. */
+.youtube-parts-stage .join-playback {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  white-space: nowrap;
+}
 .youtube-parts-loading {
   position: absolute;
   inset: 0;
