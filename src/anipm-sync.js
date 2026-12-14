@@ -9,10 +9,15 @@
 
 export const ANIPM_NS = "anipm.player";
 export const ANIPM_VERSION = 1;
-export const ANIPM_ORIGIN = "https://ani.pm";
-// ani.pm redirects the embed to anipm.pk, so the document that actually answers lives on another
-// host than the one in the URL. Anything that trusts only `new URL(src).origin` hears silence.
-export const ANIPM_ORIGINS = ["https://ani.pm", "https://anipm.pk", "https://ani.nz"];
+// ani.pm publishes its mirror domains on its own pages: "Recently a lot of domains have been taken
+// down". ani.pm is listed fourth, anipm.pk is the main domain, and the titles whose embeds answer are
+// the ones their watch pages are on. The embed is framed from the main domain and the others are kept
+// as fallbacks, because a taken-down host serves a page that is not the player at all.
+export const ANIPM_MIRRORS = ["https://anipm.pk", "https://ani.nz", "https://ani.vg", "https://ani.pm"];
+export const ANIPM_ORIGIN = ANIPM_MIRRORS[0];
+// The embed redirects between those hosts, so the document that actually answers lives on a host
+// other than the one in the URL. Anything that trusts only `new URL(src).origin` hears silence.
+export const ANIPM_ORIGINS = ANIPM_MIRRORS;
 
 export function isAnipmOrigin(origin) {
   return ANIPM_ORIGINS.includes(String(origin || "").toLowerCase());
@@ -31,13 +36,13 @@ export function messageData(value) {
 // The frame URL. This is the shape ani.pm documents for a plain embed and the same one their own
 // pages frame: an audio language, and nothing else asked for. Extra keys are only ever the ones the
 // room needs (`start`) or the ones a viewer asked for.
-export function anipmUrl(id, episode, variant, extra = {}, { api = true } = {}) {
+export function anipmUrl(id, episode, variant, extra = {}, { api = true, origin = ANIPM_ORIGIN } = {}) {
   const lang = variant === "dub" ? "dub" : "sub";
   // A plain player asks for the subtitle preference and nothing else; a room adds `api=1` and a start
   // offset, because a room has to be able to talk to the frame.
   const params = new URLSearchParams({ ...(api ? { api: "1" } : {}), ...extra });
   const query = String(params);
-  return `${ANIPM_ORIGIN}/embed/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}/${lang}${query ? `?${query}` : ""}`;
+  return `${origin}/embed/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}/${lang}${query ? `?${query}` : ""}`;
 }
 
 // The attributes ani.pm asks a framing page for. Missing `encrypted-media` is what makes some of

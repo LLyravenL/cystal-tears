@@ -32,3 +32,18 @@ export function paganiSignal(message) {
   if (message.ok === false && message.error?.code) return "failed";
   return null;
 }
+
+// The order of frames to try. Soft subtitles are the base anipm.pk embed: the plain document their own
+// site hands a visitor, with no preference asked for, so a plain frame is the one frame that is provably
+// not our doing. Hard subtitles are that same embed asking for a preference, and they are tried first
+// on every mirror — which is the only way to keep the hard version alive on a player that refuses the
+// preference outright. So: hard on this mirror, hard on the next, soft on this one.
+
+export const PAGANI_MIRRORS = ["https://anipm.pk", "https://ani.nz", "https://ani.vg", "https://ani.pm"];
+
+export function paganiPlan(mirrors = PAGANI_MIRRORS) {
+  const plan = [];
+  for (const origin of mirrors) plan.push({ hard: true, origin });
+  plan.push({ hard: false, origin: mirrors[0] });
+  return plan;
+}
