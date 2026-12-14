@@ -14,6 +14,7 @@ import { fetchJikan, mapJikanAnime } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
 import { specialEpisodeTotal, specialEpisodeWarning } from "./specials.js";
 import { announceEpisodeProgress } from "./watch-progress.js";
+import { loadYouTubeApi } from "./youtube-api.js";
 import { GIF_PROVIDER, gifEnabled, gifKey, gifNeedsKey, gifUrl, searchGifs, setGifKey } from "./gifs.js";
 import {
   accountProviderName, readSavedAccount, saveSavedAccount, clearSavedAccount, saveDisplayName, withDisplayName,
@@ -1118,31 +1119,6 @@ export function NewsPage({ upcoming, onWatch }) {
   );
 }
 
-let youtubeReady;
-function loadYouTube() {
-  if (window.YT?.Player) return Promise.resolve(window.YT);
-  if (youtubeReady) return youtubeReady;
-  youtubeReady = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      youtubeReady = null;
-      document.querySelector("script[data-ct-youtube]")?.remove();
-      reject(new Error("YouTube took too long to load. Check your connection, then reselect the video."));
-    }, 20000);
-    const prior = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      try { prior?.(); } finally { clearTimeout(timeout); resolve(window.YT); }
-    };
-    let s = document.querySelector("script[data-ct-youtube]");
-    if (!s) {
-      s = document.createElement("script");
-      s.src = "https://www.youtube.com/iframe_api";
-      s.dataset.ctYoutube = "true";
-      s.onerror = () => { youtubeReady = null; clearTimeout(timeout); s.remove(); reject(new Error("YouTube could not load.")); };
-      document.head.appendChild(s);
-    }
-  });
-  return youtubeReady;
-}
 
 export function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
   const container = useRef(null), player = useRef(null), latest = useRef(playback), publish = useRef(onPublish);
@@ -1169,7 +1145,7 @@ export function SyncedYouTube({ videoId, isHost, playback, onPublish }) {
   useEffect(() => {
     let cancel = false, poll;
     setReady(false); setError("");
-    loadYouTube().then((YT) => {
+    loadYouTubeApi().then((YT) => {
       if (cancel || !container.current) return;
       const mount = document.createElement("div");
       container.current.appendChild(mount);
