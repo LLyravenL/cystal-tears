@@ -1546,6 +1546,15 @@ function YouTubeParts({ animeId, episode, ids, title, room = null }) {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const last = ids.length - 1;
+  // The parent calls specialEpisodeParts() during render, so a plain video list hands over a fresh
+  // array each time. The room re-renders on every telemetry beat, and the player effect below keys on
+  // `ids`: without a stable array that effect tore the YouTube player down and rebuilt it every 1.2 s,
+  // which restarted the video and made a synced room impossible. The identity is compared by content.
+  const idsKey = ids.join("|");
+  const idsRef = useRef({ key: idsKey, ids });
+  if (idsRef.current.key !== idsKey) idsRef.current = { key: idsKey, ids };
+  const videoIds = idsRef.current.ids;
+  const [blockedJoin, setBlockedJoin] = useState(false);
   const isHost = !!room?.isHost;
   const guest = !!room && !isHost;
   const follow = room?.playback;
@@ -1569,6 +1578,9 @@ function YouTubeParts({ animeId, episode, ids, title, room = null }) {
   // right place instead of at the beginning.
   useEffect(() => {
     if (!isHost) return undefined;
+    // The room server checks a publish against the selection it holds, so the selection has to travel
+    // with every beat: sending only the part and the clock was refused as "does not match the room
+    // selection", which is why a host's player never reached a guest.
     const publishNow = () => {
       const video = player.current;
       let time = 0, playing = false;
@@ -1576,20 +1588,12 @@ function YouTubeParts({ animeId, episode, ids, title, room = null }) {
         time = Number(video?.getCurrentTime?.()) || 0;
         playing = video?.getPlayerState?.() === (window.YT?.PlayerState?.PLAYING ?? 1);
       } catch { return; }
-      roomRef.current?.onPublish?.({ part: activePart, time, playing, ended: finished });
+      roomRef.current?.onPublish?.({ animeId, episode, part: activePart, time, playing, ended: finished });
     };
     const first = setTimeout(publishNow, 300);
-    const beat = setInterval(() => {
-      const video = player.current;
-      let time = 0, playing = false;
-      try {
-        time = Number(video?.getCurrentTime?.()) || 0;
-        playing = video?.getPlayerState?.() === (window.YT?.PlayerState?.PLAYING ?? 1);
-      } catch { return; }
-      roomRef.current?.onPublish?.({ part: activePart, time, playing, ended: finished });
-    }, 1200);
+    const beat = setInterval(publishNow, 1200);
     return () => { clearTimeout(first); clearInterval(beat); };
-  }, [isHost, activePart, finished]);
+  }, [isHost, animeId, episode, activePart, finished]);
 
   // A new episode starts at its first part, whatever was remembered for the previous one.
   const key = `${animeId}:${episode}`;
@@ -1640,7 +1644,7 @@ function YouTubeParts({ animeId, episode, ids, title, room = null }) {
       };
       player.current?.destroy?.();
       player.current = new YT.Player(host.current, {
-        videoId: ids[activePart] || ids[0],
+        videoId: videoIds[activePart] || videoIds[0],
         // The next part starts on its own; the first part of an episode waits for nothing either, so
         // pressing an episode is enough to start watching it. A guest does not get controls: the host
         // owns playback, and a guest pressing pause would only fight the next correction.
@@ -1659,19 +1663,22 @@ function YouTubeParts({ animeId, episode, ids, title, room = null }) {
       });
     }).catch(() => { if (!cancelled) setError("The video player could not load. Try another server."); });
     return () => { cancelled = true; try { player.current?.destroy?.(); } catch {} player.current = null; };
-  }, [animeId, episode, ids, activePart, last, guest]);
+  }, [animeId, episode, videoIds, activePart, last, guest]);
 
   // A guest does not drive the player; it is moved to where the host says, within a tolerance so a
-  // half-second of network jitter is not a seek.
+  // half-second of network jitter is not a seek. The host's position travels as a clock reading taken
+  // one beat up to a second ago, so the room it belongs in is extrapolated while it is playing.
   useEffect(() => {
     if (!guest || !ready) return undefined;
     const correct = () => {
       const target = followRef.current;
       const video = player.current;
       if (!target || !video?.getCurrentTime) return;
-      const drift = Math.abs((Number(video.getCurrentTime()) || 0) - (Number(target.time) || 0));
+      const age = target.serverTime ? Math.max(0, (Date.now() - target.serverTime) / 1000) : 0;
+      const wanted = Math.max(0, (Number(target.time) || 0) + (target.playing ? age : 0));
+      const drift = Math.abs((Number(video.getCurrentTime()) || 0) - wanted);
       try {
-        if (drift > 1.5) video.seekTo(Number(target.time) || 0, true);
+        if (drift > 1.5) video.seekTo(wanted, true);
         const state = video.getPlayerState?.();
         const YTState = window.YT?.PlayerState || {};
         if (target.playing && state !== YTState.PLAYING) video.playVideo?.();
@@ -1683,21 +1690,46 @@ function YouTubeParts({ animeId, episode, ids, title, room = null }) {
     return () => clearInterval(timer);
   }, [guest, ready]);
 
-  if (!ids.length) return <p className="player-error">No video is configured for this episode yet.</p>;
+  // A browser may refuse to start a guest's video with sound. The host's part and clock still arrive,
+  // so the guest is put on the right part and offered one press to join instead of a silent stall.
+  useEffect(() => {
+    if (!guest || !follow || !ready) return undefined;
+    const video = player.current;
+    if (!video?.getPlayerState) return undefined;
+    const check = () => {
+      const target = followRef.current;
+      if (!target) return;
+      try {
+        const state = video.getPlayerState?.();
+        const YTState = window.YT?.PlayerState || {};
+        setBlockedJoin(target.playing === true && state !== YTState.PLAYING && state !== YTState.BUFFERING);
+      } catch { /* a player mid-load is not an error */ }
+    };
+    check();
+    const timer = setInterval(check, 1500);
+    return () => clearInterval(timer);
+  }, [guest, ready]);
+
+  if (!videoIds.length) return <p className="player-error">No video is configured for this episode yet.</p>;
+  const joinPlayback = () => {
+    setBlockedJoin(false);
+    try { player.current?.playVideo?.(); } catch { /* the host's next beat retries */ }
+  };
   return (
     <div className="youtube-parts">
       <div className="youtube-parts-stage">
         <div ref={host} className="youtube-parts-host" title={title} />
-        {!ready && !error && <p className="youtube-parts-loading">Loading part {part + 1} of {ids.length}…</p>}
+        {!ready && !error && <p className="youtube-parts-loading">Loading part {part + 1} of {videoIds.length}…</p>}
         {error && <p className="player-error">{error}</p>}
+        {blockedJoin && !error && <button className="join-playback primary" onClick={joinPlayback}>{t("Click to join playback")}</button>}
       </div>
       <div className="youtube-parts-bar">
         <span className="youtube-parts-label">
-          {t("Part")}: <strong>{activePart + 1} / {ids.length}</strong>
+          {t("Part")}: <strong>{activePart + 1} / {videoIds.length}</strong>
         </span>
         {guest
           ? <span className="youtube-parts-following">{t("Following the host")}</span>
-          : ids.map((id, index) => (
+          : videoIds.map((id, index) => (
             <button
               key={id}
               type="button"
