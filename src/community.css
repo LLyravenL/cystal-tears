@@ -957,6 +957,8 @@
   border: 1px solid #d3f5ff;
   color: #dcf6ff;
 }
+.room-player > .youtube-parts,
+.room-synced-screen > .youtube-parts,
 .room-player > iframe {
   width: 100%;
   height: 100%;

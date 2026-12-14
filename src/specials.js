@@ -30,6 +30,20 @@ export const SPECIAL = {
   116054: { type: "youtube", id: "w9D8ORrEtsE" },
   3313: { type: "playlist", id: "PLUHVcfItK_SfynG3c8H3TNr0_KykT9QNf", note: "Full series on YouTube" },
   19899: { type: "bilibili", id: "BV19s411o7Ud", groups: ["EP 1–2", "EP 3–4", "EP 5–6", "EP 7–8", "EP 9–11"] },
+  // Hourglass of Summer is on ani.pm but its player refuses the title, so it plays from the only
+  // complete upload of it: AcOrNBo1's eight parts on YouTube, two episodes of four parts each.
+  // Parts are ordered as that channel numbered them, and every part is named so the player can say
+  // which one is playing. Episode 2 is a separate press, never a continuation.
+  622: {
+    type: "list",
+    parts: true,
+    titleBannerCovers: true,
+    episodes: [
+      { number: 1, title: "The Truth Buried in Sand", ids: ["TxFeMySt0N8", "XabhF0dIm7E", "sm543LiMfVY", "OQP5q0WvjXs"] },
+      { number: 2, title: "In a Single Second of Eternity", ids: ["2NDVLQ4EGfI", "H3UQVZNW1NI", "R7khqrrcMfw", "rWtzMPXmLoo"] },
+    ],
+    note: "YouTube · 8 parts from AcOrNBo1",
+  },
 };
 
 // YouTube-backed specials (single video, selectable video list, playlist). Along with
@@ -39,11 +53,32 @@ export const isYouTubeSpecial = (special) =>
 
 export function specialEpisodesSelectable(special) {
   if (!special) return true;
+  if (special.parts) return (special.episodes?.length || 0) > 1;
   return special.type === "bilibili" || special.type === "megaplay" || (special.type === "list" && Array.isArray(special.ids) && special.ids.length > 0);
 }
 
 export function specialEpisodeTotal(special, fallback = 0) {
+  if (special?.parts) return special.episodes?.length || 0;
   return special?.groups?.length || special?.count || (special?.type === "list" ? special.ids?.length : 0) || fallback;
+}
+
+// A part-based list is one episode split into several videos that play in order, so an episode number
+// has to be resolved to the first of its parts. Out-of-range numbers stay inside the title.
+export function specialEpisodeIndex(special, episode = 1) {
+  if (!special?.parts || !special.episodes?.length) return 0;
+  const wanted = Math.trunc(Number(episode)) || 1;
+  const found = special.episodes.findIndex((entry) => Number(entry.number) === wanted);
+  return found >= 0 ? found : Math.min(Math.max(wanted, 1), special.episodes.length) - 1;
+}
+
+export function specialEpisodeParts(special, episode = 1) {
+  if (!special?.parts) return [];
+  return special.episodes?.[specialEpisodeIndex(special, episode)]?.ids || [];
+}
+
+export function specialEpisodeName(special, episode = 1) {
+  if (!special?.parts) return "";
+  return special.episodes?.[specialEpisodeIndex(special, episode)]?.title || "";
 }
 
 // Keep stale/out-of-range history inside the available list instead of producing an
