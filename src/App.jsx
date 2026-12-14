@@ -2,7 +2,7 @@ import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, save
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { anipmUrl, ANIPM_ALLOW, messageData } from "./anipm-sync.js";
-import { PAGANI_RETRY_MS, paganiSignal } from "./pagani-subs.js";
+import { PAGANI_RETRY_MS, paganiPlan, paganiSignal } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
@@ -1866,37 +1866,40 @@ function MiniAnime({ anime, onWatch }) {
 }
 
 // Pagani: ani.pm's own player page, framed directly, asked for burned-in subtitles first and plainly
-// second.
+// second, and mirrored across the domains they publish.
 //
-// The hard-sub preference goes out with the first frame, so an episode that has a burned-in version
-// plays it, as asked. The second frame is their documented soft fallback, and it is the one their own
-// site serves to a visitor who opens the title there. A frame that has gone quiet for
-// PAGANI_RETRY_MS, or that reports an error, gets that second attempt; after it there is nothing left
-// to try, and the note below says so plainly instead of leaving a blank player.
+// Why mirrors matter here: ani.pm lists its own domains on every page ("a lot of domains have been
+// taken down"), with anipm.pk as the main one and ani.pm fourth. A domain that has been taken down
+// still answers, it just stops serving the player — which is exactly what "this title is not
+// available" looks like from the outside. So each subtitle attempt is tried on the mirror their watch
+// pages use, and a frame that stays silent moves to the next mirror instead of giving up.
+//
+// The order of attempts is what was asked for: hard subtitles preferred first, soft second. Hard is
+// `hardsub=1`, a preference in their documentation ("where the episode has one"), so it is safe to ask
+// for on every episode; soft is the plain embed their own site hands a visitor.
 function AniPM({ id, episode, variant }) {
-  const [attempt, setAttempt] = useState(0); // 0: hard preferred, 1: plain
-  const [silent, setSilent] = useState(false);
-  const hard = attempt === 0;
-  const src = anipmUrl(id, episode, variant, hard ? { hardsub: "1" } : {}, { api: false });
+  const [step, setStep] = useState(0); // 0: hard, on the first mirror. Then mirrors, then soft.
+  const [exhausted, setExhausted] = useState(false);
+  const plan = useMemo(() => paganiPlan(), []);
+  const current = plan[Math.min(step, plan.length - 1)];
+  const src = anipmUrl(id, episode, variant, current.hard ? { hardsub: "1" } : {}, { api: false, origin: current.origin });
 
   useEffect(() => {
     let cancelled = false;
-    setSilent(false);
-    // A frame has no error event of its own, so silence is the only failure signal available to us.
-    const timer = setTimeout(() => {
+    setExhausted(false);
+    const advance = () => {
       if (cancelled) return;
-      if (attempt === 0) setAttempt(1);
-      else setSilent(true);
-    }, PAGANI_RETRY_MS);
+      if (step + 1 < plan.length) setStep(step + 1);
+      else setExhausted(true);
+    };
+    // A frame has no error event of its own, so silence is the only failure signal available to us.
+    const timer = setTimeout(advance, PAGANI_RETRY_MS);
     const onMessage = (event) => {
       if (cancelled) return;
       const signal = paganiSignal(messageData(event.data));
       if (!signal) return;
       clearTimeout(timer);
-      if (signal === "failed") {
-        if (attempt === 0) setAttempt(1);
-        else setSilent(true);
-      }
+      if (signal === "failed") advance();
     };
     window.addEventListener("message", onMessage);
     return () => {
@@ -1904,9 +1907,17 @@ function AniPM({ id, episode, variant }) {
       clearTimeout(timer);
       window.removeEventListener("message", onMessage);
     };
-  }, [id, episode, variant, attempt]);
+  }, [id, episode, variant, step, plan]);
 
-  if (silent)
+  // A new title, episode or audio language starts again at the top of the plan.
+  const planKey = `${id}-${episode}-${variant}`;
+  const planKeyRef = useRef(planKey);
+  if (planKeyRef.current !== planKey) {
+    planKeyRef.current = planKey;
+    if (step !== 0) setStep(0);
+  }
+
+  if (exhausted)
     return (
       <p className="player-error">
         This title did not start on this server. Try another server, or open it on ani.pm.
@@ -1915,7 +1926,7 @@ function AniPM({ id, episode, variant }) {
 
   return (
     <iframe
-      key={`${id}-${episode}-${variant}-${attempt}`}
+      key={`${id}-${episode}-${variant}-${step}`}
       className="anipm-embed"
       title="Anime player"
       src={src}
