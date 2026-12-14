@@ -642,6 +642,9 @@ const io = new Server(http, {
   allowRequest: (req, done) => done(null, sameOrigin(req)),
 });
 siteAccess.attach(io);
+// Servers whose room player reports its own clock, so the room can follow the host. Everything else
+// only shares the anime/episode/server selection.
+const SYNCED_PROVIDERS = new Set(["mclaren", "pagani"]);
 const rooms = new Map();
 const allowedProviders = new Set([
   "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
@@ -859,7 +862,7 @@ io.on("connection", (socket) => {
   });
   event("room:telemetry", (data, ack) => {
     const room = rooms.get(socket.data.room), sel = room?.selection;
-    if (!room || room.hostId !== socket.id || sel?.type !== "anime" || sel.provider !== "mclaren")
+    if (!room || room.hostId !== socket.id || sel?.type !== "anime" || !SYNCED_PROVIDERS.has(sel.provider))
       throw Error("Only this provider’s room host can publish progress.");
     if (data.animeId !== sel.animeId || data.episode !== sel.episode || data.variant !== sel.variant)
       throw Error("Progress does not match the room selection.");
