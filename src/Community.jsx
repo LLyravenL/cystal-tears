@@ -1505,7 +1505,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
   // Pagani's player has a two-way API, so its room is host-synchronized too.
-  const isSynced = isAniEmbed || (selection?.type === "anime" && ["pagani", "koenigsegg"].includes(selection.provider) && !roomSpecial);
+  const isSynced = isAniEmbed || (selection?.type === "anime" && selection.provider === "pagani" && !roomSpecial);
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
