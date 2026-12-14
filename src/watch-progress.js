@@ -59,6 +59,15 @@ function anixoProgress(message) {
   return fractionFromState({ time: message.currentTime ?? message.time, duration: message.duration });
 }
 
+// The player writes its own progress into the same event bus the framed players post on, so one hook
+// feeds every bar: a fallback player is not a special case downstream.
+export const PROGRESS_EVENT = "ct:episode-progress";
+
+export function announceEpisodeProgress(animeId, episode, fraction) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(PROGRESS_EVENT, { detail: { animeId, episode, fraction } }));
+}
+
 // A bar represents a real player position, never the fact that an episode was opened.
 const ANIXO_HOSTS = ["https://anixo.buzz", "https://www.anixo.buzz", "https://anixo.online", "https://player.anixo.online"];
 
@@ -97,6 +106,26 @@ export function readWatchProgress(id, storage) {
   } catch { return {}; }
 }
 
+// A player we drive ourselves has no frame to listen to, so it hands its position over directly. This
+// is the same record the framed players write, kept in one place so a fallback title feeds the same
+// bars as everything else.
+export function recordEpisodeProgress(animeId, episode, fraction, storage) {
+  const store = storage === undefined ? storageForProgress() : storage;
+  if (!animeId || !store) return;
+  const number = Number(episode);
+  if (!Number.isInteger(number) || number < 1 || number > MAX_EPISODES) return;
+  // Only a real number is a position: `null` would have coerced to 0 and wiped a bar.
+  if (typeof fraction !== "number") return;
+  const value = fraction;
+  if (!Number.isFinite(value) || value < 0 || value > 1) return;
+  try {
+    const current = JSON.parse(store.getItem(PREFIX + animeId) || "{}");
+    const merged = current && typeof current === "object" && !Array.isArray(current) ? current : {};
+    merged[number] = value;
+    store.setItem(PREFIX + animeId, JSON.stringify(merged));
+  } catch { /* storage is optional */ }
+}
+
 function storageForProgress() {
   try { return window.localStorage; } catch { return null; }
 }
@@ -105,11 +134,12 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => {
-    if (!animeId || special || !protocol) return undefined;
+    if (!animeId || !protocol) return undefined;
     // An SDK player (Pagani) mounts into our own element rather than an iframe we hold, and it has
     // no `src` of ours at all — the watch page leaves `src` empty for those servers. It identifies
     // itself by its own message namespace, so it needs no frame and no origin from us.
-    const isSdk = protocol === "anipm" || protocol === "anixo";
+    // Players that are not a frame of ours: they post their own messages, or report by event.
+    const isSdk = protocol === "anipm" || protocol === "anixo" || protocol === "parts";
     let origin = "";
     if (!isSdk) {
       if (!src) return undefined;
@@ -128,8 +158,25 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
         return next;
       });
     };
+    // A player of ours (the part player, the Porsche screen share) reports on this event instead of
+    // through a frame. Same record, same bars.
+    const receiveOwn = (event) => {
+      const detail = event?.detail;
+      // Only this page's own reports, whoever made them: two pages in two tabs must not cross-feed.
+      if (!detail || String(detail.animeId) !== String(animeId)) return;
+      const fraction = Number(detail.fraction);
+      if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1) return;
+      const number = Number(detail.episode);
+      if (!Number.isInteger(number) || number < 1) return;
+      recordEpisodeProgress(animeId, number, fraction, storageForProgress());
+      setProgress((previous) => (previous[number] === fraction ? previous : { ...previous, [number]: fraction }));
+    };
     window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
+    window.addEventListener(PROGRESS_EVENT, receiveOwn);
+    return () => {
+      window.removeEventListener("message", receive);
+      window.removeEventListener(PROGRESS_EVENT, receiveOwn);
+    };
   }, [animeId, episode, protocol, special, src, frameRef]);
   return progress;
 }
