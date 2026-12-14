@@ -1,6 +1,7 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
+import { anipmUrl, ANIPM_ALLOW } from "./anipm-sync.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
@@ -104,7 +105,7 @@ const PROVIDERS = {
   // Retain the provider key for saved preferences and existing watch-party rooms.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://novuscloud.buzz/embed/hd-1/ani/${id}/${ep}/${v}?k=1`, variant: true },
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
-  porsche: { label: "Porsche", url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
+  porsche: { label: "Porsche", porsche: true, url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false },
 };
@@ -1862,50 +1863,35 @@ function MiniAnime({ anime, onWatch }) {
   );
 }
 
+// Pagani, built as a plain embed of ani.pm's own player page rather than through their SDK script.
+//
+// The SDK route mounted their script, which then decided on its own whether a title was servable, and
+// on titles like Hourglass of Summer it decided no while their own page played them. An iframe asks
+// no such question: the URL below is the exact embed their developer page documents and the exact one
+// their own watch pages frame, framed with the permissions it asks for. Whatever it plays for a
+// visitor on ani.pm is what it plays here, because it is the same document with the same arguments.
 function AniPM({ id, episode, variant }) {
-  const ref = useRef(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let cancelled = false, player;
-    const mount = ref.current;
-    const init = async () => {
-      if (cancelled) return;
-      try {
-        if (!window.AniPM?.Player) throw new Error("sdk");
-        mount.id = `aero-anipm-${id}-${episode}`;
-        // ani.pm's default is what plays on their own site, so nothing about the subtitle version is
-        // asked for here any more. Picking a version on the viewer's behalf was the reason a title
-        // that plays for them stayed unavailable for us.
-        player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant });
-        setError("");
-      } catch {
-        if (!cancelled) setError("This player could not start. Please try another server.");
-      }
-    };
-    let script = document.querySelector("script[data-aero-anipm]");
-    const fail = () => { if (!cancelled) setError("Could not load this server. Try another one."); };
-    if (window.AniPM?.Player) init();
-    else {
-      if (!script) {
-        script = document.createElement("script");
-        script.src = "https://ani.pm/embed/sdk/v1.js";
-        script.dataset.aeroAnipm = "true";
-        script.addEventListener("load", init);
-        script.addEventListener("error", fail);
-        document.head.appendChild(script);
-      } else { script.addEventListener("load", init); script.addEventListener("error", fail); }
-    }
-    return () => {
-      cancelled = true;
-      script?.removeEventListener("load", init);
-      script?.removeEventListener("error", fail);
-      try { player?.destroy?.(); } catch {}
-      if (mount) mount.innerHTML = "";
-    };
-  }, [id, episode, variant]);
-  return <div className="sdk-player"><div ref={ref} style={{ width: "100%", height: "100%" }} />{error && <p className="player-error">{error}</p>}</div>;
+  const [failed, setFailed] = useState(false);
+  const src = anipmUrl(id, episode, variant, {}, { api: false });
+  if (failed)
+    return (
+      <p className="player-error">
+        This title did not load from this server. Try another server.
+      </p>
+    );
+  return (
+    <iframe
+      key={`${id}-${episode}-${variant}`}
+      className="anipm-embed"
+      title="Anime player"
+      src={src}
+      allow={ANIPM_ALLOW}
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      onError={() => setFailed(true)}
+    />
+  );
 }
-
 function episodeTitle(value, number) {
   const text=String(value || "").replace(/^(?:episode|ep\.?)\s*\d+\s*(?:[-–—:.]\s*)?/i, "").replace(/^\d+\s*[-–—:.]\s*/, "").trim();
   return text || `Episode ${number}`;
@@ -2168,7 +2154,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>{t("Next")}<ChevronRight size={16} /></button>
               </>
             )}
-            {((!special && (p.ferrari || p.sdk)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+            {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
             {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
@@ -2274,7 +2260,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               </div>
             )}
             <div className="watch-control-extras">
-              {((!special && (p.ferrari || p.sdk)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+              {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
               {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
               <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>{t("Watch with friends")}</span></button></div>

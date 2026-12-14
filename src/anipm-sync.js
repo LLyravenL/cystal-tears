@@ -3,8 +3,9 @@
 // the site that can be genuinely host-synchronized, so the room drives it directly instead of
 // guessing at a one-way playhead like the other embeds.
 //
-// The SDK (window.AniPM) is a thin wrapper over exactly these messages; we post them ourselves so
-// the room player owns one code path whether or not the SDK script has loaded.
+// Their SDK script is a thin wrapper over exactly these messages. It is not loaded anywhere on the
+// site: the players frame their embed document directly and post these messages themselves, which
+// keeps one code path and takes their script's own judgement about a title out of the picture.
 
 export const ANIPM_NS = "anipm.player";
 export const ANIPM_VERSION = 1;
@@ -12,19 +13,28 @@ export const ANIPM_ORIGIN = "https://ani.pm";
 // ani.pm redirects the embed to anipm.pk, so the document that actually answers lives on another
 // host than the one in the URL. Anything that trusts only `new URL(src).origin` hears silence.
 export const ANIPM_ORIGINS = ["https://ani.pm", "https://anipm.pk", "https://ani.nz"];
-export const ANIPM_SDK_SRC = "https://ani.pm/embed/sdk/v1.js";
 
 export function isAnipmOrigin(origin) {
   return ANIPM_ORIGINS.includes(String(origin || "").toLowerCase());
 }
 const COMMAND_TIMEOUT_MS = 15000;
 
-// The frame URL. `api=1` is the default but is named here because the entire room depends on it.
-export function anipmUrl(id, episode, variant, extra = {}) {
+// The frame URL. This is the shape ani.pm documents for a plain embed and the same one their own
+// pages frame: an audio language, and nothing else asked for. Extra keys are only ever the ones the
+// room needs (`start`) or the ones a viewer asked for.
+export function anipmUrl(id, episode, variant, extra = {}, { api = true } = {}) {
   const lang = variant === "dub" ? "dub" : "sub";
-  const params = new URLSearchParams({ autoplay: "1", api: "1", ...extra });
-  return `${ANIPM_ORIGIN}/embed/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}/${lang}?${params}`;
+  // The plain player asks for no parameters at all: ani.pm's own defaults (autoplay, sound, the
+  // version of the episode, the subtitles) are the whole point. A room adds `api=1` and a start
+  // offset, because a room has to be able to talk to the frame.
+  const params = new URLSearchParams({ ...(api ? { api: "1" } : {}), ...extra });
+  const query = String(params);
+  return `${ANIPM_ORIGIN}/embed/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}/${lang}${query ? `?${query}` : ""}`;
 }
+
+// The attributes ani.pm asks a framing page for. Missing `encrypted-media` is what makes some of
+// their streams refuse to decode, so it is listed even though nothing else here asks for DRM.
+export const ANIPM_ALLOW = "autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock";
 
 // Every event the player emits that the room cares about. Anything else is dropped.
 const ROOM_EVENTS = new Set([
@@ -122,24 +132,3 @@ export function createAnipmClient(frame, origin) {
   };
 }
 
-// The SDK script, loaded once per document, so other parts of the app can reuse it.
-export function loadAnipmSdk() {
-  if (typeof window === "undefined") return Promise.reject(new Error("No browser."));
-  if (window.AniPM?.Player) return Promise.resolve(window.AniPM);
-  let script = document.querySelector("script[data-aero-anipm]");
-  return new Promise((resolve, reject) => {
-    const done = () => { window.AniPM?.Player ? resolve(window.AniPM) : reject(new Error("The ani.pm SDK did not define a player.")); };
-    const fail = () => reject(new Error("Could not load the ani.pm SDK."));
-    if (script) {
-      script.addEventListener("load", done, { once: true });
-      script.addEventListener("error", fail, { once: true });
-      return;
-    }
-    script = document.createElement("script");
-    script.src = ANIPM_SDK_SRC;
-    script.dataset.aeroAnipm = "true";
-    script.addEventListener("load", done, { once: true });
-    script.addEventListener("error", fail, { once: true });
-    document.head.appendChild(script);
-  });
-}
