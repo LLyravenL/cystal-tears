@@ -53,6 +53,7 @@ import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress, announceEpisodeProgress } from "./watch-progress.js";
+import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
@@ -1518,26 +1519,6 @@ function BugattiFrame({ title, episode, iframeTitle }) {
 // press the viewer makes. Their position inside the episode is remembered per title and episode, so
 // coming back to it resumes the part they were on rather than the first one.
 //
-// The IFrame API is loaded once for the whole document; a second script would replace the first one's
-// player objects and the callbacks would stop arriving.
-let youtubeApiPromise = null;
-function loadYouTubeApi() {
-  if (typeof window === "undefined") return Promise.resolve(null);
-  if (window.YT?.Player) return Promise.resolve(window.YT);
-  if (youtubeApiPromise) return youtubeApiPromise;
-  youtubeApiPromise = new Promise((resolve) => {
-    const previous = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => { previous?.(); resolve(window.YT || null); };
-    if (!document.querySelector("script[data-aero-youtube-api]")) {
-      const script = document.createElement("script");
-      script.src = "https://www.youtube.com/iframe_api";
-      script.dataset.aeroYoutubeApi = "true";
-      document.head.appendChild(script);
-    }
-  });
-  return youtubeApiPromise;
-}
-
 const PART_POSITION_PREFIX = "ct-part-position-v1:";
 
 function readPartPosition(animeId, episode) {
@@ -1669,13 +1650,10 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   // every start offset tried, so a follow attempt only ever restarted the episode for guests.
   // Koenigsegg is an independent player as well: it reports its clock, and that is all it does
   // reliably, so it feeds the progress bar and nothing else.
-  let src = "";
-  if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
-  else if (special?.parts) src = "";
-  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;
-  else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
-  else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
-  else if (special?.parts) return (
+  // A part-based title has no frame of its own to share; its player is ours, so it is mounted here
+  // before any of the frame branches can claim the selection (an earlier `src = ""` branch used to
+  // take it and leave the room with an empty frame that played nothing).
+  if (special?.parts) return (
     <YouTubeParts
       key={`${id}-${episode}`}
       animeId={id}
@@ -1684,6 +1662,11 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
       title={`${selection.title || "Anime"} — part player`}
     />
   );
+  let src = "";
+  if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
+  else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;
+  else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
+  else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Lamborghini room player`} />;
   else if (p.aniPM) return <AniPM id={id} episode={episode} variant={variant} />; // the plain player, not the room
   else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;

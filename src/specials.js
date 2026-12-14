@@ -44,7 +44,6 @@ export const SPECIAL = {
       { number: 1, title: "The Truth Buried in Sand", ids: ["TxFeMySt0N8", "XabhF0dIm7E", "sm543LiMfVY", "OQP5q0WvjXs"] },
       { number: 2, title: "In a Single Second of Eternity", ids: ["2NDVLQ4EGfI", "H3UQVZNW1NI", "R7khqrrcMfw", "rWtzMPXmLoo"] },
     ],
-    note: "YouTube · 8 parts from AcOrNBo1",
   },
 };
 
