@@ -3220,15 +3220,83 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
     filter: drop-shadow(0 10px 18px #05283330);
   }
 }
-/* A flat shadow instead: one silhouette, no photograph detail, and no cross-fade cost. */
-html.ct-girl-silhouette .ct-menu-art i,
-html.ct-girl-silhouette .ct-menu-girl img,
+/* A flat shadow instead — on the PRESS START screen only. The artwork inside the menu keeps its
+   real colour whatever this is set to. */
 html.ct-girl-silhouette .ct-splash-girl,
 html.ct-girl-silhouette .ct-splash-girl-echo {
   filter: brightness(0) saturate(0) opacity(.82) drop-shadow(0 10px 16px #0528332e);
 }
-html.ct-girl-silhouette .ct-menu-art i:not(.is-on) { opacity: 0; }
 html.ct-girl-silhouette .ct-splash-girl-echo { opacity: .18; }
 html.ct-menu-no-art .ct-menu-art { display: none; }
 /* Lowest profile: skip the fade work entirely and hold the first figure. */
 html.ct-graphics-low .ct-menu-art i { transition: none; }
+
+/* ============================================================================
+   Palette, at panel level.
+   The previous attempt tinted cards with a mint wash that was already close to the
+   cream it was meant to replace, so nothing visibly changed. The panel is now a
+   solid, cool near-white with a deep-teal hairline, settings rows sit directly on
+   it with teal separators, and the info cards are pale teal rather than cream.
+   ============================================================================ */
+.ct-menu .ct-settings-surface.ct-settings-panel {
+  border: 1px solid #0a2c3826;
+  border-radius: 3px;
+  background: #f7feff;
+  box-shadow: 0 10px 24px #0a2c380f;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-setting-row,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-select-row,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-row {
+  border-bottom: 1px solid #0a2c381a;
+  background: transparent;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-setting-row:hover,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-select-row:hover,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-row:hover {
+  background: #d9f7fb9e;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-row-icon,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-icon {
+  border: 1px solid #0a2c381f;
+  border-radius: 2px;
+  color: #0b6979;
+  background: #e2f9fc;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-row-copy strong {
+  color: #062430;
+  font-weight: 800;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-row-copy small,
+.ct-menu .ct-settings-surface.ct-settings-panel .os-range-copy small {
+  color: #4d7d8a;
+}
+/* Info cards: pale teal, matching the rows instead of a cream island. */
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-card {
+  border: 1px solid #0a2c381f;
+  border-radius: 3px;
+  background: #e6f9fc;
+  box-shadow: none;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-card strong { color: #062430; }
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-card p { color: #46707d; }
+.ct-menu .ct-settings-surface.ct-settings-panel .os-info-icon {
+  border: 1px solid #0a2c381f;
+  border-radius: 2px;
+  color: #0b6979;
+  background: #cdf3f8;
+}
+/* Section headings inside the panel, so the page has one rhythm of rules. */
+.ct-menu .ct-settings-surface.ct-settings-panel .os-section-heading {
+  margin: 0 0 4px;
+  padding: 14px 2px 8px;
+  border-bottom: 1px solid #0a2c3833;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-section-heading h3 {
+  color: #062430;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: .14em;
+}
+.ct-menu .ct-settings-surface.ct-settings-panel .os-section-heading > span { color: #0b6979; }
