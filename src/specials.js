@@ -52,6 +52,7 @@ export const SPECIAL = {
 export const isYouTubeSpecial = (special) =>
   !!special && ["youtube", "list", "playlist"].includes(special.type);
 
+// A list of videos we can drive is such a selection: each video is an episode, and the room syncs it.
 export function specialEpisodesSelectable(special) {
   if (!special) return true;
   if (special.parts) return (special.episodes?.length || 0) > 1;
@@ -73,8 +74,19 @@ export function specialEpisodeIndex(special, episode = 1) {
 }
 
 export function specialEpisodeParts(special, episode = 1) {
-  if (!special?.parts) return [];
-  return special.episodes?.[specialEpisodeIndex(special, episode)]?.ids || [];
+  if (special?.parts) return special.episodes?.[specialEpisodeIndex(special, episode)]?.ids || [];
+  // A plain video list is one video per episode: the part player plays it as a single part, which is
+  // what lets a room sync it the same way it syncs a two-episode title.
+  if (special?.type === "list" && Array.isArray(special.ids) && special.ids.length) {
+    return [specialYoutubeId(special, episode)];
+  }
+  return [];
+}
+
+// A list only becomes a part player when the room or the page mounts it as one; parts stay the marker
+// for episodes made of several videos.
+export function specialIsPartPlayer(special) {
+  return !!special?.parts || (special?.type === "list" && Array.isArray(special.ids) && special.ids.length > 0);
 }
 
 export function specialEpisodeName(special, episode = 1) {
