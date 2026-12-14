@@ -1,17 +1,20 @@
-// Ani.pm exposes availability per episode and audio language. Never interpret an
-// unavailable catalogue, missing episode, or malformed response as proof that a
-// hard-sub version does not exist.
+// ani.pm's own default is `hardsub=0`, and its catalogue says per episode which versions exist. The
+// old rule asked for burned-in subtitles whenever it could not prove they were missing, which is the
+// wrong way round: a title whose episodes report no hard version was asked for one anyway, and the
+// player answered with silence instead of falling back. Asking only when a hard version is known to
+// exist keeps every other title on the path a plain player on ani.pm takes.
 export async function paganiHardsub(anime, episode, lang, { fetchImpl = fetch, signal } = {}) {
   try {
     const response = await fetchImpl(`https://ani.pm/api/partner/v1/series/${encodeURIComponent(anime)}`, { signal });
-    if (!response.ok) return true;
+    if (!response.ok) return false;
     const data = await response.json();
-    const row = data?.data?.episodeList?.find((item) => Number(item.number) === Number(episode));
+    const list = data?.data?.episodeList;
+    if (!Array.isArray(list) || !list.length) return false;
+    const row = list.find((item) => Number(item.number) === Number(episode));
     const available = row?.available;
-    const hard = lang === "dub" ? "dubHard" : "subHard";
-    const soft = lang === "dub" ? "dub" : "sub";
-    return !(available?.[hard] === false && available?.[soft] === true);
+    if (!available || typeof available !== "object") return false;
+    return (lang === "dub" ? available.dubHard : available.subHard) === true;
   } catch {
-    return true;
+    return false;
   }
 }
