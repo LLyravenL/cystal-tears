@@ -1,7 +1,6 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
-import { paganiHardsub } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
@@ -1868,42 +1867,20 @@ function AniPM({ id, episode, variant }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let cancelled = false, player;
-    const controller = new AbortController();
     const mount = ref.current;
     const init = async () => {
       if (cancelled) return;
-      // Hard subtitles when the catalogue says this episode has them, soft otherwise. The rule lives
-      // in pagani-subs.js: asking for a hard version that does not exist used to be the default, and
-      // ani.pm's player answers that with silence rather than falling back to soft.
-      // A catalogue answer only decides which of two URLs is asked for, so it is not worth waiting
-      // on: if it has not arrived in a second and a half, the plain version is used and the player
-      // starts. Starting beats being correct about subtitles.
-      const timeout = setTimeout(() => controller.abort(), 1500);
-      let hardsub = false;
-      try { hardsub = await paganiHardsub(id, episode, variant, { signal: controller.signal }); } catch {}
-      clearTimeout(timeout);
-      if (cancelled) return;
-      const start = (preferHard) => {
-        try {
-          if (!window.AniPM?.Player) throw new Error("sdk");
-          mount.id = `aero-anipm-${id}-${episode}`;
-          player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant, hardsub: preferHard });
-          player.on?.("error", () => {
-            // One retry without the hard version, for a title whose catalogue claimed one it cannot
-            // actually serve. Never loop: the second attempt is soft, and soft is what ani.pm itself
-            // plays for that title.
-            if (!cancelled && preferHard) {
-              try { player.destroy?.(); } catch {}
-              mount.innerHTML = "";
-              start(false);
-            }
-          });
-          setError("");
-        } catch {
-          if (!cancelled) setError("This player could not start. Please try another server.");
-        }
-      };
-      start(hardsub);
+      try {
+        if (!window.AniPM?.Player) throw new Error("sdk");
+        mount.id = `aero-anipm-${id}-${episode}`;
+        // ani.pm's default is what plays on their own site, so nothing about the subtitle version is
+        // asked for here any more. Picking a version on the viewer's behalf was the reason a title
+        // that plays for them stayed unavailable for us.
+        player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant });
+        setError("");
+      } catch {
+        if (!cancelled) setError("This player could not start. Please try another server.");
+      }
     };
     let script = document.querySelector("script[data-aero-anipm]");
     const fail = () => { if (!cancelled) setError("Could not load this server. Try another one."); };
@@ -1920,7 +1897,6 @@ function AniPM({ id, episode, variant }) {
     }
     return () => {
       cancelled = true;
-      controller.abort();
       script?.removeEventListener("load", init);
       script?.removeEventListener("error", fail);
       try { player?.destroy?.(); } catch {}
@@ -2192,7 +2168,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>{t("Next")}<ChevronRight size={16} /></button>
               </>
             )}
-            {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+            {((!special && (p.ferrari || p.sdk)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
             {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
           </div>
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
@@ -2298,7 +2274,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               </div>
             )}
             <div className="watch-control-extras">
-              {((!special && p.ferrari) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+              {((!special && (p.ferrari || p.sdk)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
               {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
               <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>{t("Watch with friends")}</span></button></div>
