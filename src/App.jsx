@@ -50,7 +50,6 @@ import "./polish.css";
 import "./watch-performance.css";
 import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
-import KoenigseggRoom from "./KoenigseggRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
@@ -366,6 +365,22 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [compact, setCompact] = useState(() => matchMedia("(max-width:760px)").matches);
   const menuButton = useRef(null);
   const sidebarRef = useRef(null);
+
+  // Drop the panel's backdrop blur only while the panel is actually moving. Older phones redraw a
+  // 16px blur over the whole panel on every scroll frame, which is what makes the list feel slow;
+  // the class is removed shortly after the last scroll event so the blur comes straight back.
+  useEffect(() => {
+    const panel = sidebarRef.current;
+    if (!panel) return undefined;
+    let timer = 0;
+    const start = () => {
+      panel.classList.add("is-scrolling");
+      clearTimeout(timer);
+      timer = setTimeout(() => panel.classList.remove("is-scrolling"), 140);
+    };
+    panel.addEventListener("scroll", start, { passive: true });
+    return () => { clearTimeout(timer); panel.removeEventListener("scroll", start); };
+  }, []);
   
   useEffect(() => {
     const media = matchMedia("(max-width:760px)");
@@ -1504,9 +1519,8 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
     return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   // Aston Martin stays an independent player: its frame accepts no commands, and its host ignores
   // every start offset tried, so a follow attempt only ever restarted the episode for guests.
-  // Koenigsegg reports its clock and accepts commands, so its room is host-synchronized too.
-  if (!special && provider === "koenigsegg")
-    return <KoenigseggRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  // Koenigsegg is an independent player as well: it reports its clock, and that is all it does
+  // reliably, so it feeds the progress bar and nothing else.
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;
