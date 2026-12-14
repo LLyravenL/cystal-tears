@@ -1872,18 +1872,38 @@ function AniPM({ id, episode, variant }) {
     const mount = ref.current;
     const init = async () => {
       if (cancelled) return;
-      // Only opt into the soft version when the catalogue explicitly says this
-      // episode has no hard version for the selected audio language.
-      const timeout = setTimeout(() => controller.abort(), 3000);
-      const hardsub = await paganiHardsub(id, episode, variant, { signal: controller.signal });
+      // Hard subtitles when the catalogue says this episode has them, soft otherwise. The rule lives
+      // in pagani-subs.js: asking for a hard version that does not exist used to be the default, and
+      // ani.pm's player answers that with silence rather than falling back to soft.
+      // A catalogue answer only decides which of two URLs is asked for, so it is not worth waiting
+      // on: if it has not arrived in a second and a half, the plain version is used and the player
+      // starts. Starting beats being correct about subtitles.
+      const timeout = setTimeout(() => controller.abort(), 1500);
+      let hardsub = false;
+      try { hardsub = await paganiHardsub(id, episode, variant, { signal: controller.signal }); } catch {}
       clearTimeout(timeout);
       if (cancelled) return;
-      try {
-        if (!window.AniPM?.Player) throw new Error();
-        mount.id = `aero-anipm-${id}-${episode}`;
-        player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant, hardsub });
-        setError("");
-      } catch { setError("This player could not start. Please try another server."); }
+      const start = (preferHard) => {
+        try {
+          if (!window.AniPM?.Player) throw new Error("sdk");
+          mount.id = `aero-anipm-${id}-${episode}`;
+          player = new window.AniPM.Player(`#${mount.id}`, { anime: Number(id), episode: Number(episode), lang: variant, hardsub: preferHard });
+          player.on?.("error", () => {
+            // One retry without the hard version, for a title whose catalogue claimed one it cannot
+            // actually serve. Never loop: the second attempt is soft, and soft is what ani.pm itself
+            // plays for that title.
+            if (!cancelled && preferHard) {
+              try { player.destroy?.(); } catch {}
+              mount.innerHTML = "";
+              start(false);
+            }
+          });
+          setError("");
+        } catch {
+          if (!cancelled) setError("This player could not start. Please try another server.");
+        }
+      };
+      start(hardsub);
     };
     let script = document.querySelector("script[data-aero-anipm]");
     const fail = () => { if (!cancelled) setError("Could not load this server. Try another one."); };
