@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { Radio } from "lucide-react";
 import { hostJumped, shouldSeek, HOST_SEEK_GAP } from "./room-sync.js";
 import { anipmUrl, ANIPM_ALLOW, createAnipmClient, isAnipmOrigin, readAnipmMessage } from "./anipm-sync.js";
+import { PAGANI_RETRY_MS } from "./pagani-subs.js";
 
 // Pagani (ani.pm) publishes a real player API, so unlike the other third-party servers this room
 // player is genuinely synchronized: the host's play, pause, seek and episode all reach the guests
@@ -20,6 +21,17 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   const callback = useRef(onTelemetry);
   const selectionRef = useRef(selection);
   const [ready, setReady] = useState(false);
+  // 0: burned-in subtitles preferred, 1: plain (ani.pm's own default). A hard-sub frame that never
+  // answers is retried plainly once; the room keeps working either way, and a plain frame that also
+  // never answers is reported through the existing status line instead of a third attempt.
+  const [attempt, setAttempt] = useState(0);
+  // A new title, episode or audio language starts again from the preference, not from the fallback.
+  const attemptKey = `${id}-${episode}-${variant}`;
+  const attemptKeyRef = useRef(attemptKey);
+  if (attemptKeyRef.current !== attemptKey) {
+    attemptKeyRef.current = attemptKey;
+    if (attempt !== 0) setAttempt(0);
+  }
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
   const [seek, setSeek] = useState(null); // a host seek remounts the frame at ?start=
@@ -29,7 +41,12 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   callback.current = onTelemetry;
   selectionRef.current = selection;
 
-  const src = anipmUrl(id, episode, variant, seek !== null ? { start: Math.max(0, Math.round(seek)) } : {});
+  const src = anipmUrl(
+    id,
+    episode,
+    variant,
+    { ...(attempt === 0 ? { hardsub: "1" } : {}), ...(seek !== null ? { start: Math.max(0, Math.round(seek)) } : {}) },
+  );
 
   if (!client.current) client.current = createAnipmClient(frame);
 
@@ -122,6 +139,16 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   // The embed posts `loaded` when its document is up; the iframe's own load is the fallback.
   const handleLoad = () => { void handshake(); };
 
+  // A hard-sub version that never says hello is the one case worth retrying, and it is retried the
+  // same way the plain player does it: once, plainly, with no subtitle preference. Never twice.
+  useEffect(() => {
+    if (attempt !== 0) return undefined;
+    const timer = setTimeout(() => {
+      if (!handshaken.current) setAttempt(1);
+    }, PAGANI_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [attempt, attemptKey]);
+
   // A long loop asks the frame for its clock. Host: publish. Guest: follow.
   useEffect(() => {
     let cancelled = false;
@@ -185,7 +212,7 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
       <div className="room-synced-screen">
         <iframe
           ref={frame}
-          key={`${id}-${episode}-${variant}-${seek ?? "live"}`}
+          key={`${id}-${episode}-${variant}-${attempt}-${seek ?? "live"}`}
           src={src}
           title={`${selection.title} — synchronized Pagani room player`}
           allow={ANIPM_ALLOW}

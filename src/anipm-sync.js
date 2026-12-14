@@ -19,13 +19,21 @@ export function isAnipmOrigin(origin) {
 }
 const COMMAND_TIMEOUT_MS = 15000;
 
+// postMessage payloads arrive either parsed or as a JSON string depending on the sender; one reader
+// for both, shared by the player and the room.
+export function messageData(value) {
+  if (typeof value === "string") {
+    try { return JSON.parse(value); } catch { return null; }
+  }
+  return value && typeof value === "object" ? value : null;
+}
+
 // The frame URL. This is the shape ani.pm documents for a plain embed and the same one their own
 // pages frame: an audio language, and nothing else asked for. Extra keys are only ever the ones the
 // room needs (`start`) or the ones a viewer asked for.
 export function anipmUrl(id, episode, variant, extra = {}, { api = true } = {}) {
   const lang = variant === "dub" ? "dub" : "sub";
-  // The plain player asks for no parameters at all: ani.pm's own defaults (autoplay, sound, the
-  // version of the episode, the subtitles) are the whole point. A room adds `api=1` and a start
+  // A plain player asks for the subtitle preference and nothing else; a room adds `api=1` and a start
   // offset, because a room has to be able to talk to the frame.
   const params = new URLSearchParams({ ...(api ? { api: "1" } : {}), ...extra });
   const query = String(params);
