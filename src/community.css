@@ -957,8 +957,7 @@
   border: 1px solid #d3f5ff;
   color: #dcf6ff;
 }
-.room-player > iframe,
-.room-player > .sdk-player {
+.room-player > iframe {
   width: 100%;
   height: 100%;
   border: 0;
@@ -1943,12 +1942,4 @@
 }
 @media (max-width: 760px) {
   .view-profile > .topbar { height: 57px; min-height: 0; padding: 10px 13px; margin-bottom: 12px; }
-}
-
-/* Full screen for the Pagani player inside a room: the control targets the room box, whose child is
-   the SDK mount rather than an iframe. */
-.room-player:fullscreen > .sdk-player,
-.room-player:-webkit-full-screen > .sdk-player {
-  width: 100%;
-  height: 100%;
 }

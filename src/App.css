@@ -1276,7 +1276,6 @@ svg {
   box-shadow: 0 0 0 1px #ffffff90;
 }
 .player-frame iframe,
-.sdk-player,
 .player-frame-inner,
 .player-frame-inner > iframe,
 .room-player > .player-frame-inner,
@@ -4090,13 +4089,4 @@ html[data-ct-density="spacious"] .shelf-row { gap: 17px; }
 }
 .sidebar.is-scrolling {
   box-shadow: inset 0 1px 0 #fff9 !important;
-}
-
-/* Full screen for the Pagani player. Its mount is a plain div wrapping a framed player, so it needs
-   the same sizing rule the plain iframes already have, or the box would keep its 16:9 height inside
-   the full screen surface. */
-.player-frame:fullscreen > .sdk-player,
-.player-frame:-webkit-full-screen > .sdk-player {
-  width: 100%;
-  height: 100%;
 }
