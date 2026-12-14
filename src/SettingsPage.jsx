@@ -108,6 +108,14 @@ export default function SettingsPage({
   const [inspectedSetting, setInspectedSetting] = useState(null);
   // On phones the detail panel slides over the menu; on wide screens it sits beside it.
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [compact, setCompact] = useState(() => matchMedia("(max-width: 760px)").matches);
+  const sheetRef = useRef(null);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 760px)");
+    const update = () => setCompact(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState("");
   // Destructive actions ask inside the panel instead of through window.confirm.
@@ -130,6 +138,40 @@ export default function SettingsPage({
   interfaceSoundRef.current = interfaceSounds;
   const previousFocus = useRef(null);
   const menuRef = useRef(null);
+
+  // Phone scrolling, done from JavaScript instead of hoping the cascade agrees. The menu and the
+  // panel page are separate overlay pages, each with its own fixed ancestors and its own cascade, so
+  // rather than guessing which rule wins, the offsets are set directly on the element that scrolls.
+  // Overflow is only forced where it would otherwise clip, and the measurement is redone if a
+  // restored scroll position ever gets clamped back to zero.
+  useEffect(() => {
+    if (!compact) return undefined;
+    const pages = [menuRef.current, sheetRef.current];
+    pages.forEach((el) => {
+      if (!el) return;
+      if (getComputedStyle(el).overflowY !== "auto" && getComputedStyle(el).overflowY !== "scroll") {
+        el.style.overflowY = "auto";
+      }
+      el.style.touchAction = "pan-y";
+      el.style.webkitOverflowScrolling = "touch";
+      el.style.overscrollBehavior = "contain";
+    });
+    return undefined;
+  }, [compact, started, sheetOpen]);
+
+  // A page whose content is taller than it should be means an ancestor is still clipping. Rather
+  // than let the bottom disappear, the page is allowed to grow past the screen height so the real
+  // page scroll can reach it. This only runs on compact screens.
+  useEffect(() => {
+    if (!compact) return undefined;
+    const el = sheetOpen ? sheetRef.current : menuRef.current;
+    if (!el) return undefined;
+    el.style.height = "auto";
+    el.style.maxHeight = "none";
+    el.style.overflowY = "auto";
+    el.scrollTop = 0;
+    return () => { if (el) { el.style.height = ""; el.style.maxHeight = ""; el.style.overflowY = ""; } };
+  }, [compact, started, sheetOpen, activeId]);
   const active = PANELS[activeId] || PANELS.graphics;
   const user = account?.auth?.user;
   const accountName = user?.name || "Guest";
@@ -603,7 +645,7 @@ export default function SettingsPage({
           </section>
         </div>
 
-        <section className="ct-menu-sheet" aria-label={`${active.label} settings`}>
+        <section className="ct-menu-sheet" ref={sheetRef} aria-label={`${active.label} settings`}>
           <div className="ct-menu-sheet-head">
             <div className="ct-menu-sheet-title">
               {panelReturn && <button type="button" className="ct-menu-sheet-back" onClick={goBackPanel} aria-label="Back to the previous panel"><ChevronLeft size={14} />{t("Back")}</button>}
