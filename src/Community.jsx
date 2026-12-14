@@ -1271,13 +1271,15 @@ export function roomSelectionFor(special, a) {
   const aid = a?.idAniList || getAniListId(a?.id) || a?.id;
   const sp = special?.[aid];
   const singleVideo = sp && sp.type !== "list" && sp.type !== "playlist" && sp.type !== "parts" ? sp.id : "";
-  if (sp?.type === "youtube" || (sp?.type === "list" && !sp.parts && !sp.roomEpisodes)) {
-    const videoId = singleVideo || sp.ids?.[0] || "";
+  if (sp?.type === "youtube" || sp?.type === "playlist") {
+    const videoId = singleVideo;
     if (videoId) return { type: "youtube", videoId };
   }
-  const episodes = sp?.parts || sp?.roomEpisodes ? specialEpisodeTotal(sp) : a?.episodes || null;
+  // A list of separate videos is a title we play ourselves, one video per episode: it falls through to
+  // an anime selection whose player is the synced YouTube one, so the host drives it like any other.
+  const episodes = sp?.parts || sp?.roomEpisodes ? specialEpisodeTotal(sp) : sp?.type === "list" ? specialEpisodeTotal(sp) : a?.episodes || null;
   // A title with its own player is not a McLaren title: the room must select the server that can play it.
-  const provider = sp?.parts || sp?.aniPM ? "pagani" : "mclaren";
+  const provider = sp?.parts || sp?.type === "list" ? "pagani" : sp?.aniPM ? "pagani" : "mclaren";
   return { type: "anime", animeId: aid, episode: 1, episodes, variant: "sub", provider };
 }
 
@@ -1521,7 +1523,10 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
   // Pagani's player has a two-way API, so its room is host-synchronized too.
-  const isSynced = isAniEmbed || (selection?.type === "anime" && selection.provider === "pagani" && !roomSpecial);
+  // A part-based title is a YouTube player we own, so the host drives it exactly as it drives the other
+  // synced servers.
+  const isParts = selection?.type === "anime" && !!roomSpecial && (!!roomSpecial.parts || roomSpecial.type === "list");
+  const isSynced = isAniEmbed || isParts || (selection?.type === "anime" && selection.provider === "pagani" && !roomSpecial);
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin, Ferrari and Porsche get the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || selection.provider === "porsche" || isYouTubeSpecial(roomSpecial))));
@@ -1707,7 +1712,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                   ) : isHost && isPorsche && sharingScreen ? (
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
                   ) : isSynced ? (
-                    <><span className="synced-badge">{isAniEmbed ? "SYNCHRONIZED MCLAREN" : selection.provider === "pagani" ? "SYNCHRONIZED PAGANI" : selection.provider === "koenigsegg" ? "SYNCHRONIZED KOENIGSEGG" : "FOLLOWING THE HOST"}</span>{isHost ? "Your player controls the room." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
+                    <><span className="synced-badge">{isParts ? "SYNCHRONIZED YOUTUBE" : isAniEmbed ? "SYNCHRONIZED MCLAREN" : selection.provider === "pagani" ? "SYNCHRONIZED PAGANI" : selection.provider === "koenigsegg" ? "SYNCHRONIZED KOENIGSEGG" : "FOLLOWING THE HOST"}</span>{isParts ? (isHost ? "Your play, pause, seeking and part drive the room." : "Following the host’s part, play and position.") : isHost ? "Your player controls the room." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (
@@ -1740,10 +1745,19 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                       <div className="ep-stepper">
                         <button className="soft-button" disabled={selection.episode <= 1} onClick={() => choose({ ...selection, episode: selection.episode - 1 })}><ChevronLeft size={15} />Previous</button>
                         <span className="ep-count">Episode {selection.episode}</span>
-                        <button className="soft-button" disabled={!!selection.episodes && selection.episode >= selection.episodes} onClick={() => choose({ ...selection, episode: selection.episode + 1 })}>Next<ChevronRight size={15} /></button>
+                        <button
+                          className="soft-button"
+                          disabled={!!selection.episodes && selection.episode >= selection.episodes}
+                          onClick={() => {
+                            // For a part-based title the next episode is a new selection, not a next
+                            // part: the parts of one episode finish before the next one begins.
+                            const next = { ...selection, episode: selection.episode + 1 };
+                            choose(roomSpecial?.parts ? { ...next, start: undefined, playbackTime: 0 } : next);
+                          }}
+                        >Next<ChevronRight size={15} /></button>
                       </div>
                       <div className="server-picker">
-                        {roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes && <select aria-label="Room server" value={selection.provider} onChange={(e) => choose({ ...selection, provider: e.target.value })}>{Object.entries(providers).map(([id, p]) => (<option key={id} value={id}>{p.label}</option>))}</select>}
+                        {roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes && !roomSpecial?.parts && <select aria-label="Room server" value={selection.provider} onChange={(e) => choose({ ...selection, provider: e.target.value })}>{Object.entries(providers).map(([id, p]) => (<option key={id} value={id}>{p.label}</option>))}</select>}
                         {((!roomSpecial && providers[selection.provider]?.variant) || roomSpecial?.type === "megaplay") && <select aria-label="Room audio" value={selection.variant} onChange={(e) => choose({ ...selection, variant: e.target.value })}><option value="sub">Sub</option><option value="dub">Dub</option></select>}
                       </div>
                     </div>

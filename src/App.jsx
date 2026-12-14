@@ -77,7 +77,7 @@ import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
 import { artLadder, artMemory, artProxy, artPicture, sharpenArt } from './art.js';
 import {
-  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialEpisodeParts, specialEpisodeName, specialYoutubeId, specialEpisodeWarning, megaplayUrl,
+  SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialEpisodeParts, specialEpisodeName, specialIsPartPlayer, specialYoutubeId, specialEpisodeWarning, megaplayUrl,
 } from "./specials.js";
 
 const WORLD = "/aero-world.jpg";
@@ -1533,7 +1533,10 @@ function savePartPosition(animeId, episode, part) {
   try { window.localStorage.setItem(`${PART_POSITION_PREFIX}${animeId}:${episode}`, JSON.stringify({ part })); } catch { /* a full or blocked store is not fatal */ }
 }
 
-function YouTubeParts({ animeId, episode, ids, title }) {
+// `room` turns the same player into a synchronized one: the host publishes the part it is on and its
+// clock, a guest does not get its own controls and is pulled back in line when it drifts. Without it
+// the player behaves exactly as it did on the watch page.
+function YouTubeParts({ animeId, episode, ids, title, room = null }) {
   const t = useT();
   const host = useRef(null);
   const ticker = useRef(null);
@@ -1543,6 +1546,50 @@ function YouTubeParts({ animeId, episode, ids, title }) {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const last = ids.length - 1;
+  const isHost = !!room?.isHost;
+  const guest = !!room && !isHost;
+  const follow = room?.playback;
+  // The parent rebuilds `room` on every render. Reading it through a ref keeps the publishing beat and
+  // the guest's corrections alive across those renders instead of being torn down and restarted.
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  // The guest never chooses; the host's part is the part everyone watches.
+  const followPart = guest && Number.isInteger(follow?.part) ? Math.min(follow.part, last) : null;
+  const activePart = followPart !== null ? followPart : part;
+
+  // A guest that is pulled onto another part sees it: the bar reports the part being watched, not a
+  // place it can navigate from.
+  useEffect(() => {
+    if (followPart !== null && followPart !== part) setPart(followPart);
+  }, [followPart, part]);
+
+  // Host: publish the clock and the part on a steady beat, so a guest joining mid-episode lands in the
+  // right place instead of at the beginning.
+  useEffect(() => {
+    if (!isHost) return undefined;
+    const publishNow = () => {
+      const video = player.current;
+      let time = 0, playing = false;
+      try {
+        time = Number(video?.getCurrentTime?.()) || 0;
+        playing = video?.getPlayerState?.() === (window.YT?.PlayerState?.PLAYING ?? 1);
+      } catch { return; }
+      roomRef.current?.onPublish?.({ part: activePart, time, playing, ended: finished });
+    };
+    const first = setTimeout(publishNow, 300);
+    const beat = setInterval(() => {
+      const video = player.current;
+      let time = 0, playing = false;
+      try {
+        time = Number(video?.getCurrentTime?.()) || 0;
+        playing = video?.getPlayerState?.() === (window.YT?.PlayerState?.PLAYING ?? 1);
+      } catch { return; }
+      roomRef.current?.onPublish?.({ part: activePart, time, playing, ended: finished });
+    }, 1200);
+    return () => { clearTimeout(first); clearInterval(beat); };
+  }, [isHost, activePart, finished]);
 
   // A new episode starts at its first part, whatever was remembered for the previous one.
   const key = `${animeId}:${episode}`;
@@ -1563,9 +1610,11 @@ function YouTubeParts({ animeId, episode, ids, title }) {
     if (!ids.length) return undefined;
     const report = () => {
       const video = player.current;
+      // The player knows the real length of what it is playing, which is the only figure that keeps a
+      // bar honest for a list of uploads whose lengths nobody declared.
       const duration = Number(video?.getDuration?.()) || 0;
       const at = Number(video?.getCurrentTime?.()) || 0;
-      if (!duration) return;
+      if (!duration || Number.isNaN(at)) return;
       const within = Math.min(1, Math.max(0, at / duration));
       // Rounded to whole percents: a bar is a position, and this keeps a part boundary exactly on its
       // mark instead of a hair short of it through floating point.
@@ -1591,23 +1640,48 @@ function YouTubeParts({ animeId, episode, ids, title }) {
       };
       player.current?.destroy?.();
       player.current = new YT.Player(host.current, {
-        videoId: ids[part] || ids[0],
+        videoId: ids[activePart] || ids[0],
         // The next part starts on its own; the first part of an episode waits for nothing either, so
-        // pressing an episode is enough to start watching it.
-        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, origin: window.location.origin },
+        // pressing an episode is enough to start watching it. A guest does not get controls: the host
+        // owns playback, and a guest pressing pause would only fight the next correction.
+        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, controls: guest ? 0 : 1, origin: window.location.origin },
         events: {
           onReady: (event) => { if (!cancelled) { setReady(true); setError(""); event.target.playVideo?.(); } },
           onStateChange: (event) => {
             if (cancelled) return;
             const YTState = window.YT?.PlayerState || {};
-            if (event.data === YTState.ENDED) done(part + 1);
+            if (event.data !== YTState.ENDED) return;
+            // Only the host advances an episode; for a guest the host's part change does it.
+            if (!guest) done(activePart + 1);
           },
           onError: () => { if (!cancelled) setError("This part could not be played. Try the next episode or another server."); },
         },
       });
     }).catch(() => { if (!cancelled) setError("The video player could not load. Try another server."); });
     return () => { cancelled = true; try { player.current?.destroy?.(); } catch {} player.current = null; };
-  }, [animeId, episode, ids, part, last]);
+  }, [animeId, episode, ids, activePart, last, guest]);
+
+  // A guest does not drive the player; it is moved to where the host says, within a tolerance so a
+  // half-second of network jitter is not a seek.
+  useEffect(() => {
+    if (!guest || !ready) return undefined;
+    const correct = () => {
+      const target = followRef.current;
+      const video = player.current;
+      if (!target || !video?.getCurrentTime) return;
+      const drift = Math.abs((Number(video.getCurrentTime()) || 0) - (Number(target.time) || 0));
+      try {
+        if (drift > 1.5) video.seekTo(Number(target.time) || 0, true);
+        const state = video.getPlayerState?.();
+        const YTState = window.YT?.PlayerState || {};
+        if (target.playing && state !== YTState.PLAYING) video.playVideo?.();
+        if (target.playing === false && state === YTState.PLAYING) video.pauseVideo?.();
+      } catch { /* a player mid-load is not an error */ }
+    };
+    correct();
+    const timer = setInterval(correct, 1500);
+    return () => clearInterval(timer);
+  }, [guest, ready]);
 
   if (!ids.length) return <p className="player-error">No video is configured for this episode yet.</p>;
   return (
@@ -1619,20 +1693,22 @@ function YouTubeParts({ animeId, episode, ids, title }) {
       </div>
       <div className="youtube-parts-bar">
         <span className="youtube-parts-label">
-          {t("Part")}: <strong>{part + 1} / {ids.length}</strong>
+          {t("Part")}: <strong>{activePart + 1} / {ids.length}</strong>
         </span>
-        {ids.map((id, index) => (
-          <button
-            key={id}
-            type="button"
-            className={`youtube-part${index === part ? " is-current" : ""}`}
-            aria-current={index === part ? "true" : undefined}
-            onClick={() => { setFinished(false); setPart(index); }}
-          >
-            {index + 1}
-          </button>
-        ))}
-        {finished && <span className="youtube-parts-done">Part {ids.length} of {ids.length} finished — choose the next episode to keep watching.</span>}
+        {guest
+          ? <span className="youtube-parts-following">{t("Following the host")}</span>
+          : ids.map((id, index) => (
+            <button
+              key={id}
+              type="button"
+              className={`youtube-part${index === activePart ? " is-current" : ""}`}
+              aria-current={index === activePart ? "true" : undefined}
+              onClick={() => { setFinished(false); setPart(index); }}
+            >
+              {index + 1}
+            </button>
+          ))}
+        {finished && !guest && <span className="youtube-parts-done">{t("This episode has finished. Choose the next episode to keep watching.")}</span>}
       </div>
     </div>
   );
@@ -1653,13 +1729,14 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   // A part-based title has no frame of its own to share; its player is ours, so it is mounted here
   // before any of the frame branches can claim the selection (an earlier `src = ""` branch used to
   // take it and leave the room with an empty frame that played nothing).
-  if (special?.parts) return (
+  if (specialIsPartPlayer(special)) return (
     <YouTubeParts
       key={`${id}-${episode}`}
       animeId={id}
       episode={episode}
       ids={specialEpisodeParts(special, episode)}
       title={`${selection.title || "Anime"} — part player`}
+      room={{ isHost, playback: telemetry, onPublish: onTelemetry }}
     />
   );
   let src = "";
@@ -2248,7 +2325,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
-  else if (special?.parts) src = "";
+  else if (specialIsPartPlayer(special)) src = "";
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}?autoplay=${special.manualStart ? 0 : 1}`;
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
 
@@ -2313,7 +2390,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
-            ) : special?.parts ? (
+            ) : specialIsPartPlayer(special) ? (
               <YouTubeParts
                 key={`${playerId}-${episode}`}
                 animeId={playerId}
@@ -2427,7 +2504,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
-            ) : special?.parts ? (
+            ) : specialIsPartPlayer(special) ? (
               <YouTubeParts
                 key={`${playerId}-${episode}`}
                 animeId={playerId}
