@@ -52,7 +52,7 @@ import "./watch-performance.css";
 import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
-import { useEpisodeProgress } from "./watch-progress.js";
+import { useEpisodeProgress, announceEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
@@ -1555,6 +1555,7 @@ function savePartPosition(animeId, episode, part) {
 function YouTubeParts({ animeId, episode, ids, title }) {
   const t = useT();
   const host = useRef(null);
+  const ticker = useRef(null);
   const player = useRef(null);
   const [part, setPart] = useState(() => Math.min(readPartPosition(animeId, episode), Math.max(0, ids.length - 1)));
   const [finished, setFinished] = useState(false);
@@ -1573,6 +1574,28 @@ function YouTubeParts({ animeId, episode, ids, title }) {
 
   useEffect(() => { savePartPosition(animeId, episode, part); }, [animeId, episode, part]);
 
+  // The episode's progress is the share of its parts already finished, plus the part playing now.
+  // Parts are of different lengths, so a part's own clock is used within its slice: four parts give
+  // four quarters, and the bar only fills when the last part actually ends.
+  useEffect(() => {
+    clearInterval(ticker.current);
+    if (!ids.length) return undefined;
+    const report = () => {
+      const video = player.current;
+      const duration = Number(video?.getDuration?.()) || 0;
+      const at = Number(video?.getCurrentTime?.()) || 0;
+      if (!duration) return;
+      const within = Math.min(1, Math.max(0, at / duration));
+      // Rounded to whole percents: a bar is a position, and this keeps a part boundary exactly on its
+      // mark instead of a hair short of it through floating point.
+      const fraction = Math.round(((part + within) / ids.length) * 100) / 100;
+      announceEpisodeProgress(animeId, episode, Math.min(1, fraction));
+    };
+    report();
+    ticker.current = setInterval(report, 1000);
+    return () => clearInterval(ticker.current);
+  }, [animeId, episode, ids.length, part]);
+
   useEffect(() => {
     let cancelled = false;
     loadYouTubeApi().then((YT) => {
@@ -1580,7 +1603,9 @@ function YouTubeParts({ animeId, episode, ids, title }) {
       const done = (nextPart) => {
         if (cancelled) return;
         if (nextPart <= last) { setPart(nextPart); return; }
-        // The end of an episode: stop here and let the viewer choose the next one.
+        // The end of an episode: stop here and let the viewer choose the next one. The bar is full,
+        // because the episode is.
+        announceEpisodeProgress(animeId, episode, 1);
         setFinished(true);
       };
       player.current?.destroy?.();
@@ -2248,7 +2273,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   else if (!p.aniPM && !p.ferrari) src = p.url(playerId, episode, variant);
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
-  const episodeProgress = useEpisodeProgress({ animeId: playerId, episode, provider, protocol: p.progress, special, src, frameRef });
+  const episodeProgress = useEpisodeProgress({ animeId: playerId, episode, provider, protocol: special?.progress || p.progress, special, src, frameRef });
 
   // A full soft-green glass card marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
