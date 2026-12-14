@@ -9,7 +9,14 @@
 export const ANIPM_NS = "anipm.player";
 export const ANIPM_VERSION = 1;
 export const ANIPM_ORIGIN = "https://ani.pm";
+// ani.pm redirects the embed to anipm.pk, so the document that actually answers lives on another
+// host than the one in the URL. Anything that trusts only `new URL(src).origin` hears silence.
+export const ANIPM_ORIGINS = ["https://ani.pm", "https://anipm.pk", "https://ani.nz"];
 export const ANIPM_SDK_SRC = "https://ani.pm/embed/sdk/v1.js";
+
+export function isAnipmOrigin(origin) {
+  return ANIPM_ORIGINS.includes(String(origin || "").toLowerCase());
+}
 const COMMAND_TIMEOUT_MS = 15000;
 
 // The frame URL. `api=1` is the default but is named here because the entire room depends on it.
@@ -38,8 +45,9 @@ export function anipmSnapshot(state, eventName = "") {
 }
 
 // A message from the frame: a reply to one of our commands, or an event.
-export function readAnipmMessage(event, frame, origin = ANIPM_ORIGIN) {
-  if (!frame || !origin || event.source !== frame.contentWindow || event.origin !== origin) return null;
+export function readAnipmMessage(event, frame, origin) {
+  if (!frame || event.source !== frame.contentWindow) return null;
+  if (origin ? event.origin !== origin : !isAnipmOrigin(event.origin)) return null;
   const message = event.data;
   if (!message || typeof message !== "object" || message.ns !== ANIPM_NS || message.v !== ANIPM_VERSION) return null;
   if (message.id !== undefined && message.id !== null) {
@@ -53,10 +61,12 @@ export function readAnipmMessage(event, frame, origin = ANIPM_ORIGIN) {
 
 // A small promise-based client over one frame. Commands made before the frame answers are queued,
 // because a guest's first seek usually runs while the embed document is still booting.
-export function createAnipmClient(frame, origin = ANIPM_ORIGIN) {
+export function createAnipmClient(frame, origin) {
   const pending = new Map();
   let counter = 0;
   let closed = false;
+  // Learned from the first accepted message: the host that actually serves the frame.
+  let pinned = origin || "";
 
   const failAll = (reason) => {
     for (const entry of pending.values()) {
@@ -76,7 +86,9 @@ export function createAnipmClient(frame, origin = ANIPM_ORIGIN) {
       }, COMMAND_TIMEOUT_MS);
       pending.set(id, { resolve, reject, timer, cmd });
       try {
-        frame.current.contentWindow.postMessage({ ns: ANIPM_NS, v: ANIPM_VERSION, id, cmd, args }, origin);
+        // Until the frame has spoken we do not know its true host (ani.pm redirects to anipm.pk),
+        // so the first command goes out unscoped and the payload is nothing but a hello.
+        frame.current.contentWindow.postMessage({ ns: ANIPM_NS, v: ANIPM_VERSION, id, cmd, args }, pinned || "*");
       } catch (error) {
         clearTimeout(timer);
         pending.delete(id);
@@ -102,6 +114,9 @@ export function createAnipmClient(frame, origin = ANIPM_ORIGIN) {
   return {
     send,
     settle,
+    // Pin to the origin a reply actually came from, so later commands cannot be misdirected.
+    pin: (value) => { if (value && isAnipmOrigin(value)) pinned = value; },
+    origin: () => pinned,
     close: (reason = "The ani.pm room player was closed.") => { closed = true; failAll(reason); },
     pendingCount: () => pending.size,
   };

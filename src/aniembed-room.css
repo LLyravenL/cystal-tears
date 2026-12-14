@@ -140,3 +140,16 @@
   color: #8aa3aa;
   font-size: 9px;
 }
+.anigato-catchup {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #bfe6e0;
+  background: #ffffff;
+  color: #31636f;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
