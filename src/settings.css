@@ -3103,3 +3103,132 @@ html.ct-motion-reduced .ct-menu-stripes i { animation: none; opacity: .45; }
   .ct-splash-copy p { display: none; }
   .ct-splash-start { bottom: calc(14% + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ============================================================================
+   Preferences scrolling, second pass — the real cause.
+   ============================================================================ */
+
+/* The menu is a fixed screen holding a flex column whose body is `flex: 1`. That body's automatic
+   minimum is its content, so it grew taller than the screen and — with the screen clipped — pushed
+   the rest of the groups out of reach. `min-height: 0` lets it take the space that exists, and the
+   scroll then happens on the menu itself. Everything is content-sized above 761px as before; on a
+   phone the rail and the option list share one column that simply scrolls. */
+.ct-menu-inner,
+.ct-menu-body { min-height: 0; }
+
+@media (max-width: 760px) {
+  .ct-settings-screen.is-menu-open,
+  .ct-settings-screen.is-menu-open .ct-menu {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .ct-menu {
+    height: auto;
+    max-height: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .ct-menu-inner {
+    flex: 0 0 auto;
+    min-height: 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Content-sized on phones so nothing is squeezed and nothing is clipped. */
+  .ct-menu-body { flex: 0 0 auto; display: flex; flex-direction: column; }
+  .ct-menu-list,
+  .ct-menu-pane,
+  .ct-menu-options { max-height: none; overflow: visible; }
+}
+
+/* ============================================================================
+   Palette: the amber/cream card tint never belonged to the cyan menu.
+   The panel keeps its pale surface, but on the menu's own mint, with rules and
+   icons in the same teal so the page reads as one thing.
+   ============================================================================ */
+.ct-menu .ct-settings-surface,
+.ct-menu .ct-settings-panel { background: #f1fdfef2; }
+.ct-menu .os-info-card,
+.ct-menu .os-account-card,
+.ct-menu .os-data-card,
+.ct-menu .os-connection-row { border-color: #0a2c3826; background: #e4fbff6b; }
+.ct-menu .os-setting-row:hover,
+.ct-menu .os-select-row:hover,
+.ct-menu .os-range-row:hover { background: #bff1f75c; }
+.ct-menu .os-row-icon,
+.ct-menu .os-range-icon,
+.ct-menu .os-info-icon,
+.ct-menu .os-connection-mark { border-color: #0a2c381f; color: #0b6979; background: #d6f6f9; }
+.ct-menu .os-setting-row .os-range-row,
+.ct-menu .os-settings-titlerow { border-color: #0a2c381f; }
+.ct-menu .os-select-row select,
+.ct-menu .os-setting-surface select {
+  border-color: #0a2c383d;
+  border-radius: 2px;
+  color: #062430;
+  background: #ffffff;
+}
+.ct-menu .os-select-row select:focus-visible { border-color: #062430; outline: 2px solid #6fe3ea; outline-offset: 1px; }
+
+/* ============================================================================
+   Menu artwork: the empty lower half of a phone screen, used for the official
+   Ridge Racer figures, cross-fading between them so it never looks static.
+   ============================================================================ */
+.ct-menu-art {
+  position: absolute;
+  right: clamp(4px, 1.4vw, 22px);
+  bottom: 0;
+  width: clamp(120px, 16vw, 220px);
+  height: min(56%, 420px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: .96;
+}
+.ct-menu-art i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-position: right bottom;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 12px 20px #05283340);
+  transition: opacity .9s ease;
+  will-change: opacity;
+}
+.ct-menu-art i.is-on { opacity: 1; }
+/* Phones: the figures stand in the space under the options, where nothing has to be reachable. */
+@media (max-width: 760px) {
+  .ct-menu-art {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    height: clamp(180px, 34vh, 300px);
+    margin-top: 16px;
+    opacity: 1;
+  }
+  .ct-menu-art i {
+    background-position: center bottom;
+    filter: drop-shadow(0 10px 18px #05283330);
+  }
+}
+/* A flat shadow instead: one silhouette, no photograph detail, and no cross-fade cost. */
+html.ct-girl-silhouette .ct-menu-art i,
+html.ct-girl-silhouette .ct-menu-girl img,
+html.ct-girl-silhouette .ct-splash-girl,
+html.ct-girl-silhouette .ct-splash-girl-echo {
+  filter: brightness(0) saturate(0) opacity(.82) drop-shadow(0 10px 16px #0528332e);
+}
+html.ct-girl-silhouette .ct-menu-art i:not(.is-on) { opacity: 0; }
+html.ct-girl-silhouette .ct-splash-girl-echo { opacity: .18; }
+html.ct-menu-no-art .ct-menu-art { display: none; }
+/* Lowest profile: skip the fade work entirely and hold the first figure. */
+html.ct-graphics-low .ct-menu-art i { transition: none; }
