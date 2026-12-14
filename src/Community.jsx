@@ -1504,7 +1504,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const roomSpecial = selection?.type === "anime" ? special?.[selection.animeId] || special?.[getAniListId(selection.animeId)] : null;
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
-  // Pagani (ani.pm) has a two-way player API, so its room is host-synchronized too.
+  // Pagani's player has a two-way API, so its room is host-synchronized too.
   const isSynced = isAniEmbed || (selection?.type === "anime" && ["pagani", "astonmartin"].includes(selection.provider) && !roomSpecial);
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
@@ -1646,7 +1646,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
             <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>AniEmbed · synchronized</h3><p>When the host chooses AniEmbed, guests follow play, pause and seeking through AniEmbed’s documented player messaging API. Other anime servers share the selection but play independently.</p></span></div>
+            <div><Play size={22} /><span><h3>McLaren or Pagani · synchronized</h3><p>On these two servers the host’s player drives the room: guests follow play, pause and seeking as it happens. Other anime servers share the selection, and some also catch up to the host’s position, but each person’s play and pause stay their own.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
@@ -1691,7 +1691,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                   ) : isHost && isPorsche && sharingScreen ? (
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
                   ) : isSynced ? (
-                    <><span className="synced-badge">{isAniEmbed ? "SYNCHRONIZED ANIEMBED" : selection.provider === "pagani" ? "SYNCHRONIZED ANI.PM" : "FOLLOWING THE HOST"}</span>{isHost ? "Your player controls the room." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
+                    <><span className="synced-badge">{isAniEmbed ? "SYNCHRONIZED MCLAREN" : selection.provider === "pagani" ? "SYNCHRONIZED PAGANI" : "FOLLOWING THE HOST"}</span>{isHost ? "Your player controls the room." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (

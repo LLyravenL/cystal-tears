@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
-import { hostJumped, shouldSeek } from "./aniembed-sync.js";
+import { hostJumped, shouldSeek } from "./room-sync.js";
 import { anipmUrl, createAnipmClient, isAnipmOrigin, readAnipmMessage } from "./anipm-sync.js";
 
 // Pagani (ani.pm) publishes a real player API, so unlike the other third-party servers this room
@@ -23,6 +23,9 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
   const [seek, setSeek] = useState(null); // a host seek remounts the frame at ?start=
+  // Never correct a guest while it is already waiting on data: the seek is what causes the stall.
+  const buffering = useRef(false);
+  const bufferingSince = useRef(0);
   callback.current = onTelemetry;
   selectionRef.current = selection;
 
@@ -67,7 +70,7 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
       accept(result?.state ?? result, "hello", true);
     } catch (e) {
       handshaken.current = false;
-      setError(e.message || "The ani.pm player did not answer.");
+      setError(e.message || "The player did not answer.");
     }
   }, [accept]);
 
@@ -96,10 +99,12 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
       const { event: name, data } = message;
       if (!name) return;
       if (name === "loaded") { void handshake(); return; }
+      if (name === "waiting" || name === "seeking") { buffering.current = true; bufferingSince.current = performance.now(); }
+      if (name === "playing" || name === "ready" || name === "seeked") { buffering.current = false; }
       if (name === "ready") { setReady(true); setBlocked(false); }
       if (name === "autoplayblocked") { setBlocked(true); return; }
       if (name === "error") {
-        setError(data?.message || "The ani.pm player reported an error.");
+        setError(data?.message || "The player reported an error.");
         return;
       }
       if (name === "ended" && isHost) {
@@ -137,12 +142,8 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
       const hostSeek = hostSeekRevision.current > 0;
       applying.current = true;
       try {
-        if (shouldSeek({ current: local.current.time, target, lastSeekAt: lastSeekAt.current, now: performance.now(), hostSeek })) {
-          lastSeekAt.current = performance.now();
-          const result = await client.current.send("seek", { time: target });
-          if (!cancelled) accept(result);
-        }
-        if (hostSeekRevision.current === hostSeekRevision.current) hostSeekRevision.current = 0;
+        // Play/pause first and unconditionally: a pause the guest is missing should land in under a
+        // second, and a seek must never delay it or hold it back behind a cooldown.
         if (host.playing === true && local.current.playing !== true) {
           const result = await client.current.send("play");
           if (!cancelled) accept(result);
@@ -150,9 +151,25 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
           const result = await client.current.send("pause");
           if (!cancelled) accept(result);
         }
+        // A guest stuck in a long buffer is left alone; once it has been waiting a while the state
+        // is probably stale, so allow a correction again.
+        const stillBuffering = buffering.current && performance.now() - bufferingSince.current < 20000;
+        if (shouldSeek({
+          current: local.current.time,
+          target,
+          lastSeekAt: lastSeekAt.current,
+          now: performance.now(),
+          hostSeek,
+          buffering: stillBuffering,
+        })) {
+          lastSeekAt.current = performance.now();
+          const result = await client.current.send("seek", { time: target });
+          if (!cancelled) accept(result);
+        }
+        if (hostSeek) hostSeekRevision.current = 0;
         if (!cancelled) setError("");
       } catch (e) {
-        if (!cancelled) setError(e.message || "Could not follow the host's ani.pm playback.");
+        if (!cancelled) setError(e.message || "Could not follow the host's playback.");
       } finally {
         applying.current = false;
       }
@@ -162,24 +179,24 @@ export default function AnipmRoom({ selection, isHost, telemetry, onTelemetry })
   }, [accept, isHost]);
 
   return (
-    <div className="aniembed-room">
-      <div className="aniembed-screen">
+    <div className="room-synced">
+      <div className="room-synced-screen">
         <iframe
           ref={frame}
           key={`${id}-${episode}-${variant}-${seek ?? "live"}`}
           src={src}
-          title={`${selection.title} — synchronized ani.pm room player`}
+          title={`${selection.title} — synchronized Pagani room player`}
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media; screen-wake-lock"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
           onLoad={handleLoad}
         />
       </div>
-      <div className="aniembed-sync-status" aria-live="polite">
-        <strong><Radio size={14} />{isHost ? "ANI.PM SYNC · HOST CONTROLS" : "ANI.PM SYNC · FOLLOWING HOST"}</strong>
+      <div className="room-synced-status" aria-live="polite">
+        <strong><Radio size={14} />{isHost ? "PAGANI SYNC · HOST CONTROLS" : "PAGANI SYNC · FOLLOWING HOST"}</strong>
         <span>
           {!ready
-            ? "Connecting to ani.pm…"
+            ? "Connecting to the room player…"
             : isHost
               ? "Your play, pause, seek and episode changes drive the room."
               : "Play, pause and position follow the room host."}

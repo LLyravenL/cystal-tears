@@ -19,6 +19,9 @@ function fractionFromState(data) {
   return Math.max(0, Math.min(1, time / duration));
 }
 
+// The embedded player can be served from a host other than the one in its URL.
+const ANIPM_ORIGINS = ["https://ani.pm", "https://anipm.pk", "https://ani.nz"];
+
 const PLAYER_EVENTS = new Set(["time", "timeupdate", "progress", "play", "pause", "seeked", "ended"]);
 
 // AniGato does not publish a payload schema, so accept the common player-event
@@ -36,11 +39,30 @@ function anigatoProgress(message) {
   return fractionFromState(message.data?.state || message.data || message);
 }
 
+// Pagani's player posts its own `{ns:'anipm.player', v:1, event:'timeupdate', data:{currentTime,
+// duration}}` beats once a second while the video plays, which is a better progress signal than
+// every other server here offers. Read that shape directly.
+function anipmProgress(message) {
+  if (!message || typeof message !== "object") return null;
+  if (message.ns !== "anipm.player" || (message.v !== undefined && message.v !== 1)) return null;
+  const state = message.event === "timeupdate" ? message.data : null;
+  if (!state) return null;
+  return fractionFromState({ time: state.currentTime, duration: state.duration });
+}
+
 // A bar represents a real player position, never the fact that an episode was opened.
 export function progressFromMessage(event, frame, origin, protocol = "aniembed") {
-  if (!frame || !origin || event.source !== frame.contentWindow || event.origin !== origin) return null;
+  if (!origin) return null;
+  if (protocol === "anipm") {
+    // Pagani's player lives in a frame of its own choosing and can redirect to another host, and
+    // its messages name their own namespace, so the origin list plus that namespace identify it.
+    if (!ANIPM_ORIGINS.includes(String(event.origin || "").toLowerCase())) return null;
+  } else if (!frame || event.source !== frame.contentWindow || event.origin !== origin) {
+    return null;
+  }
   const message = messageData(event.data);
   if (protocol === "anigato") return anigatoProgress(message);
+  if (protocol === "anipm") return anipmProgress(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
       (message.version !== undefined && message.version !== 1) ||
       !PLAYER_EVENTS.has(message.name)) return null;
@@ -69,8 +91,11 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
     if (!animeId || special || !protocol || !src) return undefined;
     let origin;
     try { origin = new URL(src).origin; } catch { return undefined; }
+    // An SDK player (Pagani) mounts into our own element rather than an iframe we hold, so there is
+    // no frame to match. Those messages are identified by their own namespace instead.
+    const ownFrame = protocol === "anipm" ? null : frameRef.current?.querySelector("iframe");
     const receive = (event) => {
-      const fraction = progressFromMessage(event, frameRef.current?.querySelector("iframe"), origin, protocol);
+      const fraction = progressFromMessage(event, ownFrame, origin, protocol);
       if (fraction === null || !Number.isInteger(episode) || episode < 1 || episode > MAX_EPISODES) return;
       setProgress((previous) => {
         if (previous[episode] === fraction) return previous;

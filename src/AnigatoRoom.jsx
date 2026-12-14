@@ -98,21 +98,21 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
   };
 
   return (
-    <div className="aniembed-room">
-      <div className="aniembed-screen">
+    <div className="room-synced">
+      <div className="room-synced-screen">
         <iframe
           ref={frame}
           key={`${selection.animeId}-${selection.episode}-${selection.variant}-${mount.key}`}
           src={frameSrc}
-          title={`${selection.title} — following the host on AniGato`}
+          title={`${selection.title} — following the host on Aston Martin`}
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="origin"
           onLoad={() => setReady(true)}
         />
       </div>
-      <div className="aniembed-sync-status" aria-live="polite">
-        <strong><Radio size={14} />{isHost ? "ANIGATO FOLLOW · HOST" : "ANIGATO FOLLOW · CHASING HOST"}</strong>
+      <div className="room-synced-status" aria-live="polite">
+        <strong><Radio size={14} />{isHost ? "ASTON MARTIN · HOST" : "ASTON MARTIN · CHASING HOST"}</strong>
         <span>
           {isHost
             ? "Your playback sets the position. This server accepts no commands, so guests catch up by reloading."
@@ -121,7 +121,7 @@ export default function AnigatoRoom({ src, selection, isHost, telemetry, onTelem
               : "Your player follows the host's position. Play/pause cannot be mirrored on this server."}
         </span>
         {!isHost && (
-          <button type="button" className="anigato-catchup" onClick={catchUp}>
+          <button type="button" className="room-catchup" onClick={catchUp}>
             <SkipForward size={12} />Catch up to host
           </button>
         )}
