@@ -107,6 +107,38 @@ const cases = [
     const bilibili = Object.values(SPECIAL).find(entry => entry.type === "bilibili");
     assert.equal(specialEpisodesSelectable(bilibili), true);
   }],
+  ["the room part player publishes the selection the server verifies", () => {
+    // The server refuses a room:telemetry publish whose animeId/episode differ from the selection it
+    // holds. The part player used to send only the part and the clock, so every host beat in a real
+    // browser was rejected while a hand-written socket test passed. Guard the payload shape itself.
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    const publishes = app.match(/onPublish\?\.\(\{[^}]*\}\)/g) || [];
+    assert.ok(publishes.length > 0, "the part player still publishes something");
+    for (const call of publishes)
+      for (const field of ["animeId", "episode", "part", "time", "playing"])
+        assert.match(call, new RegExp(`\\b${field}\\b`), `publish carries ${field}: ${call}`);
+    // Publishing on a fixed beat, not a rebuilt effect: one interval, one early beat.
+    assert.match(app, /const first = setTimeout\(publishNow, 300\);/);
+    assert.match(app, /const beat = setInterval\(publishNow, 1200\);/);
+  }],
+  ["a plain video list hands the player a stable id array", () => {
+    // specialEpisodeParts() builds a new array per render for a plain list. The room re-renders on
+    // every telemetry beat, and the player effect keys on that array: unsynced it rebuilt the YouTube
+    // player every beat, restarting the video. The player must keep an identity by content.
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    assert.match(app, /const idsKey = ids\.join\("\|"\);/);
+    assert.match(app, /if \(idsRef\.current\.key !== idsKey\) idsRef\.current = \{ key: idsKey, ids \};/);
+    assert.match(app, /\}, \[animeId, episode, videoIds, activePart, last, guest\]\);/);
+    assert.doesNotMatch(app, /\}, \[animeId, episode, ids, activePart, last, guest\]\);/);
+  }],
+  ["a guest cannot drive the part player and is offered a join press", () => {
+    const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+    assert.match(app, /controls: guest \? 0 : 1/);
+    // A blocked autoplay leaves the guest stuck unless there is one press to join.
+    assert.match(app, /Click to join playback/);
+    // The follow target is the host's clock extrapolated from when it was published, not from now.
+    assert.match(app, /target\.serverTime \? Math\.max\(0, \(Date\.now\(\) - target\.serverTime\) \/ 1000\) : 0/);
+  }],
 ];
 
 let failed = 0;
