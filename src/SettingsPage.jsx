@@ -10,7 +10,6 @@ import {
   VolumeX, Upload, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
-import { MENU_ART } from "./menu-art.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
 import { useContext } from "react";
 import "./settings.css";
@@ -384,7 +383,7 @@ export default function SettingsPage({
         <SectionHeading aside="DETAIL & MOTION">Fine tuning</SectionHeading>
         <SettingsSelect label="Artwork sharpness" description="Choose how cover and banner artwork is rendered." value={graphics.artworkQuality} options={[["soft", "Soft"], ["balanced", "Balanced"], ["crisp", "Crisp"]]} onChange={(value) => setGraphic("artworkQuality", value)} />
         <SettingsSwitch label="Artist as a flat shadow" description="Draw the artist on the PRESS START screen as a solid dark silhouette. Works on every profile, including low and medium." icon={UserCog} checked={graphics.silhouetteArt === true} onChange={(value) => setGraphic("silhouetteArt", value)} />
-        <SettingsSwitch label="Menu artwork" description="Show decorative artwork beside the settings screens." icon={Image} checked={graphics.menuArt !== false} onChange={(value) => setGraphic("menuArt", value)} />
+        <SettingsSwitch label="Menu artwork" description="Show the artist standing beside the settings menu." icon={Image} checked={graphics.menuArt !== false} onChange={(value) => setGraphic("menuArt", value)} />
         <SettingsSelect label="Layout density" description="Set the general breathing room in control surfaces." value={graphics.layoutDensity || "comfortable"} options={[["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]]} onChange={(value) => setGraphic("layoutDensity", value)} />
         <SettingsSwitch label="Animated transitions" description="Use smooth page transitions and selection movement." icon={Move} checked={graphics.pageTransitions} onChange={(value) => setGraphic("pageTransitions", value)} />
         <InfoCard icon={CircleHelp} title="A note on image quality">Artwork comes from its original source; this option adjusts local display sharpness only.</InfoCard>
@@ -621,35 +620,12 @@ export default function SettingsPage({
         </section>
       </div>
 
-      {graphics.menuArt !== false && <MenuArt reduced={reducedMotion} />}
 
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>}
   </section></LangContext.Provider>;
 }
 
-
-// The same two figures for every section, cross-fading so the artwork is never dead still. Both are
-// already in the document, so a swap is an opacity change rather than a download mid-fade.
-function MenuArt({ reduced }) {
-  const [frame, setFrame] = useState(0);
-  const [shown, setShown] = useState(true);
-  useEffect(() => {
-    if (reduced || MENU_ART.length < 2) return undefined;
-    const timer = setInterval(() => {
-      setShown(false);
-      setTimeout(() => { setFrame((current) => (current + 1) % MENU_ART.length); setShown(true); }, 520);
-    }, 7000);
-    return () => clearInterval(timer);
-  }, [reduced]);
-  return (
-    <div className="ct-menu-art" aria-hidden="true">
-      {MENU_ART.map((src, index) => (
-        <i key={src} className={index === frame && shown ? "is-on" : ""} style={{ backgroundImage: `url(${src})` }} />
-      ))}
-    </div>
-  );
-}
 
 function ShortcutList({ title, rows }) {
   return <><SectionHeading>{title}</SectionHeading><p className="os-panel-intro">Quick ways to move around the settings screen.</p>{rows.map(([keys, label]) => <div className="os-key-row" key={keys}><span>{label}</span><kbd>{keys}</kbd></div>)}<InfoCard icon={Keyboard} title="Keyboard friendly">Browse settings cards with the arrow keys. Home and End jump to the first and last result.</InfoCard></>;
