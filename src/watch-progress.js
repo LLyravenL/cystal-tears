@@ -50,6 +50,13 @@ function anipmProgress(message) {
   return fractionFromState({ time: state.currentTime, duration: state.duration });
 }
 
+// Koenigsegg posts `{type:"aniembed:timeupdate", currentTime, duration}` while it plays.
+function anixoProgress(message) {
+  if (!message || typeof message !== "object" || typeof message.type !== "string") return null;
+  if (message.type !== "aniembed:timeupdate") return null;
+  return fractionFromState({ time: message.currentTime, duration: message.duration });
+}
+
 // A bar represents a real player position, never the fact that an episode was opened.
 export function progressFromMessage(event, frame, origin, protocol = "aniembed") {
   if (protocol === "anipm") {
@@ -62,6 +69,7 @@ export function progressFromMessage(event, frame, origin, protocol = "aniembed")
   const message = messageData(event.data);
   if (protocol === "anigato") return anigatoProgress(message);
   if (protocol === "anipm") return anipmProgress(message);
+  if (protocol === "anixo") return anixoProgress(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
       (message.version !== undefined && message.version !== 1) ||
       !PLAYER_EVENTS.has(message.name)) return null;

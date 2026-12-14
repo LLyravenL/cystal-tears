@@ -52,6 +52,7 @@ import "./room-synced.css";
 import AnigatoProbePanel from "./AnigatoProbePanel.jsx";
 import AnipmRoom from "./AnipmRoom.jsx";
 import AnigatoRoom from "./AnigatoRoom.jsx";
+import KoenigseggRoom from "./KoenigseggRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress } from "./watch-progress.js";
 import featured from "./featured.json";
@@ -98,7 +99,7 @@ const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcomin
 
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep) => `https://aniembed.se/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
-  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}/${v}?player=custom`, variant: true },
+  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "anixo" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
   // treat it as an optional start offset, and a host that ignores it simply starts at the top.
@@ -1505,6 +1506,9 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
     return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   if (!special && provider === "astonmartin")
     return <AnigatoRoom src={PROVIDERS.astonmartin.url(id, episode, variant)} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  // Koenigsegg reports its clock and accepts commands, so its room is host-synchronized too.
+  if (!special && provider === "koenigsegg")
+    return <KoenigseggRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "list") src = `https://www.youtube.com/embed/${specialYoutubeId(special, episode)}${special.manualStart ? "?autoplay=0" : ""}`;

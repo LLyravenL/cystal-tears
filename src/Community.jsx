@@ -1505,7 +1505,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   const isPorsche = selection?.type === "anime" && selection.provider === "porsche" && roomSpecial?.type !== "megaplay" && !roomSpecial?.roomEpisodes;
   const isAniEmbed = selection?.type === "anime" && selection.provider === "mclaren" && !roomSpecial;
   // Pagani's player has a two-way API, so its room is host-synchronized too.
-  const isSynced = isAniEmbed || (selection?.type === "anime" && ["pagani", "astonmartin"].includes(selection.provider) && !roomSpecial);
+  const isSynced = isAniEmbed || (selection?.type === "anime" && ["pagani", "astonmartin", "koenigsegg"].includes(selection.provider) && !roomSpecial);
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin gets the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || isYouTubeSpecial(roomSpecial))));
@@ -1691,7 +1691,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                   ) : isHost && isPorsche && sharingScreen ? (
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
                   ) : isSynced ? (
-                    <><span className="synced-badge">{isAniEmbed ? "SYNCHRONIZED MCLAREN" : selection.provider === "pagani" ? "SYNCHRONIZED PAGANI" : "FOLLOWING THE HOST"}</span>{isHost ? "Your player controls the room." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
+                    <><span className="synced-badge">{isAniEmbed ? "SYNCHRONIZED MCLAREN" : selection.provider === "pagani" ? "SYNCHRONIZED PAGANI" : selection.provider === "koenigsegg" ? "SYNCHRONIZED KOENIGSEGG" : "FOLLOWING THE HOST"}</span>{isHost ? "Your player controls the room." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (
