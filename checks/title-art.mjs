@@ -122,9 +122,11 @@ const cases = [
     assert.ok(!/key=\{/.test(poster), "and it is never rebuilt, so the picture does not blank between addresses");
   }],
   ["the backdrop is one address at a time too", () => {
-    assert.ok(/function useBackdrop\(/.test(page), "the style rule gets a walker of its own");
-    assert.ok(/picture\.onerror = fail/.test(page), "a refused backdrop moves on");
-    assert.ok(/useBackdrop\(bannerSources, tmdbKey, 4000, customBannerSources\)/.test(page), "and the stylesheet follows it");
+    assert.ok(/function useBackdrop\(/.test(page), "the style rule gets a chooser of its own");
+    assert.ok(/chooseBackdrop\(sources/.test(page), "which ranks its addresses");
+    const chooser = readFileSync(new URL("../src/backdrop-choice.js", import.meta.url), "utf8");
+    assert.ok(/load\(url\)\.then\(\(ok\) => \{[\s\S]*fail\(i\)/.test(chooser), "a refused backdrop moves on at once");
+    assert.ok(/useBackdrop\(bannerSources, tmdbKey, 2600, customBannerSources\)/.test(page), "and the stylesheet follows it");
     assert.ok(/"--title-banner": bannerUrl \? /.test(page), "with the gradient alone when there is nothing at all");
   }],
   ["the page and the cards share one memory of what works", () => {
