@@ -2,6 +2,8 @@
 const SOURCE = 'https://files.catbox.moe/uhsqvs.png';
 const MAX_BYTES = 8 * 1024 * 1024;
 const TTL_MS = 60 * 60 * 1000;
+// A large picture fetched cold can take several seconds; a 5 s cutoff failed it every time.
+const FETCH_TIMEOUT_MS = 20000;
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 function installSelectedBanner(app, { fetchImpl = fetch, now = Date.now } = {}, { source, route, type, signature }) {
@@ -13,8 +15,7 @@ function installSelectedBanner(app, { fetchImpl = fetch, now = Date.now } = {}, 
     pending = (async () => {
       const response = await fetchImpl(source, {
         redirect: 'error',
-        // The client has a fast alternate address; do not leave a cold Catbox fetch hanging.
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         headers: { Accept: type },
       });
       if (!response.ok || (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() !== type) {
@@ -42,6 +43,9 @@ function installSelectedBanner(app, { fetchImpl = fetch, now = Date.now } = {}, 
     })();
     try { return await pending; } finally { pending = null; }
   }
+  // Fetch the picture at start-up rather than on the first visitor's page: that visitor would
+  // otherwise wait for the whole cold download. A failed warm-up is simply retried on request.
+  load().catch(() => {});
   app.get(route, async (_req, res) => {
     try {
       const body = await load();

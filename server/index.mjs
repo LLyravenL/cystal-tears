@@ -1014,7 +1014,8 @@ const CATALOGUE_UPSTREAMS = {
   },
   "/tmdb-api": {
     base: "https://api.themoviedb.org/3",
-    limiterOptions: { concurrency: 6, minIntervalMs: 40 },
+    // A title is searched under up to six names at once (two searches each); one wave is enough.
+    limiterOptions: { concurrency: 12, minIntervalMs: 40 },
     ttl: () => ({ ttl: 86400, stale: 604800 }),
   },
   "/klipy-api": {

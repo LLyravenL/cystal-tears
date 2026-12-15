@@ -4,7 +4,7 @@ import "./revision.css";
 import "./title-logo.css";
 import "./title-characters.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached, warmTMDbTitleSearch } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
@@ -121,7 +121,10 @@ function useBackdrop(sources, identity, timeoutMs = 4000, prioritySources = []) 
   useEffect(() => {
     if (!sources.length) return undefined;
     return chooseBackdrop(sources, {
-      timeoutFor: (url) => (prioritySources.includes(url) ? 1400 : timeoutMs),
+      // A user-chosen picture (Catbox) is the one the title is meant to show, and it is a large file
+      // fetched cold. Abandoning it at 1.4 s let TMDB and Kitsu start, each with its own deadline, so
+      // the page sat for ten seconds before anything showed. It gets patience; the rest keep theirs.
+      timeoutFor: (url) => (prioritySources.includes(url) ? 8000 : timeoutMs),
       onChoose: setChosen,
     });
   }, [signature]);
@@ -229,6 +232,9 @@ export default function TitlePage({
 
   // Results are keyed to both the anime and its title/type/year, so a late
   // lookup for another title or an earlier incomplete identity cannot leak in.
+  // The search does not depend on the detail; only choosing the match does. Start it now, so it runs
+  // alongside the detail request rather than after it.
+  useEffect(() => { warmTMDbTitleSearch(tmdbNames); }, [tmdbKey]);
   useEffect(() => {
     if (waitForBannerIdentity) return undefined;
     let cancel = false;
@@ -282,6 +288,12 @@ export default function TitlePage({
     // Each section publishes as soon as its own request finishes. Characters are
     // requested first and never wait for recommendations or related-title posters.
     if (mal) {
+      // The detail goes first: the banner waits for it when a title lacks its format or year.
+      fetchJikan(`anime/${mal}/full`).then(result => {
+        if (!cancel && result.data) setDetail({ ...anime, ...mapJikanAnime(result.data) });
+      }).catch(e => { if (!cancel) setError(e.message); })
+        .finally(() => { if (!cancel) { setLoading(false); setBannerDetailSettledKey(detailIdentityKey); } });
+
       fetchJikan(`anime/${mal}/characters`).then(result => {
         if (cancel) return;
         setCharacters((result.data || []).map(c => ({
@@ -294,11 +306,6 @@ export default function TitlePage({
         })));
       }).catch(e => { if (!cancel) setCharactersError(e.message || "Characters could not be loaded."); })
         .finally(() => { if (!cancel) setCharactersLoading(false); });
-
-      fetchJikan(`anime/${mal}/full`).then(result => {
-        if (!cancel && result.data) setDetail({ ...anime, ...mapJikanAnime(result.data) });
-      }).catch(e => { if (!cancel) setError(e.message); })
-        .finally(() => { if (!cancel) { setLoading(false); setBannerDetailSettledKey(detailIdentityKey); } });
 
       fetchJikan(`anime/${mal}/recommendations`).then(result => {
         if (!cancel) setRecommended(mapTenraiRecommendations(result));
