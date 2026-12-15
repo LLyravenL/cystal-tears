@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { LoaderCircle, LogIn, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { apiFetch, apiJson } from "./network.js";
 import AnimeTitleBanner from "./AnimeTitleBanner.jsx";
-import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
+import { editorBannerSources } from "./editor-banner-sources.js";
 import { loadKitsuBanner, readKitsuBannerCache } from "./kitsu-banner-client.js";
 import { userTitleBackdrop, userTitleBackdropCandidates } from "./title-banners.js";
 import { trackingWithHistory } from "./local-tracking.js";
@@ -117,10 +117,11 @@ export default function ListEditor({
   const safeAniListId = Number.isSafeInteger(rawAniListId) && rawAniListId > 0 && rawAniListId <= 10_000_000 ? rawAniListId : 0;
   const safeMalId = Number.isSafeInteger(rawMalId) && rawMalId > 0 && rawMalId <= 10_000_000 ? rawMalId : 0;
   const kitsuKey = safeMalId ? `malId=${safeMalId}` : safeAniListId ? `aniListId=${safeAniListId}` : "";
-  const [kitsuBanner, setKitsuBanner] = useState(() => ({
-    key: kitsuKey,
-    url: kitsuBannerUrl || readKitsuBannerCache(kitsuKey),
-  }));
+  const [kitsuBanner, setKitsuBanner] = useState(() => {
+    const cached = kitsuBannerUrl || readKitsuBannerCache(kitsuKey);
+    // `settled` means Kitsu has answered for this title (an empty answer counts), so the default may show.
+    return { key: kitsuKey, url: cached, settled: Boolean(cached) };
+  });
   const [bannerRatio, setBannerRatio] = useState(16 / 9);
   const [syncLogoState, setSyncLogoState] = useState({ url: "", status: "" });
   const showSyncLogo = Boolean(titleLogo && syncLogoState.url === titleLogo && syncLogoState.status === "loaded");
@@ -129,17 +130,19 @@ export default function ListEditor({
     if (!kitsuKey || kitsuBannerUrl) return undefined;
     const cached = readKitsuBannerCache(kitsuKey);
     if (cached) {
-      setKitsuBanner({ key: kitsuKey, url: cached });
+      setKitsuBanner({ key: kitsuKey, url: cached, settled: true });
       return undefined;
     }
     let cancelled = false;
     loadKitsuBanner(kitsuKey)
-      .then((url) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url }); })
+      .then((url) => { if (!cancelled) setKitsuBanner({ key: kitsuKey, url, settled: true }); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [kitsuKey, kitsuBannerUrl]);
   const syncBanner = kitsuBannerUrl || (kitsuBanner.key === kitsuKey ? kitsuBanner.url : "");
+  const kitsuPending = Boolean(kitsuKey) && !kitsuBannerUrl && !(kitsuBanner.key === kitsuKey && kitsuBanner.settled);
   const customBanner = userTitleBackdrop(safeMalId, safeAniListId);
+  const artSources = editorBannerSources({ customBanner, syncBanner, kitsuPending });
 
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -650,7 +653,7 @@ export default function ListEditor({
       >
         <header className="title-sync-hero" style={{ "--sync-banner-ratio": bannerRatio }}>
           <div className="title-sync-hero-art" aria-hidden="true">
-            <AnimeTitleBanner prioritySrcs={userTitleBackdropCandidates(safeMalId, safeAniListId)} src={customBanner || syncBanner || KITSU_DEFAULT_BANNER} fallbackSrc={customBanner ? syncBanner || KITSU_DEFAULT_BANNER : KITSU_DEFAULT_BANNER} secondFallbackSrc={customBanner && syncBanner ? KITSU_DEFAULT_BANNER : ""} finalFallbackSrc={KITSU_DEFAULT_BANNER} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
+            <AnimeTitleBanner prioritySrcs={userTitleBackdropCandidates(safeMalId, safeAniListId)} src={artSources.src} fallbackSrc={artSources.fallbackSrc} secondFallbackSrc={artSources.secondFallbackSrc} finalFallbackSrc={artSources.finalFallbackSrc} alt="" className="title-sync-hero-image" onLoad={(event) => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setBannerRatio(naturalWidth / naturalHeight); }} />
           </div>
           <div className="title-sync-hero-shade" aria-hidden="true" />
           <div className="title-sync-hero-top">
