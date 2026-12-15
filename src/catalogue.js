@@ -164,7 +164,10 @@ export async function fetchTMDbTitleBanner({ names = [], format, year } = {}) {
   const responses = await Promise.all(terms.map(name => searchTMDb(name).catch(() => ({ tv: [], movie: [] }))));
   const found = { tv: responses.flatMap(result => result.tv), movie: responses.flatMap(result => result.movie) };
   const backdrop = pickTitleTmdbBackdrop(found, { names: terms, format, year });
-  return backdrop ? `${TMDB_IMG}/t/p/w1280${backdrop}` : null;
+  // Straight from TMDB's image CDN, which is close to the reader. Our copy (/api/art) is the
+  // fallback behind it, ranked in artPicture; routing every backdrop through the server cost a
+  // second hop and an uncached download on each visit.
+  return backdrop ? `https://image.tmdb.org/t/p/w1280${backdrop}` : null;
 }
 
 // Logos are optional. Reuse the existing same-origin TMDB search, reject ambiguous
