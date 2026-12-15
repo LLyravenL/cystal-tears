@@ -52,7 +52,8 @@ const curatedBackdrops = {
 };
 export function preferredTitleBackdrop(malId) {
   const path = curatedBackdrops[validId(malId)];
-  return path ? `/tmdb-img/t/p/w1280/${path}` : "";
+  // The CDN address, not this site's proxy: artPicture ranks this site's copy right behind it.
+  return path ? `https://image.tmdb.org/t/p/w1280/${path}` : "";
 }
 
 /** Build one compact AniList lookup, preferring a known catalogue ID over title search. */
