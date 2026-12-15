@@ -18,6 +18,7 @@ import ListEditor from "./ListEditor.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import { loadKitsuBanner, readKitsuBannerCache } from "./kitsu-banner-client.js";
+import { chooseBackdrop } from "./backdrop-choice.js";
 import "./title-sync.css";
 
 const title = (a) => a?.title?.english || a?.title?.romaji || "Anime";
@@ -112,36 +113,20 @@ function usePictureWalk(sources, timeoutMs = 8000) {
   return { current, shown, loaded, noteRefused };
 }
 
-/** Walk the banner ladder independently of posters. A new ladder starts at its
- * first URL immediately, even before effects run, so navigation or a late TMDB
- * result can never inherit the old ladder's step. */
+/** The title backdrop: the highest-ranked address that loads (see backdrop-choice.js). The picture
+ * already on screen stays until a better-ranked one has arrived, so a new list never blanks it. */
 function useBackdrop(sources, identity, timeoutMs = 4000, prioritySources = []) {
   const signature = JSON.stringify([identity, sources]);
-  const [walk, setWalk] = useState({ signature: "", step: 0 });
-  const step = walk.signature === signature ? walk.step : 0;
-  const current = sources[step] || "";
-  const currentTimeout = prioritySources.includes(current) ? 1400 : timeoutMs;
+  const [chosen, setChosen] = useState("");
   useEffect(() => {
-    if (!current) return undefined;
-    let finished = false;
-    const picture = new Image();
-    const fail = () => {
-      if (finished) return;
-      finished = true;
-      setWalk({ signature, step: step + 1 });
-    };
-    const timer = setTimeout(fail, currentTimeout);
-    picture.onload = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      setWalk({ signature, step, loaded: true });
-    };
-    picture.onerror = fail;
-    picture.src = current;
-    return () => { finished = true; clearTimeout(timer); };
-  }, [signature, step, current, currentTimeout]);
-  return { current, loaded: walk.signature === signature && walk.step === step && walk.loaded === true };
+    if (!sources.length) return undefined;
+    return chooseBackdrop(sources, {
+      timeoutFor: (url) => (prioritySources.includes(url) ? 1400 : timeoutMs),
+      onChoose: setChosen,
+    });
+  }, [signature]);
+  const current = sources.includes(chosen) ? chosen : "";
+  return { current, loaded: Boolean(current) };
 }
 
 function Poster({ anime }) {
@@ -390,7 +375,9 @@ export default function TitlePage({
       .catch(() => {});
     return () => { cancelled = true; };
   }, [kitsuKey]);
-  const titleKitsuBanner = !historyPending && (selectedTmdbBanner || tmdbBanner.key === tmdbKey) && kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : "";
+  // Kitsu is not held back for the TMDB lookup: its address is ranked behind TMDB anyway, so when it is
+  // ready first it can show at once and the better-ranked picture takes over when it arrives.
+  const titleKitsuBanner = !historyPending && kitsuBanner.key === kitsuKey && kitsuBanner.url !== KITSU_DEFAULT_BANNER ? kitsuBanner.url : "";
   // Catbox choices stay first. Initial D mirrors Continue Watching (including
   // its cover fallback); other titles use TMDB then title-specific Kitsu art.
   const bannerSources = useMemo(
