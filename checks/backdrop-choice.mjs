@@ -12,6 +12,7 @@ const server = http.createServer((req, res) => {
     "/slow-200": () => setTimeout(() => { res.setHeader("content-type", "image/png"); res.end("x"); }, 200),
     "/404": () => { res.statusCode = 404; res.end(); },
     "/stall": () => {},
+    "/slow-2500": () => setTimeout(() => { res.setHeader("content-type", "image/png"); res.end("x"); }, 2500),
   }[req.url.split("?")[0]];
   if (plan) plan(); else { res.statusCode = 404; res.end(); }
 });
@@ -44,6 +45,13 @@ const cases = [
     const askedAfter = hits.get("/fast") - began;
     assert.ok(askedAfter < 500, `second address requested at ${askedAfter} ms, not after the stall`);
     assert.ok(r.ms >= 780 && r.ms < 1100, `chosen at the stall's timeout, not later (${r.ms} ms)`);
+  }],
+  ["a slow user-chosen picture is waited for, not abandoned at 1.4 s", async () => {
+    // Regression: the Catbox pictures were given 1.4 s, a cold 2.5 s download was dropped, and the page
+    // then waited out TMDB and Kitsu. With the longer deadline the chosen picture is the one shown.
+    const r = await choose([`${base}/slow-2500`, `${base}/fast`], { timeoutFor: () => 8000 });
+    assert.equal(r.url, `${base}/slow-2500`);
+    assert.ok(r.ms >= 2400 && r.ms < 3500, `arrived when it was ready (${r.ms} ms)`);
   }],
   ["a refused address hands over at once", async () => {
     const r = await choose([`${base}/404`, `${base}/fast`]);
