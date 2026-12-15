@@ -149,6 +149,13 @@ export async function fetchTMDbBanner(title) {
   }
 }
 
+/** Starts the title searches early so they are ready when the banner needs them. Results are kept
+ * by searchTMDb, so the later pick reuses them instead of asking again. */
+export function warmTMDbTitleSearch(names = []) {
+  const terms = [...new Set(names.filter(name => typeof name === "string" && name.trim()))];
+  for (const name of terms) searchTMDb(name).catch(() => {});
+}
+
 /** Title pages require the correct adaptation, not merely a similarly named hit.
  * Search all known names together; the existing search cache deduplicates calls. */
 export async function fetchTMDbTitleBanner({ names = [], format, year } = {}) {
