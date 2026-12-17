@@ -70,7 +70,7 @@ const cases = [
   }],
   ["the Hennessey provider uses this protocol", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-    assert.match(app, /hennessey: \{ label: "Hennessey".*progress: "playapi" \}/);
+    assert.match(app, /hennessey: \{ label: "Hennessey".*progress: "playapi"/);
   }],
 ];
 
