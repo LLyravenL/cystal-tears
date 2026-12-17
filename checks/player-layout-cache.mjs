@@ -17,8 +17,8 @@ assert.ok(app.includes('referrerPolicy={p.referrerPolicy || "strict-origin-when-
 const hennessey = vm.runInNewContext(`(${app.match(/hennessey: (\{[^\n]+)/)[1].replace(/,$/, '')})`);
 assert.equal(hennessey.variant, true, 'Hennessey offers the standard Sub/Dub selector');
 assert.equal(hennessey.note, undefined, 'provider names are not exposed in the UI');
-assert.equal(hennessey.url(101, 1, 'sub'), 'https://novuscloud.buzz/embed/hd-1/ani/101/1/sub?k=1');
-assert.equal(hennessey.url(101, 1, 'dub'), 'https://novuscloud.buzz/embed/hd-1/ani/101/1/dub?k=1');
+assert.equal(hennessey.url(101, 1, 'sub'), 'https://anime.playapi.cyou/embed?id=101&ep=1&server=flixcloud&audio=sub');
+assert.equal(hennessey.url(101, 1, 'dub'), 'https://anime.playapi.cyou/embed?id=101&ep=1&server=flixcloud&audio=dub');
 assert.ok(!app.includes('aniflow-api-production-c0b0.up.railway.app'), 'expired Railway endpoint is removed');
 
 // Watch now keeps navigation and the single return control in a separate bar above the player.
