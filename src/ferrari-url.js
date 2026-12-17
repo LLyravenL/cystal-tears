@@ -1,12 +1,25 @@
-// Ferrari server (viduki.net) helpers. Pure functions, no imports.
+// Ferrari server helpers. Pure functions, no imports.
 // The embed is keyed by TMDB id, season and episode. Anime episodes are numbered absolutely
 // (1, 2, 3 …), so they are converted to TMDB season/episode numbers using the TMDB season list.
 
 // Site accent (--accent in App.css) without the leading '#'.
 export const FERRARI_COLOR = "00a8ce";
 
-export function ferrariEmbedUrl(tvId, season, episode, color) {
-  return "https://viduki.net/1/tv/" + tvId + "/" + season + "/" + episode + "?color=" + (color || FERRARI_COLOR);
+const FERRARI_ORIGIN = "https://embed.vidrift.net";
+
+// options.title: shown on the loading card. options.logo: an https image URL for the corner watermark;
+// without it no watermark is requested. The brand name is ours.
+export function ferrariEmbedUrl(tvId, season, episode, options = {}) {
+  const query = [
+    ["title", options.title],
+    ["brand", "CrystalTears"],
+    ["brandColor", options.color || FERRARI_COLOR],
+    ...(options.logo ? [["brandLogo", options.logo], ["watermark", "1"]] : []),
+  ]
+    .filter(([, value]) => value)
+    .map(([key, value]) => key + "=" + encodeURIComponent(value))
+    .join("&");
+  return FERRARI_ORIGIN + "/embed/tv/" + tvId + "/" + season + "/" + episode + "?" + query;
 }
 
 export function bugattiEmbedUrl(tvId, season, episode) {
