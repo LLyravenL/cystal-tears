@@ -112,7 +112,7 @@ const PROVIDERS = {
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
   porsche: { label: "Porsche", porsche: true, url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
-  ferrari: { label: "Ferrari", ferrari: true, variant: false },
+  ferrari: { label: "Ferrari", ferrari: true, variant: false, progress: "vidrift" },
 };
 
 // Every server stays selectable in Watch2Gether; only McLaren implements synchronized playback.
