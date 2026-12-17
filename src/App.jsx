@@ -108,7 +108,7 @@ const PROVIDERS = {
   pagani: { label: "Pagani", aniPM: true, variant: true, progress: "anipm" },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   // The same Hennessey slot, served by a different embed. It takes the AniList id the rest of the app uses.
-  hennessey: { label: "Hennessey", url: (id, ep, v) => `https://anime.playapi.cyou/embed?id=${id}&ep=${ep}&server=flixcloud&audio=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "playapi" },
+  hennessey: { label: "Hennessey", url: (id, ep, v) => `https://anime.playapi.cyou/embed?id=${id}&ep=${ep}&server=flixcloud&audio=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "playapi", sandbox: "allow-scripts allow-same-origin allow-presentation" },
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
   porsche: { label: "Porsche", porsche: true, url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
@@ -1773,7 +1773,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   return (
     <>
       <div className="player-frame-inner">
-        <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+        <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
       </div>
     </>
   );
@@ -2429,7 +2429,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
               <div className="player-frame-inner">
-                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
               </div>
             )}
           </div>
@@ -2543,7 +2543,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
               <div className="player-frame-inner">
-                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
               </div>
             )}
           </div>
