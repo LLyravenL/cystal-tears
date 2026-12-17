@@ -5,6 +5,17 @@ import { fetchJikan } from './catalogue.js';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './discover-polish.css';
 
+// Numbered pages around the current one, like the paging on most websites. The last page comes from
+// the catalogue's total when it is known; otherwise Next alone tells us there is more.
+const PER_PAGE = 24;
+function pageWindow(current, last) {
+  const end = Math.min(last, Math.max(current + 2, 5));
+  const start = Math.max(1, Math.min(current - 2, end - 4));
+  const pages = [];
+  for (let n = start; n <= end; n += 1) pages.push(n);
+  return pages;
+}
+
 const formats = [['TV', 'TV'], ['MOVIE', 'Movie'], ['OVA', 'OVA'], ['ONA', 'ONA'], ['SPECIAL', 'Special'], ['MUSIC', 'Music'], ['TV_SHORT', 'TV Short']];
 
 export default function Discover({ category, initialGenre = 'All', saved, onWatch, onSave, Grid }) {
@@ -30,6 +41,8 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
   const [studioError, setStudioError] = useState('');
   const [studioBusy, setStudioBusy] = useState(false);
   const serial = useRef(0);
+  const total = Number(data?.pageInfo?.total) || 0;
+  const lastPage = total ? Math.max(1, Math.ceil(total / PER_PAGE)) : (data?.pageInfo?.hasNextPage ? page + 1 : page);
 
   const set = (key, value) => setDraft(f => ({ 
     ...f, 
@@ -249,13 +262,19 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
       {data && (
         <>
           <Grid items={(data.media || []).filter(a => !a.isAdult)} saved={saved} onWatch={onWatch} onSave={onSave} empty="No matches. Try clearing a filter." />
-          <nav className="discover-pager glass" aria-label="Discover pages">
-            <button type="button" className="discover-pager-button" disabled={page === 1 || busy} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft size={16} aria-hidden="true" /><span>Previous</span>
+          <nav className="discover-pager" aria-label="Discover pages">
+            <button type="button" disabled={page === 1 || busy} onClick={() => setPage(p => p - 1)}>
+              <ChevronLeft size={15} aria-hidden="true" /> Previous
             </button>
-            <span className="discover-pager-page" aria-live="polite">Page <strong>{page}</strong></span>
-            <button type="button" className="discover-pager-button" disabled={!data.pageInfo.hasNextPage || busy} onClick={() => setPage(p => p + 1)}>
-              <span>Next</span><ChevronRight size={16} aria-hidden="true" />
+            <ol>
+              {pageWindow(page, lastPage).map(n => (
+                <li key={n}>
+                  <button type="button" aria-current={n === page ? 'page' : undefined} aria-label={`Page ${n}`} disabled={busy} onClick={() => setPage(n)}>{n}</button>
+                </li>
+              ))}
+            </ol>
+            <button type="button" disabled={!data.pageInfo.hasNextPage || busy} onClick={() => setPage(p => p + 1)}>
+              Next <ChevronRight size={15} aria-hidden="true" />
             </button>
           </nav>
         </>
