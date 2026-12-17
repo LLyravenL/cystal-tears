@@ -159,7 +159,37 @@ function storageForProgress() {
   try { return window.localStorage; } catch { return null; }
 }
 
+// Debug readout, only when the page URL has `?progressdebug=1`. It lists every message the window
+// receives while a Hennessey episode is open, from any origin, so the real format can be read on a
+// device without a console. Nothing here changes what is saved.
+function useProgressDebugPanel(enabled) {
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return undefined;
+    const panel = document.createElement("div");
+    panel.id = "ct-progress-debug";
+    panel.setAttribute("style", "position:fixed;left:8px;bottom:8px;z-index:99999;max-width:92vw;max-height:40vh;overflow:auto;background:rgba(0,0,0,.85);color:#9f9;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;user-select:text;white-space:pre-wrap");
+    panel.textContent = "progress debug: waiting for messages...";
+    document.body.appendChild(panel);
+    const lines = [];
+    const show = (event) => {
+      let text;
+      try { text = typeof event.data === "string" ? event.data : JSON.stringify(event.data); } catch { text = String(event.data); }
+      const line = `${new Date().toLocaleTimeString()} ${event.origin || "(no origin)"}\n${String(text).slice(0, 400)}`;
+      lines.unshift(line);
+      lines.length = Math.min(lines.length, 8);
+      panel.textContent = lines.join("\n\n");
+    };
+    window.addEventListener("message", show);
+    return () => {
+      window.removeEventListener("message", show);
+      panel.remove();
+    };
+  }, [enabled]);
+}
+
 export function useEpisodeProgress({ animeId, episode, protocol, special, src, frameRef }) {
+  const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("progressdebug");
+  useProgressDebugPanel(debug && protocol === "playapi");
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => {
