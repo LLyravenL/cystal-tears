@@ -35,6 +35,21 @@ export async function studioIds(studioName) {
   return data.data[0].mal_id;
 }
 
+// Tags come from AniList's list, but Jikan can only filter by its own genres and themes. A tag works
+// only when Jikan has a genre or theme with the same name, so the picker shows just those.
+let jikanTagIds = null;
+export async function tagIdsByName() {
+  if (!jikanTagIds) {
+    const data = await fetchJikan('genres/anime');
+    const map = new Map();
+    for (const g of data.data || []) {
+      if (g && typeof g.name === 'string' && Number.isInteger(g.mal_id)) map.set(g.name.toLowerCase(), g.mal_id);
+    }
+    jikanTagIds = map;
+  }
+  return jikanTagIds;
+}
+
 export async function discover(filters, page = 1) {
   const params = new URLSearchParams();
   params.append('page', page);
@@ -70,11 +85,13 @@ export async function discover(filters, page = 1) {
     params.append('sort', 'desc');
   }
 
+  const tagIds = (filters.include.length || filters.exclude.length) ? await tagIdsByName() : null;
+  const idOfTag = (name) => tagIds?.get(String(name).toLowerCase());
   const includeGenres = [...filters.genres, ...filters.include, ...(filters.demographic ? [filters.demographic] : [])];
-  const genreIds = includeGenres.map(g => GENRE_MAP[g]).filter(Boolean);
+  const genreIds = includeGenres.map(g => GENRE_MAP[g] ?? idOfTag(g)).filter(Boolean);
   if (genreIds.length > 0) params.append('genres', genreIds.join(','));
 
-  const excludeIds = filters.exclude.map(g => GENRE_MAP[g]).filter(Boolean);
+  const excludeIds = filters.exclude.map(g => GENRE_MAP[g] ?? idOfTag(g)).filter(Boolean);
   
   // 🟢 FIXED: Only exclude Hentai (12). We now ALLOW Ecchi (9).
   excludeIds.push(12); 
