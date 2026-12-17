@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import fallbackTags from './discover-tags.json';
 import { GENRES, DEMOGRAPHICS, blank, safeTag, discover, tagIdsByName } from './discover-api.js';
 import { fetchJikan } from './catalogue.js';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './discover-polish.css';
 
 const formats = [['TV', 'TV'], ['MOVIE', 'Movie'], ['OVA', 'OVA'], ['ONA', 'ONA'], ['SPECIAL', 'Special'], ['MUSIC', 'Music'], ['TV_SHORT', 'TV Short']];
@@ -248,10 +249,14 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
       {data && (
         <>
           <Grid items={(data.media || []).filter(a => !a.isAdult)} saved={saved} onWatch={onWatch} onSave={onSave} empty="No matches. Try clearing a filter." />
-          <nav className="pagination" aria-label="Discover pages">
-            <button className="soft-button" disabled={page === 1 || busy} onClick={() => setPage(p => p - 1)}>Previous page</button>
-            <span>Page {page}</span>
-            <button className="soft-button" disabled={!data.pageInfo.hasNextPage || busy} onClick={() => setPage(p => p + 1)}>Next page</button>
+          <nav className="discover-pager glass" aria-label="Discover pages">
+            <button type="button" className="discover-pager-button" disabled={page === 1 || busy} onClick={() => setPage(p => p - 1)}>
+              <ChevronLeft size={16} aria-hidden="true" /><span>Previous</span>
+            </button>
+            <span className="discover-pager-page" aria-live="polite">Page <strong>{page}</strong></span>
+            <button type="button" className="discover-pager-button" disabled={!data.pageInfo.hasNextPage || busy} onClick={() => setPage(p => p + 1)}>
+              <span>Next</span><ChevronRight size={16} aria-hidden="true" />
+            </button>
           </nav>
         </>
       )}
