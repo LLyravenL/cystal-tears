@@ -163,6 +163,19 @@ function storageForProgress() {
 // Debug readout, only when the page URL has `?progressdebug=1`. It lists every message the window
 // receives while a Hennessey episode is open, from any origin, so the real format can be read on a
 // device without a console. Nothing here changes what is saved.
+// The site strips the query string when it moves between pages, so the flag is read once, when the
+// page loads, and kept for this tab. `?progressdebug=0` turns it off again.
+const PROGRESS_DEBUG_KEY = "ct-progressdebug";
+function progressDebugOn() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("progressdebug") === "1") window.sessionStorage.setItem(PROGRESS_DEBUG_KEY, "1");
+    if (params.get("progressdebug") === "0") window.sessionStorage.removeItem(PROGRESS_DEBUG_KEY);
+    return window.sessionStorage.getItem(PROGRESS_DEBUG_KEY) === "1";
+  } catch { return false; }
+}
+const PROGRESS_DEBUG = typeof window !== "undefined" && progressDebugOn();
+
 function useProgressDebugPanel(enabled) {
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return undefined;
@@ -189,8 +202,7 @@ function useProgressDebugPanel(enabled) {
 }
 
 export function useEpisodeProgress({ animeId, episode, protocol, special, src, frameRef }) {
-  const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("progressdebug");
-  useProgressDebugPanel(debug && protocol === "playapi");
+  useProgressDebugPanel(PROGRESS_DEBUG && protocol === "playapi");
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => {
