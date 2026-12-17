@@ -86,15 +86,42 @@ export function progressFromMessage(event, frame, origin, protocol = "aniembed")
     return null;
   }
   const message = messageData(event.data);
-  // Hennessey's embed publishes no schema we could read, so its messages go through the same tolerant
-  // reader as AniGato. The frame and origin checks above still decide whose message counts.
-  if (protocol === "anigato" || protocol === "playapi") return anigatoProgress(message);
+  if (protocol === "anigato") return anigatoProgress(message);
   if (protocol === "anipm") return anipmProgress(message);
   if (protocol === "anixo") return anixoProgress(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
       (message.version !== undefined && message.version !== 1) ||
       !PLAYER_EVENTS.has(message.name)) return null;
   return fractionFromState(message.data?.state || message.data);
+}
+
+// Hennessey's embed (documented by its provider) posts `{type:"MEDIA_DATA", data: store}` after it
+// saves progress. The store is keyed by title id and holds `show_progress[s<season>e<episode>]` with
+// `progress: {watched, duration}` per episode. Only the embed's own origin and frame count, and only
+// season 1 is read, because our ids are per season.
+const PLAYAPI_ORIGINS = ["https://playapi.cyou", "https://anime.playapi.cyou"];
+
+export function playapiEpisodeProgress(event, frame, animeId) {
+  if (!PLAYAPI_ORIGINS.includes(String(event.origin || "").toLowerCase())) return null;
+  if (frame && event.source !== frame.contentWindow) return null;
+  const message = messageData(event.data);
+  if (!message || message.type !== "MEDIA_DATA") return null;
+  const store = messageData(message.data);
+  const entry = store && typeof store === "object" ? store[String(animeId)] : null;
+  const shows = entry && typeof entry === "object" ? entry.show_progress : null;
+  if (!shows || typeof shows !== "object") return null;
+  const found = {};
+  for (const row of Object.values(shows)) {
+    if (!row || typeof row !== "object") continue;
+    if (row.season !== undefined && String(row.season) !== "1") continue;
+    const number = Number(row.episode);
+    const fraction = row.progress && typeof row.progress === "object"
+      ? fractionFromState({ time: row.progress.watched, duration: row.progress.duration })
+      : null;
+    if (!Number.isInteger(number) || number < 1 || fraction === null) continue;
+    found[number] = fraction;
+  }
+  return Object.keys(found).length ? found : null;
 }
 
 export function readWatchProgress(id, storage) {
@@ -151,6 +178,21 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
     // the first render, so it is looked up per message instead of once when the effect runs.
     const frameOf = () => (isSdk ? null : frameRef.current?.querySelector("iframe") || null);
     const receive = (event) => {
+      if (protocol === "playapi") {
+        // The store covers every episode, so all of them are kept, not only the one on screen.
+        const found = playapiEpisodeProgress(event, frameOf(), animeId);
+        if (!found) return;
+        setProgress((previous) => {
+          const next = { ...previous };
+          for (const [key, value] of Object.entries(found)) {
+            if (Number(key) <= MAX_EPISODES) next[key] = value;
+          }
+          if (Object.keys(next).every((key) => previous[key] === next[key])) return previous;
+          try { storageForProgress()?.setItem(PREFIX + animeId, JSON.stringify(next)); } catch { /* storage is optional */ }
+          return next;
+        });
+        return;
+      }
       const fraction = progressFromMessage(event, frameOf(), origin, protocol);
       if (fraction === null || !Number.isInteger(episode) || episode < 1 || episode > MAX_EPISODES) return;
       setProgress((previous) => {
