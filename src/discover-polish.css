@@ -48,53 +48,47 @@
   padding: 8px 16px;
 }
 
-/* Paging: minimal. Equal-width side buttons keep the page number centred with equal space each side,
-   with one thin green rule above the bar. */
+/* Paging: the usual website pattern. Previous, numbered pages with the current one highlighted, Next. */
 .discover-v7 .discover-pager {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 10px;
-  width: min(100%, 420px);
-  box-sizing: border-box;
-  margin: 24px auto 8px;
-  padding: 12px 0 0;
-  border-top: 1px solid #a3c8ce;
-  background: none;
-  box-shadow: none;
-}
-.discover-v7 .discover-pager-button {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 6px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  background: #ffffff75;
-  border: 1px solid #ffffffc9;
-  border-radius: 7px;
-  color: #286375;
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  margin: 28px 0 10px;
+}
+.discover-v7 .discover-pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #2b6171;
+  font-size: 13px;
   cursor: pointer;
 }
-.discover-v7 .discover-pager-button:hover:not(:disabled) {
-  background: #d1eedb;
+.discover-v7 .discover-pager button:hover:not(:disabled):not([aria-current="page"]) {
+  border-color: #a3c8ce;
+  background: rgba(255, 255, 255, 0.6);
 }
-.discover-v7 .discover-pager-button:disabled {
+.discover-v7 .discover-pager button[aria-current="page"] {
+  background: #3d8a99;
+  border-color: #3d8a99;
+  color: #ffffff;
+  font-weight: 600;
+}
+.discover-v7 .discover-pager button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.discover-v7 .discover-pager-page {
-  color: #2b6171;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-}
-.discover-v7 .discover-pager-page strong {
-  font-size: 13px;
-  color: #1d4d5a;
+.discover-v7 .discover-pager ol {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
