@@ -314,7 +314,9 @@ export async function fetchFerrariUrl(title, number) {
   const resolved = await resolveTmdbShowPosition(title, number);
   if (!resolved) return null;
   const { show, position } = resolved;
-  return ferrariEmbedUrl(show.id, position.season, position.episode);
+  // The watermark needs an absolute https address, so it is only requested on the secure site.
+  const logo = typeof window !== "undefined" && window.location.protocol === "https:" ? `${window.location.origin}/icons/icon-192.png` : "";
+  return ferrariEmbedUrl(show.id, position.season, position.episode, { title, logo });
 }
 
 /**
