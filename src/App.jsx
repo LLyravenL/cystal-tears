@@ -1469,7 +1469,7 @@ const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
 // TMDB-keyed embed frames: resolve the TMDB TV match and season numbering first.
-function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowEncryptedMedia = false }) {
+function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowEncryptedMedia = false, sandbox }) {
   const [result, setResult] = useState({ key: "", url: "" });
   const key = label + "|" + title + "|" + episode;
   useEffect(() => {
@@ -1488,13 +1488,15 @@ function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowE
       src={result.url}
       allow={allowEncryptedMedia ? "autoplay; fullscreen; encrypted-media; picture-in-picture" : "autoplay; fullscreen; picture-in-picture"}
       allowFullScreen
+      sandbox={sandbox}
       referrerPolicy="strict-origin-when-cross-origin"
     />
   );
 }
 
 function FerrariFrame({ title, episode, iframeTitle }) {
-  return <TmdbEmbedFrame label="Ferrari" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} />;
+  // No popups and no top-level navigation: the same sandbox the Hennessey player uses.
+  return <TmdbEmbedFrame label="Ferrari" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} sandbox="allow-scripts allow-same-origin allow-presentation" />;
 }
 
 function BugattiFrame({ title, episode, iframeTitle }) {
