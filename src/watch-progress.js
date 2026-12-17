@@ -176,7 +176,19 @@ function progressDebugOn() {
 }
 const PROGRESS_DEBUG = typeof window !== "undefined" && progressDebugOn();
 
-function useProgressDebugPanel(enabled) {
+// Guessed requests for the embed's playback position. Each is sent to the player frame only, and any
+// reply shows in the readout. Nothing here is saved.
+const PROBE_MESSAGES = [
+  { type: "playapi:getState" },
+  { type: "playapi:getTime" },
+  { type: "playapi:time" },
+  { type: "playapi:requestState" },
+  { type: "playapi:command", action: "getTime" },
+  { type: "playapi:command", command: "getState" },
+];
+const PLAYAPI_ORIGIN = "https://anime.playapi.cyou";
+
+function useProgressDebugPanel(enabled, frameOf) {
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return undefined;
     const panel = document.createElement("div");
@@ -194,15 +206,25 @@ function useProgressDebugPanel(enabled) {
       panel.textContent = lines.join("\n\n");
     };
     window.addEventListener("message", show);
+    const probe = () => {
+      const target = frameOf?.()?.contentWindow;
+      if (!target) return;
+      for (const message of PROBE_MESSAGES) {
+        try { target.postMessage(message, PLAYAPI_ORIGIN); } catch { /* the frame may not be ready yet */ }
+      }
+    };
+    const timer = window.setInterval(probe, 5000);
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener("message", show);
       panel.remove();
     };
-  }, [enabled]);
+  }, [enabled, frameOf]);
 }
 
 export function useEpisodeProgress({ animeId, episode, protocol, special, src, frameRef }) {
-  useProgressDebugPanel(PROGRESS_DEBUG && protocol === "playapi");
+  const frameOfDebug = () => (frameRef?.current?.querySelector("iframe") || null);
+  useProgressDebugPanel(PROGRESS_DEBUG && protocol === "playapi", frameOfDebug);
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => {
