@@ -59,6 +59,12 @@ function anixoProgress(message) {
   return fractionFromState({ time: message.currentTime ?? message.time, duration: message.duration });
 }
 
+// The Ferrari player posts `{type:"vidrift:progress", currentTime, duration}` about every 5 seconds.
+function vidriftProgress(message) {
+  if (!message || typeof message !== "object" || message.type !== "vidrift:progress") return null;
+  return fractionFromState({ time: message.currentTime, duration: message.duration });
+}
+
 // The player writes its own progress into the same event bus the framed players post on, so one hook
 // feeds every bar: a fallback player is not a special case downstream.
 export const PROGRESS_EVENT = "ct:episode-progress";
@@ -78,6 +84,9 @@ export function progressFromMessage(event, frame, origin, protocol = "aniembed")
     const fromFrame = frame ? event.source === frame.contentWindow : false;
     const fromHost = ANIXO_HOSTS.includes(String(event.origin || "").toLowerCase());
     if (!fromFrame && !(fromHost && !frame)) return null;
+  } else if (protocol === "vidrift") {
+    // The Ferrari player posts its own progress messages from one origin; the origin is what identifies it.
+    if (String(event.origin || "").toLowerCase() !== "https://embed.vidrift.net") return null;
   } else if (protocol === "anipm") {
     // Pagani's player lives in a frame of its own choosing and can redirect to another host, and
     // its messages name their own namespace, so the origin list plus that namespace identify it.
@@ -89,6 +98,7 @@ export function progressFromMessage(event, frame, origin, protocol = "aniembed")
   if (protocol === "anigato") return anigatoProgress(message);
   if (protocol === "anipm") return anipmProgress(message);
   if (protocol === "anixo") return anixoProgress(message);
+  if (protocol === "vidrift") return vidriftProgress(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
       (message.version !== undefined && message.version !== 1) ||
       !PLAYER_EVENTS.has(message.name)) return null;
@@ -169,7 +179,7 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
     // no `src` of ours at all — the watch page leaves `src` empty for those servers. It identifies
     // itself by its own message namespace, so it needs no frame and no origin from us.
     // Players that are not a frame of ours: they post their own messages, or report by event.
-    const isSdk = protocol === "anipm" || protocol === "anixo" || protocol === "parts";
+    const isSdk = protocol === "anipm" || protocol === "anixo" || protocol === "parts" || protocol === "vidrift";
     let origin = "";
     if (!isSdk) {
       if (!src) return undefined;

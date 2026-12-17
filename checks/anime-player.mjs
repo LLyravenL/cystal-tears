@@ -22,12 +22,16 @@ const cases = [
     }
     assert.ok(app.includes('ferrari: { label: "Ferrari"'));
     assert.ok(app.includes('bugatti: { label: "Bugatti", bugatti: true'));
-    assert.ok(catalogue.includes('return ferrariEmbedUrl(show.id, position.season, position.episode)'));
+    assert.ok(catalogue.includes('return ferrariEmbedUrl(show.id, position.season, position.episode, { title, logo })'));
     assert.ok(catalogue.includes('return bugattiEmbedUrl(show.id, position.season, position.episode)'));
   }],
   ["Ferrari and Bugatti URLs use the TMDB TV id, season, episode and configured params", () => {
     assert.equal(FERRARI_COLOR, "00a8ce");
-    assert.equal(ferrariEmbedUrl(1429, 1, 5), "https://viduki.net/1/tv/1429/1/5?color=00a8ce");
+    assert.equal(ferrariEmbedUrl(1429, 1, 5), "https://embed.vidrift.net/embed/tv/1429/1/5?brand=CrystalTears&brandColor=00a8ce");
+    assert.equal(
+      ferrariEmbedUrl(1429, 1, 1, { title: "Attack on Titan", logo: "https://crystal.example/icons/icon-192.png" }),
+      "https://embed.vidrift.net/embed/tv/1429/1/1?title=Attack%20on%20Titan&brand=CrystalTears&brandColor=00a8ce&brandLogo=https%3A%2F%2Fcrystal.example%2Ficons%2Ficon-192.png&watermark=1",
+    );
     assert.equal(
       bugattiEmbedUrl(42671, 1, 1),
       "https://ishowstream.cc/embed/tv/42671/1/1?branding=CrystalTears&loading=3&server=alpha&back=true&subtitle=English",
