@@ -160,71 +160,7 @@ function storageForProgress() {
   try { return window.localStorage; } catch { return null; }
 }
 
-// Debug readout, only when the page URL has `?progressdebug=1`. It lists every message the window
-// receives while a Hennessey episode is open, from any origin, so the real format can be read on a
-// device without a console. Nothing here changes what is saved.
-// The site strips the query string when it moves between pages, so the flag is read once, when the
-// page loads, and kept for this tab. `?progressdebug=0` turns it off again.
-const PROGRESS_DEBUG_KEY = "ct-progressdebug";
-function progressDebugOn() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("progressdebug") === "1") window.sessionStorage.setItem(PROGRESS_DEBUG_KEY, "1");
-    if (params.get("progressdebug") === "0") window.sessionStorage.removeItem(PROGRESS_DEBUG_KEY);
-    return window.sessionStorage.getItem(PROGRESS_DEBUG_KEY) === "1";
-  } catch { return false; }
-}
-const PROGRESS_DEBUG = typeof window !== "undefined" && progressDebugOn();
-
-// Guessed requests for the embed's playback position. Each is sent to the player frame only, and any
-// reply shows in the readout. Nothing here is saved.
-const PROBE_MESSAGES = [
-  { type: "playapi:getState" },
-  { type: "playapi:getTime" },
-  { type: "playapi:time" },
-  { type: "playapi:requestState" },
-  { type: "playapi:command", action: "getTime" },
-  { type: "playapi:command", command: "getState" },
-];
-const PLAYAPI_ORIGIN = "https://anime.playapi.cyou";
-
-function useProgressDebugPanel(enabled, frameOf) {
-  useEffect(() => {
-    if (!enabled || typeof window === "undefined") return undefined;
-    const panel = document.createElement("div");
-    panel.id = "ct-progress-debug";
-    panel.setAttribute("style", "position:fixed;left:8px;bottom:8px;z-index:99999;max-width:92vw;max-height:40vh;overflow:auto;background:rgba(0,0,0,.85);color:#9f9;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;user-select:text;white-space:pre-wrap");
-    panel.textContent = "progress debug: waiting for messages...";
-    document.body.appendChild(panel);
-    const lines = [];
-    const show = (event) => {
-      let text;
-      try { text = typeof event.data === "string" ? event.data : JSON.stringify(event.data); } catch { text = String(event.data); }
-      const line = `${new Date().toLocaleTimeString()} ${event.origin || "(no origin)"}\n${String(text).slice(0, 400)}`;
-      lines.unshift(line);
-      lines.length = Math.min(lines.length, 8);
-      panel.textContent = lines.join("\n\n");
-    };
-    window.addEventListener("message", show);
-    const probe = () => {
-      const target = frameOf?.()?.contentWindow;
-      if (!target) return;
-      for (const message of PROBE_MESSAGES) {
-        try { target.postMessage(message, PLAYAPI_ORIGIN); } catch { /* the frame may not be ready yet */ }
-      }
-    };
-    const timer = window.setInterval(probe, 5000);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("message", show);
-      panel.remove();
-    };
-  }, [enabled, frameOf]);
-}
-
 export function useEpisodeProgress({ animeId, episode, protocol, special, src, frameRef }) {
-  const frameOfDebug = () => (frameRef?.current?.querySelector("iframe") || null);
-  useProgressDebugPanel(PROGRESS_DEBUG && protocol === "playapi", frameOfDebug);
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => {
