@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import fallbackTags from './discover-tags.json';
-import { GENRES, DEMOGRAPHICS, blank, safeTag, discover } from './discover-api.js';
+import { GENRES, DEMOGRAPHICS, blank, safeTag, discover, tagIdsByName } from './discover-api.js';
 import { fetchJikan } from './catalogue.js';
 import './discover-polish.css';
 
@@ -22,6 +22,7 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [tags] = useState(fallbackTags);
+  const [tagIds, setTagIds] = useState(null);
   const [tagSearch, setTagSearch] = useState('');
   const [studioSearch, setStudioSearch] = useState('');
   const [studios, setStudios] = useState([]);
@@ -48,6 +49,13 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
       applyFilters();
     }
   };
+
+  // Tags the catalogue can filter by (Jikan genres and themes with the same name)
+  useEffect(() => {
+    let live = true;
+    tagIdsByName().then(map => { if (live) setTagIds(map); }).catch(() => { if (live) setTagIds(new Map()); });
+    return () => { live = false; };
+  }, []);
 
   // Studio Search
   useEffect(() => {
@@ -175,7 +183,7 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
           </label>
           
           <div className="tag-results">
-            {tags.filter(safeTag).filter(t => t.name.toLowerCase().includes(tagSearch.toLowerCase())).slice(0, 30).map(t => (
+            {tagIds && tags.filter(safeTag).filter(t => tagIds.has(t.name.toLowerCase())).filter(t => t.name.toLowerCase().includes(tagSearch.toLowerCase())).slice(0, 30).map(t => (
               <div className="tag-option" key={t.name}>
                 <span>{t.name}</span>
                 <button type="button" className={draft.include.includes(t.name) ? 'chosen' : ''} aria-pressed={draft.include.includes(t.name)} onClick={() => tag(t.name, 'include')}>Include</button>
