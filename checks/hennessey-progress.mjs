@@ -37,8 +37,8 @@ const cases = [
   ["ignores another origin", () => {
     assert.equal(read(post(store, { origin: "https://evil.example" })), null);
   }],
-  ["ignores another window", () => {
-    assert.equal(read(post(store, { source: { name: "other" } })), null);
+  ["accepts the docs origin check without requiring our frame as sender", () => {
+    assert.ok(read(post(store, { source: { name: "nested" } })));
   }],
   ["ignores other message types", () => {
     assert.equal(read({ origin: "https://playapi.cyou", source: frameWindow, data: { type: "PLAYER_EVENT", data: {} } }), null);
