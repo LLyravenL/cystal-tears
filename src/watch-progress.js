@@ -86,7 +86,9 @@ export function progressFromMessage(event, frame, origin, protocol = "aniembed")
     return null;
   }
   const message = messageData(event.data);
-  if (protocol === "anigato") return anigatoProgress(message);
+  // Hennessey's embed publishes no schema we could read, so its messages go through the same tolerant
+  // reader as AniGato. The frame and origin checks above still decide whose message counts.
+  if (protocol === "anigato" || protocol === "playapi") return anigatoProgress(message);
   if (protocol === "anipm") return anipmProgress(message);
   if (protocol === "anixo") return anixoProgress(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
