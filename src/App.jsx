@@ -373,22 +373,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const menuButton = useRef(null);
   const sidebarRef = useRef(null);
 
-  // Drop the panel's backdrop blur only while the panel is actually moving. Older phones redraw a
-  // 16px blur over the whole panel on every scroll frame, which is what makes the list feel slow;
-  // the class is removed shortly after the last scroll event so the blur comes straight back.
-  useEffect(() => {
-    const panel = sidebarRef.current;
-    if (!panel) return undefined;
-    let timer = 0;
-    const start = () => {
-      panel.classList.add("is-scrolling");
-      clearTimeout(timer);
-      timer = setTimeout(() => panel.classList.remove("is-scrolling"), 140);
-    };
-    panel.addEventListener("scroll", start, { passive: true });
-    return () => { clearTimeout(timer); panel.removeEventListener("scroll", start); };
-  }, []);
-  
   useEffect(() => {
     const media = matchMedia("(max-width:760px)");
     const update = () => { setCompact(media.matches); if (!media.matches) setMenu(false); };
