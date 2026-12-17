@@ -103,7 +103,8 @@ const PLAYAPI_ORIGINS = ["https://playapi.cyou", "https://anime.playapi.cyou"];
 
 export function playapiEpisodeProgress(event, frame, animeId) {
   if (!PLAYAPI_ORIGINS.includes(String(event.origin || "").toLowerCase())) return null;
-  if (frame && event.source !== frame.contentWindow) return null;
+  // The embed docs check only the origin, not which frame sent it. The player may sit inside another
+  // frame, so the sender is not required to be our iframe.
   const message = messageData(event.data);
   if (!message || message.type !== "MEDIA_DATA") return null;
   const store = messageData(message.data);
