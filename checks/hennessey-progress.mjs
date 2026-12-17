@@ -1,44 +1,72 @@
-// Best-guess progress for the Hennessey embed. Its message format is unknown, so this accepts the
-// common shapes and proves that only the embed's own frame and origin can move the bar.
+// Hennessey progress from the embed's documented MEDIA_DATA store (origin playapi.cyou).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { progressFromMessage } from "../src/watch-progress.js";
+import { playapiEpisodeProgress, progressFromMessage } from "../src/watch-progress.js";
 
-const ORIGIN = "https://anime.playapi.cyou";
+const EMBED = "https://anime.playapi.cyou";
 const frameWindow = { name: "embed" };
 const frame = { contentWindow: frameWindow };
-const from = (data, { source = frameWindow, origin = ORIGIN } = {}) => ({ data, source, origin });
-const read = (event, f = frame, o = ORIGIN) => progressFromMessage(event, f, o, "playapi");
+const store = {
+  "154587": {
+    id: 154587, type: "tv", title: "Frieren",
+    progress: { watched: 300, duration: 1500 },
+    last_season_watched: "1", last_episode_watched: "2",
+    show_progress: {
+      s1e1: { season: "1", episode: "1", progress: { watched: 1200, duration: 1500 } },
+      s1e2: { season: "1", episode: "2", progress: { watched: 300, duration: 1500 } },
+      s2e1: { season: "2", episode: "1", progress: { watched: 900, duration: 1500 } },
+    },
+  },
+  "597": { id: 597, type: "movie", progress: { watched: 10, duration: 100 } },
+};
+const post = (data, { source = frameWindow, origin = "https://playapi.cyou" } = {}) => ({
+  data: { type: "MEDIA_DATA", data: data }, source, origin,
+});
+const read = (event, animeId = 154587, f = frame) => playapiEpisodeProgress(event, f, animeId);
 
 const cases = [
-  ["a flat timeupdate with time and duration gives the fraction", () => {
-    assert.equal(read(from({ type: "timeupdate", currentTime: 300, duration: 1200 })), 0.25);
+  ["reads every season-1 episode from the store", () => {
+    assert.deepEqual(read(post(store)), { 1: 0.8, 2: 0.2 });
   }],
-  ["the common envelope with a data object is read", () => {
-    assert.equal(read(from({ event: "timeupdate", data: { currentTime: 600, duration: 1200 } })), 0.5);
+  ["accepts the JSON string form", () => {
+    assert.deepEqual(read(post(JSON.stringify(store))), { 1: 0.8, 2: 0.2 });
   }],
-  ["a JSON string is read the same as an object", () => {
-    assert.equal(read(from(JSON.stringify({ event: "timeupdate", currentTime: 120, duration: 240 }))), 0.5);
+  ["accepts the playapi.cyou origin without the subdomain", () => {
+    assert.ok(read(post(store, { origin: "https://playapi.cyou" })));
   }],
-  ["a message from another origin is ignored", () => {
-    assert.equal(read(from({ type: "timeupdate", currentTime: 300, duration: 1200 }, { origin: "https://evil.example" })), null);
+  ["ignores another origin", () => {
+    assert.equal(read(post(store, { origin: "https://evil.example" })), null);
   }],
-  ["a message from a window other than the embed is ignored", () => {
-    assert.equal(read(from({ type: "timeupdate", currentTime: 300, duration: 1200 }, { source: { name: "other" } })), null);
+  ["ignores another window", () => {
+    assert.equal(read(post(store, { source: { name: "other" } })), null);
   }],
-  ["nonsense values never move the bar", () => {
-    assert.equal(read(from({ type: "timeupdate", currentTime: NaN, duration: 1200 })), null);
-    assert.equal(read(from({ type: "timeupdate", currentTime: 10, duration: 0 })), null);
-    assert.equal(read(from({ type: "timeupdate", currentTime: 10, duration: 1e9 })), null);
-    assert.equal(read(from("not json")), null);
+  ["ignores other message types", () => {
+    assert.equal(read({ origin: "https://playapi.cyou", source: frameWindow, data: { type: "PLAYER_EVENT", data: {} } }), null);
+  }],
+  ["a movie entry has no episodes, so no bar", () => {
+    assert.equal(read(post(store), 597), null);
+  }],
+  ["an unknown title gives nothing", () => {
+    assert.equal(read(post(store), 999), null);
+  }],
+  ["bad numbers never move the bar", () => {
+    const bad = { "1": { type: "tv", show_progress: {
+      a: { season: "1", episode: "1", progress: { watched: NaN, duration: 1500 } },
+      b: { season: "1", episode: "2", progress: { watched: 5, duration: 0 } },
+      c: { season: "1", episode: "x", progress: { watched: 5, duration: 100 } },
+    } } };
+    assert.equal(read(post(bad), 1), null);
   }],
   ["a fraction never passes 1", () => {
-    assert.equal(read(from({ type: "timeupdate", currentTime: 2000, duration: 1200 })), 1);
+    const over = { "1": { type: "tv", show_progress: { a: { season: "1", episode: "1", progress: { watched: 2000, duration: 1500 } } } } };
+    assert.deepEqual(read(post(over), 1), { 1: 1 });
+  }],
+  ["the generic reader does not handle playapi", () => {
+    assert.equal(progressFromMessage(post(store), frame, EMBED, "playapi"), null);
   }],
   ["the other protocols are unchanged", () => {
-    const event = from({ type: "timeupdate", currentTime: 300, duration: 1200 });
-    assert.equal(progressFromMessage(event, frame, ORIGIN, "anigato"), 0.25);
-    assert.equal(progressFromMessage(event, frame, ORIGIN, "aniembed"), null);
+    const event = { data: { type: "timeupdate", currentTime: 300, duration: 1200 }, source: frameWindow, origin: EMBED };
+    assert.equal(progressFromMessage(event, frame, EMBED, "anigato"), 0.25);
   }],
   ["the Hennessey provider uses this protocol", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
