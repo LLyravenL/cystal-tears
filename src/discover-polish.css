@@ -48,31 +48,20 @@
   padding: 8px 16px;
 }
 
-/* Paging: a Ridge Racer-style bar. Angled corners, a racing stripe along the base and a slanted page
-   label. Side buttons are equal width, so the page number is centred with equal space each side.
-   Drawn with CSS only. */
+/* Paging: minimal. Equal-width side buttons keep the page number centred with equal space each side,
+   with one thin green rule above the bar. */
 .discover-v7 .discover-pager {
-  position: relative;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 10px;
-  width: min(100%, 440px);
+  width: min(100%, 420px);
   box-sizing: border-box;
-  margin: 24px auto 10px;
-  padding: 10px 14px 13px;
-  background: linear-gradient(100deg, rgba(255, 255, 255, 0.72), rgba(241, 255, 255, 0.55));
-  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
-}
-/* The racing stripe runs along the base, angled at the start and ending in a sharp point */
-.discover-v7 .discover-pager::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #286375 0 62%, #64a483 62% 88%, #d1eedb 88%);
+  margin: 24px auto 8px;
+  padding: 12px 0 0;
+  border-top: 1px solid #a3c8ce;
+  background: none;
+  box-shadow: none;
 }
 .discover-v7 .discover-pager-button {
   display: inline-flex;
@@ -82,51 +71,30 @@
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.75);
-  border: 0;
-  border-left: 3px solid #64a483;
+  background: #ffffff75;
+  border: 1px solid #ffffffc9;
+  border-radius: 7px;
   color: #286375;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 0);
-}
-.discover-v7 .discover-pager-button:last-child {
-  border-left: 0;
-  border-right: 3px solid #64a483;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 8px 100%, 0 100%, 0 0);
 }
 .discover-v7 .discover-pager-button:hover:not(:disabled) {
   background: #d1eedb;
-  color: #1f5b44;
 }
 .discover-v7 .discover-pager-button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 .discover-v7 .discover-pager-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   color: #2b6171;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
+  text-align: center;
   white-space: nowrap;
 }
 .discover-v7 .discover-pager-page strong {
-  display: inline-block;
-  min-width: 34px;
-  margin-top: 2px;
-  padding: 2px 8px;
-  background: #d1eedb;
+  font-size: 13px;
   color: #1d4d5a;
-  font-size: 14px;
-  letter-spacing: 0;
-  text-align: center;
-  transform: skewX(-14deg);
 }
