@@ -19,6 +19,9 @@ export const GRAPHICS_DEFAULTS = {
   silhouetteArt: false,
   // Decorative artwork on the preferences screens.
   menuArt: true,
+  // A warm, low-glare tint over the whole site, including full-screen video. Off by default.
+  eyeProtection: false,
+  eyeProtectionStrength: 35,
 };
 
 export const GRAPHICS_PRESETS = {
