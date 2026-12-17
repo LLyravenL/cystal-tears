@@ -144,6 +144,9 @@
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease, visibility 0s linear 0.22s;
   will-change: transform, opacity;
   backface-visibility: hidden;
+  /* Keep style and layout work inside the panel, so opening it does not re-check the whole page.
+     Paint is not contained, so the soft shadow still draws. */
+  contain: layout style;
 }
 .watch-page .server-folder-content.expanded {
   opacity: 1;
