@@ -28,6 +28,7 @@ const GROUPS = [
     { id: "history", label: "History & progress", icon: History, search: "watch history progress clear local" },
     { id: "sounds", label: "Sounds", icon: AudioWaveform, search: "sounds audio music volume tick" },
     { id: "motion", label: "Motion", icon: Move, search: "motion animation accessibility reduced" },
+    { id: "eyes", label: "Eye protection", icon: Eye, search: "eye protection warm night filter glare comfort screen" },
   ] },
   { title: "Shortcuts", items: [
     { id: "shortcuts-general", label: "General", icon: Keyboard, search: "keyboard shortcuts general navigation arrows home end" },
@@ -39,7 +40,7 @@ const PANELS = Object.fromEntries(GROUPS.flatMap((group) => group.items.map((ite
 const DESCRIPTIONS = {
   profile: "Your little corner of Crystal Tears.", connected: "Keep your anime accounts in sync.", data: "Your settings, exports and device-only history.",
   browsing: "Make the world around your pages feel just right.", graphics: "Find the sweet spot between speed, shine and detail.", language: "Choose the words you see around the site.",
-  watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.",
+  watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.", eyes: "A warm, softer tint over every page and video.",
   "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.", "shortcuts-player": "Your video source provides its own playback controls.",
 };
 const PROVIDERS = [
@@ -455,6 +456,12 @@ export default function SettingsPage({
         <SettingsSwitch label="Reduce motion" description="Reduce transitions and animated interface details everywhere." icon={Move} checked={reducedMotion} onChange={setReducedMotion} />
         <SettingsSwitch label="Animated transitions" description="Allow animated page changes and category movement." icon={Waves} checked={graphics.pageTransitions} onChange={(value) => setGraphic("pageTransitions", value)} />
         <InfoCard icon={BadgeCheck} title="Accessibility comes first">Your device’s Reduce Motion setting is respected even when this switch is off.</InfoCard>
+      </>;
+      case "eyes": return <>
+        <SectionHeading>Eye protection</SectionHeading>
+        <p className="os-panel-intro">A warm tint over the whole site, including full-screen video, for long sessions.</p>
+        <SettingsSwitch label="Eye protection" description="Lay a warm, low-glare tint over every page and full-screen player." icon={Eye} checked={graphics.eyeProtection === true} onChange={(value) => setGraphic("eyeProtection", value)} />
+        <SettingsRange label="Tint strength" description="How warm the screen looks. Start low and raise it if you want more." value={graphics.eyeProtectionStrength ?? 35} onChange={(value) => setGraphic("eyeProtectionStrength", value)} />
       </>;
       case "browsing": return <>
         <SectionHeading>Browsing preferences</SectionHeading>

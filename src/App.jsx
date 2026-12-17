@@ -29,6 +29,7 @@ import { loadKitsuBanner } from "./kitsu-banner-client.js";
 const StatsView = React.lazy(() => import("./StatsPanel.jsx").then((module) => ({ default: module.StatsView })));
 import MusicPage from "./MusicPage.jsx";
 import SettingsPage from "./SettingsPage.jsx";
+import { setEyeShade } from "./eye-protection.js";
 import VisualNovels from "./VisualNovels.jsx";
 import VnDiag from "./VnDiag.jsx";
 import { readNavigation } from "./navigation-state.js";
@@ -288,6 +289,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     root.classList.toggle("ct-girl-silhouette", graphics.silhouetteArt === true);
     root.classList.toggle("ct-menu-no-art", graphics.menuArt === false);
     root.style.setProperty("--ct-background-brightness", `${graphics.backgroundBrightness}%`);
+    setEyeShade({ enabled: graphics.eyeProtection === true, strength: graphics.eyeProtectionStrength });
     root.style.setProperty("--ct-glass-blur", `${graphics.glassBlur}px`);
     root.style.setProperty("--ct-glow-strength", `${graphics.glowIntensity / 100}`);
     root.style.setProperty("--ct-interface-scale", `${(graphics.interfaceScale || 100) / 100}`);
