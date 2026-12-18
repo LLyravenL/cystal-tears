@@ -2,15 +2,6 @@ import { useEffect, useState } from "react";
 
 const PREFIX = "ct-episode-progress-v1:";
 
-// Read once, when the page first loads: navigation inside the app removes the query string.
-const PROGRESS_DEBUG = (() => {
-  try {
-    const flag = new URLSearchParams(window.location.search).get("progressdebug");
-    if (flag === "1") sessionStorage.setItem("ct-progressdebug", "1");
-    if (flag === "0") sessionStorage.removeItem("ct-progressdebug");
-    return sessionStorage.getItem("ct-progressdebug") === "1";
-  } catch { return false; }
-})();
 const MAX_EPISODES = 2000;
 
 function messageData(value) {
@@ -204,26 +195,6 @@ function storageForProgress() {
 export function useEpisodeProgress({ animeId, episode, protocol, special, src, frameRef }) {
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
-  // Diagnostic for the Aston Martin player only: `?progressdebug=1` shows its last raw messages on screen,
-  // before any filtering, so they can be read on a device with no console. `?progressdebug=0` clears it.
-  useEffect(() => {
-    if (protocol !== "anigato" || !PROGRESS_DEBUG) return undefined;
-    const box = document.createElement("pre");
-    box.id = "ct-progress-debug";
-    box.style.cssText = "position:fixed;left:0;bottom:0;z-index:99999;max-width:100vw;max-height:35vh;overflow:auto;margin:0;padding:6px;font:11px monospace;background:#000d;color:#fff;white-space:pre-wrap;word-break:break-all";
-    box.textContent = "progress debug: waiting for messages";
-    document.body.appendChild(box);
-    const lines = [];
-    const show = (event) => {
-      let raw;
-      try { raw = typeof event.data === "string" ? event.data : JSON.stringify(event.data); } catch { raw = "(unreadable)"; }
-      lines.push(`${event.origin || "?"} ${String(raw).slice(0, 240)}`);
-      while (lines.length > 4) lines.shift();
-      box.textContent = lines.join("\n");
-    };
-    window.addEventListener("message", show);
-    return () => { window.removeEventListener("message", show); box.remove(); };
-  }, [protocol]);
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => {
     if (!animeId || !protocol) return undefined;
