@@ -76,6 +76,7 @@ import { importedFavourites, recommendationSeeds } from "./imports.js";
 import { reconcileProfileImports, removeProfileImports } from "./profile-imports.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
+import FerrariRoom from './FerrariRoom.jsx';
 import { artLadder, artMemory, artProxy, artPicture, sharpenArt } from './art.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialEpisodeParts, specialEpisodeName, specialIsPartPlayer, specialYoutubeId, specialEpisodeWarning, megaplayUrl,
@@ -1767,7 +1768,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
   else if (special?.type === "bilibili") return <BilibiliFrame special={special} episode={episode} title={`${selection.title} — Lamborghini room player`} />;
   else if (p.aniPM) return <AniPM id={id} episode={episode} variant={variant} />; // the plain player, not the room
-  else if (p.ferrari) return <FerrariFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
+  else if (p.ferrari) return <FerrariRoom key={`${id}-${episode}`} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   if (!special && provider === "mclaren")
