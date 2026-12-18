@@ -62,6 +62,7 @@ function anixoProgress(message) {
 // The Bugatti player posts JSON text with a timestamp and a duration (in seconds) while it plays.
 function vidstuckProgress(message) {
   if (!message || typeof message !== "object") return null;
+  if (!["movie", "tv", "anime"].includes(message.type)) return null;
   return fractionFromState({ time: message.timestamp, duration: message.duration });
 }
 
@@ -91,8 +92,8 @@ export function progressFromMessage(event, frame, origin, protocol = "aniembed")
     const fromHost = ANIXO_HOSTS.includes(String(event.origin || "").toLowerCase());
     if (!fromFrame && !(fromHost && !frame)) return null;
   } else if (protocol === "vidstuck") {
-    // The Bugatti player posts JSON text from its own origin; the origin is what identifies it.
-    if (String(event.origin || "").toLowerCase() !== "https://vidstuck.cc") return null;
+    // The documented progress message is a parent-window message with no origin promise, so the
+    // documented shape (content type, timestamp, duration) is what identifies it.
   } else if (protocol === "vidrift") {
     // The Ferrari player posts its own progress messages from one origin; the origin is what identifies it.
     if (String(event.origin || "").toLowerCase() !== "https://embed.vidrift.net") return null;
