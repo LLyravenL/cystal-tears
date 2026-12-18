@@ -204,10 +204,10 @@ function storageForProgress() {
 export function useEpisodeProgress({ animeId, episode, protocol, special, src, frameRef }) {
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
-  // Diagnostic for the Bugatti player only: `?progressdebug=1` shows its last raw messages on screen,
+  // Diagnostic for the Ferrari player only: `?progressdebug=1` shows its last raw messages on screen,
   // before any filtering, so they can be read on a device with no console. `?progressdebug=0` clears it.
   useEffect(() => {
-    if (protocol !== "vidstuck" || !PROGRESS_DEBUG) return undefined;
+    if (protocol !== "vidrift" || !PROGRESS_DEBUG) return undefined;
     const box = document.createElement("pre");
     box.id = "ct-progress-debug";
     box.style.cssText = "position:fixed;left:0;bottom:0;z-index:99999;max-width:100vw;max-height:35vh;overflow:auto;margin:0;padding:6px;font:11px monospace;background:#000d;color:#fff;white-space:pre-wrap;word-break:break-all";
