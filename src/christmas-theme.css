@@ -2,9 +2,9 @@
  * Christmas Nostalgia: a whole-site theme. Every rule here starts with html[data-site-theme="christmas"],
  * so nothing applies to the default Crystal Tears look.
  *
- * Direction, borrowed from Mirror's Edge: a restrained palette, flat sharp geometry, uppercase labels,
- * fast slide-in motion, and one signal colour (gold) used only for things you can act on.
- * Violet is the night, evergreen the secondary surface, and cranberry is kept for emphasis.
+ * This is decoration only. Shapes, spacing, fonts, text case and positions stay exactly as the default
+ * layout has them. Violet is the night, evergreen the secondary surface, gold is the signal, and cranberry
+ * is kept for emphasis. Motion is ribbons, snow, lights and a fade.
  */
 
 /* Palette and tokens the rest of the site already reads from. */
@@ -72,20 +72,6 @@ html[data-site-theme="christmas"] .aero-bubble {
   display: none !important;
 }
 
-/* Square geometry everywhere. Images and icons keep their own shapes. */
-html[data-site-theme="christmas"] button,
-html[data-site-theme="christmas"] input,
-html[data-site-theme="christmas"] select,
-html[data-site-theme="christmas"] textarea,
-html[data-site-theme="christmas"] [class*="card"],
-html[data-site-theme="christmas"] [class*="panel"],
-html[data-site-theme="christmas"] [class*="shelf"],
-html[data-site-theme="christmas"] [class*="poster"],
-html[data-site-theme="christmas"] [class*="hero"],
-html[data-site-theme="christmas"] [class*="sidebar"] {
-  border-radius: 0 !important;
-}
-
 /* Surfaces: dark violet panels with a thin gold rule, instead of frosted glass. */
 html[data-site-theme="christmas"] [class*="panel"],
 html[data-site-theme="christmas"] [class*="card"],
@@ -99,45 +85,11 @@ html[data-site-theme="christmas"] [class*="sheet"] {
   box-shadow: inset 0 0 0 1px rgba(214, 176, 96, 0.08) !important;
 }
 
-html[data-site-theme="christmas"] [class*="sidebar"] {
-  border-right: 1px solid var(--line) !important;
-}
-
-/* Typography: serif display for titles, spaced uppercase for labels and buttons. */
-html[data-site-theme="christmas"] h1,
-html[data-site-theme="christmas"] h2,
-html[data-site-theme="christmas"] h3,
-html[data-site-theme="christmas"] [class*="title"],
-html[data-site-theme="christmas"] [class*="heading"] {
-  font-family: var(--xmas-serif);
-  font-weight: 400;
-  letter-spacing: 0.01em;
-}
-
-html[data-site-theme="christmas"] button,
-html[data-site-theme="christmas"] [class*="label"],
-html[data-site-theme="christmas"] [class*="eyebrow"],
-html[data-site-theme="christmas"] [class*="tab"] {
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-
-/* Buttons: flat, squared, and filled gold on hover. Mirror's Edge style: one bright signal. */
-html[data-site-theme="christmas"] button {
-  background: transparent;
-  color: var(--ink);
-  border: 1px solid var(--line);
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
-}
-
+/* Buttons: the gold signal on hover. Nothing else changes at rest, so the layout stays as it is. */
 html[data-site-theme="christmas"] button:hover:not(:disabled) {
   background: var(--xmas-gold);
   border-color: var(--xmas-gold);
   color: var(--xmas-night);
-}
-
-html[data-site-theme="christmas"] button:active:not(:disabled) {
-  transform: translateX(2px);
 }
 
 html[data-site-theme="christmas"] input,
@@ -145,7 +97,6 @@ html[data-site-theme="christmas"] select,
 html[data-site-theme="christmas"] textarea {
   background: rgba(18, 7, 38, 0.6);
   color: var(--ink);
-  border: 1px solid var(--line);
 }
 
 /* Navigation: the active item gets a gold bar on its edge, like a route marker. */
@@ -161,7 +112,6 @@ html[data-site-theme="christmas"] [class*="tab"][aria-selected="true"] {
 /* Posters: a gold top rule slides in on hover, the same single signal. */
 html[data-site-theme="christmas"] [class*="poster"] {
   position: relative;
-  transition: transform 220ms cubic-bezier(0.2, 0.9, 0.1, 1);
 }
 
 html[data-site-theme="christmas"] [class*="poster"]::after {
@@ -182,10 +132,6 @@ html[data-site-theme="christmas"] [class*="poster"]:focus-visible::after {
   transform: scaleX(1);
 }
 
-html[data-site-theme="christmas"] [class*="poster"]:hover {
-  transform: translateX(4px);
-}
-
 /* Cranberry is reserved for the most urgent state: errors and destructive actions. */
 html[data-site-theme="christmas"] [class*="error"],
 html[data-site-theme="christmas"] [role="alert"] {
@@ -193,10 +139,10 @@ html[data-site-theme="christmas"] [role="alert"] {
   border-color: var(--xmas-cranberry) !important;
 }
 
-/* Motion: content slides in from the right, in short, hard-edged moves. */
-@keyframes ct-xmas-slide {
-  from { opacity: 0; transform: translateX(28px); }
-  to { opacity: 1; transform: translateX(0); }
+/* Motion: content fades in where it sits. */
+@keyframes ct-xmas-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes ct-xmas-snow {
@@ -207,7 +153,7 @@ html[data-site-theme="christmas"] [role="alert"] {
 html[data-site-theme="christmas"] [class*="shelf"],
 html[data-site-theme="christmas"] [class*="hero"],
 html[data-site-theme="christmas"] [class*="episode-panel"] {
-  animation: ct-xmas-slide 320ms cubic-bezier(0.2, 0.9, 0.1, 1) both;
+  animation: ct-xmas-fade 320ms ease both;
 }
 
 /* Respect the site's own reduce-motion switch and the operating-system setting. */
