@@ -4,6 +4,11 @@ import App from "./App.jsx";
 import "./App.css";
 import "./tv.css";
 import { installTv } from "./tv.js";
+import { applySiteTheme, readSiteTheme } from "./site-theme.js";
+import "./christmas-theme.css";
+
+// Apply the saved whole-site theme before the first paint, so a Christmas visitor never sees the default flash.
+applySiteTheme(readSiteTheme());
 
 createRoot(document.getElementById("root")).render(<App />);
 

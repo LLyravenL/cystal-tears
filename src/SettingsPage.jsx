@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
+import { SITE_THEMES, readSiteTheme, setSiteTheme } from "./site-theme.js";
 import { useContext } from "react";
 import "./settings.css";
 
@@ -27,6 +28,7 @@ const GROUPS = [
     { id: "watching", label: "Watching", icon: Clapperboard, search: "watching provider subtitles dub playback" },
     { id: "history", label: "History & progress", icon: History, search: "watch history progress clear local" },
     { id: "sounds", label: "Sounds", icon: AudioWaveform, search: "sounds audio music volume tick" },
+    { id: "theme", label: "Theme", icon: Palette, search: "theme christmas winter crystal whole site layout look colours colors" },
     { id: "motion", label: "Motion", icon: Move, search: "motion animation accessibility reduced" },
     { id: "eyes", label: "Eye protection", icon: Eye, search: "eye protection warm night filter glare comfort screen" },
   ] },
@@ -40,7 +42,7 @@ const PANELS = Object.fromEntries(GROUPS.flatMap((group) => group.items.map((ite
 const DESCRIPTIONS = {
   profile: "Your little corner of Crystal Tears.", connected: "Keep your anime accounts in sync.", data: "Your settings, exports and device-only history.",
   browsing: "Make the world around your pages feel just right.", graphics: "Find the sweet spot between speed, shine and detail.", language: "Choose the words you see around the site.",
-  watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.", eyes: "A warm, softer tint over every page and video.",
+  watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.", theme: "Change the look of the whole site.", eyes: "A warm, softer tint over every page and video.",
   "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.", "shortcuts-player": "Your video source provides its own playback controls.",
 };
 const PROVIDERS = [
@@ -86,6 +88,26 @@ function SettingsSelect({ label, description, value, options, onChange }) {
     <select value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>{options.map(([key, title]) => <option value={key} key={key}>{title}</option>)}</select>
   </label>;
 }
+// Whole-site theme. Crystal Tears stays the default; picking another theme restyles every page at once.
+function ThemePicker() {
+  const [current, setCurrent] = useState(readSiteTheme);
+  useEffect(() => {
+    const sync = () => setCurrent(readSiteTheme());
+    window.addEventListener("ct-site-theme", sync);
+    return () => window.removeEventListener("ct-site-theme", sync);
+  }, []);
+  return <>
+    <SectionHeading aside="THE WHOLE SITE CHANGES AT ONCE">Theme</SectionHeading>
+    <p className="os-panel-intro">Pick the look of every page, not just the colours. Crystal Tears is the default; the other themes are experiments.</p>
+    <div className="os-preset-grid" role="group" aria-label="Site theme">
+      {SITE_THEMES.map((theme) => <button type="button" key={theme.id} onClick={() => setSiteTheme(theme.id)} className={`os-preset-card${current === theme.id ? " is-selected" : ""}`} aria-pressed={current === theme.id} data-setting-label={`${theme.label} theme`} data-setting-description={theme.blurb}>
+        <span className="os-preset-top"><Palette size={18} /><i>{current === theme.id ? "ACTIVE" : theme.id === "crystal" ? "DEFAULT" : ""}</i></span>
+        <strong>{theme.label}</strong><small>{theme.blurb}</small>
+      </button>)}
+    </div>
+  </>;
+}
+
 function SectionHeading({ children, aside }) { const t = useContext(LangContext); return <div className="os-section-heading"><h3>{t(children)}</h3>{aside && <span>{t(aside)}</span>}</div>; }
 function InfoCard({ icon: Icon = CircleHelp, title, children, action }) {
   const t = useContext(LangContext);
@@ -457,6 +479,7 @@ export default function SettingsPage({
         <SettingsSwitch label="Animated transitions" description="Allow animated page changes and category movement." icon={Waves} checked={graphics.pageTransitions} onChange={(value) => setGraphic("pageTransitions", value)} />
         <InfoCard icon={BadgeCheck} title="Accessibility comes first">Your device’s Reduce Motion setting is respected even when this switch is off.</InfoCard>
       </>;
+      case "theme": return <ThemePicker />;
       case "eyes": return <>
         <SectionHeading>Eye protection</SectionHeading>
         <p className="os-panel-intro">A warm tint over the whole site, including full-screen video, for long sessions.</p>
