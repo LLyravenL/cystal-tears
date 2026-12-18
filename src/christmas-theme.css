@@ -1,31 +1,13 @@
 /*
- * Christmas motion graphics. Overlays only.
+ * Christmas overlays. Decoration only.
  *
- * Every rule here adds a decoration on top of the page (fixed, pointer-events: none). None of them
- * changes the layout, spacing, fonts, colours or styling of any element, so the sidebar, the
- * access/password page and every other screen look exactly as they do by default. The whole file
- * applies only while <html data-site-theme="christmas"> is set by the switch in the sidebar.
+ * All of it sits on top of the page: the bunting along the top edge, and the fixed layer built by
+ * christmas-decor.js (snow, stars, sparkles, baubles, lights, corners, ribbons and confetti). Every rule
+ * is fixed-position with pointer-events off, so the layout, spacing, type, colours and every real element
+ * stay exactly as they are by default. These rules only apply while <html data-site-theme="christmas"> is set.
  */
 
-/* Falling snow over the whole screen: two layers of dots drifting at different speeds. */
-html[data-site-theme="christmas"] body::before {
-  content: "";
-  position: fixed;
-  inset: -20% 0 0 0;
-  pointer-events: none;
-  z-index: 30;
-  opacity: 0.45;
-  background-image:
-    radial-gradient(2px 2px at 10% 20%, #fff 50%, transparent 52%),
-    radial-gradient(1.5px 1.5px at 30% 70%, #f3ecff 50%, transparent 52%),
-    radial-gradient(2.5px 2.5px at 55% 40%, #fff 50%, transparent 52%),
-    radial-gradient(1.5px 1.5px at 80% 15%, #f3ecff 50%, transparent 52%),
-    radial-gradient(2px 2px at 92% 85%, #fff 50%, transparent 52%);
-  background-size: 260px 260px;
-  animation: ct-xmas-snow 18s linear infinite;
-}
-
-/* Bunting across the top edge: a candy-stripe ribbon with gold and red baubles hanging from it, swaying gently. */
+/* Bunting along the top edge: a candy-stripe ribbon with gold and red baubles, swaying gently. */
 html[data-site-theme="christmas"] .aero-app::before {
   content: "";
   position: fixed;
@@ -44,55 +26,210 @@ html[data-site-theme="christmas"] .aero-app::before {
   background-position: 0 0, 0 0, 32px 0;
   box-shadow: 0 2px 0 rgba(217, 164, 65, 0.6);
   transform-origin: 50% 0;
-  animation: ct-xmas-sway 5s ease-in-out infinite alternate;
+  animation: xmas-sway-bunting 5s ease-in-out infinite alternate;
 }
 
-/* Page change: a candy-stripe ribbon sweeps across the screen. The app adds .xmas-wipe for a moment on each change. */
-html[data-site-theme="christmas"] .aero-app::after {
-  content: "";
-  position: fixed;
-  top: 38%;
-  left: -60%;
-  width: 220%;
-  height: 84px;
-  z-index: 41;
-  pointer-events: none;
-  opacity: 0;
-  transform: rotate(-8deg);
-  background: repeating-linear-gradient(90deg, #b8325a 0 36px, #f3ecff 36px 48px, #1f5b44 48px 84px, #f3ecff 84px 96px);
-  box-shadow: 0 0 0 2px #d9a441;
-}
-
-html[data-site-theme="christmas"] .aero-app.xmas-wipe::after {
-  animation: ct-xmas-ribbon 850ms cubic-bezier(0.7, 0, 0.2, 1) forwards;
-}
-
-@keyframes ct-xmas-snow {
-  from { transform: translateY(0); }
-  to { transform: translateY(260px); }
-}
-
-@keyframes ct-xmas-sway {
+@keyframes xmas-sway-bunting {
   from { transform: rotate(-0.35deg); }
   to { transform: rotate(0.35deg); }
 }
 
-@keyframes ct-xmas-ribbon {
-  0% { opacity: 1; transform: translateX(-60%) rotate(-8deg); }
-  85% { opacity: 1; }
-  100% { opacity: 0; transform: translateX(60%) rotate(-8deg); }
+/* The layer that holds every page's motifs. */
+html[data-site-theme="christmas"] .xmas-decor {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
 }
 
-/* Respect the site's own reduce-motion switch and the operating-system setting: keep the overlays, stop the movement. */
-html[data-site-theme="christmas"].ct-motion-reduced *::before,
-html[data-site-theme="christmas"].ct-motion-reduced *::after {
+/* Corners, chosen per page: frost (soft light), or candy canes (striped), or none. */
+html[data-site-theme="christmas"] .xmas-decor[data-corners="frost"]::before,
+html[data-site-theme="christmas"] .xmas-decor[data-corners="frost"]::after {
+  content: "";
+  position: absolute;
+  width: 240px;
+  height: 240px;
+}
+
+html[data-site-theme="christmas"] .xmas-decor[data-corners="frost"]::before {
+  top: 0;
+  right: 0;
+  background: radial-gradient(circle at 100% 0, rgba(255, 255, 255, 0.28), transparent 62%);
+}
+
+html[data-site-theme="christmas"] .xmas-decor[data-corners="frost"]::after {
+  bottom: 0;
+  left: 0;
+  background: radial-gradient(circle at 0 100%, rgba(255, 255, 255, 0.22), transparent 62%);
+}
+
+html[data-site-theme="christmas"] .xmas-decor[data-corners="candy"]::before,
+html[data-site-theme="christmas"] .xmas-decor[data-corners="candy"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 16px;
+  height: 130px;
+  border-radius: 10px 10px 0 0;
+  background: repeating-linear-gradient(-45deg, #b8325a 0 6px, #f3ecff 6px 12px);
+  opacity: 0.85;
+}
+
+html[data-site-theme="christmas"] .xmas-decor[data-corners="candy"]::before {
+  left: 0;
+}
+
+html[data-site-theme="christmas"] .xmas-decor[data-corners="candy"]::after {
+  right: 0;
+}
+
+/* Snowflakes: start above the top edge and fall at their own speed, swaying as they go. */
+html[data-site-theme="christmas"] .xmas-flake {
+  position: absolute;
+  top: -12px;
+  left: calc(var(--x) * 1%);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background-color: #ffffff;
+  opacity: 0.7;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+  animation: xmas-fall var(--dur) linear var(--delay) infinite, xmas-drift 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes xmas-fall {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 110vh, 0); }
+}
+
+@keyframes xmas-drift {
+  from { translate: -10px 0; }
+  to { translate: 10px 0; }
+}
+
+/* Stars: a gold five-point shape that twinkles in place. */
+html[data-site-theme="christmas"] .xmas-star {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: var(--size);
+  height: var(--size);
+  background-color: var(--c);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: xmas-twinkle var(--dur) ease-in-out var(--delay) infinite alternate;
+}
+
+/* Sparkles: small white glints that twinkle in place. */
+html[data-site-theme="christmas"] .xmas-sparkle {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.7);
+  animation: xmas-twinkle var(--dur) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes xmas-twinkle {
+  from { opacity: 0.2; transform: scale(0.7); }
+  to { opacity: 1; transform: scale(1.05); }
+}
+
+/* Baubles: round ornaments that drift up the screen from below. */
+html[data-site-theme="christmas"] .xmas-bauble {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  bottom: -30px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background-color: var(--c);
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.18), inset 3px 3px 0 rgba(255, 255, 255, 0.35);
+  opacity: 0.8;
+  animation: xmas-rise var(--dur) linear var(--delay) infinite;
+}
+
+@keyframes xmas-rise {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -115vh, 0); }
+}
+
+/* Lights: a string of bulbs along the bottom edge, blinking out of step. */
+html[data-site-theme="christmas"] .xmas-light {
+  position: absolute;
+  bottom: 4px;
+  left: calc(var(--x) * 1%);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background-color: var(--c);
+  box-shadow: 0 0 8px 2px var(--c);
+  animation: xmas-blink var(--dur) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes xmas-blink {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+
+/* Page change: two ribbons sweep across the screen, a little apart in time and angle. */
+html[data-site-theme="christmas"] .xmas-sweep {
+  position: absolute;
+  top: 34%;
+  left: -60%;
+  width: 220%;
+  height: 84px;
+  opacity: 0;
+  transform: rotate(var(--tilt));
+  background: repeating-linear-gradient(90deg, #b8325a 0 36px, #f3ecff 36px 48px, #1f5b44 48px 84px, #f3ecff 84px 96px);
+  box-shadow: 0 0 0 2px #d9a441;
+  animation: xmas-sweep 900ms cubic-bezier(0.7, 0, 0.2, 1) var(--delay) both;
+}
+
+@keyframes xmas-sweep {
+  0% { opacity: 1; translate: 0 0; }
+  85% { opacity: 1; }
+  100% { opacity: 0; translate: 120% 0; }
+}
+
+/* Confetti: small pieces that fall from the top and spin as they go. */
+html[data-site-theme="christmas"] .xmas-piece {
+  position: absolute;
+  top: -20px;
+  left: calc(var(--x) * 1%);
+  width: 8px;
+  height: 12px;
+  background-color: var(--c);
+  opacity: 0.95;
+  animation: xmas-confetti var(--dur) ease-in var(--delay) both;
+}
+
+@keyframes xmas-confetti {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(0, 105vh, 0) rotate(var(--spin)); }
+}
+
+/* Respect the site's reduce-motion switch and the operating-system setting: keep the decorations, stop the movement. */
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-decor *,
+html[data-site-theme="christmas"].ct-motion-reduced .aero-app::before {
   animation: none !important;
 }
 
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-sweep,
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-piece {
+  opacity: 0 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  html[data-site-theme="christmas"] body::before,
-  html[data-site-theme="christmas"] .aero-app::before,
-  html[data-site-theme="christmas"] .aero-app::after {
+  html[data-site-theme="christmas"] .xmas-decor *,
+  html[data-site-theme="christmas"] .aero-app::before {
     animation: none !important;
+  }
+
+  html[data-site-theme="christmas"] .xmas-sweep,
+  html[data-site-theme="christmas"] .xmas-piece {
+    opacity: 0 !important;
   }
 }
