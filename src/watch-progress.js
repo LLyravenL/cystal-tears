@@ -69,6 +69,23 @@ function anixoProgress(message) {
   return fractionFromState({ time: message.currentTime ?? message.time, duration: message.duration });
 }
 
+// Position from a Bugatti (vidstuck) player message, from its own origin only. Returns null otherwise.
+export function vidstuckPosition(event) {
+  if (String(event?.origin || "").toLowerCase() !== "https://vidstuck.cc") return null;
+  const message = messageData(event.data);
+  if (!message || typeof message !== "object") return null;
+  let source;
+  if (message.type === "VIDEO_PROGRESS") source = message.payload && typeof message.payload === "object" ? message.payload : null;
+  else if (["movie", "tv", "anime"].includes(message.type)) source = message;
+  else return null;
+  if (!source) return null;
+  const time = source.currentTime ?? source.timestamp;
+  const duration = source.duration;
+  if (typeof time !== "number" || !Number.isFinite(time) || time < 0 ||
+      typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0 || duration > 86400) return null;
+  return { time, duration };
+}
+
 // The Bugatti player posts JSON text with a timestamp and a duration (in seconds) while it plays.
 function vidstuckProgress(message) {
   if (!message || typeof message !== "object") return null;
