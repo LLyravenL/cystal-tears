@@ -34,7 +34,7 @@ const cases = [
     );
     assert.equal(
       bugattiEmbedUrl(42671, 1, 1),
-      "https://ishowstream.cc/embed/tv/42671/1/1?branding=CrystalTears&loading=3&server=alpha&back=true&subtitle=English",
+      "https://vidstuck.cc/embed/tv/42671/1/1?branding=CrystalTears&loading=2&back=true",
     );
   }],
   ["maps absolute episode numbers onto TMDB seasons", () => {
