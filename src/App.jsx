@@ -1776,7 +1776,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   return (
     <>
       <div className="player-frame-inner">
-        <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+        <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
       </div>
     </>
   );
@@ -2432,7 +2432,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
               <div className="player-frame-inner">
-                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
               </div>
             )}
           </div>
@@ -2546,7 +2546,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
               <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
             ) : (
               <div className="player-frame-inner">
-                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+                <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
               </div>
             )}
           </div>
