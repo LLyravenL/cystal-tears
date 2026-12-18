@@ -10,7 +10,7 @@ import rateLimit from "express-rate-limit";
 import cors from "cors"; 
 import { Server } from "socket.io";
 import { createServer } from "node:http";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Parser from "rss-parser";
@@ -654,7 +654,21 @@ const rooms = new Map();
 const allowedProviders = new Set([
   "mclaren", "koenigsegg", "bugatti", "astonmartin", "pagani", "hennessey", "porsche", "ferrari",
 ]);
-const roomId = () => randomBytes(5).toString("hex").toUpperCase();
+// Room codes are supercar names. A name already held by an open room gets "-1", "-2", and so on.
+export const ROOM_NAMES = [
+  "FERRARI-SF90", "FERRARI-LAFERRARI", "MCLAREN-720S", "MCLAREN-P1", "KOENIGSEGG-JESKO",
+  "KOENIGSEGG-REGERA", "BUGATTI-CHIRON", "BUGATTI-DIVO", "PAGANI-HUAYRA", "PAGANI-ZONDA",
+  "ASTON-VALKYRIE", "ASTON-ONE77", "HENNESSEY-VENOM", "PORSCHE-918", "PORSCHE-CGT",
+  "LAMBO-REVUELTO", "LAMBO-AVENTADOR", "RIMAC-NEVERA", "SSC-TUATARA", "FERRARI-ENZO",
+];
+export function roomId(isOpen = (code) => rooms.has(code)) {
+  const base = ROOM_NAMES[randomInt(ROOM_NAMES.length)];
+  if (!isOpen(base)) return base;
+  for (let n = 1; ; n += 1) {
+    const candidate = `${base}-${n}`;
+    if (!isOpen(candidate)) return candidate;
+  }
+}
 // A profile picture is only accepted as a plain https address, so a pasted link can never
 // smuggle in a script or a data URI. Both AniList and MyAnimeList serve their avatars this way.
 const safeAvatar = (value) => {
