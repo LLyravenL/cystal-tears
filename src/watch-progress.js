@@ -72,6 +72,11 @@ function anixoProgress(message) {
 // The Bugatti player posts JSON text with a timestamp and a duration (in seconds) while it plays.
 function vidstuckProgress(message) {
   if (!message || typeof message !== "object") return null;
+  // What the player actually sends (seen on a device): { type: "VIDEO_PROGRESS", payload: { currentTime, duration, ... } }.
+  if (message.type === "VIDEO_PROGRESS") {
+    const payload = message.payload && typeof message.payload === "object" ? message.payload : null;
+    return fractionFromState({ time: payload?.currentTime, duration: payload?.duration });
+  }
   if (!["movie", "tv", "anime"].includes(message.type)) return null;
   const fromTime = fractionFromState({ time: message.timestamp, duration: message.duration });
   if (fromTime !== null) return fromTime;
