@@ -20,6 +20,7 @@ import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { applyChristmas, readChristmas, setChristmas } from "./site-theme.js";
+import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
@@ -248,16 +249,12 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   // Christmas decoration: off by default. It adds overlays only; the layout and styling are untouched.
   const [christmas, setChristmasOn] = useState(readChristmas);
   useEffect(() => { applyChristmas(christmas); }, [christmas]);
-  // While the decoration is on, every page change sends a ribbon sweeping across the screen.
+  // While the decoration is on, each page gets its own overlay mix, and every page change throws a burst of ribbons and confetti.
   useEffect(() => {
-    if (!christmas) return undefined;
-    const app = document.querySelector(".aero-app");
-    if (!app) return undefined;
-    app.classList.remove("xmas-wipe");
-    void app.offsetWidth;
-    app.classList.add("xmas-wipe");
-    const id = setTimeout(() => app.classList.remove("xmas-wipe"), 900);
-    return () => clearTimeout(id);
+    if (!christmas) { unmountDecor(); return undefined; }
+    mountDecor(view);
+    burstDecor();
+    return undefined;
   }, [view, christmas]);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
   const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));

@@ -10,18 +10,12 @@ const css = readFileSync(new URL("../src/christmas-theme.css", import.meta.url),
   .replace(/\/\*[\s\S]*?\*\//g, "");
 
 // The only elements the decoration may paint on: fixed overlays on the page and its pseudo-elements.
-const ALLOWED_TARGETS = [
-  "body::before",
-  ".aero-app::before",
-  ".aero-app::after",
-  ".aero-app.xmas-wipe::after",
-  "*::before",
-  "*::after",
-  "body::before",
-];
+// The decoration's own elements (.xmas-*), and the bunting along the top edge of the app.
+const ALLOWED_TARGET = /^(\.xmas-|\*|\.aero-app::before)/;
 // Properties that would change layout, spacing, type or colour of real content. Overlays may use none of them.
 // (width/height are allowed: every overlay is fixed-position, so its size never moves real content.)
-const FORBIDDEN_PROPERTY = /^(color|font|font-.*|letter-spacing|line-height|text-.*|padding.*|margin.*|border.*|display|flex.*|grid.*|float|max-width|min-width|justify-.*|align-.*|gap|float|filter|backdrop-filter|overflow.*|visibility)$/;
+// border-radius is allowed: the dots and candy canes are overlays, so their shape never moves real content.
+const FORBIDDEN_PROPERTY = /^(color|font|font-.*|letter-spacing|line-height|text-.*|padding.*|margin.*|border(?!-radius$).*|display|flex.*|grid.*|float|max-width|min-width|justify-.*|align-.*|gap|filter|backdrop-filter|overflow.*|visibility)$/;
 
 const rules = [];
 for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -35,7 +29,7 @@ for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 const unscoped = rules.filter((rule) => !rule.selector.startsWith(SCOPE));
 const offTarget = rules.filter((rule) => {
   const target = rule.selector.slice(SCOPE.length).replace(/^\.ct-motion-reduced/, "").trim();
-  return !ALLOWED_TARGETS.some((allowed) => target === allowed || target.startsWith(allowed));
+  return !ALLOWED_TARGET.test(target);
 });
 const touchesLayout = rules.flatMap((rule) => rule.properties.filter((p) => FORBIDDEN_PROPERTY.test(p)).map((p) => `${rule.selector}: ${p}`));
 
@@ -48,6 +42,7 @@ globalThis.document = window.document;
 globalThis.CustomEvent = window.CustomEvent;
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
 const { readChristmas, applyChristmas, setChristmas } = await import("../src/site-theme.js");
+const decor = await import("../src/christmas-decor.js");
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const settings = readFileSync(new URL("../src/SettingsPage.jsx", import.meta.url), "utf8");
@@ -81,10 +76,41 @@ const cases = [
     store.set("ct-christmas-decor", "maybe");
     assert.equal(readChristmas(), false);
   }],
-  ["the sidebar has the Christmas switch and the page-change ribbon", () => {
+  ["every page gets its own overlay mix", () => {
+    const views = Object.keys(decor.DECOR_MIX).filter((v) => v !== "default");
+    assert.ok(views.length >= 12, `expected a mix for each page, found ${views.length}`);
+    const signatures = views.map((v) => JSON.stringify(decor.DECOR_MIX[v]));
+    assert.equal(new Set(signatures).size, views.length, "two pages share an identical mix");
+    const counts = views.map((v) => decor.buildDecorItems(v, () => 0.5).items.length);
+    assert.ok(new Set(counts).size > 3, "pages should differ in how much they decorate");
+    assert.equal(decor.buildDecorItems("no-such-page", () => 0.5).view, "default");
+  }],
+  ["the layer is decorative only: hidden from assistive tech, appended outside the app", () => {
+    decor.mountDecor("watch");
+    const layer = document.getElementById(decor.LAYER_ID);
+    assert.equal(layer.getAttribute("aria-hidden"), "true");
+    assert.equal(layer.parentNode, document.body, "appended to body, outside the app tree");
+    assert.equal(layer.dataset.view, "watch");
+    decor.unmountDecor();
+  }],
+  ["switching a page refreshes the layer; switching off removes it", () => {
+    decor.mountDecor("title");
+    assert.equal(document.getElementById(decor.LAYER_ID).dataset.view, "title");
+    assert.ok(document.querySelector(".xmas-bauble"), "title pages show baubles");
+    decor.unmountDecor();
+    assert.equal(document.getElementById(decor.LAYER_ID), null);
+  }],
+  ["each page change throws a burst that clears itself", () => {
+    decor.mountDecor("home");
+    const nodes = decor.burstDecor(() => 0.5);
+    assert.equal(nodes.filter((n) => n.classList.contains("xmas-sweep")).length, 2, "two ribbons");
+    assert.ok(nodes.filter((n) => n.classList.contains("xmas-piece")).length >= 20, "a shower of confetti");
+    decor.unmountDecor();
+  }],
+  ["the sidebar has the Christmas switch and the page change hooks", () => {
     assert.match(app, /className=\{`xmas-toggle/);
     assert.match(app, /setChristmasOn\(setChristmas\(!christmas\)\)/);
-    assert.match(app, /classList\.add\("xmas-wipe"\)/);
+    assert.match(app, /mountDecor\(view\);\s*\n\s*burstDecor\(\);/);
   }],
   ["Settings has no theme option", () => {
     assert.doesNotMatch(settings, /site-theme|ThemePicker|id: "theme"/);
