@@ -1663,7 +1663,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             /></label>
             <button className="primary" disabled={!connected || busy} onClick={() => enter(true)}><Users size={17} /> Create a room</button>
             <div className="join-divider"><span>or join a friend</span></div>
-            <form className="join-room" onSubmit={(e) => { e.preventDefault(); enter(false); }}><input value={code} maxLength={10} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Room code" aria-label="Room code" /><button className="soft-button" disabled={!connected || busy || !code}>Join <ChevronRight size={16} /></button></form>
+            <form className="join-room" onSubmit={(e) => { e.preventDefault(); enter(false); }}><input value={code} maxLength={24} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Room code" aria-label="Room code" /><button className="soft-button" disabled={!connected || busy || !code}>Join <ChevronRight size={16} /></button></form>
             <small className="connection-status"><i className={connected ? "online" : ""} />{connected ? "Room server connected" : "Connecting to room server…"}</small>
           </section>
           <section className="party-explainer">
