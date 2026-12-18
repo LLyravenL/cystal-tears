@@ -1,0 +1,113 @@
+// The Christmas decoration must be overlay-only: it may add ribbons, snow and sweeps on top of the page,
+// but it must never change the layout or styling of anything. It is off by default, the switch saves its
+// choice, and Settings has no theme option.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
+
+const SCOPE = 'html[data-site-theme="christmas"]';
+const css = readFileSync(new URL("../src/christmas-theme.css", import.meta.url), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "");
+
+// The only elements the decoration may paint on: fixed overlays on the page and its pseudo-elements.
+const ALLOWED_TARGETS = [
+  "body::before",
+  ".aero-app::before",
+  ".aero-app::after",
+  ".aero-app.xmas-wipe::after",
+  "*::before",
+  "*::after",
+  "body::before",
+];
+// Properties that would change layout, spacing, type or colour of real content. Overlays may use none of them.
+// (width/height are allowed: every overlay is fixed-position, so its size never moves real content.)
+const FORBIDDEN_PROPERTY = /^(color|font|font-.*|letter-spacing|line-height|text-.*|padding.*|margin.*|border.*|display|flex.*|grid.*|float|max-width|min-width|justify-.*|align-.*|gap|float|filter|backdrop-filter|overflow.*|visibility)$/;
+
+const rules = [];
+for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  const head = match[1].trim();
+  if (!head || head.startsWith("@") || head.startsWith("--")) continue;
+  if (head === "from" || head === "to" || /^\d+%$/.test(head)) continue;
+  const declarations = match[2].split(";").map((d) => d.trim()).filter(Boolean).map((d) => d.split(":")[0].trim());
+  for (const part of head.split(",")) rules.push({ selector: part.trim(), properties: declarations });
+}
+
+const unscoped = rules.filter((rule) => !rule.selector.startsWith(SCOPE));
+const offTarget = rules.filter((rule) => {
+  const target = rule.selector.slice(SCOPE.length).replace(/^\.ct-motion-reduced/, "").trim();
+  return !ALLOWED_TARGETS.some((allowed) => target === allowed || target.startsWith(allowed));
+});
+const touchesLayout = rules.flatMap((rule) => rule.properties.filter((p) => FORBIDDEN_PROPERTY.test(p)).map((p) => `${rule.selector}: ${p}`));
+
+// On/off state.
+const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://example.test/" });
+const { window } = dom;
+const store = new Map();
+globalThis.window = window;
+globalThis.document = window.document;
+globalThis.CustomEvent = window.CustomEvent;
+globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+const { readChristmas, applyChristmas, setChristmas } = await import("../src/site-theme.js");
+
+const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const settings = readFileSync(new URL("../src/SettingsPage.jsx", import.meta.url), "utf8");
+const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+
+const cases = [
+  ["the decoration only paints overlays on the page", () => {
+    assert.ok(rules.length > 5, `expected rules, found ${rules.length}`);
+    assert.deepEqual(unscoped.map((r) => r.selector), [], "every rule must sit under the Christmas scope");
+    assert.deepEqual(offTarget.map((r) => r.selector), [], "rules may only target page overlays");
+  }],
+  ["no rule changes layout, spacing, type, colour or filters", () => {
+    assert.deepEqual(touchesLayout, [], `styling that changes the site: ${touchesLayout.slice(0, 5).join(" | ")}`);
+  }],
+  ["off by default: no attribute and no decoration", () => {
+    assert.equal(readChristmas(), false);
+    applyChristmas(readChristmas());
+    assert.equal(document.documentElement.dataset.siteTheme, undefined);
+  }],
+  ["switching on applies the attribute and saves the choice", () => {
+    assert.equal(setChristmas(true), true);
+    assert.equal(document.documentElement.dataset.siteTheme, "christmas");
+    assert.equal(readChristmas(), true);
+  }],
+  ["switching off removes the attribute entirely", () => {
+    setChristmas(false);
+    assert.equal(document.documentElement.dataset.siteTheme, undefined);
+    assert.equal(readChristmas(), false);
+  }],
+  ["a garbage saved value counts as off", () => {
+    store.set("ct-christmas-decor", "maybe");
+    assert.equal(readChristmas(), false);
+  }],
+  ["the sidebar has the Christmas switch and the page-change ribbon", () => {
+    assert.match(app, /className=\{`xmas-toggle/);
+    assert.match(app, /setChristmasOn\(setChristmas\(!christmas\)\)/);
+    assert.match(app, /classList\.add\("xmas-wipe"\)/);
+  }],
+  ["Settings has no theme option", () => {
+    assert.doesNotMatch(settings, /site-theme|ThemePicker|id: "theme"/);
+  }],
+  ["the saved choice applies before the app renders", () => {
+    assert.match(main, /applyChristmas\(readChristmas\(\)\);\s*\n\s*createRoot/);
+    assert.match(main, /import "\.\/xmas-toggle\.css";/);
+  }],
+];
+
+let failed = 0;
+for (const [name, run] of cases) {
+  try {
+    run();
+    console.log(`ok  ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`FAIL ${name}\n     ${error.message}`);
+  }
+}
+window.close();
+if (failed) {
+  console.log(`\n${failed} of ${cases.length} checks failed`);
+  process.exit(1);
+}
+console.log(`\n${cases.length}/${cases.length} checks pass`);
