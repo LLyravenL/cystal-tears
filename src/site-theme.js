@@ -1,38 +1,30 @@
-// Whole-site themes. "crystal" is the default and leaves the existing look untouched: it is the
-// absence of any theme styling. Every other theme is applied as an attribute on <html>, and its
-// stylesheet only ever matches under that attribute, so the default never picks up its rules.
+// The Christmas decoration. Off by default: the site keeps its normal layout and look.
+// When on, <html data-site-theme="christmas"> switches on the decoration in christmas-theme.css.
+// Every rule in that stylesheet is scoped to that attribute, so turning it off restores the default exactly.
 
-export const SITE_THEMES = [
-  { id: "crystal", label: "Crystal Tears", blurb: "The original glass look. Default." },
-  { id: "christmas", label: "Christmas Nostalgia", blurb: "A dark violet winter night: snow, grain and a single gold signal." },
-];
+const KEY = "ct-christmas-decor";
 
-const KEY = "ct-site-theme";
-const KNOWN = new Set(SITE_THEMES.map((theme) => theme.id));
-
-export function readSiteTheme() {
+export function readChristmas() {
   try {
-    const saved = localStorage.getItem(KEY);
-    return KNOWN.has(saved) ? saved : "crystal";
+    return localStorage.getItem(KEY) === "on";
   } catch {
-    return "crystal";
+    return false;
   }
 }
 
-export function applySiteTheme(id) {
-  const next = KNOWN.has(id) ? id : "crystal";
-  if (next === "crystal") delete document.documentElement.dataset.siteTheme;
-  else document.documentElement.dataset.siteTheme = next;
-  return next;
+export function applyChristmas(on) {
+  if (on) document.documentElement.dataset.siteTheme = "christmas";
+  else delete document.documentElement.dataset.siteTheme;
+  return Boolean(on);
 }
 
-export function setSiteTheme(id) {
-  const next = applySiteTheme(id);
+export function setChristmas(on) {
+  const next = applyChristmas(on);
   try {
-    localStorage.setItem(KEY, next);
+    localStorage.setItem(KEY, next ? "on" : "off");
   } catch {
-    // Private browsing can refuse storage; the theme still applies for this visit.
+    // Private browsing can refuse storage; the decoration still applies for this visit.
   }
-  window.dispatchEvent(new CustomEvent("ct-site-theme", { detail: next }));
+  window.dispatchEvent(new CustomEvent("ct-christmas", { detail: next }));
   return next;
 }
