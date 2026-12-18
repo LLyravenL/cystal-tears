@@ -23,15 +23,7 @@ export function ferrariEmbedUrl(tvId, season, episode, options = {}) {
 }
 
 export function bugattiEmbedUrl(tvId, season, episode) {
-  return (
-    "https://ishowstream.cc/embed/tv/" +
-    tvId +
-    "/" +
-    season +
-    "/" +
-    episode +
-    "?branding=CrystalTears&loading=3&server=alpha&back=true&subtitle=English"
-  );
+  return "https://vidstuck.cc/embed/tv/" + tvId + "/" + season + "/" + episode + "?branding=CrystalTears&loading=2&back=true";
 }
 
 // seasons: the "seasons" array from TMDB /tv/{id} ({ season_number, episode_count }).
