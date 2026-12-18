@@ -156,100 +156,37 @@ html[data-site-theme="christmas"] .xmas-bauble {
   to { transform: translate3d(0, -115vh, 0); }
 }
 
-/* Lights: a string of bulbs along the bottom edge, blinking out of step. */
-html[data-site-theme="christmas"] .xmas-light {
+/* A string of lights: a thin wire sagging along the bottom edge, with bulbs that twinkle out of step. */
+html[data-site-theme="christmas"] .xmas-wire {
   position: absolute;
-  bottom: 4px;
-  left: calc(var(--x) * 1%);
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 24px;
+}
+
+html[data-site-theme="christmas"] .xmas-wire path {
+  fill: none;
+  stroke: #1f5b44;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+html[data-site-theme="christmas"] .xmas-bulb {
+  position: absolute;
+  left: calc(var(--x) * 1% - var(--half));
+  bottom: calc(var(--y) * 1px);
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
   background-color: var(--c);
-  box-shadow: 0 0 8px 2px var(--c);
-  animation: xmas-blink var(--dur) ease-in-out var(--delay) infinite alternate;
+  box-shadow: 0 0 6px 2px var(--c);
+  animation: xmas-twinkle-bulb var(--dur) ease-in-out var(--delay) infinite alternate;
 }
 
-@keyframes xmas-blink {
+@keyframes xmas-twinkle-bulb {
   from { opacity: 0.25; }
   to { opacity: 1; }
-}
-
-/* Ribbons, the same way the settings menu does them: diagonal bands on a slow, eased loop, each with a
-   soft trail behind it and a glint of light that crosses it. Some drift across the page all the time. */
-html[data-site-theme="christmas"] .xmas-ribbon {
-  position: absolute;
-  left: -22%;
-  top: calc(var(--y) * 1%);
-  width: 150%;
-  height: var(--h);
-  background: var(--c);
-  transform: rotate(-21deg);
-  opacity: 0;
-  filter: drop-shadow(-17px 7px 0 rgba(255, 255, 255, 0.22)) drop-shadow(-34px 14px 0 rgba(255, 255, 255, 0.1));
-  animation: xmas-ride var(--dur) cubic-bezier(0.45, 0, 0.3, 1) var(--delay) infinite;
-}
-
-html[data-site-theme="christmas"] .xmas-ribbon::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -32%;
-  width: 25%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55) 48%, transparent);
-  opacity: 0;
-  transform: skewX(-25deg);
-  animation: xmas-glint 5.2s ease-in-out var(--delay) infinite;
-}
-
-@keyframes xmas-ride {
-  0% { transform: translate(-2.6vw, 1.05vh) rotate(-21deg); opacity: 0; }
-  9% { opacity: 0.92; }
-  49% { transform: translate(0, 0) rotate(-21deg); opacity: 1; }
-  84% { transform: translate(2.8vw, -1.12vh) rotate(-21deg); opacity: 0.94; }
-  95%, 100% { transform: translate(3.3vw, -1.32vh) rotate(-21deg); opacity: 0; }
-}
-
-@keyframes xmas-glint {
-  0%, 12% { left: -32%; opacity: 0; }
-  22% { opacity: 0.7; }
-  66% { left: 112%; opacity: 0.45; }
-  78%, 100% { left: 130%; opacity: 0; }
-}
-
-/* Page change: the same ribbon, one long eased pass across the whole screen when a page changes. */
-html[data-site-theme="christmas"] .xmas-sweep {
-  position: absolute;
-  top: 34%;
-  left: -10%;
-  width: 120%;
-  height: 84px;
-  opacity: 0;
-  transform: rotate(var(--tilt));
-  background: repeating-linear-gradient(90deg, #b8325a 0 36px, #f3ecff 36px 48px, #1f5b44 48px 84px, #f3ecff 84px 96px);
-  box-shadow: 0 0 0 2px #d9a441;
-  filter: drop-shadow(-17px 7px 0 rgba(255, 255, 255, 0.22)) drop-shadow(-34px 14px 0 rgba(255, 255, 255, 0.1));
-  animation: xmas-sweep-ride 1.9s cubic-bezier(0.45, 0, 0.3, 1) var(--delay) both;
-}
-
-html[data-site-theme="christmas"] .xmas-sweep::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -32%;
-  width: 25%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6) 48%, transparent);
-  transform: skewX(-25deg);
-  animation: xmas-glint 1.9s ease-in-out var(--delay) both;
-}
-
-@keyframes xmas-sweep-ride {
-  0% { transform: translate(-70vw, 2vh) rotate(var(--tilt)); opacity: 0; }
-  12% { opacity: 0.95; }
-  55% { transform: translate(0, 0) rotate(var(--tilt)); opacity: 1; }
-  88% { transform: translate(60vw, -1.5vh) rotate(var(--tilt)); opacity: 0.9; }
-  100% { transform: translate(72vw, -2vh) rotate(var(--tilt)); opacity: 0; }
 }
 
 /* Pine trees along the bottom edge: a stacked silhouette, kept low so they never cover much. */
@@ -302,7 +239,6 @@ html[data-site-theme="christmas"].ct-motion-reduced .aero-app::before {
   animation: none !important;
 }
 
-html[data-site-theme="christmas"].ct-motion-reduced .xmas-sweep,
 html[data-site-theme="christmas"].ct-motion-reduced .xmas-piece {
   opacity: 0 !important;
 }
@@ -314,7 +250,6 @@ html[data-site-theme="christmas"].ct-motion-reduced .xmas-piece {
     animation: none !important;
   }
 
-  html[data-site-theme="christmas"] .xmas-sweep,
   html[data-site-theme="christmas"] .xmas-piece {
     opacity: 0 !important;
   }
