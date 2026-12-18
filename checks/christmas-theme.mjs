@@ -14,14 +14,16 @@ const css = readFileSync(new URL("../src/christmas-theme.css", import.meta.url),
 const ALLOWED_TARGET = /^(\.xmas-|\*|\.aero-app::before)/;
 // Properties that would change layout, spacing, type or colour of real content. Overlays may use none of them.
 // (width/height are allowed: every overlay is fixed-position, so its size never moves real content.)
-// border-radius is allowed: the dots and candy canes are overlays, so their shape never moves real content.
-const FORBIDDEN_PROPERTY = /^(color|font|font-.*|letter-spacing|line-height|text-.*|padding.*|margin.*|border(?!-radius$).*|display|flex.*|grid.*|float|max-width|min-width|justify-.*|align-.*|gap|filter|backdrop-filter|overflow.*|visibility)$/;
+// border-radius and filter are allowed: the dots, ribbons and trees are overlays, so their shape and glow never move real content.
+// backdrop-filter stays forbidden: it would blur what is underneath.
+const FORBIDDEN_PROPERTY = /^(color|font|font-.*|letter-spacing|line-height|text-.*|padding.*|margin.*|border(?!-radius$).*|display|flex.*|grid.*|float|max-width|min-width|justify-.*|align-.*|gap|backdrop-filter|overflow.*|visibility)$/;
 
 const rules = [];
 for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
   const head = match[1].trim();
   if (!head || head.startsWith("@") || head.startsWith("--")) continue;
-  if (head === "from" || head === "to" || /^\d+%$/.test(head)) continue;
+  // Keyframe steps ("from", "to", "0%, 12%") are not selectors.
+  if (head.split(",").every((part) => /^(from|to|\d+(\.\d+)?%)$/.test(part.trim()))) continue;
   const declarations = match[2].split(";").map((d) => d.trim()).filter(Boolean).map((d) => d.split(":")[0].trim());
   for (const part of head.split(",")) rules.push({ selector: part.trim(), properties: declarations });
 }

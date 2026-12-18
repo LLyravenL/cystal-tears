@@ -174,24 +174,108 @@ html[data-site-theme="christmas"] .xmas-light {
   to { opacity: 1; }
 }
 
-/* Page change: two ribbons sweep across the screen, a little apart in time and angle. */
+/* Ribbons, the same way the settings menu does them: diagonal bands on a slow, eased loop, each with a
+   soft trail behind it and a glint of light that crosses it. Some drift across the page all the time. */
+html[data-site-theme="christmas"] .xmas-ribbon {
+  position: absolute;
+  left: -22%;
+  top: calc(var(--y) * 1%);
+  width: 150%;
+  height: var(--h);
+  background: var(--c);
+  transform: rotate(-21deg);
+  opacity: 0;
+  filter: drop-shadow(-17px 7px 0 rgba(255, 255, 255, 0.22)) drop-shadow(-34px 14px 0 rgba(255, 255, 255, 0.1));
+  animation: xmas-ride var(--dur) cubic-bezier(0.45, 0, 0.3, 1) var(--delay) infinite;
+}
+
+html[data-site-theme="christmas"] .xmas-ribbon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -32%;
+  width: 25%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55) 48%, transparent);
+  opacity: 0;
+  transform: skewX(-25deg);
+  animation: xmas-glint 5.2s ease-in-out var(--delay) infinite;
+}
+
+@keyframes xmas-ride {
+  0% { transform: translate(-2.6vw, 1.05vh) rotate(-21deg); opacity: 0; }
+  9% { opacity: 0.92; }
+  49% { transform: translate(0, 0) rotate(-21deg); opacity: 1; }
+  84% { transform: translate(2.8vw, -1.12vh) rotate(-21deg); opacity: 0.94; }
+  95%, 100% { transform: translate(3.3vw, -1.32vh) rotate(-21deg); opacity: 0; }
+}
+
+@keyframes xmas-glint {
+  0%, 12% { left: -32%; opacity: 0; }
+  22% { opacity: 0.7; }
+  66% { left: 112%; opacity: 0.45; }
+  78%, 100% { left: 130%; opacity: 0; }
+}
+
+/* Page change: the same ribbon, one long eased pass across the whole screen when a page changes. */
 html[data-site-theme="christmas"] .xmas-sweep {
   position: absolute;
   top: 34%;
-  left: -60%;
-  width: 220%;
+  left: -10%;
+  width: 120%;
   height: 84px;
   opacity: 0;
   transform: rotate(var(--tilt));
   background: repeating-linear-gradient(90deg, #b8325a 0 36px, #f3ecff 36px 48px, #1f5b44 48px 84px, #f3ecff 84px 96px);
   box-shadow: 0 0 0 2px #d9a441;
-  animation: xmas-sweep 900ms cubic-bezier(0.7, 0, 0.2, 1) var(--delay) both;
+  filter: drop-shadow(-17px 7px 0 rgba(255, 255, 255, 0.22)) drop-shadow(-34px 14px 0 rgba(255, 255, 255, 0.1));
+  animation: xmas-sweep-ride 1.9s cubic-bezier(0.45, 0, 0.3, 1) var(--delay) both;
 }
 
-@keyframes xmas-sweep {
-  0% { opacity: 1; translate: 0 0; }
-  85% { opacity: 1; }
-  100% { opacity: 0; translate: 120% 0; }
+html[data-site-theme="christmas"] .xmas-sweep::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -32%;
+  width: 25%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6) 48%, transparent);
+  transform: skewX(-25deg);
+  animation: xmas-glint 1.9s ease-in-out var(--delay) both;
+}
+
+@keyframes xmas-sweep-ride {
+  0% { transform: translate(-70vw, 2vh) rotate(var(--tilt)); opacity: 0; }
+  12% { opacity: 0.95; }
+  55% { transform: translate(0, 0) rotate(var(--tilt)); opacity: 1; }
+  88% { transform: translate(60vw, -1.5vh) rotate(var(--tilt)); opacity: 0.9; }
+  100% { transform: translate(72vw, -2vh) rotate(var(--tilt)); opacity: 0; }
+}
+
+/* Pine trees along the bottom edge: a stacked silhouette, kept low so they never cover much. */
+html[data-site-theme="christmas"] .xmas-tree {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--x) * 1%);
+  width: var(--size);
+  height: calc(var(--size) * 1.5);
+  background-color: #1f5b44;
+  clip-path: polygon(50% 0, 84% 40%, 70% 40%, 100% 74%, 60% 74%, 60% 100%, 40% 100%, 40% 74%, 0 74%, 30% 40%, 16% 40%);
+  opacity: 0.55;
+}
+
+/* Gifts: little boxes with a gold cross of ribbon, drifting up slowly. */
+html[data-site-theme="christmas"] .xmas-gift {
+  position: absolute;
+  bottom: -30px;
+  left: calc(var(--x) * 1%);
+  width: var(--size);
+  height: var(--size);
+  background-color: var(--c);
+  background-image: linear-gradient(90deg, transparent 42%, #d9a441 42% 58%, transparent 58%), linear-gradient(0deg, transparent 42%, #d9a441 42% 58%, transparent 58%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  opacity: 0.8;
+  animation: xmas-rise var(--dur) linear var(--delay) infinite;
 }
 
 /* Confetti: small pieces that fall from the top and spin as they go. */
@@ -213,6 +297,7 @@ html[data-site-theme="christmas"] .xmas-piece {
 
 /* Respect the site's reduce-motion switch and the operating-system setting: keep the decorations, stop the movement. */
 html[data-site-theme="christmas"].ct-motion-reduced .xmas-decor *,
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-decor *::after,
 html[data-site-theme="christmas"].ct-motion-reduced .aero-app::before {
   animation: none !important;
 }
@@ -224,6 +309,7 @@ html[data-site-theme="christmas"].ct-motion-reduced .xmas-piece {
 
 @media (prefers-reduced-motion: reduce) {
   html[data-site-theme="christmas"] .xmas-decor *,
+  html[data-site-theme="christmas"] .xmas-decor *::after,
   html[data-site-theme="christmas"] .aero-app::before {
     animation: none !important;
   }
