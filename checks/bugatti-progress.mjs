@@ -11,6 +11,8 @@ const cases = [
   ["ignores messages without a content type", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ timestamp: 300, duration: 1200 }) }, null, "", "vidstuck"), null)],
   ["ignores text that is not JSON", () => assert.equal(progressFromMessage({ ...ok, data: "hello" }, null, "", "vidstuck"), null)],
   ["bad numbers never move the bar", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ timestamp: NaN, duration: 1200 }) }, null, "", "vidstuck"), null)],
+  ["falls back to the documented percentage when time fields are missing", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ type: "movie", progress: 40 }) }, null, "", "vidstuck"), 0.4)],
+  ["rejects an out-of-range percentage", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ type: "movie", progress: 250 }) }, null, "", "vidstuck"), null)],
   ["the other protocols are unchanged", () => assert.equal(progressFromMessage(ok, null, "", "vidrift"), null)],
 ];
 let failed = 0;
