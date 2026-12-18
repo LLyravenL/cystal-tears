@@ -13,6 +13,8 @@ const cases = [
   ["bad numbers never move the bar", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ timestamp: NaN, duration: 1200 }) }, null, "", "vidstuck"), null)],
   ["falls back to the documented percentage when time fields are missing", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ type: "movie", progress: 40 }) }, null, "", "vidstuck"), 0.4)],
   ["rejects an out-of-range percentage", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ type: "movie", progress: 250 }) }, null, "", "vidstuck"), null)],
+  ["reads the VIDEO_PROGRESS message the player really sends", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ type: "VIDEO_PROGRESS", payload: { currentTime: 773.336115, duration: 1450.109229, tmdbId: 26201, media_type: "tv", season: 1, episode: 1 } }) }, null, "", "vidstuck"), 773.336115 / 1450.109229)],
+  ["VIDEO_PROGRESS with no duration does not move the bar", () => assert.equal(progressFromMessage({ origin: "https://vidstuck.cc", data: JSON.stringify({ type: "VIDEO_PROGRESS", payload: { currentTime: 5 } }) }, null, "", "vidstuck"), null)],
   ["the other protocols are unchanged", () => assert.equal(progressFromMessage(ok, null, "", "vidrift"), null)],
 ];
 let failed = 0;
