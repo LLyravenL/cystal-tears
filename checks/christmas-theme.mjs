@@ -102,12 +102,30 @@ const cases = [
     decor.unmountDecor();
     assert.equal(document.getElementById(decor.LAYER_ID), null);
   }],
-  ["each page change throws a burst that clears itself", () => {
+  ["each page change throws a confetti burst that clears itself, with no ribbons", () => {
     decor.mountDecor("home");
     const nodes = decor.burstDecor(() => 0.5);
-    assert.equal(nodes.filter((n) => n.classList.contains("xmas-sweep")).length, 2, "two ribbons");
-    assert.ok(nodes.filter((n) => n.classList.contains("xmas-piece")).length >= 20, "a shower of confetti");
+    assert.equal(nodes.filter((n) => n.classList.contains("xmas-piece")).length, 32, "a shower of confetti");
+    assert.equal(nodes.length, 32, "nothing else is thrown across the screen");
     decor.unmountDecor();
+  }],
+  ["every page has a string of twinkling lights on a wire", () => {
+    for (const view of Object.keys(decor.DECOR_MIX)) {
+      const { items } = decor.buildDecorItems(view, () => 0.5);
+      const bulbs = items.filter((i) => i.kind === "bulb");
+      assert.ok(bulbs.length >= 20, `${view} needs a proper string of lights`);
+      assert.ok(items.some((i) => i.kind === "wire"), `${view} has the wire`);
+      assert.ok(bulbs.every((b) => b.dur > 0 && b.dur <= 2.2), `${view} bulbs twinkle`);
+    }
+    decor.mountDecor("profile");
+    assert.ok(document.querySelector(".xmas-decor svg.xmas-wire path"), "the wire is drawn");
+    assert.ok(document.querySelectorAll(".xmas-decor .xmas-bulb").length >= 30, "the bulbs are drawn");
+    decor.unmountDecor();
+  }],
+  ["the crossing ribbons are gone from the code and the stylesheet", () => {
+    const decorSource = readFileSync(new URL("../src/christmas-decor.js", import.meta.url), "utf8");
+    assert.doesNotMatch(decorSource, /xmas-sweep|xmas-ribbon|ribbons:/);
+    assert.doesNotMatch(css, /xmas-sweep|xmas-ribbon|xmas-glint|xmas-ride/);
   }],
   ["the sidebar has the Christmas switch and the page change hooks", () => {
     assert.match(app, /className=\{`xmas-toggle/);
