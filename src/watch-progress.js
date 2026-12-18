@@ -63,7 +63,12 @@ function anixoProgress(message) {
 function vidstuckProgress(message) {
   if (!message || typeof message !== "object") return null;
   if (!["movie", "tv", "anime"].includes(message.type)) return null;
-  return fractionFromState({ time: message.timestamp, duration: message.duration });
+  const fromTime = fractionFromState({ time: message.timestamp, duration: message.duration });
+  if (fromTime !== null) return fromTime;
+  // The docs also list `progress` as a percentage. Used only when the time fields are missing.
+  const percent = Number(message.progress);
+  if (typeof message.progress === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100) return percent / 100;
+  return null;
 }
 
 // The Ferrari player posts `{type:"vidrift:progress", currentTime, duration}` about every 5 seconds.
