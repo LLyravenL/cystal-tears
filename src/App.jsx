@@ -9,7 +9,7 @@ import {
   ChevronRight, ChevronLeft, X, Sun, ArrowUpRight,
   RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
-  Users, LogIn, Music, Trash2, Maximize
+  Users, LogIn, Music, Trash2, Maximize, Snowflake,
 } from "lucide-react";
 import "./App.css";
 import { stepShelf } from "./shelf-scroll.js";
@@ -19,6 +19,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
+import { applyChristmas, readChristmas, setChristmas } from "./site-theme.js";
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
@@ -244,6 +245,20 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const landscapeWatch = useLandscapeWatch();
   const [initialNavigation] = useState(() => readNavigation(window.history.state, location.search));
   const [view, setView] = useState(initialNavigation.view);
+  // Christmas decoration: off by default. Turning it on dresses the whole site; the default look is untouched.
+  const [christmas, setChristmasOn] = useState(readChristmas);
+  useEffect(() => { applyChristmas(christmas); }, [christmas]);
+  // While the decoration is on, every page change sends a ribbon sweeping across the screen.
+  useEffect(() => {
+    if (!christmas) return undefined;
+    const app = document.querySelector(".aero-app");
+    if (!app) return undefined;
+    app.classList.remove("xmas-wipe");
+    void app.offsetWidth;
+    app.classList.add("xmas-wipe");
+    const id = setTimeout(() => app.classList.remove("xmas-wipe"), 900);
+    return () => clearTimeout(id);
+  }, [view, christmas]);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
   const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));
   const [language, setLanguageState] = useState(() => readLanguage());
@@ -1134,6 +1149,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
             <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>{t("Lock the entrance")}</button>
           </div>
           <div className="sidebar-foot"><span className="status-dot" /> {t("YOUR ANIME SANCTUARY")}</div>
+          <button type="button" className={`xmas-toggle${christmas ? " is-on" : ""}`} aria-pressed={christmas} onClick={() => setChristmasOn(setChristmas(!christmas))}><Snowflake size={14} /> {christmas ? t("Christmas on") : t("Christmas")}</button>
         </aside>
         
         <main className={`workspace view-${view}`}>

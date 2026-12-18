@@ -1,26 +1,25 @@
-// The Christmas whole-site theme: its stylesheet must only ever match under the theme attribute, so the
-// default Crystal Tears look is untouched; the theme choice must persist and fall back to the default;
-// and Settings must offer the picker.
+// The Christmas decoration: its stylesheet must only ever match under the theme attribute, so the default
+// look is untouched; it is off by default and saves its choice; the switch lives in the sidebar; and
+// Settings no longer has any theme option.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
 const SCOPE = 'html[data-site-theme="christmas"]';
 
-// 1. Every selector in the Christmas stylesheet starts with the theme scope.
+// 1. Every selector in the Christmas stylesheet starts with the scope.
 const css = readFileSync(new URL("../src/christmas-theme.css", import.meta.url), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "");
-const keyframeNames = new Set(["from", "to"]);
 const selectors = [];
 for (const match of css.matchAll(/([^{}]+)\{/g)) {
   const head = match[1].trim();
   if (!head || head.startsWith("@") || head.startsWith("--")) continue;
-  if (keyframeNames.has(head) || /^\d+%$/.test(head)) continue;
+  if (head === "from" || head === "to" || /^\d+%$/.test(head)) continue;
   for (const part of head.split(",")) selectors.push(part.trim());
 }
 const unscoped = selectors.filter((selector) => !selector.startsWith(SCOPE));
 
-// 2. Theme state: default, switching, persistence, and fallback for unknown values.
+// 2. The on/off state: off by default, saved, and applied to <html>.
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://example.test/" });
 const { window } = dom;
 const store = new Map();
@@ -28,49 +27,49 @@ globalThis.window = window;
 globalThis.document = window.document;
 globalThis.CustomEvent = window.CustomEvent;
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
-const { readSiteTheme, applySiteTheme, setSiteTheme, SITE_THEMES } = await import("../src/site-theme.js");
+const { readChristmas, applyChristmas, setChristmas } = await import("../src/site-theme.js");
 
 const cases = [
-  ["the Christmas stylesheet only matches under its theme attribute", () => {
+  ["the Christmas stylesheet only matches under its scope", () => {
     assert.ok(selectors.length > 20, `expected many selectors, found ${selectors.length}`);
     assert.deepEqual(unscoped, [], `unscoped selectors: ${unscoped.slice(0, 5).join(" | ")}`);
   }],
-  ["the default is Crystal Tears and sets no theme attribute", () => {
-    assert.equal(readSiteTheme(), "crystal");
-    applySiteTheme("crystal");
+  ["off by default: no attribute and no decoration", () => {
+    assert.equal(readChristmas(), false);
+    applyChristmas(readChristmas());
     assert.equal(document.documentElement.dataset.siteTheme, undefined);
   }],
-  ["choosing Christmas applies the attribute and saves it", () => {
-    setSiteTheme("christmas");
+  ["switching on applies the attribute and saves the choice", () => {
+    assert.equal(setChristmas(true), true);
     assert.equal(document.documentElement.dataset.siteTheme, "christmas");
-    assert.equal(readSiteTheme(), "christmas");
+    assert.equal(readChristmas(), true);
   }],
-  ["switching back removes the attribute entirely", () => {
-    setSiteTheme("crystal");
+  ["switching off removes the attribute entirely", () => {
+    setChristmas(false);
     assert.equal(document.documentElement.dataset.siteTheme, undefined);
-    assert.equal(readSiteTheme(), "crystal");
+    assert.equal(readChristmas(), false);
   }],
-  ["an unknown saved value falls back to the default", () => {
-    store.set("ct-site-theme", "halloween");
-    assert.equal(readSiteTheme(), "crystal");
-    assert.equal(applySiteTheme("halloween"), "crystal");
-  }],
-  ["both themes are offered", () => {
-    assert.deepEqual(SITE_THEMES.map((t) => t.id), ["crystal", "christmas"]);
+  ["a garbage saved value counts as off", () => {
+    store.set("ct-christmas-decor", "maybe");
+    assert.equal(readChristmas(), false);
   }],
 ];
 
-// 3. Settings offers the picker, and the theme is applied before the first render.
+// 3. Wiring: the switch and ribbon are in the app, Settings has no theme option, and the saved choice applies before render.
+const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const settings = readFileSync(new URL("../src/SettingsPage.jsx", import.meta.url), "utf8");
 const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
-cases.push(["Settings has a Theme section wired to the picker", () => {
-  assert.match(settings, /id: "theme", label: "Theme"/);
-  assert.match(settings, /case "theme": return <ThemePicker \/>;/);
-  assert.match(settings, /setSiteTheme\(theme\.id\)/);
+cases.push(["the sidebar has the Christmas switch", () => {
+  assert.match(app, /className=\{`xmas-toggle/);
+  assert.match(app, /setChristmasOn\(setChristmas\(!christmas\)\)/);
+  assert.match(app, /classList\.add\("xmas-wipe"\)/);
 }]);
-cases.push(["the saved theme is applied before the app renders", () => {
-  assert.match(main, /applySiteTheme\(readSiteTheme\(\)\);\s*\n\s*createRoot/);
-  assert.match(main, /import "\.\/christmas-theme\.css";/);
+cases.push(["Settings has no theme option", () => {
+  assert.doesNotMatch(settings, /site-theme|ThemePicker|id: "theme"/);
+}]);
+cases.push(["the saved choice applies before the app renders", () => {
+  assert.match(main, /applyChristmas\(readChristmas\(\)\);\s*\n\s*createRoot/);
+  assert.match(main, /import "\.\/xmas-toggle\.css";/);
 }]);
 
 let failed = 0;
