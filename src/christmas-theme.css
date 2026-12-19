@@ -26,6 +26,7 @@ html[data-site-theme="christmas"] .aero-app::before {
   background-position: 0 0, 0 0, 32px 0;
   box-shadow: 0 2px 0 rgba(217, 164, 65, 0.6);
   transform-origin: 50% 0;
+  will-change: transform;
   animation: xmas-sway-bunting 5s ease-in-out infinite alternate;
 }
 
@@ -40,6 +41,7 @@ html[data-site-theme="christmas"] .xmas-decor {
   inset: 0;
   z-index: 30;
   pointer-events: none;
+  contain: layout style paint;
 }
 
 /* Corners, chosen per page: frost (soft light), or candy canes (striped), or none. */
@@ -94,17 +96,17 @@ html[data-site-theme="christmas"] .xmas-flake {
   background-color: #ffffff;
   opacity: 0.7;
   box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
-  animation: xmas-fall var(--dur) linear var(--delay) infinite, xmas-drift 3.2s ease-in-out infinite alternate;
+  will-change: transform;
+  animation: xmas-fall var(--dur) linear var(--delay) infinite;
 }
 
+/* Falls and sways in the same transform, so the browser can move it on the compositor. */
 @keyframes xmas-fall {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, 110vh, 0); }
-}
-
-@keyframes xmas-drift {
-  from { translate: -10px 0; }
-  to { translate: 10px 0; }
+  0% { transform: translate3d(-8px, 0, 0); }
+  25% { transform: translate3d(8px, 27vh, 0); }
+  50% { transform: translate3d(-8px, 55vh, 0); }
+  75% { transform: translate3d(8px, 82vh, 0); }
+  100% { transform: translate3d(-8px, 110vh, 0); }
 }
 
 /* Stars: a gold five-point shape that twinkles in place. */
@@ -148,6 +150,7 @@ html[data-site-theme="christmas"] .xmas-bauble {
   background-color: var(--c);
   box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.18), inset 3px 3px 0 rgba(255, 255, 255, 0.35);
   opacity: 0.8;
+  will-change: transform;
   animation: xmas-rise var(--dur) linear var(--delay) infinite;
 }
 
@@ -199,14 +202,15 @@ html[data-site-theme="christmas"] .xmas-shimmer {
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0) 70%, transparent 100%);
+  will-change: transform, opacity;
   animation: xmas-shimmer-pass 1.8s cubic-bezier(0.45, 0, 0.3, 1) var(--delay) both;
 }
 
 @keyframes xmas-shimmer-pass {
-  0% { opacity: 0; translate: 0 0; }
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
   15% { opacity: 1; }
   80% { opacity: 1; }
-  100% { opacity: 0; translate: 200vw 0; }
+  100% { opacity: 0; transform: translate3d(200vw, 0, 0); }
 }
 
 /* Confetti: small pieces that fall from the top and spin as they go. */
@@ -218,6 +222,7 @@ html[data-site-theme="christmas"] .xmas-piece {
   height: 12px;
   background-color: var(--c);
   opacity: 0.95;
+  will-change: transform;
   animation: xmas-confetti var(--dur) ease-in var(--delay) both;
 }
 
