@@ -28,13 +28,6 @@ export const CHRISTMAS_PICKS = [
   { mal: 1887, title: "Lucky☆Star", cover: "" },
 ];
 
-// Presents under the tree: a small illustration sized to sit under the tree picture.
-const GIFTS = [
-  { x: 6, y: 42, w: 40, h: 26, c: "#b8325a", ribbon: "#d9a441" },
-  { x: 54, y: 52, w: 30, h: 20, c: "#d9a441", ribbon: "#b8325a" },
-  { x: 92, y: 44, w: 36, h: 24, c: "#1f5b44", ribbon: "#d9a441" },
-];
-
 // Loads every cover once, so the fan tile and the row share the same pictures.
 function useCovers() {
   const [covers, setCovers] = useState(() => Object.fromEntries(CHRISTMAS_PICKS.map((p) => [p.mal, p.cover || ""])));
@@ -135,16 +128,10 @@ export default function ChristmasTreeSection({ onOpen }) {
         <div className="xt-stage">
           <figure className="xt-figure">
             <img className="xt-tree" src="/christmas/tree.png" alt="A decorated Christmas tree" width="350" height="350" decoding="async" />
-            <svg className="xt-gifts" viewBox="0 0 130 72" role="img" aria-label="Presents under the tree">
-              <ellipse cx="65" cy="70" rx="62" ry="3.5" fill="#0b2a3a" opacity="0.18" />
-              {GIFTS.map((g, i) => (
-                <g key={`gift-${i}`}>
-                  <rect x={g.x} y={g.y} width={g.w} height={g.h} rx="2" fill={g.c} />
-                  <rect x={g.x + g.w / 2 - 2.5} y={g.y} width="5" height={g.h} fill={g.ribbon} />
-                  <rect x={g.x} y={g.y + g.h / 2 - 2.5} width={g.w} height="5" fill={g.ribbon} />
-                </g>
-              ))}
-            </svg>
+            <div className="xt-gifts" role="img" aria-label="Presents under the tree">
+              <img className="xt-gift xt-gift-gold" src="/christmas/gift-gold.png" alt="" width="300" height="282" decoding="async" />
+              <img className="xt-gift xt-gift-red" src="/christmas/gift-red.png" alt="" width="300" height="275" decoding="async" />
+            </div>
           </figure>
           <div className="xt-wish">
             <ChristmasWishes />
