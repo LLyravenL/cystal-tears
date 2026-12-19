@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import "./christmas-tree.css";
 
 // The private wish inbox. It opens only with the password, which the server checks against its secret.
 // Nothing is kept after the panel locks: the wishes and photos live in memory only.
 export default function ChristmasAdmin() {
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [wishes, setWishes] = useState(null);
   const [photos, setPhotos] = useState({});
   const [error, setError] = useState("");
@@ -54,16 +55,29 @@ export default function ChristmasAdmin() {
   if (!wishes) {
     return (
       <form className="xt-admin-lock" onSubmit={unlock}>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
-          autoComplete="off"
-          aria-label="Password"
-        />
-        <button type="submit" disabled={busy || !password}>
-          <Lock size={13} aria-hidden="true" /> {busy ? "Opening…" : "Open"}
+        <span className="xt-lock-icon" aria-hidden="true"><Lock size={18} /></span>
+        <div className="xt-lock-field">
+          <input
+            type={showPassword ? "text" : "password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            autoComplete="off"
+            aria-label="Password"
+          />
+          <button
+            type="button"
+            className="xt-eye"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            title={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+          </button>
+        </div>
+        <button type="submit" className="xt-lock-open" disabled={busy || !password}>
+          {busy ? "Opening…" : "Open"}
         </button>
         {error && <p className="xt-admin-error" role="alert">{error}</p>}
       </form>
@@ -74,7 +88,7 @@ export default function ChristmasAdmin() {
     <div className="xt-admin-body">
       <div className="xt-admin-head">
         <span className="xt-admin-count">{wishes.length} wish{wishes.length === 1 ? "" : "es"}</span>
-        <button type="button" className="xt-see-all" onClick={() => { setWishes(null); setPhotos({}); }}>Lock</button>
+        <button type="button" className="xt-lock-open xt-lock-again" onClick={() => { setWishes(null); setPhotos({}); }}>Lock</button>
       </div>
       <div className="xt-admin-list">
         {wishes.map((wish) => (
