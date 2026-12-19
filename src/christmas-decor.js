@@ -27,26 +27,6 @@ export const DECOR_MIX = {
   default: { flakes: 24, sparkles: 6, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
 };
 
-// Extra motifs per page: candy canes and bells, so every section has its own mix. (Counts are for the full mix.)
-export const EXTRA_MIX = {
-  home: { candies: 4, bells: 0 },
-  discover: { candies: 3, bells: 2 },
-  title: { candies: 0, bells: 4 },
-  watch: { candies: 2, bells: 2 },
-  music: { candies: 0, bells: 6 },
-  together: { candies: 4, bells: 3 },
-  list: { candies: 3, bells: 0 },
-  profile: { candies: 0, bells: 3 },
-  stats: { candies: 3, bells: 0 },
-  settings: { candies: 2, bells: 4 },
-  news: { candies: 4, bells: 0 },
-  schedule: { candies: 0, bells: 3 },
-  search: { candies: 2, bells: 0 },
-  creator: { candies: 2, bells: 3 },
-  "visual-novels": { candies: 5, bells: 3 },
-  default: { candies: 2, bells: 2 },
-};
-
 // The string's wire: a quadratic curve from the left edge to the right, sagging towards the middle.
 // Its shape is shared by the drawn wire and the bulb positions, so the bulbs always sit on it.
 const WIRE = { start: 4, control: 22, end: 4, height: 24 };
@@ -63,11 +43,9 @@ export function buildDecorItems(view, random = Math.random, scale = 1) {
   const known = Object.prototype.hasOwnProperty.call(DECOR_MIX, view) ? view : "default";
   const full = DECOR_MIX[known];
   const count = (n) => (scale >= 1 ? n : Math.max(n > 0 ? 1 : 0, Math.round(n * scale)));
-  const extra = EXTRA_MIX[known] || EXTRA_MIX.default;
   const mix = {
     flakes: count(full.flakes), sparkles: count(full.sparkles), stars: count(full.stars),
     baubles: count(full.baubles), bulbs: count(full.bulbs), corners: full.corners,
-    candies: count(extra.candies), bells: count(extra.bells),
   };
   const between = (min, max) => round(min + random() * (max - min));
   const pick = (list) => list[Math.floor(random() * list.length)];
@@ -79,8 +57,6 @@ export function buildDecorItems(view, random = Math.random, scale = 1) {
   add("sparkle", mix.sparkles, () => ({ x: between(0, 100), y: between(5, 95), size: between(3, 6), delay: between(0, 4), dur: between(1.5, 3), c: "#ffffff" }));
   add("star", mix.stars, () => ({ x: between(0, 100), y: between(0, 100), size: between(10, 18), delay: between(0, 6), dur: between(2, 4), c: "#ffd27a" }));
   add("bauble", mix.baubles, () => ({ x: between(0, 100), size: between(12, 20), delay: between(-20, 0), dur: between(14, 26), c: COLOURS[Math.floor(random() * 4)] }));
-  add("candy", mix.candies, () => ({ x: between(0, 100), size: between(18, 26), delay: between(-16, 0), dur: between(12, 22), c: "#ff4d6d" }));
-  add("bell", mix.bells, () => ({ x: between(0, 100), size: between(12, 17), delay: between(-18, 0), dur: between(11, 19), c: "#ffd27a" }));
   // Bulbs: evenly spaced along the wire, each sitting on the curve, twinkling at its own pace.
   add("bulb", mix.bulbs, (i, n) => {
     const t = (i + 0.5) / n;

@@ -105,13 +105,13 @@ html[data-site-theme="christmas"] .xt-gift {
   user-select: none;
 }
 
-html[data-site-theme="christmas"] .xt-gift-orange {
-  width: 84px;
+html[data-site-theme="christmas"] .xt-gift-large {
+  width: 92px;
 }
 
-html[data-site-theme="christmas"] .xt-gift-green {
-  width: 88px;
-  margin-bottom: -6px;
+html[data-site-theme="christmas"] .xt-gift-small {
+  width: 66px;
+  margin-bottom: -4px;
 }
 
 html[data-site-theme="christmas"] .xt-wish {
@@ -119,6 +119,8 @@ html[data-site-theme="christmas"] .xt-wish {
   min-width: 0;
   width: 100%;
   max-width: 340px;
+  /* Room for the name line that slides in above the bar, so it never overlaps the anime tile or the tree. */
+  padding-top: 62px;
 }
 
 /* The right-hand column: the wish bar, with the anime collection tile beneath it. */
@@ -372,12 +374,8 @@ html[data-site-theme="christmas"] .xt-bar {
   border: 1px solid #d8c294;
   border-radius: 999px;
   box-shadow: 0 6px 16px rgba(122, 92, 46, 0.12);
-  overflow: hidden;
-  transition: border-radius 0.28s ease;
-}
-
-html[data-site-theme="christmas"] .xt-bar.is-open {
-  border-radius: 22px;
+  position: relative;
+  contain: layout;
 }
 
 html[data-site-theme="christmas"] .xt-bar-row {
@@ -387,24 +385,35 @@ html[data-site-theme="christmas"] .xt-bar-row {
   padding: 5px 5px 5px 16px;
 }
 
-/* The name line slides down from inside the bar, above the wish line. */
+/* The name line is laid over the top of the bar and slides down into place. It only moves and fades
+   (transform and opacity), so opening it never re-lays out the page while the decoration animates. */
 html[data-site-theme="christmas"] .xt-bar-name-wrap {
-  display: grid;
-  grid-template-rows: 0fr;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  background: #fbf4e4;
+  border: 1px solid #d8c294;
+  border-radius: 22px;
+  box-shadow: 0 6px 16px rgba(122, 92, 46, 0.12);
   opacity: 0;
-  transform: translateY(-6px);
-  transition: grid-template-rows 0.28s ease, opacity 0.22s ease, transform 0.28s ease;
+  transform: translate3d(0, 10px, 0);
+  pointer-events: none;
+  visibility: hidden;
+  transition: transform 0.22s ease-out, opacity 0.22s ease-out, visibility 0s linear 0.22s;
+  will-change: transform, opacity;
 }
 
 html[data-site-theme="christmas"] .xt-bar.is-open .xt-bar-name-wrap {
-  grid-template-rows: 1fr;
   opacity: 1;
-  transform: none;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+  visibility: visible;
+  transition: transform 0.22s ease-out, opacity 0.22s ease-out, visibility 0s;
 }
 
 html[data-site-theme="christmas"] .xt-bar-name-inner {
-  min-height: 0;
-  overflow: hidden;
+  display: block;
 }
 
 html[data-site-theme="christmas"] .xt-bar-input {
