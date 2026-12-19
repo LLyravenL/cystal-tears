@@ -9,6 +9,7 @@ import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
+import { libraryDownloadFor } from './tokyo-insider-library.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
@@ -435,6 +436,9 @@ export default function TitlePage({
     format: d.format || anime.format,
     year: d.seasonYear || anime.seasonYear,
   });
+  // A title in the Tokyo Insider library "#" list links straight to its library page, by exact name.
+  const libraryLink = libraryDownloadFor([d.title?.english, d.title?.romaji, d.title?.native, anime.title?.english, anime.title?.romaji, anime.title?.native, ...(d.synonyms || anime.synonyms || [])]);
+  const shownDownload = libraryLink || download;
   useEffect(() => {
     let cancel = false;
     setDownload(null);
@@ -573,14 +577,14 @@ export default function TitlePage({
                   {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
                   {shareNote || "Share"}
                 </button>
-                {download && (
+                {shownDownload && (
                   <a
                     className="soft-button tokyoinsider-download"
-                    href={download.url}
+                    href={shownDownload.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Download ${title(d)} (opens in a new tab)`}
-                    title={`Download ${download.title}`}
+                    title={`Download ${shownDownload.title}`}
                   >
                     <Download size={15} aria-hidden="true" />
                     <span>Download</span>
