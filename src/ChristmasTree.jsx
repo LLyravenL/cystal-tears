@@ -81,7 +81,7 @@ export default function ChristmasTreeSection() {
           <g key={`tier-${i}`} className="xt-tier">
             <path d={tier.outline} fill="url(#xt-leaf)" stroke="#041a12" strokeWidth="0.7" strokeLinejoin="round" />
             <g clipPath={`url(#xt-clip-${i})`}>
-              {tier.needles.map((n, k) => n.d && <path key={`n-${k}`} d={n.d} stroke={n.colour} strokeWidth="1.1" strokeLinecap="round" opacity="0.55" fill="none" />)}
+              {tier.needles.map((n, k) => n.d && <path key={`n-${k}`} d={n.d} stroke={n.colour} strokeWidth="1.6" strokeLinecap="round" opacity="0.4" fill="none" />)}
               <path d={tier.shade} fill="url(#xt-shade)" />
             </g>
           </g>
