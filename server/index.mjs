@@ -79,7 +79,10 @@ const corsOptions = {
 app.use(cors(corsOptions));
 // 🟢 REMOVED: app.options("*", cors(corsOptions)); - Caused Express 5 crash. cors() handles this automatically.
 
-app.use(express.json({ limit: "24kb" }));
+// Wishes may carry photos, so only the wish route takes a larger body. Everything else keeps the 24kb limit.
+const smallJson = express.json({ limit: "24kb" });
+const wishJson = express.json({ limit: "8mb" });
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/wishes" ? wishJson : smallJson)(req, res, next));
 app.use(
   "/api",
   rateLimit({
@@ -278,7 +281,7 @@ installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(
 // Visual Novels: the archive is read here so old phones never have to reach api.vndb.org.
 installVndbGateway(app, { log: (message) => console.warn(message) });
 installVnRequests(app, { log: (message) => console.warn(message), csrf });
-installWishes(app, { csrf, safeEqual, rateLimit, log: (message) => console.warn(message) });
+installWishes(app, { csrf, safeEqual, log: (message) => console.warn(message) });
 app.get("/api/discover/studio/:id", rateLimit({windowMs:60000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many studio requests. Please wait a minute before retrying."}}), asyncRoute(async(req,res)=>{
   const id=Number(req.params.id);
   if(!Number.isInteger(id)||id<1||id>1000000)return res.status(400).json({error:"Invalid studio ID."});

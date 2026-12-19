@@ -1,11 +1,10 @@
-// Christmas wishes: validation, private reading, and nothing shown publicly.
+// Christmas wishes: validation, unlimited sending, photos, and private reading. Nothing is shown publicly.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import express from "express";
-import rateLimit from "express-rate-limit";
 import { cleanWish, installWishes } from "../server/wishes.mjs";
 
 const safeEqual = (a, b) => {
@@ -15,15 +14,21 @@ const safeEqual = (a, b) => {
 };
 const csrf = (req, res, next) => (safeEqual(req.get("X-CSRF-Token"), "token-ok") ? next() : res.status(403).json({ error: "csrf" }));
 
+// A real 1x1 PNG, as a data URL.
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const NOT_AN_IMAGE = `data:image/png;base64,${Buffer.from("hello, this is text").toString("base64")}`;
+
 const dir = mkdtempSync(path.join(tmpdir(), "wishes-"));
 const file = path.join(dir, "wishes.jsonl");
+const photosDir = path.join(dir, "photos");
 const app = express();
-app.use(express.json({ limit: "24kb" }));
-installWishes(app, { csrf, safeEqual, rateLimit, file });
+app.use(express.json({ limit: "8mb" }));
+installWishes(app, { csrf, safeEqual, file, photosDir });
 const server = app.listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 process.env.ADMIN_TOKEN = "secret-admin-token-123";
+const ADMIN = { "X-Admin-Token": "secret-admin-token-123" };
 
 const post = (body, token = "token-ok") => fetch(`${base}/api/wishes`, {
   method: "POST",
@@ -33,37 +38,66 @@ const post = (body, token = "token-ok") => fetch(`${base}/api/wishes`, {
 
 const tests = [
   ["a clean wish is trimmed and named Anonymous without a name", () => {
-    assert.deepEqual(cleanWish({ message: "  merry christmas  ", name: "" }), { message: "merry christmas", name: "Anonymous" });
+    assert.deepEqual(cleanWish({ message: "  merry christmas  ", name: "" }), { message: "merry christmas", name: "Anonymous", photos: [] });
   }],
-  ["empty, over-long or wrong-type wishes are refused", () => {
-    assert.equal(cleanWish({ message: "   " }), null);
+  ["text can be up to 600 characters, names up to 40; longer is refused", () => {
+    assert.ok(cleanWish({ message: "x".repeat(600) }));
     assert.equal(cleanWish({ message: "x".repeat(601) }), null);
     assert.equal(cleanWish({ message: "ok", name: "n".repeat(41) }), null);
     assert.equal(cleanWish({ message: 42 }), null);
     assert.equal(cleanWish(null), null);
+  }],
+  ["a wish needs text or a photo", () => {
+    assert.equal(cleanWish({ message: "   " }), null);
+    assert.ok(cleanWish({ message: "", photos: [PNG] }));
+  }],
+  ["photos must be real images, at most 4 per wish", () => {
+    assert.equal(cleanWish({ message: "hi", photos: [NOT_AN_IMAGE] }), null);
+    assert.equal(cleanWish({ message: "hi", photos: ["https://example.com/a.png"] }), null);
+    assert.equal(cleanWish({ message: "hi", photos: [PNG, PNG, PNG, PNG, PNG] }), null);
+    assert.equal(cleanWish({ message: "hi", photos: [PNG, PNG] }).photos.length, 2);
   }],
   ["a wish without the security token is refused and nothing is saved", async () => {
     const r = await post({ message: "hello" }, "wrong");
     assert.equal(r.status, 403);
     assert.equal(existsSync(file), false);
   }],
-  ["a valid wish is saved privately (201)", async () => {
-    const r = await post({ message: "A happy Christmas to you", name: "Mika" });
+  ["there is no limit on how many wishes can be sent", async () => {
+    for (let i = 0; i < 12; i += 1) {
+      const r = await post({ message: `wish number ${i}` });
+      assert.equal(r.status, 201, `wish ${i} was refused`);
+    }
+    const lines = readFileSync(file, "utf8").trim().split("\n");
+    assert.equal(lines.length, 12);
+  }],
+  ["a wish with text and a photo is saved, and the photo is stored privately", async () => {
+    const r = await post({ message: "a bike for Christmas", name: "Mika", photos: [PNG] });
     assert.equal(r.status, 201);
-    const saved = JSON.parse(readFileSync(file, "utf8").trim());
-    assert.equal(saved.message, "A happy Christmas to you");
-    assert.equal(saved.name, "Mika");
-    assert.ok(saved.id && saved.at);
+    const entries = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    const last = entries[entries.length - 1];
+    assert.equal(last.message, "a bike for Christmas");
+    assert.equal(last.name, "Mika");
+    assert.equal(last.photos.length, 1);
+    assert.ok(existsSync(path.join(photosDir, last.photos[0])));
+    assert.equal(readdirSync(photosDir).length, 1);
   }],
   ["reading wishes needs the secret admin token; without it the route is hidden", async () => {
     assert.equal((await fetch(`${base}/api/admin/wishes`)).status, 404);
     assert.equal((await fetch(`${base}/api/admin/wishes`, { headers: { "X-Admin-Token": "nope" } })).status, 404);
-    const ok = await fetch(`${base}/api/admin/wishes`, { headers: { "X-Admin-Token": "secret-admin-token-123" } });
+    const ok = await fetch(`${base}/api/admin/wishes`, { headers: ADMIN });
     assert.equal(ok.status, 200);
     const body = await ok.json();
-    assert.equal(body.count, 1);
-    assert.equal(body.wishes[0].message, "A happy Christmas to you");
+    assert.equal(body.count, 13);
     assert.equal(ok.headers.get("cache-control"), "no-store");
+  }],
+  ["a stored wish photo is served only to the owner", async () => {
+    const body = await (await fetch(`${base}/api/admin/wishes`, { headers: ADMIN })).json();
+    const photo = body.wishes.find((w) => w.photos.length).photos[0];
+    assert.equal((await fetch(`${base}/api/admin/wish-photos/${photo}`)).status, 404);
+    const ok = await fetch(`${base}/api/admin/wish-photos/${photo}`, { headers: ADMIN });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get("content-type"), "image/png");
+    assert.equal((await fetch(`${base}/api/admin/wish-photos/..%2Fwishes.jsonl`, { headers: ADMIN })).status, 404);
   }],
   ["there is no public route that lists wishes", async () => {
     assert.equal((await fetch(`${base}/api/wishes`)).status, 404);
