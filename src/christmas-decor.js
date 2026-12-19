@@ -14,12 +14,12 @@ export const LIGHT_COLORS = {
   violet: { label: "Violet dream", colors: ["#c79bff", "#ffd27a", "#8fe3ff"] },
 };
 export const LIGHT_PATTERNS = {
-  twinkle: { label: "Gentle twinkle" },
-  steady: { label: "Steady glow" },
-  chase: { label: "Chase along the string" },
-  blink: { label: "Blink together" },
-  wave: { label: "Wave" },
-  pulse: { label: "Soft pulse" },
+  twinkle: { label: "Gentle twinkle", blurb: "Each bulb flickers at its own pace." },
+  steady: { label: "Steady glow", blurb: "Every bulb stays lit, with no motion." },
+  chase: { label: "Chase", blurb: "A bright spark runs along the string." },
+  alternate: { label: "Alternate", blurb: "Every other bulb flashes in turn." },
+  breathe: { label: "Breathe", blurb: "The whole string swells and fades together." },
+  wave: { label: "Wave", blurb: "A slow swell travels from left to right." },
 };
 
 // How one bulb blinks under a pattern: its delay, its cycle length and the animation it uses.
@@ -27,10 +27,10 @@ export function bulbTiming(pattern, i, n, random = Math.random) {
   const round2 = (x) => Math.round(x * 100) / 100;
   switch (pattern) {
     case "steady": return { delay: 0, dur: 1, anim: "none" };
-    case "chase": return { delay: round2((i / n) * 1.6), dur: 1.6, anim: "blink" };
-    case "blink": return { delay: 0, dur: 1.4, anim: "blink" };
-    case "wave": return { delay: round2((i / n) * 2), dur: 2.2, anim: "twinkle" };
-    case "pulse": return { delay: 0, dur: 2.6, anim: "twinkle" };
+    case "chase": return { delay: round2((i / n) * 1.6), dur: 1.6, anim: "spike" };
+    case "alternate": return { delay: round2((i % 2) * 0.7), dur: 1.4, anim: "blink" };
+    case "breathe": return { delay: 0, dur: 4, anim: "breathe" };
+    case "wave": return { delay: round2((i / n) * 3), dur: 3, anim: "swell" };
     default: return { delay: round2(-2 + random() * 2), dur: round2(0.8 + random() * 1.4), anim: "twinkle" };
   }
 }
@@ -88,7 +88,6 @@ export const STATIC_SPOTS = {
 export const FRAME_SPOTS = [
   ["bow", "tl", 0, 0, 120],
   ["holly", "tr", 10, 60, 80],
-  ["cane", "bl", 6, 240, 70],
   ["cane", "br", 6, 240, 70],
 ];
 
@@ -179,10 +178,18 @@ function nodeFor(item) {
 }
 
 // The CSS animation a bulb (and its light pool) uses. Pools share it, so they blink in step with their bulb.
+const BULB_KEYFRAMES = {
+  twinkle: ["xmas-twinkle-bulb", "ease-in-out", "alternate"],
+  blink: ["xmas-blink-bulb", "ease-in-out", "alternate"],
+  spike: ["xmas-spike-bulb", "linear", "normal"],
+  breathe: ["xmas-breathe-bulb", "ease-in-out", "alternate"],
+  swell: ["xmas-swell-bulb", "ease-in-out", "alternate"],
+};
 export function bulbAnimation(item) {
-  if (item.anim === "none") return "none";
-  const name = item.anim === "blink" ? "xmas-blink-bulb" : "xmas-twinkle-bulb";
-  return `${name} ${item.dur}s ease-in-out ${item.delay}s infinite alternate`;
+  const entry = BULB_KEYFRAMES[item.anim];
+  if (!entry) return "none";
+  const [name, easing, direction] = entry;
+  return `${name} ${item.dur}s ${easing} ${item.delay}s infinite ${direction}`;
 }
 
 // Builds or refreshes the layer for a page. Returns the layer element.
@@ -231,7 +238,22 @@ export function mountDecor(view, lights = {}, ambient = false) {
     nodes.unshift(...pools, dim);
   }
   layer.replaceChildren(...nodes);
+  sizeLayer(layer);
   return layer;
+}
+
+// The layer covers the whole page, so it scrolls with the content: the bulbs stay at the bottom of the page,
+// and the ornaments stay where they are on the page, not on the screen.
+let layerObserver = null;
+function sizeLayer(layer) {
+  layer.style.height = `${Math.max(document.documentElement.scrollHeight, window.innerHeight)}px`;
+  if (!layerObserver && typeof ResizeObserver !== "undefined") {
+    layerObserver = new ResizeObserver(() => {
+      const current = document.getElementById(LAYER_ID);
+      if (current) sizeLayer(current);
+    });
+    layerObserver.observe(document.body);
+  }
 }
 
 export function unmountDecor() {
