@@ -27,6 +27,9 @@ export const DECOR_MIX = {
   default: { flakes: 24, sparkles: 6, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
 };
 
+// Ornaments with a PNG artwork (found online, transparent background).
+export const PNG_DECO = new Set(["stocking", "snowman", "candle", "gingerbread", "bell", "bauble", "snowflake", "lantern", "robin", "holly"]);
+
 // Static ornaments per section: pinned to the page's corners. They never move.
 // Each spot: which ornament, the corner it is pinned to (br, bl or tr), how far in from the two edges of that
 // corner, and its size, in pixels. The top-left corner is left free for the menu button.
@@ -113,7 +116,9 @@ function nodeFor(item) {
   if (item.kind === "deco") {
     el.dataset.name = item.name;
     el.dataset.corner = item.corner;
-    el.style.backgroundImage = `url("/christmas/deco/${item.name}.svg")`;
+    // Human-made PNG artwork where we have it; the drawn SVG otherwise.
+    const ext = PNG_DECO.has(item.name) ? "png" : "svg";
+    el.style.backgroundImage = `url("/christmas/deco/${item.name}.${ext}")`;
     el.style.setProperty("--ox", `${item.x}`);
     el.style.setProperty("--oy", `${item.y}`);
     el.style.setProperty("--size", `${item.size}px`);
