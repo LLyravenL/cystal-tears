@@ -728,8 +728,13 @@ html[data-site-theme="christmas"] .xt-admin-missing {
     font-size: 23px;
   }
 
+  /* Phones: four covers across the rail at once. Three gaps of 8px sit between them. */
+  html[data-site-theme="christmas"] .xt-rail {
+    gap: 8px;
+  }
+
   html[data-site-theme="christmas"] .xt-rail li {
-    flex-basis: 104px;
+    flex: 0 0 calc((100% - 24px) / 4);
   }
 
   html[data-site-theme="christmas"] .xt-tree {
