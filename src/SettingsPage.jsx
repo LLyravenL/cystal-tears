@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
-import { LIGHT_COLORS, LIGHT_PATTERNS, bulbTiming } from "./christmas-decor.js";
+import { LIGHT_COLORS, LIGHT_PATTERNS, bulbTiming, bulbAnimation } from "./christmas-decor.js";
 import { useContext } from "react";
 import "./settings.css";
 
@@ -85,7 +85,7 @@ function LightPreview({ color, pattern }) {
     <span className="xl-wire" aria-hidden="true" />
     {Array.from({ length: count }, (_, i) => {
       const timing = bulbTiming(pattern, i, count);
-      const anim = timing.anim === "none" ? "none" : `${timing.anim === "blink" ? "xmas-blink-bulb" : "xmas-twinkle-bulb"} ${timing.dur}s ease-in-out ${timing.delay}s infinite alternate`;
+      const anim = bulbAnimation({ ...timing, anim: timing.anim });
       return <span key={i} className="xl-bulb" style={{ left: `${((i + 0.5) / count) * 100}%`, background: palette[i % palette.length], boxShadow: `0 0 8px 2px ${palette[i % palette.length]}`, animation: anim }} />;
     })}
   </div>;
@@ -94,22 +94,27 @@ function LightPreview({ color, pattern }) {
 // Christmas addon's string-light settings: colour and pattern presets, ambience mode, and a live preview.
 function LightSettings({ xmasLights, setXmasLights, onBack }) {
   const t = useContext(LangContext);
+  const colorEntries = Object.entries(LIGHT_COLORS);
+  const patternEntries = Object.entries(LIGHT_PATTERNS);
   return <>
     <button type="button" className="os-back-link" onClick={onBack}><ChevronLeft size={15} />{t("Back")}</button>
     <SectionHeading aside="CHRISTMAS ADDON">String lights</SectionHeading>
-    <p className="os-panel-intro">Choose how the string lights look. The preview shows only the lights.</p>
+    <p className="os-panel-intro">Pick a colour and a pattern. The preview shows only the lights.</p>
     <LightPreview color={xmasLights.color} pattern={xmasLights.pattern} />
-    <SectionHeading aside="6 PRESETS">Colour</SectionHeading>
+    <SectionHeading aside={`${colorEntries.length} PRESETS`}>Colour</SectionHeading>
     <div className="os-preset-grid" role="group" aria-label="String light colour">
-      {Object.entries(LIGHT_COLORS).map(([key, preset]) => <button key={key} type="button" className={`os-preset${xmasLights.color === key ? " is-on" : ""}`} aria-pressed={xmasLights.color === key} onClick={() => setXmasLights({ color: key })}>
-        <span className="os-preset-title">{preset.label}</span>
-        <span className="xl-swatches" aria-hidden="true">{preset.colors.slice(0, 4).map((c) => <i key={c} style={{ background: c }} />)}</span>
+      {colorEntries.map(([key, preset]) => <button type="button" key={key} onClick={() => setXmasLights({ color: key })} className={`os-preset-card${xmasLights.color === key ? " is-selected" : ""}`} aria-pressed={xmasLights.color === key}>
+        <span className="os-preset-top"><i>{xmasLights.color === key ? "ACTIVE" : ""}</i></span>
+        <strong>{preset.label}</strong>
+        <span className="xl-swatches" aria-hidden="true">{preset.colors.slice(0, 5).map((c) => <i key={c} style={{ background: c }} />)}</span>
       </button>)}
     </div>
-    <SectionHeading aside="6 PATTERNS">Pattern</SectionHeading>
+    <SectionHeading aside={`${patternEntries.length} PATTERNS`}>Pattern</SectionHeading>
     <div className="os-preset-grid" role="group" aria-label="String light pattern">
-      {Object.entries(LIGHT_PATTERNS).map(([key, pattern]) => <button key={key} type="button" className={`os-preset${xmasLights.pattern === key ? " is-on" : ""}`} aria-pressed={xmasLights.pattern === key} onClick={() => setXmasLights({ pattern: key })}>
-        <span className="os-preset-title">{pattern.label}</span>
+      {patternEntries.map(([key, pattern]) => <button type="button" key={key} onClick={() => setXmasLights({ pattern: key })} className={`os-preset-card${xmasLights.pattern === key ? " is-selected" : ""}`} aria-pressed={xmasLights.pattern === key}>
+        <span className="os-preset-top"><i>{xmasLights.pattern === key ? "ACTIVE" : ""}</i></span>
+        <strong>{pattern.label}</strong>
+        <small>{pattern.blurb}</small>
       </button>)}
     </div>
     <SettingsSwitch label="Ambience mode" description="Dims the anime player so only the string lights glow. Buttons stay readable." icon={Sparkles} checked={xmasLights.ambience === true} onChange={(value) => setXmasLights({ ambience: value })} />
