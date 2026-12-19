@@ -1,22 +1,22 @@
-/* The Christmas tree section. It is rendered only while Christmas mode is on, so it is scoped to that mode.
+/* The Christmas section. It is rendered only while Christmas mode is on, so it is scoped to that mode.
    It uses the site's own glass panel and ink colours, so it sits with the rest of the page. */
 html[data-site-theme="christmas"] .xt-section {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 28px 36px;
-  max-width: 860px;
+  gap: 24px 32px;
+  max-width: 980px;
   margin: 40px auto 8px;
-  padding: 28px 32px;
+  padding: 26px 30px;
   border: 1px solid rgba(217, 164, 65, 0.45);
   background: rgba(241, 255, 255, 0.55);
   color: var(--ink);
 }
 
 html[data-site-theme="christmas"] .xt-copy {
-  flex: 1 1 260px;
-  max-width: 340px;
+  flex: 1 1 220px;
+  max-width: 260px;
 }
 
 html[data-site-theme="christmas"] .xt-eyebrow {
@@ -32,7 +32,7 @@ html[data-site-theme="christmas"] .xt-copy h2 {
   margin: 6px 0 10px;
   color: var(--ink);
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 400;
 }
 
@@ -41,35 +41,89 @@ html[data-site-theme="christmas"] .xt-copy p:last-child {
   line-height: 1.6;
 }
 
+html[data-site-theme="christmas"] .xt-figure {
+  flex: 0 0 auto;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 html[data-site-theme="christmas"] .xt-tree {
-  flex: 0 1 300px;
-  width: 300px;
-  max-width: 100%;
+  display: block;
+  width: 260px;
   height: auto;
-  overflow: visible;
+  filter: drop-shadow(0 10px 14px rgba(11, 42, 58, 0.25));
 }
 
-html[data-site-theme="christmas"] .xt-bauble {
-  filter: drop-shadow(0 1px 1px rgba(10, 42, 32, 0.35));
+html[data-site-theme="christmas"] .xt-gifts {
+  width: 200px;
+  height: auto;
+  margin-top: -52px;
 }
 
-html[data-site-theme="christmas"] .xt-star {
-  filter: drop-shadow(0 0 6px rgba(255, 210, 122, 0.8));
+html[data-site-theme="christmas"] .xt-picks {
+  flex: 0 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-html[data-site-theme="christmas"] .xt-bulb {
-  animation: xt-twinkle 1.8s ease-in-out infinite alternate;
+html[data-site-theme="christmas"] .xt-picks-title {
+  margin: 0 0 2px;
+  color: #a9742a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
-@keyframes xt-twinkle {
-  from { opacity: 0.35; }
-  to { opacity: 1; }
+html[data-site-theme="christmas"] .xt-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(22, 72, 88, 0.12);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html[data-site-theme="christmas"] .xt-bulb {
-    animation: none;
-  }
+html[data-site-theme="christmas"] .xt-pick-art {
+  flex: 0 0 56px;
+  height: 78px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #cfe8ee;
+  display: grid;
+  place-items: center;
+}
+
+html[data-site-theme="christmas"] .xt-pick-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+html[data-site-theme="christmas"] .xt-pick-empty {
+  color: #a9742a;
+  font-size: 20px;
+}
+
+html[data-site-theme="christmas"] .xt-pick h3 {
+  margin: 0 0 3px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+html[data-site-theme="christmas"] .xt-pick p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 @media (max-width: 760px) {
@@ -79,6 +133,105 @@ html[data-site-theme="christmas"] .xt-bulb {
   }
 
   html[data-site-theme="christmas"] .xt-copy h2 {
-    font-size: 26px;
+    font-size: 24px;
   }
+
+  html[data-site-theme="christmas"] .xt-tree {
+    width: 200px;
+  }
+}
+
+/* The wish box. Also scoped to Christmas mode. */
+html[data-site-theme="christmas"] .xt-wishes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px 32px;
+  align-items: flex-start;
+  max-width: 980px;
+  margin: 24px auto 8px;
+  padding: 24px 30px;
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  background: rgba(241, 255, 255, 0.55);
+  color: var(--ink);
+}
+
+html[data-site-theme="christmas"] .xt-wishes-copy {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-copy h2 {
+  margin: 6px 0 8px;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-copy p:last-child {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-form {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 12px;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-form input,
+html[data-site-theme="christmas"] .xt-wishes-form textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 72, 88, 0.25);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+}
+
+html[data-site-theme="christmas"] .xt-wishes-form textarea {
+  resize: vertical;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-actions button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #b8325a;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-ok {
+  color: #2f7a52;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html[data-site-theme="christmas"] .xt-wishes-error {
+  color: #b8325a;
+  font-size: 13px;
 }
