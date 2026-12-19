@@ -119,8 +119,9 @@ const cases = [
     const section = readFileSync(new URL("../src/ChristmasTree.jsx", import.meta.url), "utf8");
     assert.match(section, /src="\/christmas\/tree\.png"/);
     assert.match(section, /className="xt-gifts"/);
-    assert.ok((section.match(/\{ mal: \d+, title:/g) || []).length >= 20, "at least 20 Christmas anime picks");
-    assert.match(section, /className=\"xt-see-all\"/, "a See all button");
+    assert.equal((section.match(/\{ mal: \d+, title:/g) || []).length, 18, "the top 18 Christmas anime picks");
+    assert.match(section, /className=\"xt-rail\"/, "the covers sit in one row on phones, a grid from tablet up");
+    assert.doesNotMatch(section, /xt-see-all/, "no See all split: all 18 covers show");
     assert.doesNotMatch(section, /xt-pick-text|<h3>\{pick\.title\}/, "the cards are pictures only, no text");
     assert.match(section, /fetchJikan\(`anime\/\$\{pick\.mal\}\/full`\)/);
     assert.match(section, /onClick=\{open\}/, "a card click opens its anime");
