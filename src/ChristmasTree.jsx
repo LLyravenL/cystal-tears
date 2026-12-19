@@ -86,7 +86,15 @@ export default function ChristmasTreeSection({ onOpen }) {
   const [browse, setBrowse] = useState(false);
   const covers = useCovers();
   const railRef = useRef(null);
-  const scrollRail = (dir) => railRef.current?.scrollBy({ left: dir * 260, behavior: "smooth" });
+  // Each click moves the rail by one cover: its width plus the gap between covers.
+  const scrollRail = (dir) => {
+    const list = railRef.current;
+    if (!list) return;
+    const card = list.querySelector("li");
+    const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+    const step = card ? card.getBoundingClientRect().width + gap : 120;
+    list.scrollBy({ left: dir * step, behavior: "smooth" });
+  };
 
   // Only the number of wishes is public. Refreshed on load, after a wish is sent, and when the admin panel opens.
   const loadCount = () => {
