@@ -9,7 +9,7 @@ import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import { loadTokyoInsider } from './tokyoinsider.js';
-import { libraryDownloadFor } from './tokyo-insider-library.js';
+import { libraryDownloadForMal } from './tokyo-insider-library.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
@@ -436,15 +436,19 @@ export default function TitlePage({
     format: d.format || anime.format,
     year: d.seasonYear || anime.seasonYear,
   });
-  // A title in the Tokyo Insider library "#" list links straight to its library page, by exact name.
-  const libraryLink = libraryDownloadFor([d.title?.english, d.title?.romaji, d.title?.native, anime.title?.english, anime.title?.romaji, anime.title?.native, ...(d.synonyms || anime.synonyms || [])]);
-  const shownDownload = libraryLink || download;
+  // Tokyo Insider's own download is looked up first. Only when it has no page for this title does a
+  // title in the library "#" list fall back to its library page, so the existing button always wins.
+  const [downloadChecked, setDownloadChecked] = useState(false);
+  const libraryLink = libraryDownloadForMal(malId);
+  const shownDownload = download || (downloadChecked ? libraryLink : null);
   useEffect(() => {
     let cancel = false;
     setDownload(null);
+    setDownloadChecked(false);
     if (malId) loadTokyoInsider(Number(malId), JSON.parse(downloadHints)).then((match) => {
-      if (!cancel) setDownload(match);
+      if (!cancel) { setDownload(match); setDownloadChecked(true); }
     });
+    else setDownloadChecked(true);
     return () => { cancel = true; };
   }, [malId, downloadHints]);
 
