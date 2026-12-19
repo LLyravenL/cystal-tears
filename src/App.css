@@ -4083,6 +4083,23 @@ html[data-ct-density="spacious"] .shelf-row { gap: 17px; }
   }
 }
 
+/* Phones: the menu panel scrolls on its own. Strict containment, the frosted backdrop and the promoted
+   list all stay off the scrolling panel, so a finger drag moves the list up and down. */
+@media (max-width: 760px) {
+  .sidebar {
+    contain: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow-y: scroll !important;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
+  }
+  .sidebar-nav-content {
+    contain: none;
+    transform: none;
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Part players: a title whose episodes are several YouTube videos. The stage
    keeps the 16:9 box the player card already reserves; the bar underneath is

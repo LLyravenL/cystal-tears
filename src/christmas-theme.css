@@ -227,6 +227,15 @@ html[data-site-theme="christmas"] .xmas-bulb {
   to { opacity: 1; }
 }
 
+/* The page-change burst: fixed to the device screen, so its confetti falls to the bottom of the screen. */
+html[data-site-theme="christmas"] .xmas-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  contain: layout style paint;
+}
+
 /* A soft shimmer that glides across the screen on each page change. It is translucent, so text stays readable. */
 html[data-site-theme="christmas"] .xmas-shimmer {
   position: absolute;
