@@ -26,8 +26,14 @@ html[data-site-theme="christmas"] .aero-app::before {
   background-position: 0 0, 0 0, 32px 0;
   box-shadow: 0 2px 0 rgba(217, 164, 65, 0.6);
   transform-origin: 50% 0;
-  will-change: transform;
-  animation: xmas-sway-bunting 5s ease-in-out infinite alternate;
+  will-change: transform, filter;
+  animation: xmas-sway-bunting 5s ease-in-out infinite alternate, xmas-bunting-glow 1.6s ease-in-out infinite alternate;
+}
+
+/* The pink and gold dots glow like string lights: the bar brightens and halos softly, in step. */
+@keyframes xmas-bunting-glow {
+  from { filter: drop-shadow(0 0 1px rgba(255, 210, 122, 0.5)) brightness(0.9); }
+  to { filter: drop-shadow(0 0 5px rgba(255, 107, 138, 0.95)) drop-shadow(0 0 4px rgba(255, 210, 122, 0.95)) brightness(1.15); }
 }
 
 @keyframes xmas-sway-bunting {
@@ -263,6 +269,19 @@ html[data-site-theme="christmas"].xmas-idle .xmas-decor * {
   animation-play-state: paused !important;
 }
 
+
+/* Light pools for ambience mode: each one sits under its bulb and blinks on the bulb's own timing. */
+html[data-site-theme="christmas"] .xmas-halo {
+  --r: 64px;
+  position: absolute;
+  left: calc(var(--x) * 1% - var(--r));
+  bottom: calc(var(--y) * 1px + 3.5px - var(--r));
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0%, transparent 68%);
+  opacity: 0.8;
+}
 
 /* Ambience mode: a soft dim over the anime player. Light enough that the buttons stay readable. */
 html[data-site-theme="christmas"] .xmas-ambience {
