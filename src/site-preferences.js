@@ -73,4 +73,4 @@ export const GRAPHICS_PRESETS = {
 };
 
 export const SOUND_DEFAULTS = { musicVolume: 70, interfaceVolume: 35 };
-export const WATCH_DEFAULTS = { defaultVariant: "sub", defaultProvider: "mclaren" };
+export const WATCH_DEFAULTS = { defaultVariant: "sub", defaultProvider: "mclaren", autoNext: false };
