@@ -42,8 +42,8 @@ html[data-site-theme="christmas"] .xt-copy p:last-child {
 }
 
 html[data-site-theme="christmas"] .xt-tree {
-  flex: 0 1 230px;
-  width: 230px;
+  flex: 0 1 300px;
+  width: 300px;
   max-width: 100%;
   height: auto;
   overflow: visible;
