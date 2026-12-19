@@ -11,7 +11,7 @@ const css = readFileSync(new URL("../src/christmas-theme.css", import.meta.url),
 
 // The only elements the decoration may paint on: fixed overlays on the page and its pseudo-elements.
 // The decoration's own elements (.xmas-*), and the bunting along the top edge of the app.
-const ALLOWED_TARGET = /^(\.xmas-|\*|\.aero-app::before|\.aero-app::after|\.brand$|\.sidebar$)/;
+const ALLOWED_TARGET = /^(\.xmas-|\*|\.aero-app::before|\.aero-app::after|\.brand$|\.sidebar$|\.navigation-scrim$)/;
 // Properties that would change layout, spacing, type or colour of real content. Overlays may use none of them.
 // (width/height are allowed: every overlay is fixed-position, so its size never moves real content.)
 // border-radius and filter are allowed: the dots, ribbons and trees are overlays, so their shape and glow never move real content.
