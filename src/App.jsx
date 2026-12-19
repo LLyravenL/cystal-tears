@@ -22,7 +22,6 @@ import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-prefer
 import { applyChristmas, readChristmas, setChristmas } from "./site-theme.js";
 import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
 import ChristmasTree from "./ChristmasTree.jsx";
-import ChristmasWishes from "./ChristmasWishes.jsx";
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
@@ -1165,8 +1164,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                 ))}
               </div>
               {catalogError && <ErrorNotice text={catalogError} retry={() => setReload((x) => x + 1)} />}
-              {christmas && <ChristmasTree />}
-              {christmas && <ChristmasWishes />}
+              {christmas && <ChristmasTree onOpen={openTitle} />}
               <div className="home-shelves">
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">

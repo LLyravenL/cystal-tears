@@ -65,6 +65,17 @@ export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_
     res.status(201).json({ ok: true });
   });
 
+  // Public, but only the number: the admin button shows how many wishes are waiting. Nothing inside them is shared.
+  app.get("/api/wishes/count", async (req, res) => {
+    let count = 0;
+    try {
+      count = (await readFile(file, "utf8")).split("\n").filter(Boolean).length;
+    } catch (error) {
+      if (error.code !== "ENOENT") return res.status(500).json({ error: "The count could not be read." });
+    }
+    return res.set("Cache-Control", "no-store").json({ count });
+  });
+
   // Private: only with the secret token set in the server environment. Hidden entirely when it is not set.
   const hidden = (req, res) => {
     const token = process.env.ADMIN_TOKEN;

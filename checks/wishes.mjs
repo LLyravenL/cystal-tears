@@ -99,6 +99,13 @@ const tests = [
     assert.equal(ok.headers.get("content-type"), "image/png");
     assert.equal((await fetch(`${base}/api/admin/wish-photos/..%2Fwishes.jsonl`, { headers: ADMIN })).status, 404);
   }],
+  ["the public count shows only the number of wishes, never their contents", async () => {
+    const r = await fetch(`${base}/api/wishes/count`);
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.equal(body.count, 13);
+    assert.deepEqual(Object.keys(body), ["count"]);
+  }],
   ["there is no public route that lists wishes", async () => {
     assert.equal((await fetch(`${base}/api/wishes`)).status, 404);
   }],
