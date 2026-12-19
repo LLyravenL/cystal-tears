@@ -105,12 +105,12 @@ html[data-site-theme="christmas"] .xt-gift {
   user-select: none;
 }
 
-html[data-site-theme="christmas"] .xt-gift-gold {
-  width: 96px;
+html[data-site-theme="christmas"] .xt-gift-orange {
+  width: 84px;
 }
 
-html[data-site-theme="christmas"] .xt-gift-red {
-  width: 92px;
+html[data-site-theme="christmas"] .xt-gift-green {
+  width: 88px;
   margin-bottom: -6px;
 }
 
@@ -119,6 +119,18 @@ html[data-site-theme="christmas"] .xt-wish {
   min-width: 0;
   width: 100%;
   max-width: 340px;
+}
+
+/* The right-hand column: the wish bar, with the anime collection tile beneath it. */
+html[data-site-theme="christmas"] .xt-side {
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  justify-items: stretch;
+  flex: 0 1 360px;
+  width: 100%;
+  max-width: 360px;
+  min-width: 0;
 }
 
 /* The anime block: a compact collection tile, which opens one horizontal row of covers on every screen size. */
@@ -285,6 +297,11 @@ html[data-site-theme="christmas"] .xt-pick-empty {
 @media (min-width: 900px) {
   html[data-site-theme="christmas"] .xt-panel-main {
     gap: 30px;
+  }
+
+  html[data-site-theme="christmas"] .xt-side {
+    flex: 0 1 380px;
+    max-width: 380px;
   }
 
   html[data-site-theme="christmas"] .xt-stage {
