@@ -3423,3 +3423,95 @@ html.ct-girl-silhouette .ct-splash-girl-echo { opacity: .18; }
     overflow: visible;
   }
 }
+
+/* Christmas addon in Settings: the live preview of the lights only, and its swatches. These rules do not depend on the
+   Christmas attribute, so the preview works in the settings page even while the addon is off. */
+.xl-preview {
+  position: relative;
+  height: 64px;
+  margin: 10px 0 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #0d1b33, #142a4a);
+  overflow: hidden;
+}
+
+.xl-wire {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: 14px;
+  height: 2px;
+  background: #1f2a36;
+}
+
+.xl-bulb {
+  position: absolute;
+  top: 22px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4px;
+  border-radius: 50%;
+  --dur: 1.2s;
+}
+
+.xl-swatches {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.xl-swatches i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.os-theme-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 8px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.os-theme-card.is-on {
+  border-color: #ffd27a;
+  background: rgba(255, 210, 122, 0.12);
+}
+
+.os-theme-card .os-row-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.os-theme-card .os-row-copy small {
+  opacity: 0.75;
+}
+
+.os-link-button,
+.os-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.os-link-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
