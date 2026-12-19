@@ -57,7 +57,7 @@ import "./watch-performance.css";
 import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
-import { useEpisodeProgress, announceEpisodeProgress } from "./watch-progress.js";
+import { useEpisodeProgress, announceEpisodeProgress, crossedAutoNext } from "./watch-progress.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
@@ -1271,6 +1271,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           )}
           
           {view === "watch" && selected && <WatchPage
+            autoNext={!!watchPreferences.autoNext}
             account={account}
             anime={selected}
             episode={episode}
@@ -2286,7 +2287,7 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
   );
 }
 
-export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
+export function WatchPage({ anime, autoNext = false, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
   const t = useT();
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
@@ -2394,6 +2395,19 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
   const episodeProgress = useEpisodeProgress({ animeId: playerId, episode, provider, protocol: special?.progress || p.progress, special, src, frameRef });
+  // Autoplay needs a progress feed from this player. A player without one gets a note instead.
+  const progressFeed = Boolean(special?.progress || p.progress);
+  const canAutoNext = autoNext && progressFeed && episodeEnabled && total > 0 && episode < total && detail?.status !== "NOT_YET_RELEASED";
+  const autoNextSeen = useRef({ episode: null, last: 0 });
+  useEffect(() => {
+    const now = episodeProgress[episode];
+    if (typeof now !== "number") return;
+    const seen = autoNextSeen.current;
+    if (seen.episode !== episode) { autoNextSeen.current = { episode, last: now }; return; }
+    const crossed = crossedAutoNext(seen.last, now);
+    seen.last = now;
+    if (crossed && canAutoNext) onEpisode(episode + 1);
+  }, [episodeProgress, episode, canAutoNext]);
 
   // A full soft-green glass card marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
@@ -2482,6 +2496,7 @@ export function WatchPage({ anime, episode, onEpisode, variant, onVariant, provi
                 <button className="soft-button" disabled={episode >= max || detail?.status === "NOT_YET_RELEASED"} onClick={() => onEpisode(episode + 1)}>{t("Next")}<ChevronRight size={16} /></button>
               </>
             )}
+            {autoNext && !progressFeed && <p className="watch-autonext-note">Autoplay can't follow this player, so use Next to change episodes.</p>}
             {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
             {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
           </div>
