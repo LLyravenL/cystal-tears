@@ -552,6 +552,7 @@ export default function SettingsPage({
         <p className="os-panel-intro">These defaults are used when you open a title. You can still change both on each watch page.</p>
         <SettingsSelect label="Preferred audio" description="The default audio choice for newly opened titles." value={watchPreferences.defaultVariant === "dub" ? "dub" : "sub"} options={[["sub", "Subtitled"], ["dub", "Dubbed"]]} onChange={(value) => setWatchPref("defaultVariant", value)} />
         <SettingsSelect label="Preferred player" description="The default provider when opening a title to watch." value={PROVIDERS.some(([key]) => key === watchPreferences.defaultProvider) ? watchPreferences.defaultProvider : "mclaren"} options={PROVIDERS} onChange={(value) => setWatchPref("defaultProvider", value)} />
+        <SettingsSwitch label="Autoplay next episode" description="When an episode reaches its end on the player, the next episode opens. Players without progress reports need Next." checked={!!watchPreferences.autoNext} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNext: value }))} icon={Clapperboard} />
         <InfoCard icon={Clapperboard} title="You’re always in control">The selected provider and audio can still be changed from the watch page.</InfoCard>
       </>;
       case "profile": return <>
