@@ -207,3 +207,6 @@
 }
 
 }
+
+/* Shown under the playback controls when autoplay is on but the player reports no progress. */
+.watch-autonext-note { margin: 6px 1px 0; color: #537c85; font-size: 11px; line-height: 1.4; }
