@@ -36,6 +36,8 @@ export default function ChristmasWishes() {
   const [name, setName] = useState("");
   const [photos, setPhotos] = useState([]);
   const [status, setStatus] = useState({ state: "idle", text: "" });
+  const [focused, setFocused] = useState(false);
+  const nameOpen = focused || name.trim().length > 0;
   const fileInput = useRef(null);
   const busy = status.state === "sending" || status.state === "reading";
   const canSend = (message.trim() || photos.length > 0) && !busy;
@@ -82,8 +84,29 @@ export default function ChristmasWishes() {
   }
 
   return (
-    <form className="xt-bar-form" onSubmit={send}>
-      <div className="xt-bar">
+    <form
+      className="xt-bar-form"
+      onSubmit={send}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
+    >
+      <div className={`xt-bar${nameOpen ? " is-open" : ""}`}>
+        <div className="xt-bar-name-wrap" aria-hidden={!nameOpen}>
+          <div className="xt-bar-name-inner">
+            <input
+              className="xt-bar-name"
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name (optional)"
+              aria-label="Your name (optional)"
+              tabIndex={nameOpen ? 0 : -1}
+            />
+          </div>
+        </div>
+        <div className="xt-bar-row">
         <input
           className="xt-bar-input"
           value={message}
@@ -99,6 +122,7 @@ export default function ChristmasWishes() {
           <Send size={15} aria-hidden="true" />
         </button>
         <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={addPhotos} />
+        </div>
       </div>
       {photos.length > 0 && (
         <div className="xt-bar-photos">
@@ -112,14 +136,6 @@ export default function ChristmasWishes() {
           ))}
         </div>
       )}
-      <input
-        className="xt-bar-name"
-        value={name}
-        maxLength={40}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="Your name (optional)"
-        aria-label="Your name (optional)"
-      />
       {status.text && <p className={`xt-bar-status is-${status.state}`} role={status.state === "error" ? "alert" : "status"}>{status.text}</p>}
     </form>
   );
