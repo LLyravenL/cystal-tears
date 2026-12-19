@@ -388,6 +388,8 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [discoverSearch, setDiscoverSearch] = useState(initialNavigation.discoverSearch);
   const [genre, setGenre] = useState(initialNavigation.genre);
   const [menu, setMenu] = useState(false);
+  // The mobile menu marks <html> so the ambience dim steps aside while the menu is open.
+  useEffect(() => { document.documentElement.classList.toggle("xmas-menu-open", menu); }, [menu]);
   const [compact, setCompact] = useState(() => matchMedia("(max-width:760px)").matches);
   const menuButton = useRef(null);
   const sidebarRef = useRef(null);
@@ -1109,7 +1111,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           {christmas && <span className="xmas-sidecane" aria-hidden="true" />}
           <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
             <img className="brand-image" src="/site-icon.jpg" alt="" />
-            {christmas && <span className="xmas-brand-ribbon" aria-hidden="true" />}
             <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
           </button>
           
