@@ -1,34 +1,62 @@
-// Christmas wishes for the developer. Visitors can send one; nothing is shown publicly.
-// Wishes go to a private file on the server, one JSON line each. Only the owner can read them,
-// with the secret ADMIN_TOKEN, through GET /api/admin/wishes. Without ADMIN_TOKEN, reading is off.
-import { appendFile, readFile } from "node:fs/promises";
+// Christmas wishes for the developer. Visitors can send as many as they like, as text and up to four photos each.
+// Nothing is shown publicly. Wishes go to a private file on the server, one JSON line each, and photos go to a
+// private folder. Only the owner can read them, with the secret ADMIN_TOKEN, through /api/admin/wishes.
+// Without ADMIN_TOKEN, reading is switched off and the routes answer 404.
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 
-export const WISH_LIMITS = { message: 600, name: 40 };
+export const WISH_LIMITS = { message: 600, name: 40, photos: 4, photoBytes: 1.5 * 1024 * 1024 };
 
-// Validate and tidy a submitted wish. Returns null when it is not acceptable.
-export function cleanWish(body) {
-  const message = typeof body?.message === "string" ? body.message.trim() : "";
-  if (message.length < 1 || message.length > WISH_LIMITS.message) return null;
-  const rawName = typeof body?.name === "string" ? body.name.trim() : "";
-  if (rawName.length > WISH_LIMITS.name) return null;
-  return { message, name: rawName || "Anonymous" };
+const PHOTO_PATTERN = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/;
+const EXTENSIONS = { jpeg: "jpg", png: "png", webp: "webp", gif: "gif" };
+
+// The first bytes of each format, so a file is only accepted when it really is that picture type.
+function looksLikeImage(buffer, type) {
+  if (type === "jpeg") return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (type === "png") return buffer.subarray(0, 4).toString("hex") === "89504e47";
+  if (type === "gif") return buffer.subarray(0, 4).toString("ascii") === "GIF8";
+  if (type === "webp") return buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+  return false;
 }
 
-export function installWishes(app, { csrf, safeEqual, rateLimit, file = process.env.WISHES_FILE || ".wishes.jsonl", log = () => {} }) {
-  const limiter = rateLimit({
-    windowMs: 60000,
-    limit: 5,
-    message: { error: "Too many wishes. Please wait a minute before sending another." },
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-  });
+// Validate and tidy a submitted wish. Returns null when it is not acceptable.
+// A wish needs text, a photo, or both. Photos arrive as base64 data URLs and are decoded here.
+export function cleanWish(body) {
+  const message = typeof body?.message === "string" ? body.message.trim() : "";
+  if (message.length > WISH_LIMITS.message) return null;
+  const rawName = typeof body?.name === "string" ? body.name.trim() : "";
+  if (rawName.length > WISH_LIMITS.name) return null;
+  const list = body?.photos === undefined ? [] : body.photos;
+  if (!Array.isArray(list) || list.length > WISH_LIMITS.photos) return null;
+  const photos = [];
+  for (const item of list) {
+    const match = typeof item === "string" ? PHOTO_PATTERN.exec(item) : null;
+    if (!match) return null;
+    const type = match[1];
+    const data = Buffer.from(match[2], "base64");
+    if (data.length < 1 || data.length > WISH_LIMITS.photoBytes || !looksLikeImage(data, type)) return null;
+    photos.push({ ext: EXTENSIONS[type], data });
+  }
+  if (!message && photos.length === 0) return null;
+  return { message, name: rawName || "Anonymous", photos };
+}
 
-  app.post("/api/wishes", limiter, csrf, async (req, res) => {
+export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_FILE || ".wishes.jsonl", photosDir = process.env.WISH_PHOTOS_DIR || ".wish-photos", log = () => {} }) {
+  // No limit on how many wishes can be sent: every valid wish is saved.
+  app.post("/api/wishes", csrf, async (req, res) => {
     const wish = cleanWish(req.body);
-    if (!wish) return res.status(422).json({ error: "Write a wish of up to 600 characters (the name can be up to 40)." });
-    const entry = { id: randomUUID(), at: new Date().toISOString(), ...wish };
+    if (!wish) return res.status(422).json({ error: "Write a wish of up to 600 characters, and add up to 4 photos (each under 1.5 MB)." });
+    const id = randomUUID();
+    const photoNames = [];
     try {
+      await mkdir(photosDir, { recursive: true });
+      for (let i = 0; i < wish.photos.length; i += 1) {
+        const name = `${id}-${i}.${wish.photos[i].ext}`;
+        await writeFile(path.join(photosDir, name), wish.photos[i].data);
+        photoNames.push(name);
+      }
+      const entry = { id, at: new Date().toISOString(), name: wish.name, message: wish.message, photos: photoNames };
       await appendFile(file, `${JSON.stringify(entry)}\n`, "utf8");
     } catch (error) {
       log(`Wish could not be saved: ${error.message}`);
@@ -38,10 +66,17 @@ export function installWishes(app, { csrf, safeEqual, rateLimit, file = process.
   });
 
   // Private: only with the secret token set in the server environment. Hidden entirely when it is not set.
-  app.get("/api/admin/wishes", async (req, res) => {
+  const hidden = (req, res) => {
     const token = process.env.ADMIN_TOKEN;
-    if (!token) return res.status(404).json({ error: "Not found." });
-    if (!safeEqual(req.get("X-Admin-Token"), token)) return res.status(404).json({ error: "Not found." });
+    if (!token || !safeEqual(req.get("X-Admin-Token"), token)) {
+      res.status(404).json({ error: "Not found." });
+      return false;
+    }
+    return true;
+  };
+
+  app.get("/api/admin/wishes", async (req, res) => {
+    if (!hidden(req, res)) return undefined;
     let lines = [];
     try {
       lines = (await readFile(file, "utf8")).split("\n").filter(Boolean);
@@ -49,6 +84,20 @@ export function installWishes(app, { csrf, safeEqual, rateLimit, file = process.
       if (error.code !== "ENOENT") return res.status(500).json({ error: "The wishes could not be read." });
     }
     const wishes = lines.map((line) => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
-    res.set("Cache-Control", "no-store").json({ count: wishes.length, wishes });
+    return res.set("Cache-Control", "no-store").json({ count: wishes.length, wishes });
+  });
+
+  // One wish photo, private, with the same token.
+  app.get("/api/admin/wish-photos/:name", async (req, res) => {
+    if (!hidden(req, res)) return undefined;
+    const name = req.params.name;
+    if (!/^[0-9a-f-]{36}-[0-3]\.(jpg|png|webp|gif)$/.test(name)) return res.status(404).json({ error: "Not found." });
+    try {
+      const data = await readFile(path.join(photosDir, name));
+      const type = name.endsWith(".jpg") ? "jpeg" : name.split(".").pop();
+      return res.set("Cache-Control", "no-store").type(`image/${type}`).send(data);
+    } catch {
+      return res.status(404).json({ error: "Not found." });
+    }
   });
 }
