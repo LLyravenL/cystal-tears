@@ -211,7 +211,6 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
           title={`${selection.title} — synchronized McLaren room player`}
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation"
           referrerPolicy="strict-origin-when-cross-origin"
           onLoad={handleLoad}
         />
