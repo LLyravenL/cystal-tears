@@ -885,34 +885,3 @@ html[data-site-theme="christmas"] .xt-bar {
 html[data-site-theme="christmas"] .xt-collection {
   width: 100%;
 }
-
-/* The stocking pinned to the anime collection tile. It is static, with one ornament picked at random per visit. */
-html[data-site-theme="christmas"] .xt-collection {
-  position: relative;
-}
-
-html[data-site-theme="christmas"] .xt-sock {
-  position: absolute;
-  right: 56px;
-  top: -20px;
-  width: 44px;
-  height: 56px;
-  transform: rotate(10deg);
-  pointer-events: none;
-  z-index: 2;
-}
-
-html[data-site-theme="christmas"] .xt-sock img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-html[data-site-theme="christmas"] .xt-sock-fill {
-  width: 52%;
-  height: 52%;
-  top: 40%;
-  left: 24%;
-}
