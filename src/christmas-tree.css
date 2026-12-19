@@ -824,3 +824,31 @@ html[data-site-theme="christmas"] .xmas-deco[data-name="star"] { background-imag
 html[data-site-theme="christmas"] .xmas-deco[data-name="bauble"] { background-image: url("/christmas/deco/bauble.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="wreath"] { background-image: url("/christmas/deco/wreath.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="mistletoe"] { background-image: url("/christmas/deco/mistletoe.svg"); }
+
+/* Keep the anime rail inside the panel on every screen: the column is the panel's width, never the rail's
+   full length, so the right-hand scroll ribbon stays on screen. */
+html[data-site-theme="christmas"] .xt-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-site-theme="christmas"] .xt-anime {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-site-theme="christmas"] .xt-rail-wrap {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+html[data-site-theme="christmas"] .xt-rail {
+  max-width: 100%;
+}
+
+/* On phones and in landscape, the right-hand column is never wider than the stage it sits in. */
+html[data-site-theme="christmas"] .xt-stage > .xt-side {
+  width: 100%;
+  min-width: 0;
+}
