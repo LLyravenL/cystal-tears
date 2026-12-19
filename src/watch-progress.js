@@ -83,6 +83,16 @@ function vidriftProgress(message) {
   return fractionFromState({ time: message.currentTime, duration: message.duration });
 }
 
+// Autoplay moves to the next episode once a player reports this share of the current one as watched.
+// It is set a little before the end so the site moves first, before a player's own next-episode timer.
+export const AUTO_NEXT_AT = 0.9;
+
+// True only on the report that carries the episode across the line, so a bar that was already past it
+// (saved from an earlier watch) does not skip the episode on open.
+export function crossedAutoNext(previous, now) {
+  return typeof previous === "number" && typeof now === "number" && previous < AUTO_NEXT_AT && now >= AUTO_NEXT_AT;
+}
+
 // The player writes its own progress into the same event bus the framed players post on, so one hook
 // feeds every bar: a fallback player is not a special case downstream.
 export const PROGRESS_EVENT = "ct:episode-progress";
