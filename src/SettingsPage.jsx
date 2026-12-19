@@ -10,6 +10,7 @@ import {
   VolumeX, Upload, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
+import { AUTO_NEXT_CHOICES, autoNextThreshold } from "./watch-progress.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
 import { LIGHT_COLORS, LIGHT_PATTERNS, bulbTiming, bulbAnimation } from "./christmas-decor.js";
 import { useContext } from "react";
@@ -553,6 +554,7 @@ export default function SettingsPage({
         <SettingsSelect label="Preferred audio" description="The default audio choice for newly opened titles." value={watchPreferences.defaultVariant === "dub" ? "dub" : "sub"} options={[["sub", "Subtitled"], ["dub", "Dubbed"]]} onChange={(value) => setWatchPref("defaultVariant", value)} />
         <SettingsSelect label="Preferred player" description="The default provider when opening a title to watch." value={PROVIDERS.some(([key]) => key === watchPreferences.defaultProvider) ? watchPreferences.defaultProvider : "mclaren"} options={PROVIDERS} onChange={(value) => setWatchPref("defaultProvider", value)} />
         <SettingsSwitch label="Autoplay next episode" description="When an episode reaches its end on the player, the next episode opens. Players without progress reports need Next." checked={!!watchPreferences.autoNext} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNext: value }))} icon={Clapperboard} />
+        <SettingsSelect label="Autoplay threshold" description="How far through an episode the player must report before the next one opens. Higher waits for the credits to end." value={String(autoNextThreshold(watchPreferences.autoNextAt))} options={AUTO_NEXT_CHOICES.map((v) => [String(v), `${Math.round(v * 100)}%`])} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNextAt: Number(value) }))} />
         <InfoCard icon={Clapperboard} title="You’re always in control">The selected provider and audio can still be changed from the watch page.</InfoCard>
       </>;
       case "profile": return <>
