@@ -1097,7 +1097,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
       {/* The wrapper keeps its place in React; the YouTube API owns everything inside it. */}
       <div className="mr-host" aria-hidden="true"><div id={TAPE_HOST_ID} /></div>
       <CreatorMusic active={view === "creator"} />
-      {graphics.ambientBubbles && graphics.ambientParticles > 0 && view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles density={graphics.ambientParticles} />}
+      {graphics.ambientBubbles && !christmas && graphics.ambientParticles > 0 && view !== "watch" && view !== "together" && view !== "music" && <FloatingBubbles density={graphics.ambientParticles} />}
       <button className={`navigation-scrim${menu ? " visible" : ""}`} onClick={() => setMenu(false)} tabIndex={-1} aria-hidden="true" />
       
       <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
@@ -1166,6 +1166,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
               </div>
               {catalogError && <ErrorNotice text={catalogError} retry={() => setReload((x) => x + 1)} />}
               {christmas && <ChristmasTree />}
+              {christmas && <ChristmasWishes />}
               <div className="home-shelves">
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
@@ -1187,7 +1188,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
               </div>
-              {christmas && <ChristmasWishes />}
             </>
           )}
 

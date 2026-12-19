@@ -119,17 +119,19 @@ const cases = [
     const section = readFileSync(new URL("../src/ChristmasTree.jsx", import.meta.url), "utf8");
     assert.match(section, /src="\/christmas\/tree\.png"/);
     assert.match(section, /className="xt-gifts"/);
-    assert.equal((section.match(/\{ mal: \d+, title:/g) || []).length, 3, "three Christmas anime picks");
+    assert.equal((section.match(/\{ mal: \d+, title:/g) || []).length, 5, "five Christmas anime picks");
+    assert.match(section, /className=\"xt-see-all\"/, "a See all button");
+    assert.doesNotMatch(section, /xt-pick-text|<h3>\{pick\.title\}/, "the cards are pictures only, no text");
     assert.match(section, /fetchJikan\(`anime\/\$\{pick\.mal\}\/full`\)/);
     assert.ok(existsSync(new URL("../public/christmas/tree.png", import.meta.url)), "the tree image is in public/");
   }],
   ["the tree is shown only in Christmas mode, between the featured shows and Continue watching", () => {
-    assert.match(app, /\{christmas && <ChristmasTree \/>\}\s*\n\s*<div className="home-shelves">/);
-    assert.match(app, /<\/div>\s*\n\s*\{christmas && <ChristmasWishes \/>\}/);
+    assert.match(app, /\{christmas && <ChristmasTree \/>\}\s*\n\s*\{christmas && <ChristmasWishes \/>\}\s*\n\s*<div className=\"home-shelves\">/, "wish box sits right under the tree");
     const featured = app.indexOf("discovery-strip");
     const tree = app.indexOf("<ChristmasTree />");
     const history = app.indexOf("<HistoryShelf");
     assert.ok(featured > 0 && featured < tree && tree < history, "tree sits after the featured area and before Continue watching");
+    assert.match(app, /\{graphics\.ambientBubbles && !christmas &&/, "floating bubbles are off in Christmas mode");
   }],
   ["the tree's own stylesheet is scoped to Christmas mode", () => {
     const treeCss = readFileSync(new URL("../src/christmas-tree.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
