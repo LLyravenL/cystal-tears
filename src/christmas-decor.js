@@ -3,6 +3,7 @@
 // Each page gets its own mix of motifs. Every page has a string of twinkling lights along the bottom edge.
 
 export const LAYER_ID = "xmas-decor";
+export const STRAND_ID = "xmas-strand";
 
 // String-light presets: six colour sets and six patterns. A pattern decides how each bulb blinks.
 export const LIGHT_COLORS = {
@@ -68,13 +69,13 @@ export const STATIC_SPOTS = {
   home: [["holly", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["bell", "bl", 14, 88, 42], ["star", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
   discover: [["bauble", "br", 14, 14, 36], ["gingerbread", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["berries", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["mitten", "br", 14, 162, 56], ["orange", "bl", 14, 162, 41], ["wreath", "tr", 14, 162, 48], ["ribbon", "br", 14, 236, 55]],
   title: [["wreath", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["holly", "br", 14, 88, 57], ["ornament", "bl", 14, 88, 42], ["snowflake", "br", 14, 162, 56], ["lantern", "bl", 14, 162, 41]],
-  watch: [["bow", "br", 14, 14, 36], ["berries", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["snowflake", "bl", 14, 88, 42], ["holly", "tr", 14, 88, 49]],
+  watch: [["berries", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["snowflake", "bl", 14, 88, 42], ["holly", "tr", 14, 88, 49]],
   music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
   together: [["holly", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["gingerbread", "tr", 14, 14, 50], ["gift", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["snowflake", "bl", 14, 162, 41], ["orange", "br", 14, 236, 55]],
   list: [["cane", "br", 14, 14, 36], ["wreath", "bl", 14, 14, 43], ["bell", "tr", 14, 14, 50], ["snowflake", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["berries", "br", 14, 162, 56], ["mitten", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["star", "br", 14, 236, 55]],
   profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
   stats: [["star", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["gingerbread", "tr", 14, 88, 49], ["robin", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
-  settings: [["bow", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
+  settings: [["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
   news: [["bauble", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["berries", "tr", 14, 162, 48]],
   schedule: [["bell", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["candle", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["snowflake", "bl", 14, 162, 41], ["orange", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
   search: [["star", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["snowflake", "br", 14, 88, 57], ["fir", "bl", 14, 88, 42], ["berries", "tr", 14, 88, 49], ["ribbon", "br", 14, 162, 56]],
@@ -83,10 +84,9 @@ export const STATIC_SPOTS = {
   default: [["holly", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["gift", "bl", 14, 88, 42], ["snowflake", "tr", 14, 88, 49], ["fir", "bl", 14, 162, 41]],
 };
 
-// The frame every page shares: a red bow in the top-left corner, holly top-right, candy canes down both
-// edges. Each spot: ornament, corner, x and y offsets from that corner, size.
+// The frame every page shares: holly top-right and a candy cane on the right edge.
+// Each spot: ornament, corner, x and y offsets from that corner, size.
 export const FRAME_SPOTS = [
-  ["bow", "tl", 0, 0, 120],
   ["holly", "tr", 10, 60, 80],
   ["cane", "br", 6, 240, 70],
 ];
@@ -220,7 +220,13 @@ export function mountDecor(view, lights = {}, ambient = false) {
   layer.dataset.view = known;
   layer.dataset.corners = corners;
   layer.dataset.pattern = LIGHT_PATTERNS[lights.pattern] ? lights.pattern : "twinkle";
-  const nodes = items.map(nodeFor);
+  const nodes = [];
+  const strandNodes = [];
+  items.forEach((item) => {
+    const el = nodeFor(item);
+    if (item.kind === "wire" || item.kind === "bulb") strandNodes.push(el);
+    else nodes.push(el);
+  });
   // Ambience mode: a soft dim over the anime player. Each bulb throws a pool of light into the dim,
   // on the same animation as the bulb, so the light and the bulbs flash together.
   if (ambient) {
@@ -235,8 +241,12 @@ export function mountDecor(view, lights = {}, ambient = false) {
     });
     const dim = document.createElement("span");
     dim.className = "xmas-ambience";
-    nodes.unshift(...pools, dim);
+    nodes.unshift(dim);
+    strandNodes.push(...pools);
   }
+  // The string of lights is pinned to the bottom of the device screen, not to the bottom of the page.
+  const strand = strandElement();
+  strand.replaceChildren(...strandNodes);
   layer.replaceChildren(...nodes);
   sizeLayer(layer);
   return layer;
@@ -256,8 +266,21 @@ function sizeLayer(layer) {
   }
 }
 
+function strandElement() {
+  let strand = document.getElementById(STRAND_ID);
+  if (!strand) {
+    strand = document.createElement("div");
+    strand.id = STRAND_ID;
+    strand.className = "xmas-strand";
+    strand.setAttribute("aria-hidden", "true");
+    document.body.appendChild(strand);
+  }
+  return strand;
+}
+
 export function unmountDecor() {
   document.getElementById(LAYER_ID)?.remove();
+  document.getElementById(STRAND_ID)?.remove();
 }
 
 // A page-change pass: a soft shimmer glides across the screen, with a shower of confetti. Removed once done.
