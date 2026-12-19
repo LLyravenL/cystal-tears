@@ -722,13 +722,8 @@ html[data-site-theme="christmas"] .xt-admin-missing {
   color: var(--muted);
 }
 
-/* Small phones: tighten the header and the title. */
-@media (max-width: 520px) {
-  html[data-site-theme="christmas"] .xt-head h2 {
-    font-size: 23px;
-  }
-
-  /* Phones: four covers across the rail at once. Three gaps of 8px sit between them. */
+/* Phones: four covers across the rail at once. Three gaps of 8px sit between them. */
+@media (max-width: 700px) {
   html[data-site-theme="christmas"] .xt-rail {
     gap: 8px;
   }
@@ -736,6 +731,14 @@ html[data-site-theme="christmas"] .xt-admin-missing {
   html[data-site-theme="christmas"] .xt-rail li {
     flex: 0 0 calc((100% - 24px) / 4);
   }
+}
+
+/* Small phones: tighten the header and the title. */
+@media (max-width: 520px) {
+  html[data-site-theme="christmas"] .xt-head h2 {
+    font-size: 23px;
+  }
+
 
   html[data-site-theme="christmas"] .xt-tree {
     width: 240px;
@@ -790,7 +793,7 @@ html[data-site-theme="christmas"] .xt-ribbon {
 
 html[data-site-theme="christmas"] .xt-ribbon-left {
   left: 10px;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
   justify-items: start;
   padding-left: 10px;
 }
@@ -856,4 +859,19 @@ html[data-site-theme="christmas"] .xt-rail {
 html[data-site-theme="christmas"] .xt-stage > .xt-side {
   width: 100%;
   min-width: 0;
+}
+
+/* The wish bar and the anime tile share one width: both fill the right-hand column. */
+html[data-site-theme="christmas"] .xt-wish {
+  width: 100%;
+  max-width: none;
+}
+
+html[data-site-theme="christmas"] .xt-bar {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+html[data-site-theme="christmas"] .xt-collection {
+  width: 100%;
 }
