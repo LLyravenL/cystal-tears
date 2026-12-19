@@ -828,6 +828,13 @@ html[data-site-theme="christmas"] .xmas-deco[data-corner="bl"] {
   left: calc(var(--ox) * 1px);
 }
 
+html[data-site-theme="christmas"] .xmas-deco[data-corner="tl"] {
+  right: auto;
+  bottom: auto;
+  left: calc(var(--ox) * 1px);
+  top: calc(var(--oy) * 1px);
+}
+
 html[data-site-theme="christmas"] .xmas-deco[data-corner="tr"] {
   bottom: auto;
   top: calc(var(--oy) * 1px);
