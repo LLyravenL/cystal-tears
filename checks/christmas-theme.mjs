@@ -115,20 +115,23 @@ const cases = [
     assert.doesNotMatch(decorSource, /xmas-tree|xmas-gift|trees:|gifts:/);
     assert.doesNotMatch(css, /xmas-tree|xmas-gift/);
   }],
-  ["the Christmas tree is a real transparent image, with presents beneath it and three anime picks beside it", () => {
+  ["the Christmas tree is a real transparent image, with presents beneath it and anime picks beside it", () => {
     const section = readFileSync(new URL("../src/ChristmasTree.jsx", import.meta.url), "utf8");
     assert.match(section, /src="\/christmas\/tree\.png"/);
     assert.match(section, /className="xt-gifts"/);
-    assert.equal((section.match(/\{ mal: \d+, title:/g) || []).length, 5, "five Christmas anime picks");
+    assert.ok((section.match(/\{ mal: \d+, title:/g) || []).length >= 20, "at least 20 Christmas anime picks");
     assert.match(section, /className=\"xt-see-all\"/, "a See all button");
     assert.doesNotMatch(section, /xt-pick-text|<h3>\{pick\.title\}/, "the cards are pictures only, no text");
     assert.match(section, /fetchJikan\(`anime\/\$\{pick\.mal\}\/full`\)/);
+    assert.match(section, /onClick=\{open\}/, "a card click opens its anime");
+    assert.match(section, /<ChristmasWishes \/>/, "the wish bar sits inside the tree section");
+    assert.match(section, /className=\{`xt-admin/, "an Admin button sits in the section");
     assert.ok(existsSync(new URL("../public/christmas/tree.png", import.meta.url)), "the tree image is in public/");
   }],
   ["the tree is shown only in Christmas mode, between the featured shows and Continue watching", () => {
-    assert.match(app, /\{christmas && <ChristmasTree \/>\}\s*\n\s*\{christmas && <ChristmasWishes \/>\}\s*\n\s*<div className=\"home-shelves\">/, "wish box sits right under the tree");
+    assert.match(app, /\{christmas && <ChristmasTree onOpen=\{openTitle\} \/>\}\s*\n\s*<div className=\"home-shelves\">/, "the tree gets the open handler and nothing else sits under it");
     const featured = app.indexOf("discovery-strip");
-    const tree = app.indexOf("<ChristmasTree />");
+    const tree = app.indexOf("<ChristmasTree onOpen");
     const history = app.indexOf("<HistoryShelf");
     assert.ok(featured > 0 && featured < tree && tree < history, "tree sits after the featured area and before Continue watching");
     assert.match(app, /\{graphics\.ambientBubbles && !christmas &&/, "floating bubbles are off in Christmas mode");
