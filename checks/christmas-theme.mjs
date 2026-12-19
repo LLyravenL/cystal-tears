@@ -123,7 +123,8 @@ const cases = [
     assert.match(section, /className=\"xt-rail\"/, "the covers sit in one row on phones, a grid from tablet up");
     assert.doesNotMatch(section, /xt-see-all/, "no See all split: all 18 covers show");
     assert.doesNotMatch(section, /xt-pick-text|<h3>\{pick\.title\}/, "the cards are pictures only, no text");
-    assert.match(section, /fetchJikan\(`anime\/\$\{pick\.mal\}\/full`\)/);
+    assert.match(section, /fetchJikan\(`anime\/\$\{p\.mal\}\/full`\)/);
+    assert.match(section, /xt-collection/, "the anime sit behind one collection tile, not a long list");
     assert.match(section, /onClick=\{open\}/, "a card click opens its anime");
     assert.match(section, /<ChristmasWishes \/>/, "the wish bar sits inside the tree section");
     assert.match(section, /className=\{`xt-admin/, "an Admin button sits in the section");
