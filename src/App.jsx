@@ -22,6 +22,7 @@ import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-prefer
 import { applyChristmas, readChristmas, setChristmas } from "./site-theme.js";
 import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
 import ChristmasTree from "./ChristmasTree.jsx";
+import ChristmasWishes from "./ChristmasWishes.jsx";
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
@@ -1186,6 +1187,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
               </div>
+              {christmas && <ChristmasWishes />}
             </>
           )}
 

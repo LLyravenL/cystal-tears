@@ -2,7 +2,7 @@
 // but it must never change the layout or styling of anything. It is off by default, the switch saves its
 // choice, and Settings has no theme option.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
 const SCOPE = 'html[data-site-theme="christmas"]';
@@ -45,7 +45,6 @@ globalThis.CustomEvent = window.CustomEvent;
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
 const { readChristmas, applyChristmas, setChristmas } = await import("../src/site-theme.js");
 const decor = await import("../src/christmas-decor.js");
-const treeLayoutModule = await import("../src/christmas-tree-layout.js");
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const settings = readFileSync(new URL("../src/SettingsPage.jsx", import.meta.url), "utf8");
@@ -116,22 +115,17 @@ const cases = [
     assert.doesNotMatch(decorSource, /xmas-tree|xmas-gift|trees:|gifts:/);
     assert.doesNotMatch(css, /xmas-tree|xmas-gift/);
   }],
-  ["the Christmas tree has its own geometry: three tiers, a star, a garland per tier and presents", () => {
-    const layout = treeLayoutModule.treeLayout();
-    assert.equal(treeLayoutModule.TIERS.length, 3);
-    assert.equal(layout.garlands.length, 3);
-    assert.ok(layout.ornaments.length >= 20, "enough baubles");
-    assert.ok(layout.lights.length >= 30, "enough lights");
-    assert.equal(layout.star.split(" ").length, 10, "a ten-point star");
-    assert.equal(treeLayoutModule.PRESENTS.length, 3);
-    // Every decoration sits inside the viewBox, so nothing is drawn off the tree.
-    const { width, height } = treeLayoutModule.TREE_VIEWBOX;
-    for (const p of [...layout.ornaments, ...layout.lights]) {
-      assert.ok(p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height, `point outside the tree: ${p.x},${p.y}`);
-    }
+  ["the Christmas tree is a real transparent image, with presents beneath it and three anime picks beside it", () => {
+    const section = readFileSync(new URL("../src/ChristmasTree.jsx", import.meta.url), "utf8");
+    assert.match(section, /src="\/christmas\/tree\.png"/);
+    assert.match(section, /className="xt-gifts"/);
+    assert.equal((section.match(/\{ mal: \d+, title:/g) || []).length, 3, "three Christmas anime picks");
+    assert.match(section, /fetchJikan\(`anime\/\$\{pick\.mal\}\/full`\)/);
+    assert.ok(existsSync(new URL("../public/christmas/tree.png", import.meta.url)), "the tree image is in public/");
   }],
   ["the tree is shown only in Christmas mode, between the featured shows and Continue watching", () => {
     assert.match(app, /\{christmas && <ChristmasTree \/>\}\s*\n\s*<div className="home-shelves">/);
+    assert.match(app, /<\/div>\s*\n\s*\{christmas && <ChristmasWishes \/>\}/);
     const featured = app.indexOf("discovery-strip");
     const tree = app.indexOf("<ChristmasTree />");
     const history = app.indexOf("<HistoryShelf");
