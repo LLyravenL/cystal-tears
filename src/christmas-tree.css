@@ -814,7 +814,7 @@ html[data-site-theme="christmas"] .xt-ribbon:focus-visible {
 html[data-site-theme="christmas"] .xmas-deco {
   position: absolute;
   right: calc(var(--ox) * 1px);
-  bottom: calc(var(--oy) * 1px);
+  top: calc(var(--oy) * 1px + 70px);
   width: var(--size);
   height: var(--size);
   background-repeat: no-repeat;
@@ -830,21 +830,17 @@ html[data-site-theme="christmas"] .xmas-deco[data-corner="bl"] {
 
 html[data-site-theme="christmas"] .xmas-deco[data-corner="tl"] {
   right: auto;
-  bottom: auto;
   left: calc(var(--ox) * 1px);
-  top: calc(var(--oy) * 1px);
 }
 
 html[data-site-theme="christmas"] .xmas-deco[data-corner="tr"] {
-  bottom: auto;
-  top: calc(var(--oy) * 1px);
+  right: calc(var(--ox) * 1px);
 }
 
 html[data-site-theme="christmas"] .xmas-deco[data-name="holly"] { background-image: url("/christmas/deco/holly.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="pinecone"] { background-image: url("/christmas/deco/pinecone.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="bell"] { background-image: url("/christmas/deco/bell.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="cane"] { background-image: url("/christmas/deco/cane.svg"); }
-html[data-site-theme="christmas"] .xmas-deco[data-name="bow"] { background-image: url("/christmas/deco/bow.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="star"] { background-image: url("/christmas/deco/star.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="bauble"] { background-image: url("/christmas/deco/bauble.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="wreath"] { background-image: url("/christmas/deco/wreath.svg"); }
