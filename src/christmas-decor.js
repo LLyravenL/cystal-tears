@@ -28,38 +28,37 @@ export const DECOR_MIX = {
 };
 
 // Ornaments with a PNG artwork (found online, transparent background).
-export const PNG_DECO = new Set(["bow", "cane", "snowman", "candle", "gingerbread", "bell", "bauble", "snowflake", "lantern", "robin", "holly"]);
+export const PNG_DECO = new Set(["bow", "cane", "candle", "gingerbread", "bell", "bauble", "snowflake", "lantern", "robin", "holly"]);
 
 // Static ornaments per section: pinned to the page's corners. They never move.
 // Each spot: which ornament, the corner it is pinned to (br, bl or tr), how far in from the two edges of that
 // corner, and its size, in pixels. The top-left corner is left free for the menu button.
 export const STATIC_SPOTS = {
-  home: [["holly", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["snowman", "tr", 14, 14, 50], ["bell", "bl", 14, 88, 42], ["star", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
+  home: [["holly", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["bell", "bl", 14, 88, 42], ["star", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
   discover: [["bauble", "br", 14, 14, 36], ["gingerbread", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["berries", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["mitten", "br", 14, 162, 56], ["orange", "bl", 14, 162, 41], ["wreath", "tr", 14, 162, 48], ["ribbon", "br", 14, 236, 55]],
   title: [["wreath", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["holly", "br", 14, 88, 57], ["ornament", "bl", 14, 88, 42], ["snowflake", "br", 14, 162, 56], ["lantern", "bl", 14, 162, 41]],
   watch: [["bow", "br", 14, 14, 36], ["berries", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["snowflake", "bl", 14, 88, 42], ["holly", "tr", 14, 88, 49]],
   music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
   together: [["holly", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["gingerbread", "tr", 14, 14, 50], ["gift", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["snowflake", "bl", 14, 162, 41], ["orange", "br", 14, 236, 55]],
   list: [["cane", "br", 14, 14, 36], ["wreath", "bl", 14, 14, 43], ["bell", "tr", 14, 14, 50], ["snowflake", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["berries", "br", 14, 162, 56], ["mitten", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["star", "br", 14, 236, 55]],
-  profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["snowman", "bl", 14, 88, 42], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
+  profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
   stats: [["star", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["gingerbread", "tr", 14, 88, 49], ["robin", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
   settings: [["bow", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
   news: [["bauble", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["berries", "tr", 14, 162, 48]],
-  schedule: [["bell", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["candle", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["snowman", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["orange", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
+  schedule: [["bell", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["candle", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["snowflake", "bl", 14, 162, 41], ["orange", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
   search: [["star", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["snowflake", "br", 14, 88, 57], ["fir", "bl", 14, 88, 42], ["berries", "tr", 14, 88, 49], ["ribbon", "br", 14, 162, 56]],
-  creator: [["mistletoe", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["gingerbread", "bl", 14, 88, 42], ["snowman", "br", 14, 162, 56], ["ribbon", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["lantern", "br", 14, 236, 55]],
+  creator: [["mistletoe", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["gingerbread", "bl", 14, 88, 42], ["ribbon", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["lantern", "br", 14, 236, 55]],
   "visual-novels": [["mistletoe", "br", 14, 14, 36], ["cane", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["bell", "tr", 14, 88, 49], ["candle", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["gift", "br", 14, 236, 55], ["lantern", "bl", 14, 236, 40]],
   default: [["holly", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["gift", "bl", 14, 88, 42], ["snowflake", "tr", 14, 88, 49], ["fir", "bl", 14, 162, 41]],
 };
 
 // The frame every page shares: a red bow in the top-left corner, holly top-right, candy canes down both
-// edges and the snowman bottom-left. Each spot: ornament, corner, x and y offsets from that corner, size.
+// edges. Each spot: ornament, corner, x and y offsets from that corner, size.
 export const FRAME_SPOTS = [
   ["bow", "tl", 0, 0, 120],
   ["holly", "tr", 10, 60, 80],
   ["cane", "bl", 6, 240, 70],
   ["cane", "br", 6, 240, 70],
-  ["snowman", "bl", 14, 14, 110],
 ];
 
 export function staticSpots(view) {
