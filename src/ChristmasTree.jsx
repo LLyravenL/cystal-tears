@@ -57,17 +57,10 @@ function PickCover({ pick, cover, onOpen }) {
 }
 
 // The collection tile: three covers fanned out, a title and a count. Tapping it opens the row of titles.
-// Decoration pinned to the tile: a stocking whose ornament is picked at random each time the section opens.
-const SOCK_FILLS = [["snowflake", "png"], ["holly", "png"], ["bell", "png"], ["bauble", "png"], ["star", "svg"]];
 function CollectionTile({ covers, open, onToggle }) {
   const fan = [CHRISTMAS_PICKS[2], CHRISTMAS_PICKS[1], CHRISTMAS_PICKS[0]];
-  const [[fillName, fillExt]] = useState(() => [SOCK_FILLS[Math.floor(Math.random() * SOCK_FILLS.length)]]);
   return (
     <button type="button" className="xt-collection" aria-expanded={open} onClick={onToggle}>
-      <span className="xt-sock" aria-hidden="true">
-        <img className="xt-sock-base" src="/christmas/deco/stocking.png" alt="" decoding="async" />
-        <img className="xt-sock-fill" src={`/christmas/deco/${fillName}.${fillExt}`} alt="" decoding="async" />
-      </span>
       <span className="xt-fan" aria-hidden="true">
         {fan.map((pick, i) => (
           <span key={pick.mal} className={`xt-fan-card xt-fan-${i}`}>
