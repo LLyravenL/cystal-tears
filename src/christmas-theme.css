@@ -189,30 +189,24 @@ html[data-site-theme="christmas"] .xmas-bulb {
   to { opacity: 1; }
 }
 
-/* Pine trees along the bottom edge: a stacked silhouette, kept low so they never cover much. */
-html[data-site-theme="christmas"] .xmas-tree {
+/* A soft shimmer that glides across the screen on each page change. It is translucent, so text stays readable. */
+html[data-site-theme="christmas"] .xmas-shimmer {
   position: absolute;
-  bottom: 0;
-  left: calc(var(--x) * 1%);
-  width: var(--size);
-  height: calc(var(--size) * 1.5);
-  background-color: #1f5b44;
-  clip-path: polygon(50% 0, 84% 40%, 70% 40%, 100% 74%, 60% 74%, 60% 100%, 40% 100%, 40% 74%, 0 74%, 30% 40%, 16% 40%);
-  opacity: 0.55;
+  top: -10%;
+  left: -60%;
+  width: 60%;
+  height: 120%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0) 70%, transparent 100%);
+  animation: xmas-shimmer-pass 1.8s cubic-bezier(0.45, 0, 0.3, 1) var(--delay) both;
 }
 
-/* Gifts: little boxes with a gold cross of ribbon, drifting up slowly. */
-html[data-site-theme="christmas"] .xmas-gift {
-  position: absolute;
-  bottom: -30px;
-  left: calc(var(--x) * 1%);
-  width: var(--size);
-  height: var(--size);
-  background-color: var(--c);
-  background-image: linear-gradient(90deg, transparent 42%, #d9a441 42% 58%, transparent 58%), linear-gradient(0deg, transparent 42%, #d9a441 42% 58%, transparent 58%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  opacity: 0.8;
-  animation: xmas-rise var(--dur) linear var(--delay) infinite;
+@keyframes xmas-shimmer-pass {
+  0% { opacity: 0; translate: 0 0; }
+  15% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; translate: 200vw 0; }
 }
 
 /* Confetti: small pieces that fall from the top and spin as they go. */
@@ -239,7 +233,8 @@ html[data-site-theme="christmas"].ct-motion-reduced .aero-app::before {
   animation: none !important;
 }
 
-html[data-site-theme="christmas"].ct-motion-reduced .xmas-piece {
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-piece,
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-shimmer {
   opacity: 0 !important;
 }
 
@@ -250,7 +245,8 @@ html[data-site-theme="christmas"].ct-motion-reduced .xmas-piece {
     animation: none !important;
   }
 
-  html[data-site-theme="christmas"] .xmas-piece {
+  html[data-site-theme="christmas"] .xmas-piece,
+  html[data-site-theme="christmas"] .xmas-shimmer {
     opacity: 0 !important;
   }
 }
