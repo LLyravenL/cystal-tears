@@ -7,32 +7,44 @@
  * stay exactly as they are by default. These rules only apply while <html data-site-theme="christmas"> is set.
  */
 
-/* Bunting along the top edge: a candy-stripe ribbon with gold and red baubles, swaying gently. */
-html[data-site-theme="christmas"] .aero-app::before {
-  content: "";
-  position: fixed;
-  left: -4%;
-  right: -4%;
-  top: -4px;
-  height: 26px;
-  z-index: 40;
+/* Bunting across the top of the sidebar, inside it, so it stays put when the sidebar scrolls and never
+   covers the logo, which sits below it. The stripes are static; the pink and gold dots twinkle like bulbs. */
+html[data-site-theme="christmas"] .xmas-bunting {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14px;
+  z-index: 2;
   pointer-events: none;
-  background-image:
-    repeating-linear-gradient(-45deg, #b8325a 0 12px, #f3ecff 12px 24px, #1f5b44 24px 36px, #f3ecff 36px 48px),
-    radial-gradient(circle at 50% 20px, #ffd27a 0 4px, transparent 5px),
-    radial-gradient(circle at 50% 20px, #ff6b8a 0 4px, transparent 5px);
-  background-size: 100% 12px, 64px 26px, 64px 26px;
-  background-repeat: no-repeat, repeat-x, repeat-x;
-  background-position: 0 0, 0 0, 32px 0;
+  background-image: repeating-linear-gradient(-45deg, #b8325a 0 9px, #f3ecff 9px 18px, #1f5b44 18px 27px, #f3ecff 27px 36px);
   box-shadow: 0 2px 0 rgba(217, 164, 65, 0.6);
-  transform-origin: 50% 0;
-  will-change: transform;
-  animation: xmas-sway-bunting 5s ease-in-out infinite alternate;
 }
 
-@keyframes xmas-sway-bunting {
-  from { transform: rotate(-0.35deg); }
-  to { transform: rotate(0.35deg); }
+html[data-site-theme="christmas"] .xmas-bunting::before,
+html[data-site-theme="christmas"] .xmas-bunting::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-size: 28px 14px;
+  background-repeat: repeat-x;
+}
+
+html[data-site-theme="christmas"] .xmas-bunting::before {
+  background-image: radial-gradient(circle at 50% 50%, #ff6b8a 0 2.5px, transparent 3px);
+  background-position: 0 0;
+  animation: xmas-dot-twinkle 1.6s ease-in-out infinite alternate;
+}
+
+html[data-site-theme="christmas"] .xmas-bunting::after {
+  background-image: radial-gradient(circle at 50% 50%, #ffd27a 0 2.5px, transparent 3px);
+  background-position: 14px 0;
+  animation: xmas-dot-twinkle 1.6s ease-in-out 0.8s infinite alternate;
+}
+
+@keyframes xmas-dot-twinkle {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
 }
 
 /* The layer that holds every page's motifs. */
@@ -234,7 +246,8 @@ html[data-site-theme="christmas"] .xmas-piece {
 /* Respect the site's reduce-motion switch and the operating-system setting: keep the decorations, stop the movement. */
 html[data-site-theme="christmas"].ct-motion-reduced .xmas-decor *,
 html[data-site-theme="christmas"].ct-motion-reduced .xmas-decor *::after,
-html[data-site-theme="christmas"].ct-motion-reduced .aero-app::before {
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-bunting::before,
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-bunting::after {
   animation: none !important;
 }
 
@@ -246,7 +259,8 @@ html[data-site-theme="christmas"].ct-motion-reduced .xmas-shimmer {
 @media (prefers-reduced-motion: reduce) {
   html[data-site-theme="christmas"] .xmas-decor *,
   html[data-site-theme="christmas"] .xmas-decor *::after,
-  html[data-site-theme="christmas"] .aero-app::before {
+  html[data-site-theme="christmas"] .xmas-bunting::before,
+  html[data-site-theme="christmas"] .xmas-bunting::after {
     animation: none !important;
   }
 
@@ -262,3 +276,18 @@ html[data-site-theme="christmas"].xmas-idle .xmas-decor * {
   animation-play-state: paused !important;
 }
 
+
+/* Ambience mode: a soft dim over the anime player. Light enough that the buttons stay readable. */
+html[data-site-theme="christmas"] .xmas-ambience {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 8, 22, 0.42);
+  pointer-events: none;
+}
+
+/* Blink used by the blink, chase and pattern presets. */
+@keyframes xmas-blink-bulb {
+  0% { opacity: 1; }
+  50% { opacity: 0.15; }
+  100% { opacity: 1; }
+}

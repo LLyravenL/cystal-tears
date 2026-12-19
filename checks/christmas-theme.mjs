@@ -164,10 +164,11 @@ const cases = [
   ["the sidebar has the Christmas switch and the page change hooks", () => {
     assert.match(app, /className=\{`xmas-toggle/);
     assert.match(app, /setChristmasOn\(setChristmas\(!christmas\)\)/);
-    assert.match(app, /mountDecor\(view\);\s*\n\s*burstDecor\(\);/);
+    assert.match(app, /mountDecor\(view, xmasLights, [^)]*\);\s*\n\s*burstDecor\(\);/);
   }],
   ["Settings has no theme option", () => {
-    assert.doesNotMatch(settings, /site-theme|ThemePicker|id: "theme"/);
+    // The Theme & addons section holds the Default theme and the Christmas addon. The old theme picker stays removed.
+    assert.doesNotMatch(settings, /ThemePicker|id: "theme-picker"/);
   }],
   ["the saved choice applies before the app renders", () => {
     assert.match(main, /applyChristmas\(readChristmas\(\)\);\s*\n\s*createRoot/);
