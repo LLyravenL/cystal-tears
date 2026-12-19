@@ -760,15 +760,19 @@ html[data-site-theme="christmas"] .xt-admin-missing {
 /* Scroll ribbons: two pennant ribbons above the anime rail, one on each side, pointing the way to scroll. */
 html[data-site-theme="christmas"] .xt-rail-wrap {
   position: relative;
-  padding-top: 26px;
+  isolation: isolate;
+  padding-top: 30px;
 }
 
 html[data-site-theme="christmas"] .xt-ribbon {
   position: absolute;
-  top: 0;
-  z-index: 2;
-  height: 24px;
-  width: 58px;
+  top: 2px;
+  z-index: 3;
+  height: 28px;
+  width: 64px;
+  min-width: 44px;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
   display: grid;
   place-items: center;
   padding: 0;
