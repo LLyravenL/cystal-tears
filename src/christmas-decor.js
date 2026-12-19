@@ -3,6 +3,37 @@
 // Each page gets its own mix of motifs. Every page has a string of twinkling lights along the bottom edge.
 
 export const LAYER_ID = "xmas-decor";
+
+// String-light presets: six colour sets and six patterns. A pattern decides how each bulb blinks.
+export const LIGHT_COLORS = {
+  classic: { label: "Classic multicolour", colors: ["#ff6b8a", "#ffd27a", "#7fd3a0", "#6fb6ff", "#ffffff"] },
+  warm: { label: "Warm white", colors: ["#ffe2a8", "#ffd27a", "#fff3d6"] },
+  redgreen: { label: "Red & green", colors: ["#ff3b4f", "#2fbf71"] },
+  icy: { label: "Icy blue", colors: ["#bfe9ff", "#7fd0ff", "#ffffff"] },
+  pinkgold: { label: "Pink & gold", colors: ["#ff8fb1", "#ffd27a"] },
+  violet: { label: "Violet dream", colors: ["#c79bff", "#ffd27a", "#8fe3ff"] },
+};
+export const LIGHT_PATTERNS = {
+  twinkle: { label: "Gentle twinkle" },
+  steady: { label: "Steady glow" },
+  chase: { label: "Chase along the string" },
+  blink: { label: "Blink together" },
+  wave: { label: "Wave" },
+  pulse: { label: "Soft pulse" },
+};
+
+// How one bulb blinks under a pattern: its delay, its cycle length and the animation it uses.
+export function bulbTiming(pattern, i, n, random = Math.random) {
+  const round2 = (x) => Math.round(x * 100) / 100;
+  switch (pattern) {
+    case "steady": return { delay: 0, dur: 1, anim: "none" };
+    case "chase": return { delay: round2((i / n) * 1.6), dur: 1.6, anim: "blink" };
+    case "blink": return { delay: 0, dur: 1.4, anim: "blink" };
+    case "wave": return { delay: round2((i / n) * 2), dur: 2.2, anim: "twinkle" };
+    case "pulse": return { delay: 0, dur: 2.6, anim: "twinkle" };
+    default: return { delay: round2(-2 + random() * 2), dur: round2(0.8 + random() * 1.4), anim: "twinkle" };
+  }
+}
 const COLOURS = ["#f3ecff", "#ffd27a", "#ff6b8a", "#b8325a", "#1f5b44", "#d9a441"];
 const BULB_COLOURS = ["#ffd27a", "#ff6b8a", "#f3ecff", "#d9a441"];
 
@@ -78,7 +109,9 @@ export const LIGHT_SCALE = 0.6;
 
 // Pure: the items for one page. `random` is injectable so the mix can be checked deterministically.
 // `scale` thins every count (1 = the full mix).
-export function buildDecorItems(view, random = Math.random, scale = 1) {
+export function buildDecorItems(view, random = Math.random, scale = 1, lights = {}) {
+  const palette = (LIGHT_COLORS[lights.color] || LIGHT_COLORS.classic).colors;
+  const pattern = LIGHT_PATTERNS[lights.pattern] ? lights.pattern : "twinkle";
   const known = Object.prototype.hasOwnProperty.call(DECOR_MIX, view) ? view : "default";
   const full = DECOR_MIX[known];
   const count = (n) => (scale >= 1 ? n : Math.max(n > 0 ? 1 : 0, Math.round(n * scale)));
@@ -99,7 +132,8 @@ export function buildDecorItems(view, random = Math.random, scale = 1) {
   // Bulbs: evenly spaced along the wire, each sitting on the curve, twinkling at its own pace.
   add("bulb", mix.bulbs, (i, n) => {
     const t = (i + 0.5) / n;
-    return { x: round(t * 100), y: round(WIRE.height - wireY(t) - 3), size: 7, delay: between(-2, 0), dur: between(0.8, 2.2), c: pick(BULB_COLOURS) };
+    const timing = bulbTiming(pattern, i, n, random);
+    return { x: round(t * 100), y: round(WIRE.height - wireY(t) - 3), size: 7, delay: timing.delay, dur: timing.dur, anim: timing.anim, c: palette.length ? palette[i % palette.length] : pick(BULB_COLOURS) };
   });
   items.push(...staticSpots(known));
   return { items, corners: mix.corners, view: known };
@@ -140,6 +174,7 @@ function nodeFor(item) {
   if (item.delay !== undefined) el.style.setProperty("--delay", `${item.delay}s`);
   if (item.dur !== undefined) el.style.setProperty("--dur", `${item.dur}s`);
   if (item.c) el.style.setProperty("--c", item.c);
+  if (item.anim) el.style.animation = item.anim === "none" ? "none" : `${item.anim === "blink" ? "xmas-blink-bulb" : "xmas-twinkle-bulb"} var(--dur) ${item.anim === "blink" ? "ease-in-out" : "ease-in-out"} var(--delay) infinite alternate`;
   return el;
 }
 
@@ -158,7 +193,7 @@ if (typeof document !== "undefined") {
   });
 }
 
-export function mountDecor(view) {
+export function mountDecor(view, lights = {}, ambient = false) {
   let layer = document.getElementById(LAYER_ID);
   if (!layer) {
     layer = document.createElement("div");
@@ -167,10 +202,18 @@ export function mountDecor(view) {
     layer.setAttribute("aria-hidden", "true");
     document.body.appendChild(layer);
   }
-  const { items, corners, view: known } = buildDecorItems(view, Math.random, wantsLightDecor() ? LIGHT_SCALE : 1);
+  const { items, corners, view: known } = buildDecorItems(view, Math.random, wantsLightDecor() ? LIGHT_SCALE : 1, lights);
   layer.dataset.view = known;
   layer.dataset.corners = corners;
-  layer.replaceChildren(...items.map(nodeFor));
+  layer.dataset.pattern = LIGHT_PATTERNS[lights.pattern] ? lights.pattern : "twinkle";
+  const nodes = items.map(nodeFor);
+  // Ambience mode: a soft dim over the anime player, under the lights. The lights still glow above it.
+  if (ambient) {
+    const dim = document.createElement("span");
+    dim.className = "xmas-ambience";
+    nodes.unshift(dim);
+  }
+  layer.replaceChildren(...nodes);
   return layer;
 }
 
