@@ -45,6 +45,7 @@ globalThis.CustomEvent = window.CustomEvent;
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
 const { readChristmas, applyChristmas, setChristmas } = await import("../src/site-theme.js");
 const decor = await import("../src/christmas-decor.js");
+const treeLayoutModule = await import("../src/christmas-tree-layout.js");
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const settings = readFileSync(new URL("../src/SettingsPage.jsx", import.meta.url), "utf8");
@@ -102,12 +103,45 @@ const cases = [
     decor.unmountDecor();
     assert.equal(document.getElementById(decor.LAYER_ID), null);
   }],
-  ["each page change throws a confetti burst that clears itself, with no ribbons", () => {
+  ["each page change: a soft shimmer and confetti, then it clears itself", () => {
     decor.mountDecor("home");
     const nodes = decor.burstDecor(() => 0.5);
+    assert.equal(nodes.filter((n) => n.classList.contains("xmas-shimmer")).length, 2, "two soft shimmers");
     assert.equal(nodes.filter((n) => n.classList.contains("xmas-piece")).length, 32, "a shower of confetti");
-    assert.equal(nodes.length, 32, "nothing else is thrown across the screen");
+    assert.equal(nodes.length, 34, "nothing else is thrown across the screen");
     decor.unmountDecor();
+  }],
+  ["no floating trees or gifts remain in the overlay layer", () => {
+    const decorSource = readFileSync(new URL("../src/christmas-decor.js", import.meta.url), "utf8");
+    assert.doesNotMatch(decorSource, /xmas-tree|xmas-gift|trees:|gifts:/);
+    assert.doesNotMatch(css, /xmas-tree|xmas-gift/);
+  }],
+  ["the Christmas tree has its own geometry: three tiers, a star, a garland per tier and presents", () => {
+    const layout = treeLayoutModule.treeLayout();
+    assert.equal(treeLayoutModule.TIERS.length, 3);
+    assert.equal(layout.garlands.length, 3);
+    assert.ok(layout.ornaments.length >= 20, "enough baubles");
+    assert.ok(layout.lights.length >= 30, "enough lights");
+    assert.equal(layout.star.split(" ").length, 10, "a ten-point star");
+    assert.equal(treeLayoutModule.PRESENTS.length, 3);
+    // Every decoration sits inside the viewBox, so nothing is drawn off the tree.
+    const { width, height } = treeLayoutModule.TREE_VIEWBOX;
+    for (const p of [...layout.ornaments, ...layout.lights]) {
+      assert.ok(p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height, `point outside the tree: ${p.x},${p.y}`);
+    }
+  }],
+  ["the tree is shown only in Christmas mode, between the featured shows and Continue watching", () => {
+    assert.match(app, /\{christmas && <ChristmasTree \/>\}\s*\n\s*<div className="home-shelves">/);
+    const featured = app.indexOf("discovery-strip");
+    const tree = app.indexOf("<ChristmasTree />");
+    const history = app.indexOf("<HistoryShelf");
+    assert.ok(featured > 0 && featured < tree && tree < history, "tree sits after the featured area and before Continue watching");
+  }],
+  ["the tree's own stylesheet is scoped to Christmas mode", () => {
+    const treeCss = readFileSync(new URL("../src/christmas-tree.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const selectors = [...treeCss.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => s && !s.startsWith("@") && !/^(from|to|\d+%)$/.test(s));
+    assert.ok(selectors.length > 10);
+    assert.deepEqual(selectors.filter((s) => !s.startsWith(SCOPE)), [], "every tree rule sits under the Christmas scope");
   }],
   ["every page has a string of twinkling lights on a wire", () => {
     for (const view of Object.keys(decor.DECOR_MIX)) {
