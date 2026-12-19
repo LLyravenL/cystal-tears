@@ -5,45 +5,67 @@ import ChristmasWishes from "./ChristmasWishes.jsx";
 import ChristmasAdmin from "./ChristmasAdmin.jsx";
 import "./christmas-tree.css";
 
-// The top 18 Christmas anime (TV, movie or OVA) with a Christmas arc, episode, special or film.
-// Each MAL ID was checked on its MyAnimeList page. A card with a local cover uses it; the others load through the catalogue.
+// The Christmas picks, in the order the user chose. `mal` is the MyAnimeList ID, checked on its page.
+// A title with `mal: null` has no ID here: it is looked up once by its exact title when the tile loads.
 export const CHRISTMAS_PICKS = [
-  { mal: 4224, title: "Toradora!", cover: "" },
-  { mal: 5680, title: "K-On!", cover: "/5680-cover.jpg" },
-  { mal: 2167, title: "Clannad", cover: "" },
-  { mal: 6547, title: "Angel Beats!", cover: "" },
+  { mal: 66, title: "Azumanga Daioh", cover: "" },
   { mal: 191, title: "Love Hina Christmas Special: Silent Eve", cover: "" },
-  { mal: 588, title: "Itsudatte My Santa!", cover: "" },
+  { mal: 4224, title: "Toradora!", cover: "" },
   { mal: 759, title: "Tokyo Godfathers", cover: "" },
-  { mal: 8676, title: "Amagami SS", cover: "" },
   { mal: 232, title: "Cardcaptor Sakura", cover: "" },
-  { mal: 918, title: "Gintama", cover: "" },
-  { mal: 31964, title: "My Hero Academia", cover: "" },
-  { mal: 34798, title: "Yuru Camp△", cover: "" },
-  { mal: 48926, title: "Komi-san wa, Comyushou desu.", cover: "" },
-  { mal: 50631, title: "Komi-san wa, Comyushou desu. 2nd Season", cover: "" },
-  { mal: 52198, title: "Kaguya-sama: Love Is War – The First Kiss That Never Ends", cover: "" },
+  { mal: 1887, title: "Lucky Star", cover: "" },
+  { mal: 5680, title: "K-On!", cover: "" },
+  { mal: 588, title: "Itsudatte My Santa!", cover: "" },
+  { mal: null, title: "Kanon (2006)", cover: "" },
   { mal: 7311, title: "The Disappearance of Haruhi Suzumiya", cover: "" },
-  { mal: 210, title: "Ranma ½", cover: "" },
-  { mal: 1887, title: "Lucky☆Star", cover: "" },
+  { mal: null, title: "Ichigo Mashimaro", cover: "" },
+  { mal: 2963, title: "Minami-ke", cover: "" },
+  { mal: null, title: "Is the Order a Rabbit?", cover: "" },
+  { mal: null, title: "School Rumble", cover: "" },
+  { mal: 4181, title: "Clannad: After Story", cover: "" },
+  { mal: 16, title: "Honey and Clover", cover: "" },
+  { mal: 1313, title: "Digimon Adventure 02", cover: "" },
+  { mal: 1957, title: "Wedding Peach DX", cover: "" },
+  { mal: 394, title: "Ai Yori Aoshi: Enishi", cover: "" },
+  { mal: null, title: "Kimi ni Todoke", cover: "" },
+  { mal: 687, title: "Tokyo Mew Mew", cover: "" },
+  { mal: 8676, title: "Amagami SS", cover: "" },
+  { mal: 508, title: "Hamtaro", cover: "" },
+  { mal: 10165, title: "Nichijou: My Ordinary Life", cover: "" },
+  { mal: 14741, title: "Love, Chunibyo & Other Delusions!", cover: "" },
 ];
 
-// Loads every cover once, so the fan tile and the row share the same pictures.
-function useCovers() {
-  const [covers, setCovers] = useState(() => Object.fromEntries(CHRISTMAS_PICKS.map((p) => [p.mal, p.cover || ""])));
+const coverOf = (a) => a?.images?.jpg?.large_image_url || a?.images?.jpg?.image_url || "";
+const sameTitle = (a, title) => [a?.title, a?.title_english, ...(a?.title_synonyms || [])]
+  .some((t) => typeof t === "string" && t.trim().toLowerCase() === title.trim().toLowerCase());
+
+// The picks with their IDs and covers. Titles with no ID are matched by exact title; a title that finds
+// no exact match stays out of the list rather than opening the wrong anime.
+function usePicks() {
+  const [picks, setPicks] = useState(CHRISTMAS_PICKS);
   useEffect(() => {
     let cancel = false;
-    CHRISTMAS_PICKS.filter((p) => !p.cover).forEach((p) => {
-      fetchJikan(`anime/${p.mal}/full`)
-        .then((d) => {
-          const url = d?.data?.images?.jpg?.large_image_url || d?.data?.images?.jpg?.image_url || "";
-          if (!cancel && url) setCovers((c) => ({ ...c, [p.mal]: url }));
-        })
-        .catch(() => {});
+    const apply = (title, patch) => {
+      if (!cancel) setPicks((list) => list.map((p) => (p.title === title ? { ...p, ...patch } : p)));
+    };
+    CHRISTMAS_PICKS.forEach((p) => {
+      if (p.mal) {
+        if (p.cover) return;
+        fetchJikan(`anime/${p.mal}/full`)
+          .then((d) => { const url = coverOf(d?.data); if (url) apply(p.title, { cover: url }); })
+          .catch(() => {});
+      } else {
+        fetchJikan(`anime?q=${encodeURIComponent(p.title)}&type=tv&limit=10`)
+          .then((d) => {
+            const hit = (d?.data || []).find((a) => sameTitle(a, p.title));
+            if (hit) apply(p.title, { mal: hit.mal_id, cover: coverOf(hit) });
+          })
+          .catch(() => {});
+      }
     });
     return () => { cancel = true; };
   }, []);
-  return covers;
+  return picks;
 }
 
 // A cover picture only. Tapping it opens that anime's page.
@@ -57,20 +79,20 @@ function PickCover({ pick, cover, onOpen }) {
 }
 
 // The collection tile: three covers fanned out, a title and a count. Tapping it opens the row of titles.
-function CollectionTile({ covers, open, onToggle }) {
-  const fan = [CHRISTMAS_PICKS[2], CHRISTMAS_PICKS[1], CHRISTMAS_PICKS[0]];
+function CollectionTile({ picks, open, onToggle }) {
+  const fan = [picks[2], picks[1], picks[0]];
   return (
     <button type="button" className="xt-collection" aria-expanded={open} onClick={onToggle}>
       <span className="xt-fan" aria-hidden="true">
         {fan.map((pick, i) => (
-          <span key={pick.mal} className={`xt-fan-card xt-fan-${i}`}>
-            {covers[pick.mal] ? <img src={covers[pick.mal]} alt="" loading="lazy" decoding="async" /> : null}
+          <span key={pick.title} className={`xt-fan-card xt-fan-${i}`}>
+            {pick.cover ? <img src={pick.cover} alt="" loading="lazy" decoding="async" /> : null}
           </span>
         ))}
       </span>
       <span className="xt-col-text">
         <strong>Christmas anime picks</strong>
-        <small>{CHRISTMAS_PICKS.length} titles · tap to {open ? "close" : "browse"}</small>
+        <small>{picks.length} titles · tap to {open ? "close" : "browse"}</small>
       </span>
       <ChevronDown size={18} aria-hidden="true" className={`xt-col-chev${open ? " is-open" : ""}`} />
     </button>
@@ -84,7 +106,7 @@ export default function ChristmasTreeSection({ onOpen }) {
   const [view, setView] = useState("tree");
   const [count, setCount] = useState(0);
   const [browse, setBrowse] = useState(false);
-  const covers = useCovers();
+  const picks = usePicks();
   const railRef = useRef(null);
   // Each click moves the rail by one cover: its width plus the gap between covers.
   const scrollRail = (dir) => {
@@ -144,7 +166,7 @@ export default function ChristmasTreeSection({ onOpen }) {
               <ChristmasWishes />
             </div>
             <div className="xt-anime">
-              <CollectionTile covers={covers} open={browse} onToggle={() => setBrowse((b) => !b)} />
+              <CollectionTile picks={picks} open={browse} onToggle={() => setBrowse((b) => !b)} />
               {browse && (
                 <div className="xt-rail-wrap">
                   <button type="button" className="xt-ribbon xt-ribbon-left" aria-label="Scroll the anime left" onClick={() => scrollRail(-1)}>
@@ -154,8 +176,8 @@ export default function ChristmasTreeSection({ onOpen }) {
                     <ChevronRight size={15} aria-hidden="true" />
                   </button>
                   <ul ref={railRef} className="xt-rail" aria-label="Christmas anime">
-                    {CHRISTMAS_PICKS.map((pick) => (
-                      <li key={pick.mal}><PickCover pick={pick} cover={covers[pick.mal]} onOpen={onOpen} /></li>
+                    {picks.filter((pick) => pick.mal).map((pick) => (
+                      <li key={pick.title}><PickCover pick={pick} cover={pick.cover} onOpen={onOpen} /></li>
                     ))}
                   </ul>
                 </div>
