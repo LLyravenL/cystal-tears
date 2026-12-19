@@ -5,26 +5,26 @@
 export const LAYER_ID = "xmas-decor";
 const COLOURS = ["#f3ecff", "#ffd27a", "#ff6b8a", "#b8325a", "#1f5b44", "#d9a441"];
 const BULB_COLOURS = ["#ffd27a", "#ff6b8a", "#f3ecff", "#d9a441"];
-const GIFT_COLOURS = ["#b8325a", "#1f5b44", "#d9a441", "#8c2a4a"];
 
 // How many of each motif a page shows, the bulbs on its string of lights, and its corner treatment.
+// (The Christmas tree and its presents live in their own section on the Home page, not in this layer.)
 export const DECOR_MIX = {
-  home: { flakes: 42, sparkles: 8, stars: 0, baubles: 0, bulbs: 30, trees: 6, gifts: 0, corners: "frost" },
-  discover: { flakes: 14, sparkles: 4, stars: 34, baubles: 0, bulbs: 24, trees: 0, gifts: 0, corners: "none" },
-  title: { flakes: 18, sparkles: 0, stars: 0, baubles: 14, bulbs: 32, trees: 4, gifts: 6, corners: "candy" },
-  watch: { flakes: 6, sparkles: 0, stars: 0, baubles: 0, bulbs: 28, trees: 0, gifts: 0, corners: "none" },
-  music: { flakes: 14, sparkles: 0, stars: 24, baubles: 0, bulbs: 26, trees: 0, gifts: 4, corners: "frost" },
-  together: { flakes: 16, sparkles: 18, stars: 0, baubles: 10, bulbs: 34, trees: 0, gifts: 6, corners: "candy" },
-  list: { flakes: 20, sparkles: 0, stars: 0, baubles: 8, bulbs: 30, trees: 5, gifts: 0, corners: "frost" },
-  profile: { flakes: 20, sparkles: 0, stars: 0, baubles: 0, bulbs: 36, trees: 3, gifts: 0, corners: "candy" },
-  stats: { flakes: 14, sparkles: 8, stars: 16, baubles: 0, bulbs: 24, trees: 0, gifts: 3, corners: "frost" },
-  settings: { flakes: 26, sparkles: 0, stars: 0, baubles: 0, bulbs: 30, trees: 6, gifts: 0, corners: "frost" },
-  news: { flakes: 22, sparkles: 10, stars: 0, baubles: 0, bulbs: 28, trees: 0, gifts: 0, corners: "none" },
-  schedule: { flakes: 14, sparkles: 0, stars: 0, baubles: 0, bulbs: 32, trees: 4, gifts: 5, corners: "frost" },
-  search: { flakes: 16, sparkles: 0, stars: 14, baubles: 0, bulbs: 26, trees: 0, gifts: 0, corners: "none" },
-  creator: { flakes: 18, sparkles: 10, stars: 0, baubles: 8, bulbs: 30, trees: 3, gifts: 4, corners: "candy" },
-  "visual-novels": { flakes: 14, sparkles: 0, stars: 20, baubles: 0, bulbs: 34, trees: 2, gifts: 2, corners: "frost" },
-  default: { flakes: 24, sparkles: 6, stars: 0, baubles: 0, bulbs: 30, trees: 2, gifts: 0, corners: "frost" },
+  home: { flakes: 42, sparkles: 8, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
+  discover: { flakes: 14, sparkles: 4, stars: 34, baubles: 0, bulbs: 24, corners: "none" },
+  title: { flakes: 18, sparkles: 0, stars: 0, baubles: 14, bulbs: 32, corners: "candy" },
+  watch: { flakes: 6, sparkles: 0, stars: 0, baubles: 0, bulbs: 28, corners: "none" },
+  music: { flakes: 14, sparkles: 0, stars: 24, baubles: 0, bulbs: 26, corners: "frost" },
+  together: { flakes: 16, sparkles: 18, stars: 0, baubles: 10, bulbs: 34, corners: "candy" },
+  list: { flakes: 20, sparkles: 0, stars: 0, baubles: 8, bulbs: 30, corners: "frost" },
+  profile: { flakes: 20, sparkles: 0, stars: 0, baubles: 0, bulbs: 36, corners: "candy" },
+  stats: { flakes: 14, sparkles: 8, stars: 16, baubles: 0, bulbs: 24, corners: "frost" },
+  settings: { flakes: 26, sparkles: 0, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
+  news: { flakes: 22, sparkles: 10, stars: 0, baubles: 0, bulbs: 28, corners: "none" },
+  schedule: { flakes: 14, sparkles: 0, stars: 0, baubles: 0, bulbs: 32, corners: "frost" },
+  search: { flakes: 16, sparkles: 0, stars: 14, baubles: 0, bulbs: 26, corners: "none" },
+  creator: { flakes: 18, sparkles: 10, stars: 0, baubles: 8, bulbs: 30, corners: "candy" },
+  "visual-novels": { flakes: 14, sparkles: 0, stars: 20, baubles: 0, bulbs: 34, corners: "frost" },
+  default: { flakes: 24, sparkles: 6, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
 };
 
 // The string's wire: a quadratic curve from the left edge to the right, sagging towards the middle.
@@ -53,8 +53,6 @@ export function buildDecorItems(view, random = Math.random) {
     const t = (i + 0.5) / n;
     return { x: round(t * 100), y: round(WIRE.height - wireY(t) - 3), size: 7, delay: between(-2, 0), dur: between(0.8, 2.2), c: pick(BULB_COLOURS) };
   });
-  add("tree", mix.trees, () => ({ x: between(0, 96), size: between(30, 58), c: "#1f5b44" }));
-  add("gift", mix.gifts, () => ({ x: between(0, 96), size: between(14, 24), delay: between(-24, 0), dur: between(16, 24), c: pick(GIFT_COLOURS) }));
   return { items, corners: mix.corners, view: known };
 }
 
@@ -106,11 +104,17 @@ export function unmountDecor() {
   document.getElementById(LAYER_ID)?.remove();
 }
 
-// A page-change shower of confetti, removed once it has fallen.
+// A page-change pass: a soft shimmer glides across the screen, with a shower of confetti. Removed once done.
 export function burstDecor(random = Math.random) {
   const layer = document.getElementById(LAYER_ID);
   if (!layer) return [];
   const nodes = [];
+  [0, 220].forEach((delay) => {
+    const shimmer = document.createElement("span");
+    shimmer.className = "xmas-shimmer";
+    shimmer.style.setProperty("--delay", `${delay}ms`);
+    nodes.push(shimmer);
+  });
   for (let i = 0; i < 32; i += 1) {
     const piece = document.createElement("span");
     piece.className = "xmas-piece";
@@ -122,6 +126,6 @@ export function burstDecor(random = Math.random) {
     nodes.push(piece);
   }
   layer.append(...nodes);
-  setTimeout(() => nodes.forEach((node) => node.remove()), 3200);
+  setTimeout(() => nodes.forEach((node) => node.remove()), 3400);
   return nodes;
 }
