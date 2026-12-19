@@ -1,0 +1,105 @@
+/* The Christmas tree section. It is rendered only while Christmas mode is on, so it is scoped to that mode. */
+html[data-site-theme="christmas"] .xt-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  max-width: 980px;
+  margin: 56px auto 8px;
+  padding: 36px 28px;
+  border: 1px solid rgba(217, 164, 65, 0.35);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(38, 18, 64, 0.72), rgba(18, 7, 38, 0.6));
+}
+
+html[data-site-theme="christmas"] .xt-copy {
+  flex: 1 1 280px;
+  max-width: 380px;
+  color: #f3ecff;
+}
+
+html[data-site-theme="christmas"] .xt-eyebrow {
+  margin: 0;
+  color: #d9a441;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+html[data-site-theme="christmas"] .xt-copy h2 {
+  margin: 6px 0 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 34px;
+  font-weight: 400;
+}
+
+html[data-site-theme="christmas"] .xt-copy p {
+  color: #bfa9dd;
+  line-height: 1.6;
+}
+
+html[data-site-theme="christmas"] .xt-tree {
+  flex: 0 1 300px;
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+}
+
+html[data-site-theme="christmas"] .xt-ground {
+  fill: #f3ecff;
+  opacity: 0.12;
+}
+
+html[data-site-theme="christmas"] .xt-trunk {
+  fill: #6b3f2a;
+}
+
+html[data-site-theme="christmas"] .xt-tier {
+  fill: #1f5b44;
+  stroke: #0f3a2b;
+  stroke-width: 1;
+}
+
+html[data-site-theme="christmas"] .xt-garland {
+  fill: none;
+  stroke: #d9a441;
+  stroke-width: 2;
+  stroke-dasharray: 3 5;
+}
+
+html[data-site-theme="christmas"] .xt-star {
+  fill: #ffd27a;
+  filter: drop-shadow(0 0 8px rgba(255, 210, 122, 0.8));
+}
+
+html[data-site-theme="christmas"] .xt-bauble {
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 0.8;
+}
+
+html[data-site-theme="christmas"] .xt-bulb {
+  animation: xt-twinkle 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes xt-twinkle {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-site-theme="christmas"] .xt-bulb {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  html[data-site-theme="christmas"] .xt-section {
+    gap: 22px;
+    padding: 26px 18px;
+  }
+
+  html[data-site-theme="christmas"] .xt-copy h2 {
+    font-size: 28px;
+  }
+}
