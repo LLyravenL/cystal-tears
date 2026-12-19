@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
+import { LIGHT_COLORS, LIGHT_PATTERNS, bulbTiming } from "./christmas-decor.js";
 import { useContext } from "react";
 import "./settings.css";
 
@@ -21,6 +22,7 @@ const GROUPS = [
     { id: "data", label: "Data management", icon: Database, search: "export backup reset preferences" },
   ] },
   { title: "Preferences", items: [
+    { id: "theme", label: "Theme & addons", icon: Sparkles, search: "theme addons default christmas string lights ambience" },
     { id: "browsing", label: "Browsing", icon: Compass, search: "browsing bubbles ambient effects" },
     { id: "graphics", label: "Graphics", icon: MonitorCog, search: "graphics quality low medium high ultra visuals waves glass" },
     { id: "language", label: "Language", icon: Languages, search: "language locale interface english" },
@@ -38,6 +40,7 @@ const GROUPS = [
 ];
 const PANELS = Object.fromEntries(GROUPS.flatMap((group) => group.items.map((item) => [item.id, item])));
 const DESCRIPTIONS = {
+  theme: "Pick a theme, then switch on the addons you want.",
   profile: "Your little corner of Crystal Tears.", connected: "Keep your anime accounts in sync.", data: "Your settings, exports and device-only history.",
   browsing: "Make the world around your pages feel just right.", graphics: "Find the sweet spot between speed, shine and detail.", language: "Choose the words you see around the site.",
   watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.", eyes: "A warm, softer tint over every page and video.",
@@ -65,7 +68,53 @@ function SettingsSwitch({ label, description, checked, onChange, icon: Icon = Ch
     <span className={`os-state${checked ? " is-on" : ""}`}>{checked ? "ON" : "OFF"}</span>
   </div>;
 }
+const ADDONS_KEY = "ct-addons-open";
+function readAddonsKnob() {
+  try { return localStorage.getItem(ADDONS_KEY) === "on"; } catch { return false; }
+}
+function writeAddonsKnob(on) {
+  try { localStorage.setItem(ADDONS_KEY, on ? "on" : "off"); } catch { /* storage refused: the knob still works for this visit */ }
+}
 function CheckIcon() { return <BadgeCheck size={18} />; }
+
+// Live preview of the string lights only: the chosen colours and pattern, nothing else.
+function LightPreview({ color, pattern }) {
+  const palette = (LIGHT_COLORS[color] || LIGHT_COLORS.classic).colors;
+  const count = 14;
+  return <div className="xl-preview" aria-label="Preview of the string lights" role="img">
+    <span className="xl-wire" aria-hidden="true" />
+    {Array.from({ length: count }, (_, i) => {
+      const timing = bulbTiming(pattern, i, count);
+      const anim = timing.anim === "none" ? "none" : `${timing.anim === "blink" ? "xmas-blink-bulb" : "xmas-twinkle-bulb"} ${timing.dur}s ease-in-out ${timing.delay}s infinite alternate`;
+      return <span key={i} className="xl-bulb" style={{ left: `${((i + 0.5) / count) * 100}%`, background: palette[i % palette.length], boxShadow: `0 0 8px 2px ${palette[i % palette.length]}`, animation: anim }} />;
+    })}
+  </div>;
+}
+
+// Christmas addon's string-light settings: colour and pattern presets, ambience mode, and a live preview.
+function LightSettings({ xmasLights, setXmasLights, onBack }) {
+  const t = useContext(LangContext);
+  return <>
+    <button type="button" className="os-back-link" onClick={onBack}><ChevronLeft size={15} />{t("Back")}</button>
+    <SectionHeading aside="CHRISTMAS ADDON">String lights</SectionHeading>
+    <p className="os-panel-intro">Choose how the string lights look. The preview shows only the lights.</p>
+    <LightPreview color={xmasLights.color} pattern={xmasLights.pattern} />
+    <SectionHeading aside="6 PRESETS">Colour</SectionHeading>
+    <div className="os-preset-grid" role="group" aria-label="String light colour">
+      {Object.entries(LIGHT_COLORS).map(([key, preset]) => <button key={key} type="button" className={`os-preset${xmasLights.color === key ? " is-on" : ""}`} aria-pressed={xmasLights.color === key} onClick={() => setXmasLights({ color: key })}>
+        <span className="os-preset-title">{preset.label}</span>
+        <span className="xl-swatches" aria-hidden="true">{preset.colors.slice(0, 4).map((c) => <i key={c} style={{ background: c }} />)}</span>
+      </button>)}
+    </div>
+    <SectionHeading aside="6 PATTERNS">Pattern</SectionHeading>
+    <div className="os-preset-grid" role="group" aria-label="String light pattern">
+      {Object.entries(LIGHT_PATTERNS).map(([key, pattern]) => <button key={key} type="button" className={`os-preset${xmasLights.pattern === key ? " is-on" : ""}`} aria-pressed={xmasLights.pattern === key} onClick={() => setXmasLights({ pattern: key })}>
+        <span className="os-preset-title">{pattern.label}</span>
+      </button>)}
+    </div>
+    <SettingsSwitch label="Ambience mode" description="Dims the anime player so only the string lights glow. Buttons stay readable." icon={Sparkles} checked={xmasLights.ambience === true} onChange={(value) => setXmasLights({ ambience: value })} />
+  </>;
+}
 
 function SettingsRange({ label, description, value, min = 0, max = 100, unit = "%", onChange }) {
   const t = useContext(LangContext);
@@ -99,12 +148,16 @@ export default function SettingsPage({
   reducedMotion, setReducedMotion, graphics = GRAPHICS_DEFAULTS, setGraphics,
   watchPreferences = WATCH_DEFAULTS, setWatchPreferences,
   language = "en", setLanguage,
+  christmas = false, setChristmasOn, xmasLights, setXmasLights,
 }) {
   // Every label on this screen goes through t(), so a language switch is instant.
   const t = useMemo(() => translator(language), [language]);
   const [started, setStarted] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [openGroup, setOpenGroup] = useState(GROUPS[1].title);
+  // Theme & addons: the addons list can be hidden or shown with its knob; the Christmas addon opens its light settings.
+  const [addonsOpen, setAddonsOpen] = useState(() => christmas || readAddonsKnob());
+  const [lightsOpen, setLightsOpen] = useState(false);
   const [activeId, setActiveId] = useState("graphics");
   const [inspectedSetting, setInspectedSetting] = useState(null);
   // On phones the detail panel slides over the menu; on wide screens it sits beside it.
@@ -396,6 +449,24 @@ export default function SettingsPage({
 
   const categoryBody = () => {
     switch (activeId) {
+      case "theme": return lightsOpen && xmasLights ? <LightSettings xmasLights={xmasLights} setXmasLights={setXmasLights} onBack={() => setLightsOpen(false)} /> : <>
+        <SectionHeading aside="THEMES AND ADDONS">Theme & addons</SectionHeading>
+        <p className="os-panel-intro">The default theme is the site as it always looks. Addons add extras on top of it.</p>
+        <button type="button" className="os-theme-card is-on" aria-pressed="true" onClick={() => setChristmasOn?.(false)}>
+          <span className="os-row-icon" aria-hidden="true"><Palette size={18} /></span>
+          <span className="os-row-copy"><strong>Default</strong><small>The site without any decoration.</small></span>
+        </button>
+        <SettingsSwitch label="Show addons" description="Reveal the addons list below the theme." icon={Sparkles} checked={addonsOpen} onChange={(value) => { setAddonsOpen(value); writeAddonsKnob(value); }} />
+        {addonsOpen && <>
+          <SectionHeading aside="ADDONS">Addons</SectionHeading>
+          <div className="os-theme-card os-addon-card">
+            <span className="os-row-icon" aria-hidden="true"><Sparkles size={18} /></span>
+            <span className="os-row-copy"><strong>Christmas</strong><small>Snowflakes, ornaments, string lights and a festive frame.</small></span>
+            <button type="button" className={`os-switch${christmas ? " is-on" : ""}`} role="switch" aria-checked={christmas} aria-label="Christmas addon" onClick={() => setChristmasOn?.(!christmas)}><i /></button>
+          </div>
+          <button type="button" className="os-link-button" disabled={!christmas} onClick={() => setLightsOpen(true)}>String light settings <ChevronRight size={15} /></button>
+        </>}
+      </>;
       case "graphics": return <>
         <SectionHeading aside="PRESETS APPLY A COMPLETE VISUAL PROFILE">Graphics quality</SectionHeading>
         <p className="os-panel-intro">Choose a game-style preset, then fine-tune every visual effect below. Editing any option switches the profile to Custom.</p>
