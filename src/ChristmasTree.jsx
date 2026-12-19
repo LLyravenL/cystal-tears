@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { ArrowLeft, ChevronDown, Lock } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { fetchJikan } from "./catalogue.js";
 import ChristmasWishes from "./ChristmasWishes.jsx";
 import ChristmasAdmin from "./ChristmasAdmin.jsx";
@@ -28,14 +28,14 @@ export const CHRISTMAS_PICKS = [
   { mal: 1887, title: "Lucky☆Star", cover: "" },
 ];
 
-// Presents under the tree: minimal flat gifts in mixed sizes, left to right. `lift` raises a gift off the ground.
+// Presents under the tree: six gifts drawn for the site, in mixed sizes, standing in one close row.
 const GIFTS = [
-  { src: "/christmas/gift-min-big.png", w: 74, lift: 0 },
-  { src: "/christmas/gift-min-green.svg", w: 44, lift: 0 },
-  { src: "/christmas/gift-min-small.png", w: 36, lift: 6 },
-  { src: "/christmas/gift-min-gold.svg", w: 56, lift: 0 },
-  { src: "/christmas/gift-min-cream.svg", w: 32, lift: 8 },
-  { src: "/christmas/gift-min-red-tall.svg", w: 50, lift: 0 },
+  { src: "/christmas/gift-c.svg", w: 66 },
+  { src: "/christmas/gift-a.svg", w: 84 },
+  { src: "/christmas/gift-d.svg", w: 46 },
+  { src: "/christmas/gift-b.svg", w: 58 },
+  { src: "/christmas/gift-e.svg", w: 52 },
+  { src: "/christmas/gift-f.svg", w: 40 },
 ];
 
 // Loads every cover once, so the fan tile and the row share the same pictures.
@@ -95,6 +95,8 @@ export default function ChristmasTreeSection({ onOpen }) {
   const [count, setCount] = useState(0);
   const [browse, setBrowse] = useState(false);
   const covers = useCovers();
+  const railRef = useRef(null);
+  const scrollRail = (dir) => railRef.current?.scrollBy({ left: dir * 260, behavior: "smooth" });
 
   // Only the number of wishes is public. Refreshed on load, after a wish is sent, and when the admin panel opens.
   const loadCount = () => {
@@ -140,7 +142,7 @@ export default function ChristmasTreeSection({ onOpen }) {
             <img className="xt-tree" src="/christmas/tree.png" alt="A decorated Christmas tree" width="350" height="350" decoding="async" />
             <div className="xt-gifts" aria-hidden="true">
               {GIFTS.map((g) => (
-                <img key={g.src} className="xt-gift" src={g.src} alt="" width={g.w} height={g.w} style={{ width: `${g.w}px`, marginBottom: `${g.lift}px` }} decoding="async" />
+                <img key={g.src} className="xt-gift" src={g.src} alt="" width={g.w} height={g.w} style={{ width: `${g.w}px` }} decoding="async" />
               ))}
             </div>
           </figure>
@@ -151,11 +153,19 @@ export default function ChristmasTreeSection({ onOpen }) {
             <div className="xt-anime">
               <CollectionTile covers={covers} open={browse} onToggle={() => setBrowse((b) => !b)} />
               {browse && (
-                <ul className="xt-rail" aria-label="Christmas anime">
-                  {CHRISTMAS_PICKS.map((pick) => (
-                    <li key={pick.mal}><PickCover pick={pick} cover={covers[pick.mal]} onOpen={onOpen} /></li>
-                  ))}
-                </ul>
+                <div className="xt-rail-wrap">
+                  <button type="button" className="xt-ribbon xt-ribbon-left" aria-label="Scroll the anime left" onClick={() => scrollRail(-1)}>
+                    <ChevronLeft size={15} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="xt-ribbon xt-ribbon-right" aria-label="Scroll the anime right" onClick={() => scrollRail(1)}>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                  <ul ref={railRef} className="xt-rail" aria-label="Christmas anime">
+                    {CHRISTMAS_PICKS.map((pick) => (
+                      <li key={pick.mal}><PickCover pick={pick} cover={covers[pick.mal]} onOpen={onOpen} /></li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </div>
           </div>
