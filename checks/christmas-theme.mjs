@@ -143,6 +143,23 @@ const cases = [
     assert.ok(selectors.length > 10);
     assert.deepEqual(selectors.filter((s) => !s.startsWith(SCOPE)), [], "every tree rule sits under the Christmas scope");
   }],
+  ["no two ornaments on the same edge overlap, on any page", () => {
+    for (const view of Object.keys(decor.DECOR_MIX)) {
+      const boxes = decor.staticSpots(view).map((s) => {
+        const top = s.y + 70;
+        return { name: s.name, edge: s.corner.endsWith("l") ? "left" : "right", top, bottom: top + s.size };
+      });
+      for (let i = 0; i < boxes.length; i += 1) {
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          const a = boxes[i];
+          const b = boxes[j];
+          if (a.edge !== b.edge) continue;
+          const overlap = a.top < b.bottom && b.top < a.bottom;
+          assert.ok(!overlap, `${view}: ${a.name} overlaps ${b.name} on the ${a.edge} edge`);
+        }
+      }
+    }
+  }],
   ["every page has a string of twinkling lights on a wire", () => {
     for (const view of Object.keys(decor.DECOR_MIX)) {
       const { items } = decor.buildDecorItems(view, () => 0.5);
