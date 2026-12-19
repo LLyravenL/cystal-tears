@@ -84,8 +84,8 @@ function vidriftProgress(message) {
 }
 
 // Autoplay moves to the next episode once a player reports this share of the current one as watched.
-// It is set a little before the end so the site moves first, before a player's own next-episode timer.
-export const AUTO_NEXT_AT = 0.9;
+// Set near the very end (98%) so it fires once the episode is essentially finished, not during the credits.
+export const AUTO_NEXT_AT = 0.98;
 
 // True only on the report that carries the episode across the line, so a bar that was already past it
 // (saved from an earlier watch) does not skip the episode on open.
