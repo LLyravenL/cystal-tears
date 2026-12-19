@@ -82,30 +82,12 @@ html[data-site-theme="christmas"] .xt-figure {
 
 html[data-site-theme="christmas"] .xt-tree {
   display: block;
-  width: 240px;
+  width: 290px;
   height: auto;
   filter: drop-shadow(0 10px 14px rgba(11, 42, 58, 0.25));
 }
 
-/* Six gifts in one close row, just beneath the tree. */
-html[data-site-theme="christmas"] .xt-gifts {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  width: 280px;
-  max-width: 100%;
-  margin-top: -58px;
-  filter: drop-shadow(0 6px 5px rgba(11, 42, 58, 0.2));
-}
 
-html[data-site-theme="christmas"] .xt-gift {
-  display: block;
-  height: auto;
-  flex: 0 0 auto;
-  pointer-events: none;
-  user-select: none;
-}
 
 html[data-site-theme="christmas"] .xt-wish {
   flex: 0 1 340px;
@@ -751,7 +733,7 @@ html[data-site-theme="christmas"] .xt-admin-missing {
   }
 
   html[data-site-theme="christmas"] .xt-tree {
-    width: 200px;
+    width: 240px;
   }
 
   html[data-site-theme="christmas"] .xt-collection {
