@@ -31,22 +31,22 @@ export const DECOR_MIX = {
 // Each spot: which ornament, the corner it is pinned to (br, bl or tr), how far in from the two edges of that
 // corner, and its size, in pixels. The top-left corner is left free for the menu button.
 export const STATIC_SPOTS = {
-  home: [["holly", "br", 14, 14, 64], ["pinecone", "br", 66, 10, 44], ["bauble", "tr", 14, 14, 40], ["star", "bl", 14, 14, 40]],
-  discover: [["bauble", "br", 10, 110, 40], ["star", "br", 12, 60, 36], ["wreath", "tr", 12, 12, 56], ["bell", "bl", 12, 12, 40]],
-  title: [["wreath", "br", 14, 14, 70], ["holly", "tr", 14, 14, 48], ["bauble", "bl", 14, 96, 36], ["star", "tr", 14, 84, 36]],
-  watch: [["bow", "br", 14, 14, 52], ["holly", "tr", 12, 12, 36], ["mistletoe", "bl", 12, 12, 40]],
-  music: [["bell", "br", 12, 12, 44], ["bell", "br", 60, 10, 34], ["cane", "tr", 14, 14, 52], ["holly", "bl", 14, 14, 42], ["star", "tr", 14, 84, 34]],
-  together: [["holly", "br", 14, 14, 56], ["mistletoe", "br", 64, 12, 40], ["bauble", "tr", 14, 14, 40], ["star", "bl", 14, 14, 36]],
-  list: [["cane", "bl", 8, 90, 56], ["wreath", "tr", 12, 12, 46], ["bell", "br", 14, 14, 40], ["star", "tr", 14, 84, 36]],
-  profile: [["wreath", "br", 12, 12, 56], ["holly", "bl", 14, 14, 42], ["bauble", "tr", 14, 14, 40], ["star", "bl", 14, 84, 36]],
-  stats: [["star", "br", 12, 40, 40], ["bauble", "br", 14, 96, 34], ["holly", "tr", 14, 14, 42], ["bell", "bl", 14, 14, 40]],
-  settings: [["bow", "br", 14, 14, 46], ["pinecone", "br", 60, 10, 40], ["holly", "tr", 14, 14, 42], ["star", "bl", 14, 14, 36], ["bell", "tr", 14, 84, 40]],
-  news: [["bauble", "br", 12, 90, 38], ["mistletoe", "tr", 14, 14, 44], ["star", "bl", 14, 14, 36], ["bell", "bl", 14, 84, 40]],
-  schedule: [["bell", "br", 14, 14, 42], ["holly", "tr", 14, 14, 40], ["star", "bl", 14, 14, 36], ["wreath", "bl", 14, 84, 46]],
-  search: [["star", "br", 14, 14, 40], ["holly", "tr", 14, 14, 40], ["bauble", "bl", 14, 14, 36]],
-  creator: [["mistletoe", "br", 14, 14, 46], ["bauble", "br", 60, 12, 36], ["star", "tr", 14, 14, 40], ["wreath", "bl", 14, 14, 48]],
-  "visual-novels": [["mistletoe", "br", 14, 14, 60], ["cane", "br", 66, 10, 46], ["holly", "br", 100, 12, 40], ["star", "tr", 14, 14, 42], ["bauble", "bl", 14, 14, 38], ["bell", "tr", 14, 84, 44]],
-  default: [["holly", "br", 14, 14, 44], ["pinecone", "br", 60, 10, 34], ["star", "tr", 14, 14, 38], ["bell", "bl", 14, 14, 40]],
+  home: [["holly", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["snowman", "tr", 14, 14, 50], ["fir", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["stocking", "tr", 14, 88, 49], ["star", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["candle", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
+  discover: [["bauble", "br", 14, 14, 36], ["gingerbread", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["robin", "br", 14, 88, 57], ["berries", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["mitten", "br", 14, 162, 56], ["orange", "bl", 14, 162, 41], ["wreath", "tr", 14, 162, 48], ["ribbon", "br", 14, 236, 55]],
+  title: [["wreath", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["candle", "tr", 14, 14, 50], ["holly", "br", 14, 88, 57], ["ornament", "bl", 14, 88, 42], ["robin", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["lantern", "bl", 14, 162, 41], ["stocking", "tr", 14, 162, 48], ["fir", "br", 14, 236, 55]],
+  watch: [["bow", "br", 14, 14, 36], ["berries", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["candle", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["holly", "tr", 14, 88, 49]],
+  music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["robin", "br", 14, 88, 57], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
+  together: [["holly", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["gingerbread", "tr", 14, 14, 50], ["gift", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["candle", "tr", 14, 88, 49], ["robin", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["fir", "tr", 14, 162, 48], ["orange", "br", 14, 236, 55]],
+  list: [["cane", "br", 14, 14, 36], ["wreath", "bl", 14, 14, 43], ["bell", "tr", 14, 14, 50], ["stocking", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["berries", "br", 14, 162, 56], ["mitten", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["star", "br", 14, 236, 55]],
+  profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["snowman", "bl", 14, 88, 42], ["candle", "tr", 14, 88, 49], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["fir", "br", 14, 236, 55]],
+  stats: [["star", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["gingerbread", "tr", 14, 88, 49], ["candle", "br", 14, 162, 56], ["robin", "bl", 14, 162, 41], ["fir", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
+  settings: [["bow", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
+  news: [["bauble", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["stocking", "bl", 14, 88, 42], ["robin", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["berries", "tr", 14, 162, 48], ["fir", "br", 14, 236, 55]],
+  schedule: [["bell", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["candle", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["snowman", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["orange", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
+  search: [["star", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["snowflake", "br", 14, 88, 57], ["fir", "bl", 14, 88, 42], ["berries", "tr", 14, 88, 49], ["ribbon", "br", 14, 162, 56]],
+  creator: [["mistletoe", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["gingerbread", "bl", 14, 88, 42], ["candle", "tr", 14, 88, 49], ["snowman", "br", 14, 162, 56], ["ribbon", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["lantern", "br", 14, 236, 55]],
+  "visual-novels": [["mistletoe", "br", 14, 14, 36], ["cane", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["bell", "tr", 14, 88, 49], ["robin", "br", 14, 162, 56], ["candle", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["gift", "br", 14, 236, 55], ["lantern", "bl", 14, 236, 40], ["stocking", "tr", 14, 236, 47]],
+  default: [["holly", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["gift", "bl", 14, 88, 42], ["snowflake", "tr", 14, 88, 49], ["candle", "br", 14, 162, 56], ["fir", "bl", 14, 162, 41]],
 };
 
 export function staticSpots(view) {
@@ -113,6 +113,7 @@ function nodeFor(item) {
   if (item.kind === "deco") {
     el.dataset.name = item.name;
     el.dataset.corner = item.corner;
+    el.style.backgroundImage = `url("/christmas/deco/${item.name}.svg")`;
     el.style.setProperty("--ox", `${item.x}`);
     el.style.setProperty("--oy", `${item.y}`);
     el.style.setProperty("--size", `${item.size}px`);
