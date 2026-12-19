@@ -1,8 +1,8 @@
 import React, { useRef, useState } from "react";
+import { ImagePlus, Send, X } from "lucide-react";
 import "./christmas-tree.css";
 
-// A private box for wishes to the developer. Shown only in Christmas mode, right under the tree.
-// Anyone can send as many wishes as they like: text, and up to four photos per wish.
+// The wish bar, beside the tree. Anyone can send as many wishes as they like: text, and up to four photos per wish.
 // The wish goes to the server and is never displayed on the site.
 const MAX_PHOTOS = 4;
 const MAX_EDGE = 1280;
@@ -32,19 +32,20 @@ async function shrinkPhoto(file) {
 }
 
 export default function ChristmasWishes() {
-  const [name, setName] = useState("");
   const [message, setMessage] = useState("");
+  const [name, setName] = useState("");
   const [photos, setPhotos] = useState([]);
-  const [status, setStatus] = useState({ state: "idle", error: "" });
+  const [status, setStatus] = useState({ state: "idle", text: "" });
   const fileInput = useRef(null);
-  const canSend = (message.trim() || photos.length > 0) && status.state !== "sending" && status.state !== "reading";
+  const busy = status.state === "sending" || status.state === "reading";
+  const canSend = (message.trim() || photos.length > 0) && !busy;
 
   async function addPhotos(event) {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     const room = MAX_PHOTOS - photos.length;
     if (room <= 0 || files.length === 0) return;
-    setStatus({ state: "reading", error: "" });
+    setStatus({ state: "reading", text: "Preparing photos…" });
     try {
       const added = [];
       for (const file of files.slice(0, room)) {
@@ -52,16 +53,16 @@ export default function ChristmasWishes() {
         added.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, url: await shrinkPhoto(file) });
       }
       setPhotos((current) => [...current, ...added]);
-      setStatus({ state: "idle", error: "" });
+      setStatus({ state: "idle", text: "" });
     } catch (error) {
-      setStatus({ state: "error", error: error.message || "That photo could not be added." });
+      setStatus({ state: "error", text: error.message || "That photo could not be added." });
     }
   }
 
   async function send(event) {
     event.preventDefault();
     if (!canSend) return;
-    setStatus({ state: "sending", error: "" });
+    setStatus({ state: "sending", text: "" });
     try {
       const access = await fetch("/api/access", { cache: "no-store" }).then((r) => r.json());
       const response = await fetch("/api/wishes", {
@@ -73,50 +74,53 @@ export default function ChristmasWishes() {
       if (!response.ok) throw Error(data.error || "The wish could not be sent. Please try again.");
       setMessage("");
       setPhotos([]);
-      setStatus({ state: "sent", error: "" });
+      setStatus({ state: "sent", text: "Thank you. Your wish is on its way." });
+      window.dispatchEvent(new Event("wishes:changed"));
     } catch (error) {
-      setStatus({ state: "error", error: error.message || "The wish could not be sent." });
+      setStatus({ state: "error", text: error.message || "The wish could not be sent." });
     }
   }
 
   return (
-    <section className="xt-wishes glass" aria-labelledby="xt-wishes-title">
-      <div className="xt-wishes-copy">
-        <p className="xt-eyebrow">A wish for the developer</p>
-        <h2 id="xt-wishes-title">Send a Christmas wish</h2>
-        <p>Write as many wishes as you like, and add up to four photos to each. Only the developer can read them. They are never shown on the site.</p>
+    <form className="xt-bar-form" onSubmit={send}>
+      <div className="xt-bar">
+        <input
+          className="xt-bar-input"
+          value={message}
+          maxLength={600}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="Wish the dev…"
+          aria-label="Wish the dev"
+        />
+        <button type="button" className="xt-bar-icon" aria-label="Add photos" title="Add photos" disabled={photos.length >= MAX_PHOTOS || busy} onClick={() => fileInput.current?.click()}>
+          <ImagePlus size={16} aria-hidden="true" />
+        </button>
+        <button type="submit" className="xt-bar-send" aria-label="Send wish" disabled={!canSend}>
+          <Send size={15} aria-hidden="true" />
+        </button>
+        <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={addPhotos} />
       </div>
-      <form className="xt-wishes-form" onSubmit={send}>
-        <label>
-          <span>Your name (optional)</span>
-          <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Anonymous" />
-        </label>
-        <label>
-          <span>Your wish</span>
-          <textarea value={message} maxLength={600} rows={4} onChange={(e) => setMessage(e.target.value)} placeholder="Write a little Christmas wish…" />
-        </label>
-        <div className="xt-wishes-photos">
+      {photos.length > 0 && (
+        <div className="xt-bar-photos">
           {photos.map((photo, i) => (
-            <div className="xt-wishes-thumb" key={photo.id}>
+            <div className="xt-bar-thumb" key={photo.id}>
               <img src={photo.url} alt={`Photo ${i + 1} for your wish`} />
-              <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos((current) => current.filter((p) => p.id !== photo.id))}>×</button>
+              <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos((current) => current.filter((p) => p.id !== photo.id))}>
+                <X size={11} aria-hidden="true" />
+              </button>
             </div>
           ))}
-          {photos.length < MAX_PHOTOS && (
-            <>
-              <button type="button" className="xt-wishes-add" onClick={() => fileInput.current?.click()}>Add photo{photos.length ? "s" : ""} ({photos.length}/{MAX_PHOTOS})</button>
-              <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={addPhotos} />
-            </>
-          )}
         </div>
-        <div className="xt-wishes-actions">
-          <button type="submit" disabled={!canSend}>
-            {status.state === "sending" ? "Sending…" : status.state === "reading" ? "Preparing photos…" : "Send wish"}
-          </button>
-          {status.state === "sent" && <span className="xt-wishes-ok" role="status">Thank you. Your wish is on its way.</span>}
-          {status.state === "error" && <span className="xt-wishes-error" role="alert">{status.error}</span>}
-        </div>
-      </form>
-    </section>
+      )}
+      <input
+        className="xt-bar-name"
+        value={name}
+        maxLength={40}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Your name (optional)"
+        aria-label="Your name (optional)"
+      />
+      {status.text && <p className={`xt-bar-status is-${status.state}`} role={status.state === "error" ? "alert" : "status"}>{status.text}</p>}
+    </form>
   );
 }
