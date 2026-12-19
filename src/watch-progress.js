@@ -89,8 +89,17 @@ export const AUTO_NEXT_AT = 0.98;
 
 // True only on the report that carries the episode across the line, so a bar that was already past it
 // (saved from an earlier watch) does not skip the episode on open.
-export function crossedAutoNext(previous, now) {
-  return typeof previous === "number" && typeof now === "number" && previous < AUTO_NEXT_AT && now >= AUTO_NEXT_AT;
+export const AUTO_NEXT_CHOICES = [0.8, 0.85, 0.9, 0.95, 0.98, 0.99];
+
+// The threshold a user saved, kept to a safe range: below 50% would skip episodes, and above 99.5%
+// may never be reached on a player that reports slightly short durations.
+export function autoNextThreshold(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(0.995, Math.max(0.5, number)) : AUTO_NEXT_AT;
+}
+
+export function crossedAutoNext(previous, now, threshold = AUTO_NEXT_AT) {
+  return typeof previous === "number" && typeof now === "number" && previous < threshold && now >= threshold;
 }
 
 // The player writes its own progress into the same event bus the framed players post on, so one hook
