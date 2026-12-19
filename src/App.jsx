@@ -1106,7 +1106,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
       <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
         <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label={t("Main navigation")}>
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label={t("Close navigation")}><X size={20} /></button>
-          {christmas && <span className="xmas-bunting" aria-hidden="true" />}
           <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
             <img className="brand-image" src="/site-icon.jpg" alt="" />
             <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
