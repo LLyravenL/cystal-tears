@@ -377,14 +377,3 @@ html[data-site-theme="christmas"] .sidebar {
   z-index: 140;
 }
 
-/* The left candy cane: pinned inside the sidebar's lower left. It is outside the scrolling list, so it stays put. */
-html[data-site-theme="christmas"] .xmas-sidecane {
-  position: absolute;
-  left: 2px;
-  bottom: 96px;
-  width: 26px;
-  height: 92px;
-  pointer-events: none;
-  z-index: 3;
-  background: url("/christmas/deco/cane.png") center / contain no-repeat;
-}
