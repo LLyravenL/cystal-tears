@@ -117,8 +117,7 @@ const cases = [
   }],
   ["the Christmas tree is a real transparent image, with presents beneath it and anime picks beside it", () => {
     const section = readFileSync(new URL("../src/ChristmasTree.jsx", import.meta.url), "utf8");
-    assert.match(section, /src="\/christmas\/tree\.png"/);
-    assert.match(section, /className="xt-gifts"/);
+    assert.match(section, /tree-with-gifts\.png/, "the tree picture already includes the presents beneath it");
     assert.equal((section.match(/\{ mal: \d+, title:/g) || []).length, 18, "the top 18 Christmas anime picks");
     assert.match(section, /className=\"xt-rail\"/, "the covers sit in one row on phones, a grid from tablet up");
     assert.doesNotMatch(section, /xt-see-all/, "no See all split: all 18 covers show");
@@ -128,7 +127,7 @@ const cases = [
     assert.match(section, /onClick=\{open\}/, "a card click opens its anime");
     assert.match(section, /<ChristmasWishes \/>/, "the wish bar sits inside the tree section");
     assert.match(section, /className=\{`xt-admin/, "an Admin button sits in the section");
-    assert.ok(existsSync(new URL("../public/christmas/tree.png", import.meta.url)), "the tree image is in public/");
+    assert.ok(existsSync(new URL("../public/christmas/tree-with-gifts.png", import.meta.url)), "the tree image is in public/");
   }],
   ["the tree is shown only in Christmas mode, between the featured shows and Continue watching", () => {
     assert.match(app, /\{christmas && <ChristmasTree onOpen=\{openTitle\} \/>\}\s*\n\s*<div className=\"home-shelves\">/, "the tree gets the open handler and nothing else sits under it");
