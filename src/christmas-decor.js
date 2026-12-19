@@ -4,6 +4,7 @@
 
 export const LAYER_ID = "xmas-decor";
 export const STRAND_ID = "xmas-strand";
+export const BURST_ID = "xmas-burst";
 
 // String-light presets: six colour sets and six patterns. A pattern decides how each bulb blinks.
 export const LIGHT_COLORS = {
@@ -285,12 +286,27 @@ function strandElement() {
 export function unmountDecor() {
   document.getElementById(LAYER_ID)?.remove();
   document.getElementById(STRAND_ID)?.remove();
+  document.getElementById(BURST_ID)?.remove();
+}
+
+function burstElement() {
+  const old = document.getElementById(BURST_ID);
+  if (old) old.remove();
+  const burst = document.createElement("div");
+  burst.id = BURST_ID;
+  burst.className = "xmas-burst";
+  burst.setAttribute("aria-hidden", "true");
+  document.body.appendChild(burst);
+  return burst;
 }
 
 // A page-change pass: a soft shimmer glides across the screen, with a shower of confetti. Removed once done.
 export function burstDecor(random = Math.random) {
   const layer = document.getElementById(LAYER_ID);
   if (!layer) return [];
+  // The burst has its own layer, fixed to the screen: the pieces fall to the bottom of the device screen,
+  // whatever the page height or scroll position is.
+  const burst = burstElement();
   const nodes = [];
   [0, 220].forEach((delay) => {
     const shimmer = document.createElement("span");
@@ -308,7 +324,7 @@ export function burstDecor(random = Math.random) {
     piece.style.setProperty("--c", COLOURS[i % COLOURS.length]);
     nodes.push(piece);
   }
-  layer.append(...nodes);
-  setTimeout(() => nodes.forEach((node) => node.remove()), 3400);
+  burst.append(...nodes);
+  setTimeout(() => burst.remove(), 3600);
   return nodes;
 }
