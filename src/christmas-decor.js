@@ -28,7 +28,7 @@ export const DECOR_MIX = {
 };
 
 // Ornaments with a PNG artwork (found online, transparent background).
-export const PNG_DECO = new Set(["snowman", "candle", "gingerbread", "bell", "bauble", "snowflake", "lantern", "robin", "holly"]);
+export const PNG_DECO = new Set(["bow", "cane", "snowman", "candle", "gingerbread", "bell", "bauble", "snowflake", "lantern", "robin", "holly"]);
 
 // Static ornaments per section: pinned to the page's corners. They never move.
 // Each spot: which ornament, the corner it is pinned to (br, bl or tr), how far in from the two edges of that
@@ -52,9 +52,19 @@ export const STATIC_SPOTS = {
   default: [["holly", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["gift", "bl", 14, 88, 42], ["snowflake", "tr", 14, 88, 49], ["fir", "bl", 14, 162, 41]],
 };
 
+// The frame every page shares: a red bow in the top-left corner, holly top-right, candy canes down both
+// edges and the snowman bottom-left. Each spot: ornament, corner, x and y offsets from that corner, size.
+export const FRAME_SPOTS = [
+  ["bow", "tl", 0, 0, 120],
+  ["holly", "tr", 10, 60, 80],
+  ["cane", "bl", 6, 240, 70],
+  ["cane", "br", 6, 240, 70],
+  ["snowman", "bl", 14, 14, 110],
+];
+
 export function staticSpots(view) {
   const known = Object.prototype.hasOwnProperty.call(STATIC_SPOTS, view) ? view : "default";
-  return STATIC_SPOTS[known].map(([name, corner, x, y, size]) => ({ kind: "deco", name, corner, x, y, size }));
+  return [...FRAME_SPOTS, ...STATIC_SPOTS[known]].map(([name, corner, x, y, size]) => ({ kind: "deco", name, corner, x, y, size }));
 }
 
 // The string's wire: a quadratic curve from the left edge to the right, sagging towards the middle.
