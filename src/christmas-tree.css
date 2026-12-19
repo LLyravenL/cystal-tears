@@ -100,11 +100,106 @@ html[data-site-theme="christmas"] .xt-wish {
   max-width: 340px;
 }
 
-/* The anime block. On phones it is one swipeable row. From tablet width up it is a grid of six. */
+/* The anime block: a compact collection tile, which opens one horizontal row of covers on every screen size. */
 html[data-site-theme="christmas"] .xt-anime {
   display: grid;
   gap: 12px;
   min-width: 0;
+}
+
+html[data-site-theme="christmas"] .xt-collection {
+  appearance: none;
+  justify-self: center;
+  width: min(420px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 18px 14px 20px;
+  border-radius: 18px;
+  border: 1px solid #d8c294;
+  background: #fbf4e4;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(122, 92, 46, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+html[data-site-theme="christmas"] .xt-collection:hover,
+html[data-site-theme="christmas"] .xt-collection:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(122, 92, 46, 0.18);
+}
+
+/* Three covers fanned out, as in the 1tube collection tile. */
+html[data-site-theme="christmas"] .xt-fan {
+  position: relative;
+  flex: 0 0 96px;
+  height: 84px;
+}
+
+html[data-site-theme="christmas"] .xt-fan-card {
+  position: absolute;
+  top: 0;
+  width: 56px;
+  height: 80px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #efe2c6;
+  border: 2px solid #fffaf0;
+  box-shadow: 0 4px 10px rgba(122, 92, 46, 0.22);
+}
+
+html[data-site-theme="christmas"] .xt-fan-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+html[data-site-theme="christmas"] .xt-fan-0 { left: 0; transform: rotate(-12deg); }
+html[data-site-theme="christmas"] .xt-fan-1 { left: 20px; transform: rotate(0deg); z-index: 1; }
+html[data-site-theme="christmas"] .xt-fan-2 { left: 40px; transform: rotate(12deg); }
+
+html[data-site-theme="christmas"] .xt-col-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+html[data-site-theme="christmas"] .xt-col-text strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+html[data-site-theme="christmas"] .xt-col-text small {
+  color: #8a6330;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+html[data-site-theme="christmas"] .xt-col-chev {
+  flex: 0 0 auto;
+  color: #8a6330;
+  transition: transform 0.25s ease;
+}
+
+html[data-site-theme="christmas"] .xt-col-chev.is-open {
+  transform: rotate(180deg);
+}
+
+html[data-site-theme="christmas"] .xt-rail {
+  animation: xt-row-in 0.4s ease both;
+}
+
+@keyframes xt-row-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
 
 html[data-site-theme="christmas"] .xt-rail {
@@ -164,21 +259,6 @@ html[data-site-theme="christmas"] .xt-pick-empty {
   height: 100%;
   color: #a9742a;
   font-size: 22px;
-}
-
-/* Tablet and desktop: all 18 covers in a grid of six, no scrolling. */
-@media (min-width: 640px) {
-  html[data-site-theme="christmas"] .xt-rail {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 14px;
-    overflow: visible;
-    padding: 4px 0 2px;
-  }
-
-  html[data-site-theme="christmas"] .xt-rail li {
-    flex: none;
-  }
 }
 
 @media (min-width: 900px) {
@@ -595,6 +675,11 @@ html[data-site-theme="christmas"] .xt-admin-missing {
   html[data-site-theme="christmas"] .xt-tree {
     width: 200px;
   }
+
+  html[data-site-theme="christmas"] .xt-collection {
+    gap: 14px;
+    padding: 12px 14px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -602,6 +687,8 @@ html[data-site-theme="christmas"] .xt-admin-missing {
   html[data-site-theme="christmas"] .xt-panel-admin,
   html[data-site-theme="christmas"] .xt-admin,
   html[data-site-theme="christmas"] .xt-pick,
+  html[data-site-theme="christmas"] .xt-collection,
+  html[data-site-theme="christmas"] .xt-rail,
   html[data-site-theme="christmas"] .xt-bar-icon,
   html[data-site-theme="christmas"] .xt-bar-send {
     transition: none;
