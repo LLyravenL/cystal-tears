@@ -174,8 +174,15 @@ function nodeFor(item) {
   if (item.delay !== undefined) el.style.setProperty("--delay", `${item.delay}s`);
   if (item.dur !== undefined) el.style.setProperty("--dur", `${item.dur}s`);
   if (item.c) el.style.setProperty("--c", item.c);
-  if (item.anim) el.style.animation = item.anim === "none" ? "none" : `${item.anim === "blink" ? "xmas-blink-bulb" : "xmas-twinkle-bulb"} var(--dur) ${item.anim === "blink" ? "ease-in-out" : "ease-in-out"} var(--delay) infinite alternate`;
+  if (item.anim) el.style.animation = bulbAnimation(item);
   return el;
+}
+
+// The CSS animation a bulb (and its light pool) uses. Pools share it, so they blink in step with their bulb.
+export function bulbAnimation(item) {
+  if (item.anim === "none") return "none";
+  const name = item.anim === "blink" ? "xmas-blink-bulb" : "xmas-twinkle-bulb";
+  return `${name} ${item.dur}s ease-in-out ${item.delay}s infinite alternate`;
 }
 
 // Builds or refreshes the layer for a page. Returns the layer element.
@@ -207,11 +214,21 @@ export function mountDecor(view, lights = {}, ambient = false) {
   layer.dataset.corners = corners;
   layer.dataset.pattern = LIGHT_PATTERNS[lights.pattern] ? lights.pattern : "twinkle";
   const nodes = items.map(nodeFor);
-  // Ambience mode: a soft dim over the anime player, under the lights. The lights still glow above it.
+  // Ambience mode: a soft dim over the anime player. Each bulb throws a pool of light into the dim,
+  // on the same animation as the bulb, so the light and the bulbs flash together.
   if (ambient) {
+    const pools = items.filter((item) => item.kind === "bulb" && item.anim).map((item) => {
+      const pool = document.createElement("span");
+      pool.className = "xmas-halo";
+      pool.style.setProperty("--x", `${item.x}`);
+      pool.style.setProperty("--y", `${item.y}`);
+      pool.style.setProperty("--c", item.c);
+      pool.style.animation = bulbAnimation(item);
+      return pool;
+    });
     const dim = document.createElement("span");
     dim.className = "xmas-ambience";
-    nodes.unshift(dim);
+    nodes.unshift(...pools, dim);
   }
   layer.replaceChildren(...nodes);
   return layer;
