@@ -129,24 +129,25 @@ export default function ChristmasTreeSection({ onOpen }) {
           <figure className="xt-figure">
             <img className="xt-tree" src="/christmas/tree.png" alt="A decorated Christmas tree" width="350" height="350" decoding="async" />
             <div className="xt-gifts" role="img" aria-label="Presents under the tree">
-              <img className="xt-gift xt-gift-gold" src="/christmas/gift-gold.png" alt="" width="300" height="282" decoding="async" />
-              <img className="xt-gift xt-gift-red" src="/christmas/gift-red.png" alt="" width="300" height="275" decoding="async" />
+              <img className="xt-gift xt-gift-orange" src="/christmas/gift-2d-orange.png" alt="" width="264" height="300" decoding="async" />
+              <img className="xt-gift xt-gift-green" src="/christmas/gift-2d-green.png" alt="" width="274" height="300" decoding="async" />
             </div>
           </figure>
-          <div className="xt-wish">
-            <ChristmasWishes />
+          <div className="xt-side">
+            <div className="xt-wish">
+              <ChristmasWishes />
+            </div>
+            <div className="xt-anime">
+              <CollectionTile covers={covers} open={browse} onToggle={() => setBrowse((b) => !b)} />
+              {browse && (
+                <ul className="xt-rail" aria-label="Christmas anime">
+                  {CHRISTMAS_PICKS.map((pick) => (
+                    <li key={pick.mal}><PickCover pick={pick} cover={covers[pick.mal]} onOpen={onOpen} /></li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
-        </div>
-
-        <div className="xt-anime">
-          <CollectionTile covers={covers} open={browse} onToggle={() => setBrowse((b) => !b)} />
-          {browse && (
-            <ul className="xt-rail" aria-label="Christmas anime">
-              {CHRISTMAS_PICKS.map((pick) => (
-                <li key={pick.mal}><PickCover pick={pick} cover={covers[pick.mal]} onOpen={onOpen} /></li>
-              ))}
-            </ul>
-          )}
         </div>
       </div>
 
