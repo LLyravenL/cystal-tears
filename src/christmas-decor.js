@@ -27,30 +27,31 @@ export const DECOR_MIX = {
   default: { flakes: 24, sparkles: 6, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
 };
 
-// Static ornaments per section: placed in the bottom-right corner and along the right edge. They never move.
-// Each spot: which ornament, how far from the right and bottom edges, and its size, in pixels.
+// Static ornaments per section: pinned to the page's corners. They never move.
+// Each spot: which ornament, the corner it is pinned to (br, bl or tr), how far in from the two edges of that
+// corner, and its size, in pixels. The top-left corner is left free for the menu button.
 export const STATIC_SPOTS = {
-  home: [["holly", 14, 14, 64], ["pinecone", 66, 10, 44]],
-  discover: [["bauble", 10, 110, 40], ["star", 12, 60, 36]],
-  title: [["wreath", 14, 14, 70]],
-  watch: [["bow", 14, 14, 52]],
-  music: [["bell", 12, 12, 44], ["bell", 60, 10, 34]],
-  together: [["holly", 14, 14, 56], ["mistletoe", 64, 12, 40]],
-  list: [["cane", 8, 90, 56]],
-  profile: [["wreath", 12, 12, 56]],
-  stats: [["star", 12, 40, 40], ["bauble", 14, 96, 34]],
-  settings: [["bow", 14, 14, 46], ["pinecone", 60, 10, 40]],
-  news: [["bauble", 12, 90, 38]],
-  schedule: [["bell", 14, 14, 42]],
-  search: [["star", 14, 14, 40]],
-  creator: [["mistletoe", 14, 14, 46], ["bauble", 60, 12, 36]],
-  "visual-novels": [["mistletoe", 14, 14, 60], ["cane", 66, 10, 46], ["holly", 100, 12, 40]],
-  default: [["holly", 14, 14, 44], ["pinecone", 60, 10, 34]],
+  home: [["holly", "br", 14, 14, 64], ["pinecone", "br", 66, 10, 44], ["bauble", "tr", 14, 14, 40], ["star", "bl", 14, 14, 40]],
+  discover: [["bauble", "br", 10, 110, 40], ["star", "br", 12, 60, 36], ["wreath", "tr", 12, 12, 56], ["bell", "bl", 12, 12, 40]],
+  title: [["wreath", "br", 14, 14, 70], ["holly", "tr", 14, 14, 48], ["bauble", "bl", 14, 96, 36], ["star", "tr", 14, 84, 36]],
+  watch: [["bow", "br", 14, 14, 52], ["holly", "tr", 12, 12, 36], ["mistletoe", "bl", 12, 12, 40]],
+  music: [["bell", "br", 12, 12, 44], ["bell", "br", 60, 10, 34], ["cane", "tr", 14, 14, 52], ["holly", "bl", 14, 14, 42], ["star", "tr", 14, 84, 34]],
+  together: [["holly", "br", 14, 14, 56], ["mistletoe", "br", 64, 12, 40], ["bauble", "tr", 14, 14, 40], ["star", "bl", 14, 14, 36]],
+  list: [["cane", "bl", 8, 90, 56], ["wreath", "tr", 12, 12, 46], ["bell", "br", 14, 14, 40], ["star", "tr", 14, 84, 36]],
+  profile: [["wreath", "br", 12, 12, 56], ["holly", "bl", 14, 14, 42], ["bauble", "tr", 14, 14, 40], ["star", "bl", 14, 84, 36]],
+  stats: [["star", "br", 12, 40, 40], ["bauble", "br", 14, 96, 34], ["holly", "tr", 14, 14, 42], ["bell", "bl", 14, 14, 40]],
+  settings: [["bow", "br", 14, 14, 46], ["pinecone", "br", 60, 10, 40], ["holly", "tr", 14, 14, 42], ["star", "bl", 14, 14, 36], ["bell", "tr", 14, 84, 40]],
+  news: [["bauble", "br", 12, 90, 38], ["mistletoe", "tr", 14, 14, 44], ["star", "bl", 14, 14, 36], ["bell", "bl", 14, 84, 40]],
+  schedule: [["bell", "br", 14, 14, 42], ["holly", "tr", 14, 14, 40], ["star", "bl", 14, 14, 36], ["wreath", "bl", 14, 84, 46]],
+  search: [["star", "br", 14, 14, 40], ["holly", "tr", 14, 14, 40], ["bauble", "bl", 14, 14, 36]],
+  creator: [["mistletoe", "br", 14, 14, 46], ["bauble", "br", 60, 12, 36], ["star", "tr", 14, 14, 40], ["wreath", "bl", 14, 14, 48]],
+  "visual-novels": [["mistletoe", "br", 14, 14, 60], ["cane", "br", 66, 10, 46], ["holly", "br", 100, 12, 40], ["star", "tr", 14, 14, 42], ["bauble", "bl", 14, 14, 38], ["bell", "tr", 14, 84, 44]],
+  default: [["holly", "br", 14, 14, 44], ["pinecone", "br", 60, 10, 34], ["star", "tr", 14, 14, 38], ["bell", "bl", 14, 14, 40]],
 };
 
 export function staticSpots(view) {
   const known = Object.prototype.hasOwnProperty.call(STATIC_SPOTS, view) ? view : "default";
-  return STATIC_SPOTS[known].map(([name, right, bottom, size]) => ({ kind: "deco", name, right, bottom, size }));
+  return STATIC_SPOTS[known].map(([name, corner, x, y, size]) => ({ kind: "deco", name, corner, x, y, size }));
 }
 
 // The string's wire: a quadratic curve from the left edge to the right, sagging towards the middle.
@@ -111,8 +112,9 @@ function nodeFor(item) {
   el.className = `xmas-${item.kind}`;
   if (item.kind === "deco") {
     el.dataset.name = item.name;
-    el.style.setProperty("--right", `${item.right}`);
-    el.style.setProperty("--bottom", `${item.bottom}`);
+    el.dataset.corner = item.corner;
+    el.style.setProperty("--ox", `${item.x}`);
+    el.style.setProperty("--oy", `${item.y}`);
     el.style.setProperty("--size", `${item.size}px`);
     return el;
   }
