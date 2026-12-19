@@ -19,7 +19,7 @@ import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
-import { applyChristmas, readChristmas, setChristmas } from "./site-theme.js";
+import { applyChristmas, readChristmas, setChristmas, readLights, setLights } from "./site-theme.js";
 import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
 import ChristmasTree from "./ChristmasTree.jsx";
 import "./christmas-watch.css";
@@ -250,14 +250,17 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [view, setView] = useState(initialNavigation.view);
   // Christmas decoration: off by default. It adds overlays only; the layout and styling are untouched.
   const [christmas, setChristmasOn] = useState(readChristmas);
+  // String-light settings for the Christmas addon: colour, pattern, and ambience mode (anime player only).
+  const [xmasLights, setXmasLightsState] = useState(readLights);
+  const setXmasLights = (patch) => setXmasLightsState(setLights(patch));
   useEffect(() => { applyChristmas(christmas); }, [christmas]);
   // While the decoration is on, each page gets its own overlay mix, and every page change throws a burst of ribbons and confetti.
   useEffect(() => {
     if (!christmas) { unmountDecor(); return undefined; }
-    mountDecor(view);
+    mountDecor(view, xmasLights, xmasLights.ambience && view === "watch");
     burstDecor();
     return undefined;
-  }, [view, christmas]);
+  }, [view, christmas, xmasLights]);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
   const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));
   const [language, setLanguageState] = useState(() => readLanguage());
@@ -1103,6 +1106,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
       <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
         <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label={t("Main navigation")}>
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label={t("Close navigation")}><X size={20} /></button>
+          {christmas && <span className="xmas-bunting" aria-hidden="true" />}
           <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
             <img className="brand-image" src="/site-icon.jpg" alt="" />
             <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
@@ -1364,6 +1368,10 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           onClearHistory={() => setHistory([])}
           onOpenProfile={() => nav("profile")}
           onClose={() => nav("home")}
+          christmas={christmas}
+          setChristmasOn={(on) => setChristmasOn(setChristmas(on))}
+          xmasLights={xmasLights}
+          setXmasLights={setXmasLights}
         />,
         document.body,
       )}
