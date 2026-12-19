@@ -325,6 +325,11 @@ html[data-site-theme="christmas"] .xmas-ambience {
   pointer-events: none;
 }
 
+/* In Christmas mode the mobile menu opens without the dark tint over the page. The scrim stays, so a tap outside still closes the menu. */
+html[data-site-theme="christmas"] .navigation-scrim {
+  background: transparent;
+}
+
 /* The mobile menu is a plain menu: while it is open, the ambience dim and light pools step aside. */
 html[data-site-theme="christmas"].xmas-menu-open .xmas-ambience,
 html[data-site-theme="christmas"].xmas-menu-open .xmas-halo {
