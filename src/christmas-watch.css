@@ -1,0 +1,34 @@
+/*
+ * Christmas dress for the player page. Only applies while <html data-site-theme="christmas"> is set.
+ * Decoration only: the player, controls and layout are untouched. No pseudo-elements, because the
+ * player's backdrop already uses .watch-main::before and ::after.
+ */
+
+/* The player panel gets a gold rim with a candy-red inner line and a warm glow. */
+html[data-site-theme="christmas"] .watch-main {
+  border: 1px solid rgba(217, 164, 65, 0.6);
+  box-shadow:
+    inset 0 0 0 1px rgba(184, 50, 90, 0.22),
+    0 0 0 3px rgba(217, 164, 65, 0.12),
+    0 16px 40px rgba(122, 92, 46, 0.2);
+}
+
+/* Back and home buttons glow gold on hover, like tree lights. */
+html[data-site-theme="christmas"] .watch-title-back,
+html[data-site-theme="christmas"] .watch-nav-brand {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+html[data-site-theme="christmas"] .watch-title-back:hover,
+html[data-site-theme="christmas"] .watch-nav-brand:hover {
+  box-shadow: 0 0 0 2px rgba(217, 164, 65, 0.55), 0 0 14px rgba(255, 210, 122, 0.45);
+  transform: translateY(-1px);
+}
+
+/* Motion users get the static version. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-site-theme="christmas"] .watch-title-back,
+  html[data-site-theme="christmas"] .watch-nav-brand {
+    transition: none;
+  }
+}
