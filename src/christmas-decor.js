@@ -256,7 +256,11 @@ export function mountDecor(view, lights = {}, ambient = false) {
 // and the ornaments stay where they are on the page, not on the screen.
 let layerObserver = null;
 function sizeLayer(layer) {
-  layer.style.height = `${Math.max(document.documentElement.scrollHeight, window.innerHeight)}px`;
+  // Measure the page with the layer collapsed. Otherwise the layer's own old height counts, and a long page
+  // would leave empty space at the bottom of every page visited after it.
+  layer.style.height = "0px";
+  const page = Math.max(document.documentElement.scrollHeight, window.innerHeight);
+  layer.style.height = `${page}px`;
   if (!layerObserver && typeof ResizeObserver !== "undefined") {
     layerObserver = new ResizeObserver(() => {
       const current = document.getElementById(LAYER_ID);
