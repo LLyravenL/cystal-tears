@@ -57,7 +57,7 @@ import "./watch-performance.css";
 import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
-import { useEpisodeProgress, announceEpisodeProgress, crossedAutoNext } from "./watch-progress.js";
+import { useEpisodeProgress, announceEpisodeProgress, crossedAutoNext, autoNextThreshold } from "./watch-progress.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
@@ -1272,6 +1272,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           
           {view === "watch" && selected && <WatchPage
             autoNext={!!watchPreferences.autoNext}
+            autoNextAt={watchPreferences.autoNextAt}
             account={account}
             anime={selected}
             episode={episode}
@@ -2287,7 +2288,7 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
   );
 }
 
-export function WatchPage({ anime, autoNext = false, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
+export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
   const t = useT();
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
@@ -2404,10 +2405,10 @@ export function WatchPage({ anime, autoNext = false, episode, onEpisode, variant
     if (typeof now !== "number") return;
     const seen = autoNextSeen.current;
     if (seen.episode !== episode) { autoNextSeen.current = { episode, last: now }; return; }
-    const crossed = crossedAutoNext(seen.last, now);
+    const crossed = crossedAutoNext(seen.last, now, autoNextThreshold(autoNextAt));
     seen.last = now;
     if (crossed && canAutoNext) onEpisode(episode + 1);
-  }, [episodeProgress, episode, canAutoNext]);
+  }, [episodeProgress, episode, canAutoNext, autoNextAt]);
 
   // A full soft-green glass card marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
