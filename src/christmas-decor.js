@@ -27,6 +27,32 @@ export const DECOR_MIX = {
   default: { flakes: 24, sparkles: 6, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
 };
 
+// Static ornaments per section: placed in the bottom-right corner and along the right edge. They never move.
+// Each spot: which ornament, how far from the right and bottom edges, and its size, in pixels.
+export const STATIC_SPOTS = {
+  home: [["holly", 14, 14, 64], ["pinecone", 66, 10, 44]],
+  discover: [["bauble", 10, 110, 40], ["star", 12, 60, 36]],
+  title: [["wreath", 14, 14, 70]],
+  watch: [["bow", 14, 14, 52]],
+  music: [["bell", 12, 12, 44], ["bell", 60, 10, 34]],
+  together: [["holly", 14, 14, 56], ["mistletoe", 64, 12, 40]],
+  list: [["cane", 8, 90, 56]],
+  profile: [["wreath", 12, 12, 56]],
+  stats: [["star", 12, 40, 40], ["bauble", 14, 96, 34]],
+  settings: [["bow", 14, 14, 46], ["pinecone", 60, 10, 40]],
+  news: [["bauble", 12, 90, 38]],
+  schedule: [["bell", 14, 14, 42]],
+  search: [["star", 14, 14, 40]],
+  creator: [["mistletoe", 14, 14, 46], ["bauble", 60, 12, 36]],
+  "visual-novels": [["mistletoe", 14, 14, 60], ["cane", 66, 10, 46], ["holly", 100, 12, 40]],
+  default: [["holly", 14, 14, 44], ["pinecone", 60, 10, 34]],
+};
+
+export function staticSpots(view) {
+  const known = Object.prototype.hasOwnProperty.call(STATIC_SPOTS, view) ? view : "default";
+  return STATIC_SPOTS[known].map(([name, right, bottom, size]) => ({ kind: "deco", name, right, bottom, size }));
+}
+
 // The string's wire: a quadratic curve from the left edge to the right, sagging towards the middle.
 // Its shape is shared by the drawn wire and the bulb positions, so the bulbs always sit on it.
 const WIRE = { start: 4, control: 22, end: 4, height: 24 };
@@ -62,6 +88,7 @@ export function buildDecorItems(view, random = Math.random, scale = 1) {
     const t = (i + 0.5) / n;
     return { x: round(t * 100), y: round(WIRE.height - wireY(t) - 3), size: 7, delay: between(-2, 0), dur: between(0.8, 2.2), c: pick(BULB_COLOURS) };
   });
+  items.push(...staticSpots(known));
   return { items, corners: mix.corners, view: known };
 }
 
@@ -82,6 +109,13 @@ function nodeFor(item) {
   if (item.kind === "wire") return wireNode();
   const el = document.createElement("span");
   el.className = `xmas-${item.kind}`;
+  if (item.kind === "deco") {
+    el.dataset.name = item.name;
+    el.style.setProperty("--right", `${item.right}`);
+    el.style.setProperty("--bottom", `${item.bottom}`);
+    el.style.setProperty("--size", `${item.size}px`);
+    return el;
+  }
   if (item.x !== undefined) el.style.setProperty("--x", `${item.x}`);
   if (item.y !== undefined) el.style.setProperty("--y", `${item.y}`);
   if (item.size !== undefined) el.style.setProperty("--size", `${item.size}px`);
