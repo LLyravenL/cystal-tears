@@ -152,8 +152,8 @@ const cases = [
       assert.ok(bulbs.every((b) => b.dur > 0 && b.dur <= 2.2), `${view} bulbs twinkle`);
     }
     decor.mountDecor("profile");
-    assert.ok(document.querySelector(".xmas-decor svg.xmas-wire path"), "the wire is drawn");
-    assert.ok(document.querySelectorAll(".xmas-decor .xmas-bulb").length >= 30, "the bulbs are drawn");
+    assert.ok(document.querySelector(".xmas-strand svg.xmas-wire path"), "the wire is drawn");
+    assert.ok(document.querySelectorAll(".xmas-strand .xmas-bulb").length >= 30, "the bulbs are drawn");
     decor.unmountDecor();
   }],
   ["the crossing ribbons are gone from the code and the stylesheet", () => {
