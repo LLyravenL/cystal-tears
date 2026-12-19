@@ -22,6 +22,7 @@ import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-prefer
 import { applyChristmas, readChristmas, setChristmas } from "./site-theme.js";
 import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
 import ChristmasTree from "./ChristmasTree.jsx";
+import "./christmas-watch.css";
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
