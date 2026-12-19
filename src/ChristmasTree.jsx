@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, ChevronDown, Lock } from "lucide-react";
 import { fetchJikan } from "./catalogue.js";
 import ChristmasWishes from "./ChristmasWishes.jsx";
 import ChristmasAdmin from "./ChristmasAdmin.jsx";
@@ -35,24 +35,51 @@ const GIFTS = [
   { x: 92, y: 44, w: 36, h: 24, c: "#1f5b44", ribbon: "#d9a441" },
 ];
 
-// A cover picture only. Tapping it opens that anime's page.
-function PickCover({ pick, onOpen }) {
-  const [cover, setCover] = useState(pick.cover);
+// Loads every cover once, so the fan tile and the row share the same pictures.
+function useCovers() {
+  const [covers, setCovers] = useState(() => Object.fromEntries(CHRISTMAS_PICKS.map((p) => [p.mal, p.cover || ""])));
   useEffect(() => {
-    if (pick.cover) return undefined;
     let cancel = false;
-    fetchJikan(`anime/${pick.mal}/full`)
-      .then((d) => {
-        const url = d?.data?.images?.jpg?.large_image_url || d?.data?.images?.jpg?.image_url || "";
-        if (!cancel && url) setCover(url);
-      })
-      .catch(() => {});
+    CHRISTMAS_PICKS.filter((p) => !p.cover).forEach((p) => {
+      fetchJikan(`anime/${p.mal}/full`)
+        .then((d) => {
+          const url = d?.data?.images?.jpg?.large_image_url || d?.data?.images?.jpg?.image_url || "";
+          if (!cancel && url) setCovers((c) => ({ ...c, [p.mal]: url }));
+        })
+        .catch(() => {});
+    });
     return () => { cancel = true; };
-  }, [pick.mal, pick.cover]);
+  }, []);
+  return covers;
+}
+
+// A cover picture only. Tapping it opens that anime's page.
+function PickCover({ pick, cover, onOpen }) {
   const open = () => onOpen?.({ id: pick.mal, idMal: pick.mal, title: pick.title, images: { jpg: { large_image_url: cover || "" } } });
   return (
     <button type="button" className="xt-pick" title={pick.title} aria-label={`Open ${pick.title}`} onClick={open}>
       {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <span className="xt-pick-empty" aria-hidden="true">★</span>}
+    </button>
+  );
+}
+
+// The collection tile: three covers fanned out, a title and a count. Tapping it opens the row of titles.
+function CollectionTile({ covers, open, onToggle }) {
+  const fan = [CHRISTMAS_PICKS[2], CHRISTMAS_PICKS[1], CHRISTMAS_PICKS[0]];
+  return (
+    <button type="button" className="xt-collection" aria-expanded={open} onClick={onToggle}>
+      <span className="xt-fan" aria-hidden="true">
+        {fan.map((pick, i) => (
+          <span key={pick.mal} className={`xt-fan-card xt-fan-${i}`}>
+            {covers[pick.mal] ? <img src={covers[pick.mal]} alt="" loading="lazy" decoding="async" /> : null}
+          </span>
+        ))}
+      </span>
+      <span className="xt-col-text">
+        <strong>Christmas anime picks</strong>
+        <small>{CHRISTMAS_PICKS.length} titles · tap to {open ? "close" : "browse"}</small>
+      </span>
+      <ChevronDown size={18} aria-hidden="true" className={`xt-col-chev${open ? " is-open" : ""}`} />
     </button>
   );
 }
@@ -63,6 +90,8 @@ function PickCover({ pick, onOpen }) {
 export default function ChristmasTreeSection({ onOpen }) {
   const [view, setView] = useState("tree");
   const [count, setCount] = useState(0);
+  const [browse, setBrowse] = useState(false);
+  const covers = useCovers();
 
   // Only the number of wishes is public. Refreshed on load, after a wish is sent, and when the admin panel opens.
   const loadCount = () => {
@@ -123,12 +152,14 @@ export default function ChristmasTreeSection({ onOpen }) {
         </div>
 
         <div className="xt-anime">
-          <p className="xt-eyebrow">Christmas anime</p>
-          <ul className="xt-rail" aria-label="Christmas anime">
-            {CHRISTMAS_PICKS.map((pick) => (
-              <li key={pick.mal}><PickCover pick={pick} onOpen={onOpen} /></li>
-            ))}
-          </ul>
+          <CollectionTile covers={covers} open={browse} onToggle={() => setBrowse((b) => !b)} />
+          {browse && (
+            <ul className="xt-rail" aria-label="Christmas anime">
+              {CHRISTMAS_PICKS.map((pick) => (
+                <li key={pick.mal}><PickCover pick={pick} cover={covers[pick.mal]} onOpen={onOpen} /></li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 
