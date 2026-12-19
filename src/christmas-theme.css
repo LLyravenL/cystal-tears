@@ -371,9 +371,10 @@ html[data-site-theme="christmas"].xmas-menu-open .xmas-halo {
   to { opacity: 1; }
 }
 
-/* The sidebar stays above the top bar, so the bar never covers the sidebar or the logo. */
+/* The sidebar stays above the top bar and above the mobile dim layer (z 130). Below 140 the dim layer
+   takes every touch while the menu is open, so the menu cannot be scrolled. */
 html[data-site-theme="christmas"] .sidebar {
-  z-index: 42;
+  z-index: 140;
 }
 
 /* The left candy cane: pinned inside the sidebar's lower left. It is outside the scrolling list, so it stays put. */
