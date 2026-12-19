@@ -87,10 +87,31 @@ html[data-site-theme="christmas"] .xt-tree {
   filter: drop-shadow(0 10px 14px rgba(11, 42, 58, 0.25));
 }
 
+/* Two real gift pictures beneath the tree, sitting on a soft shadow. */
 html[data-site-theme="christmas"] .xt-gifts {
-  width: 190px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  width: 210px;
+  margin-top: -40px;
+  filter: drop-shadow(0 8px 6px rgba(11, 42, 58, 0.22));
+}
+
+html[data-site-theme="christmas"] .xt-gift {
+  display: block;
   height: auto;
-  margin-top: -50px;
+  pointer-events: none;
+  user-select: none;
+}
+
+html[data-site-theme="christmas"] .xt-gift-gold {
+  width: 96px;
+}
+
+html[data-site-theme="christmas"] .xt-gift-red {
+  width: 92px;
+  margin-bottom: -6px;
 }
 
 html[data-site-theme="christmas"] .xt-wish {
