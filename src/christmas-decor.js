@@ -92,9 +92,20 @@ export const FRAME_SPOTS = [
   ["cane", "br", 6, 240, 70],
 ];
 
+// The gap kept between two ornaments on the same edge, in pixels.
+const SPOT_GAP = 14;
+
+// Each edge (left: bl and tl, right: br and tr) is one column. An ornament keeps its listed height unless it would
+// touch the one above it, in which case it moves down to sit just below. So no two ornaments ever overlap.
 export function staticSpots(view) {
   const known = Object.prototype.hasOwnProperty.call(STATIC_SPOTS, view) ? view : "default";
-  return [...FRAME_SPOTS, ...STATIC_SPOTS[known]].map(([name, corner, x, y, size]) => ({ kind: "deco", name, corner, x, y, size }));
+  const next = { left: 0, right: 0 };
+  return [...FRAME_SPOTS, ...STATIC_SPOTS[known]].map(([name, corner, x, y, size]) => {
+    const edge = corner.endsWith("l") ? "left" : "right";
+    const top = Math.max(y, next[edge]);
+    next[edge] = top + size + SPOT_GAP;
+    return { kind: "deco", name, corner, x, y: top, size };
+  });
 }
 
 // The string's wire: a quadratic curve from the left edge to the right, sagging towards the middle.
