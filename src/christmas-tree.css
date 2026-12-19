@@ -87,16 +87,16 @@ html[data-site-theme="christmas"] .xt-tree {
   filter: drop-shadow(0 10px 14px rgba(11, 42, 58, 0.25));
 }
 
-/* Minimal gifts of mixed sizes, standing in a row beneath the tree. */
+/* Six gifts in one close row, just beneath the tree. */
 html[data-site-theme="christmas"] .xt-gifts {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 6px;
-  width: 300px;
+  gap: 2px;
+  width: 280px;
   max-width: 100%;
-  margin-top: -34px;
-  filter: drop-shadow(0 6px 5px rgba(11, 42, 58, 0.18));
+  margin-top: -58px;
+  filter: drop-shadow(0 6px 5px rgba(11, 42, 58, 0.2));
 }
 
 html[data-site-theme="christmas"] .xt-gift {
@@ -774,3 +774,67 @@ html[data-site-theme="christmas"] .xt-admin-missing {
     transition: none;
   }
 }
+
+/* Scroll ribbons: two pennant ribbons above the anime rail, one on each side, pointing the way to scroll. */
+html[data-site-theme="christmas"] .xt-rail-wrap {
+  position: relative;
+  padding-top: 26px;
+}
+
+html[data-site-theme="christmas"] .xt-ribbon {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  height: 24px;
+  width: 58px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: #fffaf0;
+  background: linear-gradient(180deg, #e0505a, #b8325a);
+  box-shadow: inset 0 -2px 0 rgba(122, 20, 50, 0.35), 0 3px 8px rgba(122, 20, 50, 0.22);
+  cursor: pointer;
+}
+
+html[data-site-theme="christmas"] .xt-ribbon-left {
+  left: 10px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
+  justify-items: start;
+  padding-left: 10px;
+}
+
+html[data-site-theme="christmas"] .xt-ribbon-right {
+  right: 10px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 10px 50%);
+  justify-items: end;
+  padding-right: 10px;
+}
+
+html[data-site-theme="christmas"] .xt-ribbon:focus-visible {
+  outline: 2px solid #d9a441;
+  outline-offset: 2px;
+}
+
+/* Static ornaments: never animated. Only the snowflakes fall. */
+html[data-site-theme="christmas"] .xmas-deco {
+  position: absolute;
+  right: calc(var(--right) * 1px);
+  bottom: calc(var(--bottom) * 1px);
+  width: var(--size);
+  height: var(--size);
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.92;
+  filter: drop-shadow(0 3px 4px rgba(11, 42, 58, 0.22));
+}
+
+html[data-site-theme="christmas"] .xmas-deco[data-name="holly"] { background-image: url("/christmas/deco/holly.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="pinecone"] { background-image: url("/christmas/deco/pinecone.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="bell"] { background-image: url("/christmas/deco/bell.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="cane"] { background-image: url("/christmas/deco/cane.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="bow"] { background-image: url("/christmas/deco/bow.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="star"] { background-image: url("/christmas/deco/star.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="bauble"] { background-image: url("/christmas/deco/bauble.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="wreath"] { background-image: url("/christmas/deco/wreath.svg"); }
+html[data-site-theme="christmas"] .xmas-deco[data-name="mistletoe"] { background-image: url("/christmas/deco/mistletoe.svg"); }
