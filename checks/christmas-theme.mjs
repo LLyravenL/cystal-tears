@@ -118,7 +118,7 @@ const cases = [
   ["the Christmas tree is a real transparent image, with presents beneath it and anime picks beside it", () => {
     const section = readFileSync(new URL("../src/ChristmasTree.jsx", import.meta.url), "utf8");
     assert.match(section, /tree-with-gifts\.png/, "the tree picture already includes the presents beneath it");
-    assert.equal((section.match(/\{ mal: \d+, title:/g) || []).length, 18, "the top 18 Christmas anime picks");
+    assert.equal((section.match(/\{ mal: (?:\d+|null), title:/g) || []).length, 25, "the 25 Christmas anime picks");
     assert.match(section, /className=\"xt-rail\"/, "the covers sit in one row on phones, a grid from tablet up");
     assert.doesNotMatch(section, /xt-see-all/, "no See all split: all 18 covers show");
     assert.doesNotMatch(section, /xt-pick-text|<h3>\{pick\.title\}/, "the cards are pictures only, no text");

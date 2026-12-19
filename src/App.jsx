@@ -1108,12 +1108,11 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
       <div className={`app-frame${view === "watch" && landscapeWatch ? " is-watching" : ""}`}>
         <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label={t("Main navigation")}>
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label={t("Close navigation")}><X size={20} /></button>
-          {christmas && <span className="xmas-sidecane" aria-hidden="true" />}
           <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
             <img className="brand-image" src="/site-icon.jpg" alt="" />
             <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
           </button>
-          
+          <button type="button" className={`xmas-toggle${christmas ? " is-on" : ""}`} aria-pressed={christmas} onClick={() => setChristmasOn(setChristmas(!christmas))}><Snowflake size={14} /> {christmas ? t("Christmas on") : t("Christmas")}</button>
           <div className="sidebar-nav-content">
             {SIDEBAR_NAV_GROUPS.map(({ label, items }) => (
               <section className="sidebar-nav-section" key={label}>
@@ -1154,7 +1153,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
             <button className="lock-site" onClick={() => lockSite().catch(() => setNotice("Could not lock the site. Please retry."))}>{t("Lock the entrance")}</button>
           </div>
           <div className="sidebar-foot"><span className="status-dot" /> {t("YOUR ANIME SANCTUARY")}</div>
-          <button type="button" className={`xmas-toggle${christmas ? " is-on" : ""}`} aria-pressed={christmas} onClick={() => setChristmasOn(setChristmas(!christmas))}><Snowflake size={14} /> {christmas ? t("Christmas on") : t("Christmas")}</button>
         </aside>
         
         <main className={`workspace view-${view}`}>

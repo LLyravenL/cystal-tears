@@ -1,6 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { readChristmas } from './site-theme.js';
 
 export const PLAYLIST = '/catbox/z7e8ku.mp3';
+// Played instead of PLAYLIST while Christmas mode is on. Same fades and transitions as the normal track.
+export const CHRISTMAS_PLAYLIST = 'https://files.catbox.moe/txngto.m4a';
 
 export function announceScene(scene) {
   window.dispatchEvent(new CustomEvent('ct-audio-scene', { detail: scene }));
@@ -19,6 +22,8 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
   const hold = useRef(false);
   const vnHold = useRef(false);
   const vnPlayer = useRef(false);
+  const [christmas, setChristmas] = useState(() => readChristmas());
+  const firstRun = useRef(true);
 
   enabledRef.current = enabled;
 
@@ -72,6 +77,8 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
     
     const vn = (e) => { vnHold.current = !!e.detail; fade(vnHold.current ? 400 : 1000); };
     const vp = (e) => { vnPlayer.current = !!e.detail; fade(vnPlayer.current ? 150 : 1000); };
+    const xmas = (e) => setChristmas(!!e.detail);
+    window.addEventListener('ct-christmas', xmas);
     window.addEventListener('ct-vn-player', vp);
     window.addEventListener('ct-vn-audio', vn);
     window.addEventListener('ct-audio-scene', sc);
@@ -85,6 +92,7 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
 
     return () => {
       clearInterval(timer.current);
+      window.removeEventListener('ct-christmas', xmas);
       window.removeEventListener('ct-vn-player', vp);
       window.removeEventListener('ct-vn-audio', vn);
       window.removeEventListener('ct-audio-scene', sc);
@@ -106,11 +114,21 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
 
   useEffect(() => { fade(300); }, [volume]);
 
+  // Christmas mode changed: the new track starts quiet and fades in with the same fade as every other change.
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    const a = audio.current;
+    if (!a) return;
+    a.pause();
+    a.volume = 0;
+    if (enabledRef.current) start();
+  }, [christmas]);
+
   return (
     <audio
       data-background-playlist
       ref={audio}
-      src={PLAYLIST}
+      src={christmas ? CHRISTMAS_PLAYLIST : PLAYLIST}
       loop
       preload="auto"
       onError={(e) => console.error("Audio failed to load.")}
