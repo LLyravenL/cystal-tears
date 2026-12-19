@@ -76,8 +76,8 @@ function needles(tier, rand, count) {
     const x = CENTRE + (rand() * 2 - 1) * hw;
     if (Math.abs(x - CENTRE) > hw) continue;
     const outward = (x - CENTRE) / Math.max(hw, 1);
-    const dx = outward * (4 + rand() * 4);
-    const dy = 4 + rand() * 4;
+    const dx = outward * (5 + rand() * 3);
+    const dy = 6 + rand() * 4;
     const colour = Math.floor(rand() * NEEDLE_COLOURS.length);
     byColour[colour].push(`M${round(x)} ${round(y)}l${round(dx)} ${round(dy)}`);
     placed += 1;
@@ -97,7 +97,7 @@ export function treeLayout() {
     return {
       outline,
       shade,
-      needles: needles(tier, rand, Math.round(tier.half * 3.2)),
+      needles: needles(tier, rand, Math.round(tier.half * 1.4)),
       apex: tier.apex,
       base: tier.base,
       half: tier.half,
@@ -138,8 +138,8 @@ export function treeLayout() {
       if (garlandPoints.some(([gx, gy]) => Math.hypot(gx - x, gy - y) < 11)) continue;
       if (ornaments.some((o) => Math.hypot(o.x - x, o.y - y) < 16)) continue;
       const roll = rand();
-      const kind = roll < 0.08 ? "star" : roll < 0.18 ? "bow" : "bauble";
-      const size = 3.8 + rand() * 1.8;
+      const kind = roll < 0.06 ? "star" : roll < 0.14 ? "bow" : "bauble";
+      const size = 4.6 + rand() * 1.8;
       ornaments.push({ x: round(x), y: round(y), i: Math.floor(rand() * ORNAMENT_COLOURS.length), kind, r: round(size) });
       placed += 1;
     }
