@@ -329,13 +329,44 @@ html[data-site-theme="christmas"] .xt-bar-form {
 
 html[data-site-theme="christmas"] .xt-bar {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
   background: #fbf4e4;
   border: 1px solid #d8c294;
   border-radius: 999px;
-  padding: 5px 5px 5px 16px;
   box-shadow: 0 6px 16px rgba(122, 92, 46, 0.12);
+  overflow: hidden;
+  transition: border-radius 0.28s ease;
+}
+
+html[data-site-theme="christmas"] .xt-bar.is-open {
+  border-radius: 22px;
+}
+
+html[data-site-theme="christmas"] .xt-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 5px 5px 16px;
+}
+
+/* The name line slides down from inside the bar, above the wish line. */
+html[data-site-theme="christmas"] .xt-bar-name-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: grid-template-rows 0.28s ease, opacity 0.22s ease, transform 0.28s ease;
+}
+
+html[data-site-theme="christmas"] .xt-bar.is-open .xt-bar-name-wrap {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: none;
+}
+
+html[data-site-theme="christmas"] .xt-bar-name-inner {
+  min-height: 0;
+  overflow: hidden;
 }
 
 html[data-site-theme="christmas"] .xt-bar-input {
@@ -383,15 +414,22 @@ html[data-site-theme="christmas"] .xt-bar-send:disabled {
 }
 
 html[data-site-theme="christmas"] .xt-bar-name {
+  display: block;
   width: 100%;
   box-sizing: border-box;
-  padding: 7px 14px;
-  border: 1px solid #d8c294;
-  border-radius: 999px;
-  background: rgba(251, 244, 228, 0.85);
+  padding: 10px 16px 6px;
+  border: 0;
+  border-bottom: 1px solid #e6d7b2;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  outline: 0;
+}
+
+html[data-site-theme="christmas"] .xt-bar-name::placeholder {
+  color: #9b8660;
 }
 
 html[data-site-theme="christmas"] .xt-bar-photos {
@@ -690,7 +728,9 @@ html[data-site-theme="christmas"] .xt-admin-missing {
   html[data-site-theme="christmas"] .xt-collection,
   html[data-site-theme="christmas"] .xt-rail,
   html[data-site-theme="christmas"] .xt-bar-icon,
-  html[data-site-theme="christmas"] .xt-bar-send {
+  html[data-site-theme="christmas"] .xt-bar-send,
+  html[data-site-theme="christmas"] .xt-bar,
+  html[data-site-theme="christmas"] .xt-bar-name-wrap {
     transition: none;
   }
 }
