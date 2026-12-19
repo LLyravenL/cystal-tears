@@ -34,10 +34,19 @@ const wireY = (t) => (1 - t) ** 2 * WIRE.start + 2 * t * (1 - t) * WIRE.control 
 
 const round = (n) => Math.round(n * 100) / 100;
 
+// On small screens and weaker devices the page gets a lighter mix (fewer moving pieces), so it stays smooth.
+export const LIGHT_SCALE = 0.6;
+
 // Pure: the items for one page. `random` is injectable so the mix can be checked deterministically.
-export function buildDecorItems(view, random = Math.random) {
+// `scale` thins every count (1 = the full mix).
+export function buildDecorItems(view, random = Math.random, scale = 1) {
   const known = Object.prototype.hasOwnProperty.call(DECOR_MIX, view) ? view : "default";
-  const mix = DECOR_MIX[known];
+  const full = DECOR_MIX[known];
+  const count = (n) => (scale >= 1 ? n : Math.max(n > 0 ? 1 : 0, Math.round(n * scale)));
+  const mix = {
+    flakes: count(full.flakes), sparkles: count(full.sparkles), stars: count(full.stars),
+    baubles: count(full.baubles), bulbs: count(full.bulbs), corners: full.corners,
+  };
   const between = (min, max) => round(min + random() * (max - min));
   const pick = (list) => list[Math.floor(random() * list.length)];
   const items = [{ kind: "wire" }];
@@ -84,6 +93,13 @@ function nodeFor(item) {
 }
 
 // Builds or refreshes the layer for a page. Returns the layer element.
+function wantsLightDecor() {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  const narrow = window.matchMedia("(max-width: 760px)").matches;
+  const weak = (navigator.hardwareConcurrency || 8) <= 4;
+  return narrow || weak;
+}
+
 export function mountDecor(view) {
   let layer = document.getElementById(LAYER_ID);
   if (!layer) {
@@ -93,7 +109,7 @@ export function mountDecor(view) {
     layer.setAttribute("aria-hidden", "true");
     document.body.appendChild(layer);
   }
-  const { items, corners, view: known } = buildDecorItems(view);
+  const { items, corners, view: known } = buildDecorItems(view, Math.random, wantsLightDecor() ? LIGHT_SCALE : 1);
   layer.dataset.view = known;
   layer.dataset.corners = corners;
   layer.replaceChildren(...items.map(nodeFor));
