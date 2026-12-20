@@ -1,3 +1,4 @@
+import { XmasStrand } from "./xmas-strand.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   X, ChevronLeft, ChevronRight, Search, Sparkles, Play, Smartphone, Loader2, Check,
@@ -579,6 +580,8 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
 
   return (
     <div className={`vn-room${lens !== "home" ? " vn-section-room" : ""}`} role="region" aria-label="Visual Novels">
+      <XmasStrand names={["holly.png", "bell.png", "star.svg", "gingerbread.png", "bauble.png"]} className="xmas-vn-top-strand" />
+      <span className="xmas-vn-side-orn" aria-hidden="true" />
       <div className="vn-table" aria-hidden="true" />
       <div className="vn-glow" aria-hidden="true" />
 
@@ -806,7 +809,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
                 <button
                   key={id}
                   type="button"
-                  className={`vn-lens${lens === id ? " is-on" : ""}`}
+                  className={`vn-lens${lens === id ? " is-on" : ""}`} data-lens={id}
                   onClick={() => selectLens(id)}
                   aria-pressed={lens === id}
                 >
