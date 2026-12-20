@@ -519,6 +519,8 @@ export default function TitlePage({
             </div>
             <span className="xmas-poster-orn xmas-poster-orn-left" aria-hidden="true" />
             <span className="xmas-poster-orn xmas-poster-orn-right" aria-hidden="true" />
+            <span className="xmas-poster-low xmas-poster-low-left" aria-hidden="true" />
+            <span className="xmas-poster-low xmas-poster-low-right" aria-hidden="true" />
           </div>
           <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" />
           <dl>
