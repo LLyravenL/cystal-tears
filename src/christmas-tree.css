@@ -837,6 +837,18 @@ html[data-site-theme="christmas"] .xmas-deco[data-corner="tr"] {
   right: calc(var(--ox) * 1px);
 }
 
+/* The sound room's own ornaments: they sit in the room, so they start at its top, not under the page header. */
+html[data-site-theme="christmas"] .xmas-room-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+html[data-site-theme="christmas"] .xmas-room-decor .xmas-deco {
+  top: calc(var(--oy) * 1px);
+}
+
 html[data-site-theme="christmas"] .xmas-deco[data-name="holly"] { background-image: url("/christmas/deco/holly.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="pinecone"] { background-image: url("/christmas/deco/pinecone.svg"); }
 html[data-site-theme="christmas"] .xmas-deco[data-name="bell"] { background-image: url("/christmas/deco/bell.svg"); }
