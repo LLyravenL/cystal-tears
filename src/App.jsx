@@ -1118,11 +1118,13 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
             <img className="brand-image" src="/site-icon.jpg" alt="" />
             <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
+            <span className="xmas-brand-hat" aria-hidden="true" />
+            <span className="xmas-brand-orn" aria-hidden="true" />
           </button>
           <div className="sidebar-nav-content">
             {SIDEBAR_NAV_GROUPS.map(({ label, items }) => (
               <section className="sidebar-nav-section" key={label}>
-                <div className="nav-label">{t(label)}</div>
+                <div className="nav-label">{t(label)}<span className="xmas-nav-orn" aria-hidden="true" /></div>
                 <nav aria-label={label.toLowerCase()}>
                   {items.map(([id, itemLabel, Icon]) => (
                     <button key={id} className={`nav-item ${view === id && (id !== "discover" || discoverSearch) ? "active" : ""}`} onClick={() => nav(id)}>
@@ -1152,6 +1154,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           </button>
 
           <div className="sidebar-developer">
+            <span className="xmas-dev-orn" aria-hidden="true" />
             <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>
               <img src="/site-icon.jpg" alt="" />
               <span>{t("made by")}<small>Léloill Lyraven<br />Lenoirmystère</small></span>
