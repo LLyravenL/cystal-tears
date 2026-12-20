@@ -221,6 +221,10 @@ html[data-site-theme="christmas"] .xmas-so-hours { background-image: url("/chris
   .xmas-decor[data-view="stats"] .xmas-sparkle {
     display: none;
   }
+  /* the bauble under the caption sits in front of the stats card, not behind it */
+  html[data-site-theme="christmas"] .xmas-so-caption {
+    z-index: 5;
+  }
   /* the switch's ornament sits on its top-right corner, clear of the caption beside it */
   html[data-site-theme="christmas"] .xmas-so-scope {
     left: auto;
