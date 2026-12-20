@@ -513,8 +513,12 @@ export default function TitlePage({
 
       <div className="simple-title-layout">
         <aside className="simple-title-aside">
-          <div className="simple-title-poster">
-            <Poster anime={d} />
+          <div className="xmas-poster-frame">
+            <div className="simple-title-poster">
+              <Poster anime={d} />
+            </div>
+            <span className="xmas-poster-orn xmas-poster-orn-left" aria-hidden="true" />
+            <span className="xmas-poster-orn xmas-poster-orn-right" aria-hidden="true" />
           </div>
           <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" />
           <dl>
