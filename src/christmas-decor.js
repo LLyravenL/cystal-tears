@@ -56,7 +56,7 @@ export const DECOR_MIX = {
   news: { flakes: 22, sparkles: 10, stars: 0, baubles: 0, bulbs: 28, corners: "none" },
   schedule: { flakes: 14, sparkles: 0, stars: 0, baubles: 0, bulbs: 32, corners: "frost" },
   search: { flakes: 16, sparkles: 0, stars: 14, baubles: 0, bulbs: 26, corners: "none" },
-  creator: { flakes: 18, sparkles: 10, stars: 0, baubles: 8, bulbs: 30, corners: "candy" },
+  creator: { flakes: 18, sparkles: 0, stars: 0, baubles: 0, bulbs: 30, corners: "none" },
   "visual-novels": { flakes: 14, sparkles: 0, stars: 20, baubles: 0, bulbs: 34, corners: "frost" },
   default: { flakes: 24, sparkles: 6, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
 };
@@ -84,13 +84,13 @@ export const STATIC_SPOTS = {
   news: [],
   schedule: [], // removed; see christmas-pages.css
   search: [["star", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["snowflake", "br", 14, 88, 57], ["fir", "bl", 14, 88, 42], ["berries", "tr", 14, 88, 49], ["ribbon", "br", 14, 162, 56]],
-  creator: [["mistletoe", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["gingerbread", "bl", 14, 88, 42], ["ribbon", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["lantern", "br", 14, 236, 55]],
+  creator: [], // Biography: its ornaments are placed on the page itself (Biography.jsx, christmas-pages.css)
   "visual-novels": [["mistletoe", "br", 14, 14, 36], ["cane", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["bell", "tr", 14, 88, 49], ["candle", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["gift", "br", 14, 236, 55], ["lantern", "bl", 14, 236, 40]],
   default: [["holly", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["gift", "bl", 14, 88, 42], ["snowflake", "tr", 14, 88, 49], ["fir", "bl", 14, 162, 41]],
 };
 
 // Pages whose ornaments are placed exactly, not stacked.
-const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule", "home", "profile", "music"]);
+const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule", "home", "profile", "music", "creator"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {
