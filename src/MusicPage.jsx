@@ -12,6 +12,7 @@ import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
 import { tvMode } from "./tv.js";
 import { artChain, artProxy } from "./art.js";
 import { mountRoomDecor, unmountRoomDecor } from "./christmas-decor.js";
+import { XmasStrand, XmasOrnRow } from "./xmas-strand.jsx";
 import { fetchTMDbArtwork } from "./catalogue.js";
 import "./music.css";
 
@@ -240,23 +241,6 @@ const Backdrop = memo(function Backdrop({ art, index, playing }) {
     </div>
   );
 });
-
-// Christmas: a string that follows the wave under the tabs, with the ornaments strung on it.
-const STRAND_H = 40;
-const strandY = (p) => 12 + 6 * Math.sin((p / 100) * Math.PI * 3);
-function mrStrand() {
-  const hang = [["holly.png", 10], ["snowflake.png", 30], ["bell.png", 50], ["gingerbread.png", 70], ["mitten.svg", 90]];
-  const pts = [];
-  for (let p = 0; p <= 100; p += 2) pts.push(`${p},${strandY(p).toFixed(2)}`);
-  return (
-    <div className="xmas-mr-strand" aria-hidden="true">
-      <svg viewBox={`0 0 100 ${STRAND_H}`} preserveAspectRatio="none"><polyline points={pts.join(" ")} /></svg>
-      {hang.map(([n, p]) => (
-        <span key={n} className="xmas-mr-hang" style={{ left: `${p}%`, top: `${(strandY(p) - 13).toFixed(2)}px`, backgroundImage: `url(/christmas/deco/${n})` }} />
-      ))}
-    </div>
-  );
-}
 
 // Christmas: a row of small ornaments (file names from /christmas/deco) placed inside a music room element.
 function mrOrnaments(names, className) {
@@ -629,7 +613,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
 
           <div className="mr-page">
             <header className="mr-top">
-            {mrStrand()}
+            <XmasStrand names={["holly.png", "snowflake.png", "bell.png", "gingerbread.png", "mitten.svg"]} className="xmas-mr-strand" />
               <div className="mr-tabs" role="tablist" aria-label="Music source">
                 <button type="button" role="tab" aria-selected={isLive} className={`mr-tab${isLive ? " is-on" : ""}`} onClick={() => switchTo("live")}>
                   <span className="mr-lamp" aria-hidden="true" /> Live Radio
