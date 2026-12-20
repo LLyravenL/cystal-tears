@@ -29,3 +29,37 @@ html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n
 html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+6)::after { background-image: url("/christmas/deco/gift.svg"); }
 html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+7)::after { background-image: url("/christmas/deco/snowflake.png"); }
 html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+8)::after { background-image: url("/christmas/deco/cane.png"); }
+
+/* Discover: the bauble, lantern and star sit in a row beside the Apply and Clear buttons. Christmas only. */
+.xmas-filter-row,
+.xmas-fr {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .discover-v7 .filter-actions .xmas-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  padding-right: 4px;
+}
+
+html[data-site-theme="christmas"] .discover-v7 .xmas-fr {
+  display: block;
+  width: 34px;
+  height: 34px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+
+html[data-site-theme="christmas"] .discover-v7 .xmas-fr-bauble { background-image: url("/christmas/deco/bauble.png"); }
+html[data-site-theme="christmas"] .discover-v7 .xmas-fr-lantern { background-image: url("/christmas/deco/lantern.png"); }
+html[data-site-theme="christmas"] .discover-v7 .xmas-fr-star { background-image: url("/christmas/deco/star.svg"); }
+
+/* On narrow screens the row drops under the buttons instead of squeezing them. */
+html[data-site-theme="christmas"] .discover-v7 .filter-actions {
+  flex-wrap: wrap;
+}
