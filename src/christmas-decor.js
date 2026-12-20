@@ -76,8 +76,8 @@ export const STATIC_SPOTS = {
   title: [],
   music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
   together: [["holly", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["gingerbread", "tr", 14, 14, 50], ["gift", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["snowflake", "bl", 14, 162, 41], ["orange", "br", 14, 236, 55]],
-  // My List: placed exactly where the user marked them. y is measured from the top bar (see .xmas-deco).
-  list: [["holly", "tl", 134, 0, 30], ["bauble", "tr", 48, 0, 30], ["bell", "tl", 74, 58, 36], ["lantern", "tr", 6, 96, 46], ["gift", "tl", 140, 190, 26], ["star", "tl", 176, 190, 26], ["candle", "tl", 212, 190, 26]],
+  // My List: its ornaments are anchored to its own elements (christmas-list.css), not placed on the page layer.
+  list: [],
   profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
   stats: [["star", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["gingerbread", "tr", 14, 88, 49], ["robin", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
   settings: [["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
