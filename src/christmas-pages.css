@@ -558,20 +558,25 @@ html[data-site-theme="christmas"] .ct-menu-item {
 html[data-site-theme="christmas"] .xmas-menu-tab-orn {
   display: block;
   position: absolute;
-  right: -40px;
+  right: -44px;
   top: 50%;
-  margin-top: -14px;
-  width: 28px;
-  height: 28px;
+  margin-top: -15px;
+  width: 30px;
+  height: 30px;
   background: no-repeat center / contain;
   filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
   pointer-events: none;
 }
-/* Preferences heading: a row of ornaments between the title and the count */
+/* Preferences heading: three ornaments centred on the heading line, so the row is symmetric */
+html[data-site-theme="christmas"] .ct-menu-pane-head {
+  position: relative;
+}
 html[data-site-theme="christmas"] .xmas-menu-head-row {
-  position: static;
-  flex: 1;
-  justify-content: space-evenly;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  gap: 26px;
 }
 /* Settings: bottom-left corner */
 html[data-site-theme="christmas"] .xmas-menu-corner {
