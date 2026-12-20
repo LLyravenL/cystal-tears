@@ -98,12 +98,13 @@ function Art({ anime, className = "" }) {
   );
 }
 
-function Heading({ eyebrow, title: label, children }) {
+function Heading({ eyebrow, title: label, children, inline, side }) {
   return (
     <div className="page-title community-heading">
       <span className="eyebrow">{eyebrow}</span>
-      <h1>{label}<span>.</span></h1>
+      <h1>{label}<span>.</span>{inline && <span className="xmas-hd-orn xmas-hd-inline" aria-hidden="true" />}</h1>
       {children && <p>{children}</p>}
+      {side && <span className={`xmas-hd-orn xmas-hd-side xmas-hd-side-${side}`} aria-hidden="true" />}
     </div>
   );
 }
@@ -1061,7 +1062,7 @@ export function NewsPage({ upcoming, onWatch }) {
 
   return (
     <>
-      <Heading eyebrow="A LITTLE CLOSER TO THE ANIME WORLD" title="News & updates">Editorial headlines and airing updates, clearly separated.</Heading>
+      <Heading eyebrow="A LITTLE CLOSER TO THE ANIME WORLD" title="News & updates" inline side="news">Editorial headlines and airing updates, clearly separated.</Heading>
       <div className="news-tabs tabs glass">
         <button className={tab === "articles" ? "active" : ""} onClick={() => setTab("articles")}><Newspaper size={15} /> Latest articles</button>
         <button className={tab === "anilist" ? "active" : ""} onClick={() => setTab("anilist")}><CalendarDays size={15} /> Airing updates</button>
@@ -1645,15 +1646,16 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
 
   return (
     <>
-      <Heading eyebrow="GOOD STORIES. BETTER COMPANY." title="Watch2Gether">A shared little escape with your favourite people.</Heading>
+      <Heading eyebrow="GOOD STORIES. BETTER COMPANY." title="Watch2Gether" side="together">A shared little escape with your favourite people.</Heading>
       {!room ? (
         <div className="party-lobby">
           <section className="party-lobby-card glass">
+            <span className="xmas-w2g-orn xmas-w2g-tl" aria-hidden="true" /><span className="xmas-w2g-orn xmas-w2g-tr" aria-hidden="true" />
             <span className="party-orb"><Users size={37} /></span>
             <h2>Save a seat for your friends.</h2>
             {initialSelection && <div className="party-seed"><strong>{initialSelection.title || (initialSelection.vn ? "Visual novel screening" : "YouTube video")}</strong><span>{initialSelection.type === "anime" ? `Episode ${initialSelection.episode} · ${providers[initialSelection.provider]?.label}${providers[initialSelection.provider]?.variant ? ` · ${(initialSelection.variant || "sub").toUpperCase()}` : ""}` : "Synchronized YouTube"}</span><small>Your room will start with this selection.</small></div>}
             <p>Private-by-link rooms, live chat, and host-controlled YouTube synchronization. No account required to join.</p>
-            <label className="field-label">Your display name<input
+            <label className="field-label"><span className="xmas-w2g-orn xmas-w2g-name" aria-hidden="true" />Your display name<input
               ref={nameField}
               value={user?.name || name}
               disabled={!!user}

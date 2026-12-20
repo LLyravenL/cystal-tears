@@ -1,0 +1,98 @@
+/*
+ * Ornaments placed where the user marked them, on the For You analytics card, the News and Watch2Gether
+ * headings, and the Watch2Gether lobby card. Each one is anchored to the element it sits beside. Christmas only.
+ */
+.xmas-fy-orn,
+.xmas-hd-orn,
+.xmas-w2g-orn {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .xmas-fy-orn,
+html[data-site-theme="christmas"] .xmas-hd-orn,
+html[data-site-theme="christmas"] .xmas-w2g-orn {
+  display: block;
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+
+/* For You analytics: right of the header */
+html[data-site-theme="christmas"] .for-you-analytics-header {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-fy-header {
+  right: 16px;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin-top: -23px;
+  background-image: url("/christmas/deco/lantern.png");
+}
+
+/* Most surprising ratings: top right of its card */
+html[data-site-theme="christmas"] .for-you-analysis-list {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-fy-surprise {
+  right: 10px;
+  top: 10px;
+  width: 36px;
+  height: 36px;
+  background-image: url("/christmas/deco/gift.svg");
+}
+
+/* Page headings (News, Watch2Gether) */
+html[data-site-theme="christmas"] .page-title {
+  position: relative;
+}
+html[data-site-theme="christmas"] .page-title h1 .xmas-hd-inline {
+  position: static;
+  display: inline-block;
+  vertical-align: middle;
+  width: 34px;
+  height: 34px;
+  margin-left: 8px;
+  background-image: url("/christmas/deco/bell.png");
+}
+html[data-site-theme="christmas"] .xmas-hd-side {
+  right: 12px;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+}
+html[data-site-theme="christmas"] .xmas-hd-side-news { background-image: url("/christmas/deco/star.svg"); }
+html[data-site-theme="christmas"] .xmas-hd-side-together { background-image: url("/christmas/deco/candle.png"); }
+
+/* Watch2Gether lobby card: two top corners, and right of "Your display name" */
+html[data-site-theme="christmas"] .party-lobby-card {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-w2g-tl {
+  left: 24px;
+  top: 19px;
+  width: 52px;
+  height: 52px;
+  background-image: url("/christmas/deco/bauble.png");
+}
+html[data-site-theme="christmas"] .xmas-w2g-tr {
+  right: 7px;
+  top: 19px;
+  width: 52px;
+  height: 52px;
+  background-image: url("/christmas/deco/ornament.svg");
+}
+html[data-site-theme="christmas"] .party-lobby-card .field-label {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-w2g-name {
+  right: 6px;
+  top: -5px;
+  width: 40px;
+  height: 40px;
+  background-image: url("/christmas/deco/gingerbread.png");
+}
