@@ -215,11 +215,15 @@ html[data-site-theme="christmas"] .xmas-tr-orn {
   filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
   pointer-events: none;
 }
+/* The star straddles the card's top-right edge, so the card must not clip it */
+html[data-site-theme="christmas"] section.xt-section {
+  overflow: visible;
+}
 html[data-site-theme="christmas"] .xmas-tr-top {
-  top: 0;
+  top: -16px;
   right: 14px;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   background-image: url("/christmas/deco/star.svg");
 }
 html[data-site-theme="christmas"] .xmas-tr-side {
@@ -264,18 +268,21 @@ html[data-site-theme="christmas"] .xmas-pb-tl {
   height: 40px;
   background-image: url("/christmas/deco/pinecone.svg");
 }
+html[data-site-theme="christmas"] .profile-identity {
+  position: relative;
+}
 html[data-site-theme="christmas"] .xmas-pb-av {
-  top: 170px;
-  left: 26px;
+  top: 100%;
+  left: 6px;
   width: 40px;
   height: 40px;
   background-image: url("/christmas/deco/mitten.svg");
 }
 html[data-site-theme="christmas"] .xmas-pb-right {
-  top: 200px;
-  right: 22px;
-  width: 100px;
-  height: 100px;
+  bottom: 6px;
+  right: 40px;
+  width: 96px;
+  height: 96px;
   background-image: url("/christmas/deco/snowman.svg");
 }
 
