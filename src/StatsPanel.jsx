@@ -15,6 +15,7 @@ function Card({ index, title, hint, span = 6, className = "", children }) {
     <section className={`stats-card span-${span} ${className}`}>
       <header className="stats-card-head">
         <span className="stats-card-index">{String(index).padStart(2, "0")}</span>
+        <span className={`xmas-stat-orn xmas-so-${index}`} aria-hidden="true" />
         <div>
           <h2>{title}</h2>
           {hint && <p>{hint}</p>}
@@ -140,10 +141,12 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
       <div className="stats-controls">
         {!analyticsOpen && <>
           <div className="stats-scope" role="group" aria-label="Titles included in statistics">
+            <span className="xmas-stat-orn xmas-so-scope" aria-hidden="true" />
             <button type="button" aria-pressed={scope === "watched"} onClick={() => setScope("watched")}>Watched</button>
             <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>Entire list</button>
           </div>
           <p>
+            <span className="xmas-stat-orn xmas-so-caption" aria-hidden="true" />
             {scope === "watched"
               ? "Only completed or rewatching titles and titles with episode progress. Planning is excluded."
               : "Every status, including Planning and titles with no episode progress."}
@@ -151,6 +154,7 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
         </>}
         {accountUser && <button type="button" className="stats-analytics-toggle" aria-pressed={analyticsOpen} onClick={() => setAnalyticsOpen(value => !value)}>
           {analyticsOpen ? "Back to statistics" : "For You analytics"}
+          <span className="xmas-stat-orn xmas-so-toggle" aria-hidden="true" />
         </button>}
       </div>
       {s.hasData && !analyticsOpen && (
@@ -178,6 +182,7 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
           </div>
           <div className="stats-kpi">
             <span>Hours watched</span>
+            <span className="xmas-stat-orn xmas-so-hours" aria-hidden="true" />
             <strong>{fmt(sum.hoursWatched)}</strong>
             <small>{sum.hoursWatched === null ? "runtime unavailable" : sum.hoursWatchedApproximate ? "estimate · 24 min per episode" : "progress × runtime"}</small>
           </div>
