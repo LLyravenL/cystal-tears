@@ -24,12 +24,14 @@ html[data-site-theme="christmas"] .xmas-list-orn {
   pointer-events: none;
 }
 
-html[data-site-theme="christmas"] .xmas-lo-top-holly {
-  left: 150px;
-  top: 50%;
-  width: 32px;
-  height: 32px;
-  margin-top: -16px;
+/* The holly sits inline, right after the word "Tears", so it can never cover the brand. */
+html[data-site-theme="christmas"] .watch-brand .xmas-lo-top-holly {
+  display: inline-block;
+  position: static;
+  vertical-align: middle;
+  width: 26px;
+  height: 26px;
+  margin: 0 0 3px 6px;
   background-image: url("/christmas/deco/holly.png");
   transform: rotate(-12deg);
 }
@@ -181,7 +183,7 @@ html[data-site-theme="christmas"] .xmas-so-6 { background-image: url("/christmas
 html[data-site-theme="christmas"] .xmas-so-7 { background-image: url("/christmas/deco/candle.png"); }
 html[data-site-theme="christmas"] .xmas-so-8 { background-image: url("/christmas/deco/snowflake.png"); }
 html[data-site-theme="christmas"] .xmas-so-9 { background-image: url("/christmas/deco/cane.png"); }
-html[data-site-theme="christmas"] .xmas-so-scope,
-html[data-site-theme="christmas"] .xmas-so-caption,
-html[data-site-theme="christmas"] .xmas-so-toggle,
-html[data-site-theme="christmas"] .xmas-so-hours { background-image: url("/christmas/deco/holly.png"); }
+html[data-site-theme="christmas"] .xmas-so-scope { background-image: url("/christmas/deco/star.svg"); }
+html[data-site-theme="christmas"] .xmas-so-caption { background-image: url("/christmas/deco/bauble.png"); }
+html[data-site-theme="christmas"] .xmas-so-toggle { background-image: url("/christmas/deco/candle.png"); }
+html[data-site-theme="christmas"] .xmas-so-hours { background-image: url("/christmas/deco/lantern.png"); }
