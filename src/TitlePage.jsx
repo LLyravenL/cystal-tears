@@ -516,7 +516,7 @@ export default function TitlePage({
           <div className="simple-title-poster">
             <Poster anime={d} />
           </div>
-          <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" />
+          <span className="xmas-logo-frame xmas-logo-frame-mobile"><TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" /><span className="xmas-logo-layer" aria-hidden="true"><span className="xmas-lf xmas-lf-gift" /><span className="xmas-lf xmas-lf-bell" /><span className="xmas-lf xmas-lf-holly" /><span className="xmas-lf xmas-lf-cane" /></span></span>
           <dl>
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -538,7 +538,7 @@ export default function TitlePage({
               )}
               <h1 className="simple-title-heading">
                 <span className="simple-title-name">{title(d)}</span>
-                <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-desktop" />
+                <span className="xmas-logo-frame xmas-logo-frame-desktop"><TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-desktop" /><span className="xmas-logo-layer" aria-hidden="true"><span className="xmas-lf xmas-lf-gift" /><span className="xmas-lf xmas-lf-bell" /><span className="xmas-lf xmas-lf-holly" /><span className="xmas-lf xmas-lf-cane" /></span></span>
               </h1>
               <p className={`simple-title-synopsis ${expanded ? "expanded" : ""}`}>
                 {description || "No synopsis has been supplied yet."}
