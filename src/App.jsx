@@ -23,6 +23,7 @@ import { applyChristmas, readChristmas, setChristmas, readLights, setLights } fr
 import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
 import ChristmasTree from "./ChristmasTree.jsx";
 import "./christmas-watch.css";
+import "./christmas-list.css";
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
@@ -1041,6 +1042,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
         </form>
       )}
       <div className="header-tools">{accountControl}</div>
+      {view === "list" && <><span className="xmas-list-orn xmas-lo-top-holly" aria-hidden="true" /><span className="xmas-list-orn xmas-lo-top-bauble" aria-hidden="true" /></>}
     </header>
   );
 
@@ -1207,9 +1209,10 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           
           {view === "list" && (
             <>
-              <PageTitle eyebrow="KEEP THEM CLOSE" title="My List" subtitle={`${saved.length} saved ${saved.length === 1 ? "story" : "stories"}. All in your own little corner.`} />
+              <PageTitle decor eyebrow="KEEP THEM CLOSE" title="My List" subtitle={`${saved.length} saved ${saved.length === 1 ? "story" : "stories"}. All in your own little corner.`} />
               
               <div className="glass list-action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderRadius: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)' }}>
+                <span className="xmas-list-orn xmas-lo-card" aria-hidden="true" /><span className="xmas-lo-row" aria-hidden="true"><span className="xmas-list-orn xmas-lo-row-gift" /><span className="xmas-list-orn xmas-lo-row-star" /><span className="xmas-list-orn xmas-lo-row-candle" /></span>
                 <div className="list-action-intro">
                   <h2 style={{ fontSize: '20px', margin: '0 0 6px', color: '#164858', fontFamily: '"Manrope", sans-serif' }}>{account.auth.user ? `${accountProvider} Sync` : "Profile Sync"}</h2>
                   <p className="muted" style={{ fontSize: '13px', margin: 0 }}>Toggle to import titles rated 7-10 from your connected profile.</p>
@@ -2027,8 +2030,8 @@ function SectionHeading({ title, action }) {
   return <div className="section-heading"><h2>{title}</h2>{action && <button onClick={action}>{t("See all")} <ChevronRight size={14} /></button>}</div>;
 }
 
-function PageTitle({ eyebrow, title, subtitle }) {
-  return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}<span>.</span></h1><p>{subtitle}</p></div>;
+function PageTitle({ eyebrow, title, subtitle, decor = false }) {
+  return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}<span>.</span>{decor && <span className="xmas-list-orn xmas-lo-title" aria-hidden="true" />}</h1><p>{subtitle}</p></div>;
 }
 
 function ErrorNotice({ text, retry }) {
