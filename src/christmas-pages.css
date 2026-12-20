@@ -656,12 +656,24 @@ html[data-site-theme="christmas"] .xmas-splash-start-r {
 @media (orientation: landscape) {
   html[data-site-theme="christmas"] .xmas-mr-rail-row {
     flex: none;
-    justify-content: center;
-    gap: 4px;
-    margin: 14px 0 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 18px 0 0;
   }
   html[data-site-theme="christmas"] .xmas-mr-rail-row .xmas-mr-o {
     width: 22px;
     height: 22px;
+  }
+  /* Queue: the ornaments sit on the lower edge of the card, to the right of the text */
+  html[data-site-theme="christmas"] .mr-queue {
+    position: relative;
+  }
+  html[data-site-theme="christmas"] .xmas-mr-queue-row {
+    position: absolute;
+    left: 52%;
+    bottom: 12px;
+    margin-left: 0;
+    transform: translateX(-50%);
   }
 }
