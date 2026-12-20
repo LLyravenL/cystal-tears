@@ -251,3 +251,36 @@ html[data-site-theme="christmas"] .xmas-badge-orn {
     transform: rotate(12deg);
   }
 }
+
+/* ---- Ambience mode: a string of lights around the player frame, with a soft bloom. Christmas only. ---- */
+html[data-site-theme="christmas"] .xmas-pf-string {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-pf-string svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-wire {
+  fill: none;
+  stroke: #1f5b44;
+  stroke-width: 1.5;
+}
+html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-glow {
+  fill: none;
+  stroke: rgba(255, 214, 140, 0.55);
+  stroke-width: 6;
+  filter: blur(5px);
+}
+html[data-site-theme="christmas"] .xmas-pf-bulb {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+  /* bloom: a tight halo and a wider soft glow in the bulb's own colour */
+  box-shadow: 0 0 4px 1px var(--c), 0 0 12px 5px var(--c), 0 0 24px 10px rgba(255, 220, 160, 0.25);
+}

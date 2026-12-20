@@ -21,6 +21,7 @@ import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { applyChristmas, readChristmas, setChristmas, readLights, setLights } from "./site-theme.js";
 import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
+import PlayerLights from "./PlayerLights.jsx";
 import ChristmasTree from "./ChristmasTree.jsx";
 import "./christmas-watch.css";
 import "./christmas-list.css";
@@ -1278,6 +1279,8 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           )}
           
           {view === "watch" && selected && <WatchPage
+            christmasOn={christmas}
+            lightsSettings={xmasLights}
             autoNext={!!watchPreferences.autoNext}
             autoNextAt={watchPreferences.autoNextAt}
             account={account}
@@ -2309,7 +2312,7 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
   );
 }
 
-export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
+export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext = false, autoNextAt = 0.98, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
   const t = useT();
   const landscapeWatch = useLandscapeWatch();
   const [detail, setDetail] = useState(anime);
@@ -2482,7 +2485,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
             <span>{special?.parts ? specialEpisodeName(special, episode) || `Episode ${episode}` : special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
           </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
+          <div className="player-frame" ref={frameRef}><PlayerLights frameRef={frameRef} enabled={!!(christmasOn && lightsSettings?.ambience)} lights={lightsSettings} /><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
@@ -2597,7 +2600,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
         <section className="watch-main" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
+          <div className="player-frame" ref={frameRef}><PlayerLights frameRef={frameRef} enabled={!!(christmasOn && lightsSettings?.ambience)} lights={lightsSettings} /><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
