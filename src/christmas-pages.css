@@ -144,10 +144,10 @@ html[data-site-theme="christmas"] .xmas-head-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  position: absolute;
-  left: 134px;
-  top: -16px;
+  flex: none;
+  order: 0;
   pointer-events: none;
+  margin-left: 4px;
 }
 html[data-site-theme="christmas"] .xmas-hr {
   display: block;
@@ -226,7 +226,7 @@ html[data-site-theme="christmas"] .xmas-tr-top {
   background-image: url("/christmas/deco/star.svg");
 }
 html[data-site-theme="christmas"] .xmas-tr-side {
-  top: 58px;
+  top: 120px;
   right: 17px;
   width: 44px;
   height: 44px;
@@ -234,16 +234,15 @@ html[data-site-theme="christmas"] .xmas-tr-side {
 }
 html[data-site-theme="christmas"] .xmas-tile-left,
 html[data-site-theme="christmas"] .xmas-tile-right {
-  top: 50%;
+  bottom: -16px;
   width: 40px;
   height: 40px;
-  margin-top: -20px;
 }
 html[data-site-theme="christmas"] .xmas-tile-left {
-  left: calc(50% - 178px);
+  left: 0;
   background-image: url("/christmas/deco/bell.png");
 }
 html[data-site-theme="christmas"] .xmas-tile-right {
-  left: calc(50% + 142px);
+  right: 0;
   background-image: url("/christmas/deco/gift.svg");
 }
