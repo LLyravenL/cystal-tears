@@ -82,7 +82,7 @@ export const STATIC_SPOTS = {
   stats: [],
   settings: [["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
   news: [],
-  schedule: [["bell", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["candle", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["snowflake", "bl", 14, 162, 41], ["orange", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
+  schedule: [], // removed; see christmas-pages.css
   search: [["star", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["snowflake", "br", 14, 88, 57], ["fir", "bl", 14, 88, 42], ["berries", "tr", 14, 88, 49], ["ribbon", "br", 14, 162, 56]],
   creator: [["mistletoe", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["gingerbread", "bl", 14, 88, 42], ["ribbon", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["lantern", "br", 14, 236, 55]],
   "visual-novels": [["mistletoe", "br", 14, 14, 36], ["cane", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["bell", "tr", 14, 88, 49], ["candle", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["gift", "br", 14, 236, 55], ["lantern", "bl", 14, 236, 40]],
@@ -90,7 +90,7 @@ export const STATIC_SPOTS = {
 };
 
 // Pages whose ornaments are placed exactly, not stacked.
-const EXACT_SPOTS = new Set(["list", "stats", "news", "together"]);
+const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {
