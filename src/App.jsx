@@ -1944,8 +1944,8 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
   return (
     <section className="home-history" aria-label="Continue Watching">
       <div className="section-heading">
-        <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>
         <div><h2>{t("Continue Watching")}</h2><p>{t("Your story, right where you left your episode selection.")}</p></div>
+        <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>
         {items.length > 0 && (
           <div className="shelf-actions">
             <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
@@ -2124,8 +2124,8 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll,
   return (
     <section className="shelf">
       <div className="section-heading">
-        {ornaments && <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>}
         <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+        {ornaments && <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>}
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
           {onAll && <button onClick={onAll}>{t("See all")} <ChevronRight size={13} /></button>}
