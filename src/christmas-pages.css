@@ -238,6 +238,8 @@ html[data-site-theme="christmas"] .xmas-tile-right {
   bottom: -16px;
   width: 40px;
   height: 40px;
+  /* above the picks tile and the anime rail, which can open over them */
+  z-index: 5;
 }
 html[data-site-theme="christmas"] .xmas-tile-left {
   left: 0;
