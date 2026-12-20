@@ -4,7 +4,9 @@
  */
 .xmas-fy-orn,
 .xmas-hd-orn,
-.xmas-w2g-orn {
+.xmas-w2g-orn,
+.xmas-sched-row,
+.xmas-sched-orn {
   display: none;
 }
 
@@ -96,3 +98,32 @@ html[data-site-theme="christmas"] .xmas-w2g-name {
   height: 40px;
   background-image: url("/christmas/deco/gingerbread.png");
 }
+
+/* Schedule: a bell after the heading, a lantern at its right, and a row of three in the empty right side of the date bar */
+html[data-site-theme="christmas"] .xmas-hd-side-schedule { background-image: url("/christmas/deco/lantern.png"); }
+html[data-site-theme="christmas"] .schedule-toolbar {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-sched-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-sched-orn {
+  display: block;
+  position: static;
+  width: 30px;
+  height: 30px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+}
+html[data-site-theme="christmas"] .xmas-sched-bauble { background-image: url("/christmas/deco/bauble.png"); }
+html[data-site-theme="christmas"] .xmas-sched-star { background-image: url("/christmas/deco/star.svg"); }
+html[data-site-theme="christmas"] .xmas-sched-candle { background-image: url("/christmas/deco/candle.png"); }
