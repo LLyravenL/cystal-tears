@@ -6,6 +6,7 @@ import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels, rela
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor, walkthroughDuration, formatWalkthroughDuration, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
+import { XmasStrand, XmasOrnRow } from "./xmas-strand.jsx";
 import { prepareVnAudio } from "./vn-youtube-audio.js";
 import { vnShareUrl } from "./vn-share.js";
 import { usePhoneNotes } from "./vn-responsive.js";
@@ -451,6 +452,7 @@ export default function NovelTitle({
   }, [playing, activeVideoId, markCompleted]);
 
   const watchTools = (activeVideoId && (!isHigurashi || activePart) && <div className="tp-watch-tools" aria-label="Watchthrough tools">
+      <XmasOrnRow names={["lantern.png", "wreath.svg", "candle.png"]} className="xmas-vn-tools-row" />
     <button type="button" className="tp-btn" aria-label="Save my place" title="Save my place" onClick={() => {
       const seconds = Math.floor(watchPosition.current);
       if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
@@ -502,12 +504,14 @@ export default function NovelTitle({
     }} aria-hidden={entering || undefined} className={`tp${shareUrl ? " has-share" : ""}${entering ? " is-entering" : ""}${phoneNotes ? " is-pocket" : ""}${(similarOpen || relatedOpen || synopsisOpen) ? " has-notes" : ""}`} role="region" aria-label={`${data.title} — title page`}>
       {/* paper, a wash of the cover, halftone, the light table */}
       <div className="tp-field" aria-hidden="true">
+        <span className="xmas-vn-page-orn" aria-hidden="true" />
         <span className="tp-wash" style={{ backgroundImage: IMG(data.cover) }} />
         <span className="tp-dots" />
         <span className="tp-grid" />
       </div>
 
       <header className="tp-bar" aria-hidden={(similarOpen || relatedOpen || synopsisOpen) ? true : undefined}>
+        <XmasOrnRow names={["star.svg", "bauble.png", "bell.png"]} className="xmas-vn-bar-row" />
         <button type="button" className="tp-back" onClick={() => navigateWithAudioFade(stopSoundtrack, onBack)} aria-label="Back to the story gallery">
           <ChevronLeft size={18} />
         </button>
@@ -604,6 +608,7 @@ export default function NovelTitle({
         {/* ---------------- the name and the action ---------------- */}
         <div className="tp-column">
           <div className="tp-info" role="region" tabIndex={0} aria-label="Novel information">
+            <span className="xmas-vn-eyebrow-orn" aria-hidden="true" />
           <span className="tp-eyebrow">
             {data.content || "Visual novel"}
             {data.vndbId && <i aria-hidden="true" />}
@@ -635,6 +640,7 @@ export default function NovelTitle({
 
           </div>
           <div className="tp-actions">
+              <XmasStrand names={["holly.png", "gingerbread.png", "candle.png", "snowflake.png", "bauble.png"]} className="xmas-vn-actions-strand" />
             {hasWalkthrough ? (
               <button type="button" className="tp-go" onClick={() => afterSoundtrack(() => setPlaying(true), VN_GO_FADE_MS)}>
                 <span>GO</span>
@@ -778,6 +784,7 @@ export default function NovelTitle({
         <div className={`tp-player-wrap${hasThemedPlayer ? " tp-player-responsive" : ""}${isLittleBusters ? " tp-player-little-busters" : isKanon ? " tp-player-kanon" : isClannad ? " tp-player-clannad" : isAir ? " tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : isNarcissu ? " tp-player-narcissu" : ""}`} role="dialog" aria-label="Walkthrough player">
           <div className="tp-player">
             <header className="tp-watch-head" style={isNarcissu ? {"--narcissu-art": IMG(data.cover || resolvedWalkthrough.cover)} : undefined}>
+              <XmasOrnRow names={["robin.png", "cane.png", "bow.png"]} className="xmas-vn-watch-row" />
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
                 <h2>{isNarcissu ? <PlayerWordmark title={data.title} logo={resolvedWalkthrough.logo} /> : isLittleBusters ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
@@ -803,6 +810,7 @@ export default function NovelTitle({
               />
             </div>
             {(activePart || hasRoutes) && <aside className="tp-watch-parts" aria-label="Walkthrough parts">
+              <span className="xmas-vn-parts-orn" aria-hidden="true" />
               <header>{isHigurashi ? <nav className="tp-air-panel-nav" aria-label="Higurashi chapter browser">
                 <button type="button" aria-pressed={airPanel === "routes"} onClick={() => setAirPanel("routes")}>Chapters <span>{higurashiChapters.length}</span></button>
                 <button type="button" aria-pressed={airPanel === "episodes"} onClick={() => { setAirPanel("episodes"); }}>Episodes <span>{viewedHigurashiChapter?.episodes.length || 0}</span></button>
