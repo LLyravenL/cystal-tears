@@ -47,7 +47,7 @@ export const DECOR_MIX = {
   discover: { flakes: 14, sparkles: 4, stars: 34, baubles: 0, bulbs: 24, corners: "none" },
   title: { flakes: 18, sparkles: 0, stars: 0, baubles: 14, bulbs: 32, corners: "candy" },
   watch: { flakes: 6, sparkles: 0, stars: 0, baubles: 0, bulbs: 28, corners: "none" },
-  music: { flakes: 14, sparkles: 0, stars: 24, baubles: 0, bulbs: 26, corners: "frost" },
+  music: { flakes: 0, sparkles: 0, stars: 0, baubles: 0, bulbs: 26, corners: "none" },
   together: { flakes: 16, sparkles: 18, stars: 0, baubles: 10, bulbs: 34, corners: "candy" },
   list: { flakes: 20, sparkles: 0, stars: 0, baubles: 8, bulbs: 30, corners: "frost" },
   profile: { flakes: 0, sparkles: 0, stars: 0, baubles: 0, bulbs: 36, corners: "none" },
@@ -74,7 +74,7 @@ export const STATIC_SPOTS = {
   discover: [["bauble", "br", 14, 14, 36], ["gingerbread", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["berries", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["mitten", "br", 14, 162, 56], ["orange", "bl", 14, 162, 41], ["wreath", "tr", 14, 162, 48], ["ribbon", "br", 14, 236, 55]],
   watch: [],
   title: [],
-  music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
+  music: [], // removed; the room ornaments are placed in christmas-pages.css (MusicPage.jsx)
   together: [], // News and Watch2Gether: only the ornaments placed by the user (christmas-pages.css)
   // My List: its ornaments are anchored to its own elements (christmas-list.css), not placed on the page layer.
   list: [],
@@ -90,7 +90,7 @@ export const STATIC_SPOTS = {
 };
 
 // Pages whose ornaments are placed exactly, not stacked.
-const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule", "home", "profile"]);
+const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule", "home", "profile", "music"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {
