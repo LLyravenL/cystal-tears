@@ -1042,7 +1042,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
         </form>
       )}
       <div className="header-tools">{accountControl}</div>
-      {view === "list" && <><span className="xmas-list-orn xmas-lo-top-holly" aria-hidden="true" /><span className="xmas-list-orn xmas-lo-top-bauble" aria-hidden="true" /></>}
+      {(view === "list" || view === "stats") && <><span className="xmas-list-orn xmas-lo-top-holly" aria-hidden="true" /><span className="xmas-list-orn xmas-lo-top-bauble" aria-hidden="true" /></>}
     </header>
   );
 
