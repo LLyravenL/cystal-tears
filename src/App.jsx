@@ -103,7 +103,7 @@ const SIDEBAR_NAV_GROUPS = [
 const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
 
 const PROVIDERS = {
-  mclaren: { label: "McLaren", url: (id, ep) => `https://plyr.animex.one/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
+  mclaren: { label: "McLaren", url: (id, ep) => `https://plyr.animex.one/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed", sandbox: "allow-scripts allow-same-origin allow-presentation" },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "anixo" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
@@ -2461,7 +2461,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
             <span>{special?.parts ? specialEpisodeName(special, episode) || `Episode ${episode}` : special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
           </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}>
+          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
@@ -2576,7 +2576,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
         <section className="watch-main" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}>
+          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
