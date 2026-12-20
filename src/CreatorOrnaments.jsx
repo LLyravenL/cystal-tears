@@ -4,9 +4,9 @@ import { LIGHT_COLORS, bulbTiming, bulbAnimation } from "./christmas-decor.js";
 // Christmas-only decorations for the made-by page (CreatorPage in App.jsx).
 // The CSS in christmas-pages.css hides all of this unless the Christmas theme is on.
 
-// String of lights in the card's top-right corner, drawn in its own 280 x 130 box.
-const STRING_POINTS = [[276, 6], [240, 4], [204, 18], [176, 38], [150, 34], [124, 50], [112, 78], [132, 104], [170, 100], [200, 82], [234, 74], [262, 56]];
-const BULB_COUNT = 14;
+// Wavy string of lights from the top-right of the page down to the right edge, drawn in its own 300 x 260 box.
+const STRING_POINTS = [[6, 8], [40, 28], [58, 66], [96, 84], [126, 104], [150, 132], [188, 150], [226, 162], [258, 186], [296, 206]];
+const BULB_COUNT = 18;
 
 function bulbsAlong(points, n) {
   const segs = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
@@ -59,7 +59,7 @@ export function CreatorCardOrnaments() {
 
 export function CreatorStrand() {
   return (
-    <svg className="xmas-bio-string" viewBox="0 0 280 130" aria-hidden="true">
+    <svg className="xmas-bio-string" viewBox="0 0 300 260" aria-hidden="true">
       <polyline className="xmas-bio-wire" points={STRING_POINTS.map((p) => p.join(",")).join(" ")} />
       {BULBS.map((b, i) => (
         <circle key={i} className="xmas-bio-bulb" cx={b.x} cy={b.y} r="4" style={{ fill: b.c, animation: b.anim }} />
