@@ -8,6 +8,7 @@ const fixed = value => Number.isFinite(value) ? value.toFixed(1) : '—';
 function AnalysisList({ title, hint, rows, showDifference, onOpen }) {
   return <section className="for-you-analysis-list">
     <div className="for-you-analysis-list-heading"><h3>{title}</h3><p>{hint}</p></div>
+    {showDifference && <span className="xmas-fy-orn xmas-fy-surprise" aria-hidden="true" />}
     {rows.length ? <>
       <div className={`for-you-analysis-table ${showDifference ? 'with-difference' : ''}`} role="table" aria-label={title}>
         <div className="for-you-analysis-row for-you-analysis-labels" role="row">
@@ -53,6 +54,7 @@ export default function ForYouAnalytics({ user, entries, onWatch }) {
     <header className="for-you-analytics-header">
       <span className="for-you-analytics-icon"><Sparkles size={19} /></span>
       <div><span className="for-you-analytics-eyebrow">A closer look</span><h2>For You analytics</h2><p>How your ratings shape your recommendations</p></div>
+      <span className="xmas-fy-orn xmas-fy-header" aria-hidden="true" />
     </header>
     {loading ? <div className="stats-state" role="status">Finding the details in your list…</div> : error ? <div className="stats-state" role="alert"><p>{error}</p><button className="soft-button" onClick={() => setRetry(x => x + 1)}>Try again</button></div> : result && <>
       {result.rated && result.rated.total > 0 && <div className="for-you-rated"><strong>{Math.round(result.rated.count / result.rated.total * 100)}%</strong><span>of your list is rated <small>{result.rated.count} of {result.rated.total} non-planning entries</small></span></div>}
