@@ -7,7 +7,7 @@ const context = await browser.newContext({ viewport: { width: 1300, height: 900 
 const errors = [];
 context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
 
-await context.route('https://aniembed.se/e/**', route => route.fulfill({
+await context.route('https://plyr.animex.one/e/**', route => route.fulfill({
   contentType: 'text/html',
   body: `<!doctype html><html><body style="background:#174859;color:white">
     <script>
@@ -64,7 +64,7 @@ await context.addInitScript(() => {
   } };
 });
 
-const playerFrame = page => page.frames().find(frame => frame.url().startsWith('https://aniembed.se/e/'));
+const playerFrame = page => page.frames().find(frame => frame.url().startsWith('https://plyr.animex.one/e/'));
 try {
   const host = await context.newPage();
   await host.goto('http://localhost:5173');
@@ -76,7 +76,7 @@ try {
   await host.getByPlaceholder('What should we call you?').fill('Alice');
   await host.getByRole('button', { name: 'Create a room', exact: true }).click();
   await host.locator('.aniembed-screen iframe').waitFor();
-  assert((await host.locator('.aniembed-screen iframe').getAttribute('src')).startsWith('https://aniembed.se/e/'));
+  assert((await host.locator('.aniembed-screen iframe').getAttribute('src')).startsWith('https://plyr.animex.one/e/'));
 
   const invite = await host.getByLabel('Room invite link').inputValue();
   const guest = await context.newPage();
