@@ -339,14 +339,23 @@ html[data-site-theme="christmas"] .xmas-mr-rail-row {
   flex: 1 1 0;
   min-width: 0;
 }
-/* Under the tabs: a string that follows the wave, with the ornaments strung on it */
-html[data-site-theme="christmas"] .mr-top {
-  position: relative;
-}
-.xmas-mr-strand {
+/* Shared string of lights (xmas-strand.jsx): a wire on a wave, bulbs, and ornaments strung on it */
+.xmas-strand-box,
+.xmas-strand-bulb,
+.xmas-strand-orn,
+.xmas-row,
+.xmas-row-o,
+.xmas-vn-top-strand,
+.xmas-vn-side-orn,
+.xmas-vn-bar-row,
+.xmas-vn-eyebrow-orn,
+.xmas-vn-page-orn,
+.xmas-vn-parts-orn,
+.xmas-vn-tools-row,
+.xmas-vn-watch-row {
   display: none;
 }
-html[data-site-theme="christmas"] .xmas-mr-strand {
+html[data-site-theme="christmas"] .xmas-strand-box {
   display: block;
   position: absolute;
   left: 8px;
@@ -356,19 +365,28 @@ html[data-site-theme="christmas"] .xmas-mr-strand {
   height: 40px;
   pointer-events: none;
 }
-html[data-site-theme="christmas"] .xmas-mr-strand svg {
+html[data-site-theme="christmas"] .xmas-strand-box svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-html[data-site-theme="christmas"] .xmas-mr-strand polyline {
+html[data-site-theme="christmas"] .xmas-strand-box polyline {
   fill: none;
   stroke: #8a6a3a;
   stroke-width: 1.6;
   vector-effect: non-scaling-stroke;
 }
-html[data-site-theme="christmas"] .xmas-mr-hang {
+html[data-site-theme="christmas"] .xmas-strand-bulb {
+  display: block;
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px 2px rgba(255, 240, 200, 0.55);
+}
+html[data-site-theme="christmas"] .xmas-strand-orn {
   display: block;
   position: absolute;
   width: 26px;
@@ -378,6 +396,30 @@ html[data-site-theme="christmas"] .xmas-mr-hang {
   background-position: center;
   background-size: contain;
   filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+}
+html[data-site-theme="christmas"] .xmas-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: absolute;
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-row-o {
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+}
+/* Music placements */
+html[data-site-theme="christmas"] .xmas-mr-strand {
+  top: 100%;
+}
+html[data-site-theme="christmas"] .mr-top {
+  position: relative;
 }
 /* Track card: the top-right corner, half in and half out */
 html[data-site-theme="christmas"] .xmas-mr-card-orn {
@@ -398,4 +440,107 @@ html[data-site-theme="christmas"] .xmas-mr-station-row {
 /* Queue heading: to the right of QUEUE */
 html[data-site-theme="christmas"] .xmas-mr-queue-row {
   margin-left: auto;
+}
+
+/* ---- Visual Novels (gallery, title page, player page). Christmas only. ---- */
+html[data-site-theme="christmas"] .tp-bar,
+html[data-site-theme="christmas"] .tp-info,
+html[data-site-theme="christmas"] .tp-actions,
+html[data-site-theme="christmas"] .tp-watch-head,
+html[data-site-theme="christmas"] .tp-watch-parts,
+html[data-site-theme="christmas"] .tp-watch-tools,
+html[data-site-theme="christmas"] .vn-lens {
+  position: relative;
+}
+/* Gallery: a string across the top, an ornament at the right edge, one per section in the lens list */
+html[data-site-theme="christmas"] .xmas-vn-top-strand {
+  top: 60px;
+  left: 0;
+  right: 0;
+}
+html[data-site-theme="christmas"] .xmas-vn-side-orn {
+  display: block;
+  position: absolute;
+  right: 8px;
+  top: 40%;
+  width: 56px;
+  height: 56px;
+  background: url("/christmas/deco/wreath.svg") no-repeat center / contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .vn-lens::after {
+  content: "";
+  display: block;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  margin-top: -13px;
+  width: 26px;
+  height: 26px;
+  background: no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .vn-lens[data-lens="foryou"]::after { background-image: url("/christmas/deco/snowflake.png"); }
+html[data-site-theme="christmas"] .vn-lens[data-lens="popular"]::after { background-image: url("/christmas/deco/bell.png"); }
+html[data-site-theme="christmas"] .vn-lens[data-lens="beloved"]::after { background-image: url("/christmas/deco/bauble.png"); }
+/* Title page */
+html[data-site-theme="christmas"] .xmas-vn-bar-row {
+  left: 56%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+html[data-site-theme="christmas"] .xmas-vn-eyebrow-orn {
+  display: block;
+  position: absolute;
+  top: -40px;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  background: url("/christmas/deco/snowflake.png") no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-vn-actions-strand {
+  left: 0;
+  right: 0;
+}
+html[data-site-theme="christmas"] .xmas-vn-page-orn {
+  display: block;
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 56px;
+  height: 56px;
+  background: url("/christmas/deco/gift.svg") no-repeat center / contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+/* Player page */
+html[data-site-theme="christmas"] .xmas-vn-watch-row {
+  display: flex;
+  left: 38%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+html[data-site-theme="christmas"] .xmas-vn-parts-orn {
+  display: block;
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  background: url("/christmas/deco/wreath.svg") no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-vn-tools-row {
+  display: flex;
+  flex-direction: column;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin-top: 12px;
+  align-items: center;
 }
