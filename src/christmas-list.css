@@ -36,15 +36,18 @@ html[data-site-theme="christmas"] .watch-brand .xmas-lo-top-holly {
   transform: rotate(-12deg);
 }
 
-/* The bauble sits in the header's flex row, just before the avatar, so it can never land on the chip. */
-html[data-site-theme="christmas"] .header-tools .xmas-lo-top-bauble {
-  position: static;
-  display: block;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  margin: 0;
+html[data-site-theme="christmas"] .xmas-lo-top-bauble {
+  right: 44px;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
   background-image: url("/christmas/deco/bauble.png");
+}
+
+/* Landscape-only copy of the top-bar bauble, in the header's flex row. Hidden everywhere else. */
+html[data-site-theme="christmas"] .xmas-lo-top-bauble-flow {
+  display: none;
 }
 
 /* The title's bell is part of the heading line, so it sits right after the full stop. */
@@ -71,14 +74,13 @@ html[data-site-theme="christmas"] .xmas-lo-card {
   background-image: url("/christmas/deco/lantern.png");
 }
 
-/* Hangs on the card's bottom edge, clear of the sync text and the covers below. */
 html[data-site-theme="christmas"] .xmas-lo-row {
   display: flex;
   align-items: center;
   gap: 10px;
   position: absolute;
   left: 50%;
-  bottom: -20px;
+  bottom: 11px;
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -190,3 +192,24 @@ html[data-site-theme="christmas"] .xmas-so-scope { background-image: url("/chris
 html[data-site-theme="christmas"] .xmas-so-caption { background-image: url("/christmas/deco/bauble.png"); }
 html[data-site-theme="christmas"] .xmas-so-toggle { background-image: url("/christmas/deco/candle.png"); }
 html[data-site-theme="christmas"] .xmas-so-hours { background-image: url("/christmas/deco/lantern.png"); }
+
+/* ---- Landscape only (desktop and landscape phones). Portrait is unchanged. ---- */
+@media (orientation: landscape) {
+  /* the bauble sits in the header row, just before the avatar, so it cannot land on the chip */
+  html[data-site-theme="christmas"] .topbar > .xmas-lo-top-bauble:not(.xmas-lo-top-bauble-flow) {
+    display: none;
+  }
+  html[data-site-theme="christmas"] .header-tools .xmas-lo-top-bauble-flow {
+    display: block;
+    position: static;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    background-image: url("/christmas/deco/bauble.png");
+  }
+  /* the sync-card row hangs on the card's bottom edge, clear of the text */
+  html[data-site-theme="christmas"] .xmas-lo-row {
+    bottom: -20px;
+  }
+}
