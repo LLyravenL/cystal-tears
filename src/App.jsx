@@ -1032,7 +1032,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     <header className="topbar glass">
       <button className="icon-button mobile-menu" ref={menuButton} aria-label="Toggle navigation" aria-expanded={menu} aria-controls="site-navigation" onClick={() => setMenu(!menu)}><Menu size={21} /></button>
       {!(view === "home") ? (
-        <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong><small>{t("YOUR LITTLE WORLD OF ANIME")}</small></span></button>
+        <button className="watch-brand" aria-label="Crystal Tears — return home" onClick={() => nav("home")}><img className="brand-image" src="/site-icon.jpg" alt="" /><span>Crystal <strong>Tears</strong>{(view === "list" || view === "stats") && <span className="xmas-list-orn xmas-lo-top-holly" aria-hidden="true" />}<small>{t("YOUR LITTLE WORLD OF ANIME")}</small></span></button>
       ) : (
         <form className="search" onSubmit={searchSubmit}>
           <Search size={19} />
@@ -1042,7 +1042,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
         </form>
       )}
       <div className="header-tools">{accountControl}</div>
-      {(view === "list" || view === "stats") && <><span className="xmas-list-orn xmas-lo-top-holly" aria-hidden="true" /><span className="xmas-list-orn xmas-lo-top-bauble" aria-hidden="true" /></>}
+      {(view === "list" || view === "stats") && <span className="xmas-list-orn xmas-lo-top-bauble" aria-hidden="true" />}
     </header>
   );
 
