@@ -681,21 +681,29 @@ html[data-site-theme="christmas"] .xmas-splash-start-r {
 /* ---- Navigation drawer (and the sidebar in landscape). Christmas only. ---- */
 .xmas-brand-hat,
 .xmas-brand-orn,
-.xmas-nav-orn,
-.xmas-dev-orn {
+.xmas-nav-orn {
   display: none;
+}
+/* the logo picture's wrapper is always shown (it keeps the logo), but takes no visible space */
+.xmas-brand-pic {
+  display: flex;
+  flex-shrink: 0;
 }
 html[data-site-theme="christmas"] .brand {
   position: relative;
 }
-/* a Santa hat on the logo picture */
+/* the logo picture's box: the Santa hat is centred on it, sitting on the top edge of the 40px circle */
+html[data-site-theme="christmas"] .xmas-brand-pic {
+  position: relative;
+}
 html[data-site-theme="christmas"] .xmas-brand-hat {
   display: block;
   position: absolute;
-  left: 6px;
-  top: -14px;
-  width: 34px;
+  left: 50%;
+  top: -15px;
+  width: 26px;
   aspect-ratio: 120 / 100;
+  transform: translateX(-50%);
   background: url("/christmas/deco/santa-hat.svg") no-repeat center / contain;
   filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.32));
   pointer-events: none;
@@ -713,30 +721,32 @@ html[data-site-theme="christmas"] .xmas-brand-orn {
   filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
   pointer-events: none;
 }
-/* a small star after each section heading (START to PREFERENCES) */
+/* each section heading has its own small ornament (set per section in App.jsx) */
 html[data-site-theme="christmas"] .xmas-nav-orn {
   display: inline-block;
   width: 16px;
   height: 16px;
   margin-left: 8px;
   vertical-align: middle;
-  background: url("/christmas/deco/star.svg") no-repeat center / contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
   filter: drop-shadow(0 1px 1px rgba(11, 42, 58, 0.3));
   pointer-events: none;
 }
-/* a bell on the right of the "made by" card */
+/* the made-by card: a gift in the empty space to the right of the text. The card's own markup is unchanged. */
 html[data-site-theme="christmas"] .sidebar-developer {
   position: relative;
 }
-html[data-site-theme="christmas"] .xmas-dev-orn {
-  display: block;
+html[data-site-theme="christmas"] .sidebar-developer::after {
+  content: "";
   position: absolute;
-  right: 14px;
+  right: 12px;
   top: 50%;
-  width: 30px;
-  height: 30px;
-  margin-top: -15px;
-  background: url("/christmas/deco/bell.png") no-repeat center / contain;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  background: url("/christmas/deco/gift.svg") no-repeat center / contain;
   filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
   pointer-events: none;
 }
