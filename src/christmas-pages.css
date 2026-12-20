@@ -794,15 +794,15 @@ html[data-site-theme="christmas"] .xmas-bio-corner {
   height: 46px;
   transform: translate(50%, 50%);
 }
-/* string of lights across the card's top-right corner */
+/* wavy string of lights from the top-right of the page down to the right edge */
 html[data-site-theme="christmas"] .xmas-bio-string {
   display: block;
   position: absolute;
-  right: 0;
-  top: -58px;
-  width: 42%;
+  left: 70%;
+  top: -20px;
+  width: 30%;
   height: auto;
-  aspect-ratio: 280 / 130;
+  aspect-ratio: 300 / 260;
   overflow: visible;
   pointer-events: none;
   z-index: 2;

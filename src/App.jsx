@@ -29,7 +29,7 @@ import "./christmas-list.css";
 import "./christmas-pages.css";
 
 // Pages whose top bar carries the Christmas holly (after the brand) and bauble (before the avatar).
-const XMAS_TOPBAR_VIEWS = ["list", "stats", "news", "together", "schedule", "profile"];
+const XMAS_TOPBAR_VIEWS = ["list", "stats", "news", "together", "schedule", "profile", "creator"];
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
@@ -1452,13 +1452,13 @@ function CreatorMusic({ active }) {
 function CreatorPage() {
   return (
     <div className="xmas-bio-page" style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '40px', padding: '50px 20px', maxWidth: '950px', margin: '0 auto', alignItems: 'flex-start', minHeight: 'calc(100vh - 200px)' }}>
+      <CreatorStrand />
       <div className="xmas-bio-picture" style={{ flex: '0 0 260px', maxWidth: '100%' }}>
         <CreatorTopOrnaments />
         <img src="/creator.jpg" alt="Léloill Lyraven Lenoirmystère" style={{ width: '100%', borderRadius: '12px', border: '2px solid rgba(255, 255, 255, 0.9)', boxShadow: '0 12px 40px rgba(0, 0, 0, 0.15)', objectFit: 'cover' }} onError={(e) => { e.currentTarget.src = "/site-icon.jpg"; }} />
       </div>
       <div className="glass xmas-bio-card-box" style={{ flex: '1 1 450px', minWidth: '300px', padding: '35px 40px', borderRadius: '24px' }}>
         <CreatorCardOrnaments />
-        <CreatorStrand />
         <p style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '2.5px', color: '#5a7d86', marginBottom: '12px', fontWeight: '600' }}>the person behind crystal tears</p>
         <h1 style={{ fontSize: '32px', color: '#164858', marginBottom: '25px', lineHeight: '1.15', letterSpacing: '-1px', fontFamily: '"Manrope", sans-serif' }}>hey, i'm<br/>Léloill Lyraven Lenoirmystère</h1>
         <div style={{ fontSize: '14px', color: '#4b737f', lineHeight: '1.8', display: 'flex', flexDirection: 'column', gap: '16px' }}>
