@@ -50,7 +50,7 @@ export const DECOR_MIX = {
   music: { flakes: 14, sparkles: 0, stars: 24, baubles: 0, bulbs: 26, corners: "frost" },
   together: { flakes: 16, sparkles: 18, stars: 0, baubles: 10, bulbs: 34, corners: "candy" },
   list: { flakes: 20, sparkles: 0, stars: 0, baubles: 8, bulbs: 30, corners: "frost" },
-  profile: { flakes: 20, sparkles: 0, stars: 0, baubles: 0, bulbs: 36, corners: "candy" },
+  profile: { flakes: 0, sparkles: 0, stars: 0, baubles: 0, bulbs: 36, corners: "none" },
   stats: { flakes: 14, sparkles: 8, stars: 16, baubles: 0, bulbs: 24, corners: "frost" },
   settings: { flakes: 26, sparkles: 0, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
   news: { flakes: 22, sparkles: 10, stars: 0, baubles: 0, bulbs: 28, corners: "none" },
@@ -78,7 +78,7 @@ export const STATIC_SPOTS = {
   together: [], // News and Watch2Gether: only the ornaments placed by the user (christmas-pages.css)
   // My List: its ornaments are anchored to its own elements (christmas-list.css), not placed on the page layer.
   list: [],
-  profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
+  profile: [], // placed in christmas-pages.css and on the banner and Watching row
   stats: [],
   settings: [["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
   news: [],
@@ -90,7 +90,7 @@ export const STATIC_SPOTS = {
 };
 
 // Pages whose ornaments are placed exactly, not stacked.
-const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule", "home"]);
+const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule", "home", "profile"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {

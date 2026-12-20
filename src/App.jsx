@@ -27,7 +27,7 @@ import "./christmas-list.css";
 import "./christmas-pages.css";
 
 // Pages whose top bar carries the Christmas holly (after the brand) and bauble (before the avatar).
-const XMAS_TOPBAR_VIEWS = ["list", "stats", "news", "together", "schedule"];
+const XMAS_TOPBAR_VIEWS = ["list", "stats", "news", "together", "schedule", "profile"];
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
@@ -1024,7 +1024,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const shelf = (name, items, key, subtitle) => <Shelf key={key} ornaments title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
+  const shelf = (name, items, key, subtitle) => <Shelf key={key} ornaments={HOME_ROW_DECO[key]} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = view === "profile" ? null : (
     <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? `Open ${accountProvider} profile` : "Sign in with AniList or MyAnimeList"}>
@@ -1180,7 +1180,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf ornaments title="For You" subtitle={recLoading ? "Finding recommendations for your profile…" : "A little something for you"} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf ornaments={["bauble.png", "gingerbread.png", "bow.png"]} title="For You" subtitle={recLoading ? "Finding recommendations for your profile…" : "A little something for you"} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>{t("For You")}</h2><p>{t("A little something for you")}</p></div><Sparkles size={20} /></div>
@@ -1192,7 +1192,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                     </>
                   )}
                 </section>
-                {saved.length > 0 && <Shelf ornaments title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
+                {saved.length > 0 && <Shelf ornaments={["bell.png", "holly.png", "cane.png"]} title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
@@ -1946,7 +1946,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
     <section className="home-history" aria-label="Continue Watching">
       <div className="section-heading">
         <div><h2>{t("Continue Watching")}</h2><p>{t("Your story, right where you left your episode selection.")}</p></div>
-        <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>
+        {xmasRow(["candle.png", "lantern.png", "robin.png"])}
         {items.length > 0 && (
           <div className="shelf-actions">
             <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
@@ -2115,6 +2115,17 @@ function moveShelf(row, direction) {
   stepShelf(row, direction, scrollBehaviour());
 }
 
+// A row of three Christmas ornaments (file names from /christmas/deco), set on a section heading.
+function xmasRow(names) {
+  return <span className="xmas-head-row" aria-hidden="true">{names.map((n) => <span key={n} className="xmas-hr" style={{ backgroundImage: `url(/christmas/deco/${n})` }} />)}</span>;
+}
+// Each Home section gets its own three ornaments, so no two sections match.
+const HOME_ROW_DECO = {
+  popular: ["gift.svg", "mistletoe.svg", "star.svg"],
+  season: ["wreath.svg", "stocking.svg", "pinecone.svg"],
+  upcoming: ["snowman.svg", "mitten.svg", "berries.svg"],
+};
+
 function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll, ornaments }) {
   const t = useT();
   const ref = useRef(null);
@@ -2126,7 +2137,7 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll,
     <section className="shelf">
       <div className="section-heading">
         <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
-        {ornaments && <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>}
+        {ornaments && xmasRow(ornaments)}
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
           {onAll && <button onClick={onAll}>{t("See all")} <ChevronRight size={13} /></button>}
