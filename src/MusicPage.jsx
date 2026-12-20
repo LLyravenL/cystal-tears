@@ -11,6 +11,7 @@ import { RADIO_STREAM } from "./music.js";
 import { tape, onTapeEvent, loadTapeList } from "./youtube.js";
 import { tvMode } from "./tv.js";
 import { artChain, artProxy } from "./art.js";
+import { mountRoomDecor, unmountRoomDecor } from "./christmas-decor.js";
 import { fetchTMDbArtwork } from "./catalogue.js";
 import "./music.css";
 
@@ -241,6 +242,13 @@ const Backdrop = memo(function Backdrop({ art, index, playing }) {
 });
 
 export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
+  // Christmas: the room gets its own ornaments, since the site's decoration layer sits under this page.
+  const roomRef = useRef(null);
+  useEffect(() => {
+    if (document.documentElement.dataset.siteTheme !== "christmas") return undefined;
+    mountRoomDecor(roomRef.current, "music");
+    return () => unmountRoomDecor(roomRef.current);
+  }, []);
   const [source, setSource] = useState("live");
   const [stationId, setStationId] = useState(() => {
     if (typeof localStorage === "undefined") return "rad";
@@ -568,7 +576,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
       ];
 
   return (
-    <section className="mr-room" role="dialog" aria-modal="true" aria-label="Light music club" style={{ "--mr-tint": tint }}>
+    <section ref={roomRef} className="mr-room" role="dialog" aria-modal="true" aria-label="Light music club" style={{ "--mr-tint": tint }}>
       <div className="mr-stage">
         <Backdrop
           art={isLive && !art.length && station?.cover ? artChain([station.cover], true) : backdrop}
