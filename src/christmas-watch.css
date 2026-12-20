@@ -161,136 +161,41 @@ html[data-site-theme="christmas"] .xmas-pf-bell {
 }
 
 /*
- * Title page: the logo is framed by ornaments on both sides. Gift and bell on the left, holly and a candy cane
- * on the right. Each one sits beside the logo, not on it, and they never touch each other. The frame only
- * shows once the logo has loaded, and only where that logo is shown.
+ * Title page: one small holly sits just above the title text. When the title has an Editor's choice badge,
+ * the holly sits on the badge instead and the one above the title is hidden. Nothing else is added here.
  */
-/* Outside Christmas the wrapper takes no space of its own, so the logo lays out exactly as before. */
-.xmas-logo-frame {
-  display: contents;
-}
-
-.xmas-logo-layer,
-.xmas-lf {
+.xmas-title-orn,
+.xmas-badge-orn {
   display: none;
 }
 
-html[data-site-theme="christmas"] .xmas-logo-frame {
-  position: relative;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 auto;
-}
-
-html[data-site-theme="christmas"] .xmas-logo-frame:has(.is-loaded) .xmas-logo-layer {
+html[data-site-theme="christmas"] .xmas-title-orn {
   display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-}
-
-html[data-site-theme="christmas"] .xmas-logo-frame-mobile {
-  display: none;
-}
-
-html[data-site-theme="christmas"] .xmas-lf {
-  display: block;
-  position: absolute;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  filter: drop-shadow(0 8px 6px rgba(11, 42, 58, 0.36)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45));
-}
-
-html[data-site-theme="christmas"] .xmas-lf-gift {
-  left: -74px;
-  top: -18px;
-  width: 50px;
-  height: 50px;
-  background-image: url("/christmas/deco/gift.svg");
-  transform: rotate(-8deg);
-}
-
-html[data-site-theme="christmas"] .xmas-lf-bell {
-  left: -60px;
-  bottom: -28px;
-  width: 36px;
-  height: 36px;
-  background-image: url("/christmas/deco/bell.png");
-  transform: rotate(-12deg);
-}
-
-html[data-site-theme="christmas"] .xmas-lf-holly {
-  right: -78px;
-  top: -18px;
-  width: 54px;
-  height: 54px;
-  background-image: url("/christmas/deco/holly.png");
-  transform: rotate(14deg);
-}
-
-html[data-site-theme="christmas"] .xmas-lf-cane {
-  right: -58px;
-  bottom: -30px;
-  width: 26px;
-  height: 66px;
-  background-image: url("/christmas/deco/cane.png");
-  transform: rotate(16deg);
-}
-
-/* Phones: the mobile logo under the poster. */
-@media (max-width: 760px) {
-  html[data-site-theme="christmas"] .xmas-logo-frame-mobile {
-    display: block;
-  }
-}
-
-/* Desktop: a holly sprig and a bell on the top corners of the title summary. They sit on the Editor's choice
-   badge when there is one, and in the clear space above the title when there is not. */
-.xmas-summary-layer {
-  display: none;
-}
-
-@media (min-width: 761px) {
-  html[data-site-theme="christmas"] .simple-title-summary {
-    position: relative;
-    padding-top: 36px;
-  }
-  html[data-site-theme="christmas"] .xmas-summary-layer {
-    display: block;
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    height: 0;
-    z-index: 4;
-    pointer-events: none;
-  }
-}
-
-html[data-site-theme="christmas"] .xmas-bd {
-  position: absolute;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  filter: drop-shadow(0 6px 5px rgba(11, 42, 58, 0.36)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45));
-}
-
-html[data-site-theme="christmas"] .xmas-bd-holly {
-  left: -14px;
-  top: 10px;
-  width: 38px;
-  height: 38px;
-  background-image: url("/christmas/deco/holly.png");
-  transform: rotate(-14deg);
-}
-
-html[data-site-theme="christmas"] .xmas-bd-bell {
-  left: 124px;
-  top: 8px;
   width: 30px;
   height: 30px;
-  background-image: url("/christmas/deco/bell.png");
+  margin: 0 0 6px;
+  background: url("/christmas/deco/holly.png") no-repeat center / contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
+  transform: rotate(-10deg);
+}
+
+html[data-site-theme="christmas"] .simple-title-summary:has(.editors-choice) .xmas-title-orn {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .editors-choice {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .xmas-badge-orn {
+  display: block;
+  position: absolute;
+  top: -12px;
+  right: -14px;
+  width: 26px;
+  height: 26px;
+  background: url("/christmas/deco/holly.png") no-repeat center / contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
   transform: rotate(12deg);
+  pointer-events: none;
 }
