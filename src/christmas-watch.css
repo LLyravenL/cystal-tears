@@ -66,3 +66,96 @@ html[data-site-theme="christmas"] .watch-main {
     0 0 0 3px rgba(217, 164, 65, 0.12),
     0 16px 40px rgba(122, 92, 46, 0.2);
 }
+
+/*
+ * Player frame ornaments. Holly, a candy cane, a bow and a bell sit on the player's corners and edges, lifted
+ * off the page by a shadow, so the cane looks as if it comes out over the frame. They sit in the gutter the
+ * panel leaves around the frame, so nothing is clipped. Each one is in its own corner: no two overlap.
+ */
+html[data-site-theme="christmas"] .watch-main {
+  padding: 30px 30px 26px;
+}
+
+html[data-site-theme="christmas"] .player-frame {
+  overflow: visible;
+}
+
+html[data-site-theme="christmas"] .player-frame iframe {
+  border-radius: 13px;
+}
+
+.xmas-pf-layer {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .xmas-pf-layer {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+html[data-site-theme="christmas"] .player-frame:fullscreen .xmas-pf-layer,
+html[data-site-theme="christmas"] .player-frame:-webkit-full-screen .xmas-pf-layer {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .xmas-pf {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 9px 7px rgba(11, 42, 58, 0.38)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45));
+}
+
+/* Holly: top-left corner, tipped out over the frame. */
+html[data-site-theme="christmas"] .xmas-pf-holly {
+  left: -24px;
+  top: -24px;
+  width: 70px;
+  height: 70px;
+  background-image: url("/christmas/deco/holly.png");
+  transform: rotate(-16deg);
+}
+
+/* Candy cane: top-right, standing up out of the frame edge. */
+html[data-site-theme="christmas"] .xmas-pf-cane {
+  right: -10px;
+  top: -34px;
+  width: 30px;
+  height: 96px;
+  background-image: url("/christmas/deco/cane.png");
+  transform: rotate(12deg);
+}
+
+/* Bow: bottom-left, resting on the frame corner. */
+html[data-site-theme="christmas"] .xmas-pf-bow {
+  left: -16px;
+  bottom: -20px;
+  width: 62px;
+  height: 62px;
+  background-image: url("/christmas/deco/bow.png");
+  transform: rotate(-6deg);
+}
+
+/* Bell: bottom-right, hanging off the corner. */
+html[data-site-theme="christmas"] .xmas-pf-bell {
+  right: -18px;
+  bottom: -22px;
+  width: 58px;
+  height: 58px;
+  background-image: url("/christmas/deco/bell.png");
+  transform: rotate(10deg);
+}
+
+/* Phones: smaller pieces and a narrower gutter, so they still fit the screen without touching each other. */
+@media (max-width: 560px) {
+  html[data-site-theme="christmas"] .watch-main {
+    padding: 24px 18px 20px;
+  }
+  html[data-site-theme="christmas"] .xmas-pf-holly { width: 52px; height: 52px; left: -16px; top: -16px; }
+  html[data-site-theme="christmas"] .xmas-pf-cane { width: 22px; height: 72px; right: -8px; top: -26px; }
+  html[data-site-theme="christmas"] .xmas-pf-bow { width: 46px; height: 46px; left: -12px; bottom: -16px; }
+  html[data-site-theme="christmas"] .xmas-pf-bell { width: 44px; height: 44px; right: -12px; bottom: -16px; }
+}
