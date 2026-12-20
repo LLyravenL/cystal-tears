@@ -1,0 +1,31 @@
+/*
+ * Discover filters: each filter field (Search, Format, Status, years, Season, Sort, and the Advanced fields)
+ * gets one small static ornament in its top-right corner. The genre tick boxes and the tag, include,
+ * exclude and type controls are left as they are. Ornaments cycle through a set of eight, so neighbours differ.
+ */
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+  background-image: url("/christmas/deco/bell.png");
+}
+
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+2)::after { background-image: url("/christmas/deco/holly.png"); }
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+3)::after { background-image: url("/christmas/deco/bauble.png"); }
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+4)::after { background-image: url("/christmas/deco/candle.png"); }
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+5)::after { background-image: url("/christmas/deco/lantern.png"); }
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+6)::after { background-image: url("/christmas/deco/gift.svg"); }
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+7)::after { background-image: url("/christmas/deco/snowflake.png"); }
+html[data-site-theme="christmas"] .discover-v7 .filter-grid > label:nth-child(8n+8)::after { background-image: url("/christmas/deco/cane.png"); }
