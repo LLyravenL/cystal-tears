@@ -6,7 +6,7 @@ The official YouTube iframe API controls play/pause/seeking for the host and fol
 
 ## AniEmbed / McLaren
 
-The room player uses `https://aniembed.se/e/{anilistId}/{episode}?autoplay=1`. The integration follows the AniEmbed PostMessage contract in [AniEmbed API Docs](https://plyr.animex.one/#docs): messages use `source: "aniembed"`, commands use `version: 1`, `type: "command"`, `name`, `requestId`, and `data`, and replies arrive as `command-result` with the matching request ID.
+The room player uses `https://plyr.animex.one/e/{anilistId}/{episode}?autoplay=1`. The integration follows the AniEmbed PostMessage contract in [AniEmbed API Docs](https://plyr.animex.one/#docs): messages use `source: "aniembed"`, commands use `version: 1`, `type: "command"`, `name`, `requestId`, and `data`, and replies arrive as `command-result` with the matching request ID.
 
 - Every message is checked against the exact iframe `contentWindow` and the origin derived from the iframe URL. Messages with a different `source` or unsupported version are ignored.
 - The host listens for `progress`, `play`, `pause`, `seeked`, and `ended`, then publishes only its own current position and play state through the existing room telemetry event. The backend accepts telemetry only from the host, only for the active McLaren/AniEmbed selection, and validates anime ID, episode, audio variant, and position.
