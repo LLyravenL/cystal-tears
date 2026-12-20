@@ -966,10 +966,11 @@ export function SchedulePage({ onWatch }) {
 
   return (
     <>
-      <Heading eyebrow="MAKE ROOM FOR YOUR FAVOURITES" title="The week ahead">
+      <Heading eyebrow="MAKE ROOM FOR YOUR FAVOURITES" title="The week ahead" inline side="schedule">
         Airing times from MyAnimeList, shown in your timezone. Broadcast schedules can change.
       </Heading>
       <div className="schedule-toolbar glass">
+        <span className="xmas-sched-row" aria-hidden="true"><span className="xmas-sched-orn xmas-sched-bauble" /><span className="xmas-sched-orn xmas-sched-star" /><span className="xmas-sched-orn xmas-sched-candle" /></span>
         <div><CalendarDays size={19} /><strong>{week[0].toLocaleDateString(undefined, { month: "short", day: "numeric" })} – {week[6].toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</strong></div>
         <span className="timezone"><Clock3 size={13} />{tz}</span>
         <div className="week-actions">
