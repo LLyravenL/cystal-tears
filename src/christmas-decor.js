@@ -90,7 +90,7 @@ export const STATIC_SPOTS = {
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {
-  discover: ["cane", "mitten", "wreath", "ribbon"],
+  discover: ["cane", "mitten", "wreath", "ribbon", "bauble", "lantern", "star"],
 };
 
 // The frame every page shares: holly top-right and a candy cane on the right edge.
