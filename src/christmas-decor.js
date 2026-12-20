@@ -63,14 +63,16 @@ export const DECOR_MIX = {
 // Ornaments with a PNG artwork (found online, transparent background).
 export const PNG_DECO = new Set(["bow", "cane", "candle", "gingerbread", "bell", "bauble", "snowflake", "lantern", "robin", "holly"]);
 
+const FRAMED_VIEWS = new Set(["watch", "title"]);
+
 // Static ornaments per section: pinned to the page's corners. They never move.
 // Each spot: which ornament, the corner it is pinned to (br, bl or tr), how far in from the two edges of that
 // corner, and its size, in pixels. The top-left corner is left free for the menu button.
 export const STATIC_SPOTS = {
   home: [["holly", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["bell", "bl", 14, 88, 42], ["star", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
   discover: [["bauble", "br", 14, 14, 36], ["gingerbread", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["berries", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["mitten", "br", 14, 162, 56], ["orange", "bl", 14, 162, 41], ["wreath", "tr", 14, 162, 48], ["ribbon", "br", 14, 236, 55]],
-  title: [["wreath", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["holly", "br", 14, 88, 57], ["ornament", "bl", 14, 88, 42], ["snowflake", "br", 14, 162, 56], ["lantern", "bl", 14, 162, 41]],
   watch: [],
+  title: [],
   music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
   together: [["holly", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["gingerbread", "tr", 14, 14, 50], ["gift", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["snowflake", "bl", 14, 162, 41], ["orange", "br", 14, 236, 55]],
   list: [["cane", "br", 14, 14, 36], ["wreath", "bl", 14, 14, 43], ["bell", "tr", 14, 14, 50], ["snowflake", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["berries", "br", 14, 162, 56], ["mitten", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["star", "br", 14, 236, 55]],
@@ -100,8 +102,8 @@ const SPOT_GAP = 14;
 export function staticSpots(view) {
   const known = Object.prototype.hasOwnProperty.call(STATIC_SPOTS, view) ? view : "default";
   const next = { left: 0, right: 0 };
-  // The player page frames its player with its own ornaments (christmas-watch.css), so it gets no corner spots.
-  const spots = known === "watch" ? [] : [...FRAME_SPOTS, ...STATIC_SPOTS[known]];
+  // The player and title pages frame their own content (christmas-watch.css, christmas-title.css), so they get no corner spots.
+  const spots = FRAMED_VIEWS.has(known) ? [] : [...FRAME_SPOTS, ...STATIC_SPOTS[known]];
   return spots.map(([name, corner, x, y, size]) => {
     const edge = corner.endsWith("l") ? "left" : "right";
     const top = Math.max(y, next[edge]);

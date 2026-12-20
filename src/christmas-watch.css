@@ -159,3 +159,104 @@ html[data-site-theme="christmas"] .xmas-pf-bell {
   html[data-site-theme="christmas"] .xmas-pf-bow { width: 46px; height: 46px; left: -12px; bottom: -16px; }
   html[data-site-theme="christmas"] .xmas-pf-bell { width: 44px; height: 44px; right: -12px; bottom: -16px; }
 }
+
+/*
+ * Title page: the logo is framed by ornaments on both sides. Gift and bell on the left, holly and a candy cane
+ * on the right. Each one sits beside the logo, not on it, and they never touch each other. The frame only
+ * shows once the logo has loaded, and only where that logo is shown.
+ */
+/* Outside Christmas the wrapper takes no space of its own, so the logo lays out exactly as before. */
+.xmas-logo-frame {
+  display: contents;
+}
+
+.xmas-logo-layer,
+.xmas-lf {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .xmas-logo-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+html[data-site-theme="christmas"] .xmas-logo-frame:has(.is-loaded) .xmas-logo-layer {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+html[data-site-theme="christmas"] .xmas-logo-frame-mobile {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .xmas-logo-frame-desktop {
+  display: block;
+}
+
+html[data-site-theme="christmas"] .xmas-lf {
+  display: block;
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 8px 6px rgba(11, 42, 58, 0.36)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45));
+}
+
+html[data-site-theme="christmas"] .xmas-lf-gift {
+  left: -74px;
+  top: -18px;
+  width: 50px;
+  height: 50px;
+  background-image: url("/christmas/deco/gift.svg");
+  transform: rotate(-8deg);
+}
+
+html[data-site-theme="christmas"] .xmas-lf-bell {
+  left: -60px;
+  bottom: -28px;
+  width: 36px;
+  height: 36px;
+  background-image: url("/christmas/deco/bell.png");
+  transform: rotate(-12deg);
+}
+
+html[data-site-theme="christmas"] .xmas-lf-holly {
+  right: -78px;
+  top: -18px;
+  width: 54px;
+  height: 54px;
+  background-image: url("/christmas/deco/holly.png");
+  transform: rotate(14deg);
+}
+
+html[data-site-theme="christmas"] .xmas-lf-cane {
+  right: -58px;
+  bottom: -30px;
+  width: 26px;
+  height: 66px;
+  background-image: url("/christmas/deco/cane.png");
+  transform: rotate(16deg);
+}
+
+/* Phones: the mobile logo under the poster. */
+@media (max-width: 760px) {
+  html[data-site-theme="christmas"] .xmas-logo-frame-mobile {
+    display: block;
+  }
+  html[data-site-theme="christmas"] .xmas-logo-frame-desktop {
+    display: none;
+  }
+}
+
+/* Wide screens: the heading logo gets slightly larger pieces, with a wider gap. */
+@media (min-width: 761px) {
+  html[data-site-theme="christmas"] .xmas-lf-gift { left: -96px; width: 62px; height: 62px; }
+  html[data-site-theme="christmas"] .xmas-lf-bell { left: -78px; width: 44px; height: 44px; bottom: -34px; }
+  html[data-site-theme="christmas"] .xmas-lf-holly { right: -100px; width: 66px; height: 66px; }
+  html[data-site-theme="christmas"] .xmas-lf-cane { right: -74px; width: 32px; height: 80px; bottom: -36px; }
+}
