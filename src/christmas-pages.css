@@ -315,7 +315,6 @@ html[data-site-theme="christmas"] .profile-library-tools > .xmas-head-row {
 .xmas-mr-row,
 .xmas-mr-o,
 .xmas-mr-card-orn,
-.xmas-mr-bulb,
 .xmas-mr-hang {
   display: none;
 }
@@ -340,7 +339,7 @@ html[data-site-theme="christmas"] .xmas-mr-rail-row {
   flex: 1 1 0;
   min-width: 0;
 }
-/* Under the tabs: a string of lights that follows the wave, with the ornaments hanging from it */
+/* Under the tabs: a string that follows the wave, with the ornaments strung on it */
 html[data-site-theme="christmas"] .mr-top {
   position: relative;
 }
@@ -365,17 +364,9 @@ html[data-site-theme="christmas"] .xmas-mr-strand svg {
 }
 html[data-site-theme="christmas"] .xmas-mr-strand polyline {
   fill: none;
-  stroke: #2e6b4f;
-  stroke-width: 1.5;
+  stroke: #8a6a3a;
+  stroke-width: 1.6;
   vector-effect: non-scaling-stroke;
-}
-html[data-site-theme="christmas"] .xmas-mr-bulb {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border-radius: 50%;
-  box-shadow: 0 0 6px 2px rgba(255, 240, 200, 0.55);
 }
 html[data-site-theme="christmas"] .xmas-mr-hang {
   position: absolute;
