@@ -315,6 +315,23 @@ function strandElement() {
   return strand;
 }
 
+// The sound room is a full-screen page above the site, so the page layer cannot show through it.
+// It gets its own copy of the view's static ornaments, placed inside the room and scrolling with it.
+export function mountRoomDecor(host, view = "music") {
+  if (!host) return null;
+  host.querySelector(".xmas-room-decor")?.remove();
+  const layer = document.createElement("div");
+  layer.className = "xmas-room-decor";
+  layer.setAttribute("aria-hidden", "true");
+  layer.replaceChildren(...staticSpots(view).map(nodeFor));
+  host.prepend(layer);
+  return layer;
+}
+
+export function unmountRoomDecor(host) {
+  host?.querySelector(".xmas-room-decor")?.remove();
+}
+
 export function unmountDecor() {
   document.getElementById(LAYER_ID)?.remove();
   document.getElementById(STRAND_ID)?.remove();
