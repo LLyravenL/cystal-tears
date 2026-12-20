@@ -284,3 +284,32 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   /* bloom: a tight halo and a wider soft glow in the bulb's own colour */
   box-shadow: 0 0 4px 1px var(--c), 0 0 12px 5px var(--c), 0 0 24px 10px rgba(255, 220, 160, 0.25);
 }
+
+/* Title page, portrait phone: a wreath and a gift on the lower outside corners of the poster, in the empty
+   space beside it. Positioned as shares of the poster, so they stay in place on any phone width. */
+.xmas-poster-low {
+  display: none;
+}
+@media (max-width: 760px) {
+  html[data-site-theme="christmas"] .xmas-poster-low {
+    display: block;
+    position: absolute;
+    top: 100%;
+    width: 30%;
+    aspect-ratio: 1 / 1;
+    transform: translate(-50%, -50%);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    filter: drop-shadow(0 4px 4px rgba(11, 42, 58, 0.32));
+    pointer-events: none;
+  }
+  html[data-site-theme="christmas"] .xmas-poster-low-left {
+    left: -62%;
+    background-image: url("/christmas/deco/wreath.svg");
+  }
+  html[data-site-theme="christmas"] .xmas-poster-low-right {
+    left: 159%;
+    background-image: url("/christmas/deco/gift.svg");
+  }
+}
