@@ -27,7 +27,7 @@ import "./christmas-list.css";
 import "./christmas-pages.css";
 
 // Pages whose top bar carries the Christmas holly (after the brand) and bauble (before the avatar).
-const XMAS_TOPBAR_VIEWS = ["list", "stats", "news", "together"];
+const XMAS_TOPBAR_VIEWS = ["list", "stats", "news", "together", "schedule"];
 import { readLanguage, writeLanguage, translator, LangContext, useT, watchAndTranslate, localisedTitle } from "./i18n.js";
 import TitlePage from "./TitlePage.jsx";
 import { useEpisodeImages, EpisodeSources } from "./EpisodeMedia.jsx";
