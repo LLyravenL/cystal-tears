@@ -15,6 +15,7 @@ import { LANGUAGES, translator, LangContext } from "./i18n.js";
 import { LIGHT_COLORS, LIGHT_PATTERNS, bulbTiming, bulbAnimation } from "./christmas-decor.js";
 import { useContext } from "react";
 import "./settings.css";
+import { XmasOrnRow } from "./xmas-strand.jsx";
 
 const GROUPS = [
   { title: "Your account", items: [
@@ -664,21 +665,24 @@ export default function SettingsPage({
   >
     {!started ? <main className={`ct-settings-splash${launching ? " is-launching" : ""}`} onClick={startGame} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
       <div className="ct-splash-sky" aria-hidden="true" />
+      <span className="xmas-splash-hat" aria-hidden="true" />
+      <span className="xmas-splash-stripe-orn" aria-hidden="true" />
       <div className="ct-splash-silhouette" aria-hidden="true">
         <img className="ct-splash-girl-echo" src="/menu-artist.png" alt="" />
         <img className="ct-splash-girl" src="/menu-artist.png" alt="" />
       </div>
-      <div className="ct-splash-checker" aria-hidden="true" />
+      <div className="ct-splash-checker" aria-hidden="true"><span className="xmas-splash-band-orn" /></div>
       <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>
       <div className="ct-splash-copy">
         <h1 id="ct-settings-title" className="ct-splash-wordmark">Crystal Tears</h1>
         <span className="ct-splash-tagline">YOUR LITTLE CORNER OF ANIME</span>
         <p>A comfy corner to find your next anime and keep track of the shows you love. Nothing fancy — just find something good and make yourself at home.</p>
       </div>
-      <button ref={startRef} className="ct-splash-start" type="button" onClick={startGame}>{t("PRESS START")}</button>
+      <button ref={startRef} className="ct-splash-start" type="button" onClick={startGame}><span className="xmas-splash-start-orn xmas-splash-start-l" aria-hidden="true" />{t("PRESS START")}<span className="xmas-splash-start-orn xmas-splash-start-r" aria-hidden="true" /></button>
       <button ref={closeRef} className="ct-splash-close" type="button" aria-label="Close settings" onClick={(event) => { event.stopPropagation(); onClose?.(); }}><X size={20}/></button>
     </main> : <div className="ct-menu" ref={menuRef}>
       <div className="ct-menu-sky" aria-hidden="true" />
+      <span className="xmas-menu-corner" aria-hidden="true" />
       <div className="ct-menu-stripes" aria-hidden="true"><i /><i /><i /></div>
       <div className="ct-menu-girl" aria-hidden="true"><img src="/menu-artist-racing.webp" alt="" /></div>
 
@@ -702,7 +706,7 @@ export default function SettingsPage({
               aria-expanded={isOpen}
               onClick={() => { openGroupMenu(group.title, true); setSheetOpen(false); playTick(); }}
             >
-              <span className="ct-menu-item-name">{t(group.title)}</span>
+              <span className="xmas-menu-tab-orn" aria-hidden="true" style={{ backgroundImage: `url(/christmas/deco/${["star.svg", "bauble.png", "candle.png"][index % 3]})` }} /><span className="ct-menu-item-name">{t(group.title)}</span>
               <span className="ct-menu-item-count">{String(index + 1).padStart(2, "0")}</span>
             </button>;
           })}{!groupRail.length && <p className="ct-menu-empty">Nothing matches “{query}”.</p>}</nav>
@@ -710,6 +714,7 @@ export default function SettingsPage({
           <section className="ct-menu-pane" aria-label={`${openGroupData.title} options`}>
             <div className="ct-menu-pane-head">
               <span className="ct-menu-kicker">{t(openGroupData.title)}</span>
+              <XmasOrnRow names={["holly.png", "snowflake.png", "gingerbread.png"]} className="xmas-menu-head-row" />
               <span className="ct-menu-pane-count">{String(listingItems.length).padStart(2, "0")}</span>
             </div>
             <div className="ct-menu-options" role="menu" aria-label={`${openGroupData.title} settings`}>{!groupFiltered ? listingItems.map((item, index) => {
