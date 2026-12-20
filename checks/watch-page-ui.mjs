@@ -67,15 +67,15 @@ try {
   const data = { source: 'aniembed', version: 1, name: 'progress', data: { currentTime: 50, duration: 200 } };
   const send = (origin, source, payload = data) => act(async () => window.dispatchEvent(new window.MessageEvent('message', { origin, source, data: payload })));
   await send('https://wrong.example', iframe.contentWindow);
-  await send('https://aniembed.se', window);
+  await send('https://plyr.animex.one', window);
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /unavailable/, 'untrusted messages cannot set progress');
-  await send('https://aniembed.se', iframe.contentWindow);
+  await send('https://plyr.animex.one', iframe.contentWindow);
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /25 percent/);
   assert.equal(document.querySelector('.watch-episode-progress i').style.width, '25%');
   assert.equal(readWatchProgress(9921, localStorage)['1'], .25, 'real progress persists on this device');
   assert.deepEqual(readWatchProgress(9921, { getItem() { throw new Error('blocked'); } }), {}, 'blocked storage is optional');
   assert.deepEqual(readWatchProgress(9921, { getItem() { return '{broken'; } }), {}, 'corrupt storage is ignored');
-  assert.equal(progressFromMessage({ origin: 'https://aniembed.se', source: iframe.contentWindow, data: { ...data, data: { time: 50 } } }, iframe, 'https://aniembed.se'), null, 'duration must be known');
+  assert.equal(progressFromMessage({ origin: 'https://plyr.animex.one', source: iframe.contentWindow, data: { ...data, data: { time: 50 } } }, iframe, 'https://plyr.animex.one'), null, 'duration must be known');
   await click(document.querySelector('.server-folder-trigger'));
   const server = document.querySelector('[role="radio"][aria-checked="false"]');
   assert.ok(server, 'server selector exposes existing server choices');
@@ -84,7 +84,7 @@ try {
   await render();
   assert.equal(document.querySelector('.server-folder-trigger').getAttribute('aria-expanded'), 'false');
   const newFrame = document.querySelector('.player-frame iframe');
-  await send('https://aniembed.se', newFrame.contentWindow, { ...data, data: { currentTime: 180, duration: 200 } });
+  await send('https://plyr.animex.one', newFrame.contentWindow, { ...data, data: { currentTime: 180, duration: 200 } });
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /25 percent/, 'unsupported providers do not update progress');
   provider = 'hennessey';
   await render();
@@ -133,7 +133,7 @@ try {
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /13 percent/, 'progress carries across orientations');
   assert.match(document.querySelector('#watch-episode-progress-2').textContent, /unavailable/);
   const portraitFrame = document.querySelector('.player-frame iframe');
-  await send('https://aniembed.se', portraitFrame.contentWindow, { ...data, data: { currentTime: 100, duration: 200 } });
+  await send('https://plyr.animex.one', portraitFrame.contentWindow, { ...data, data: { currentTime: 100, duration: 200 } });
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /50 percent/, 'portrait receives trusted player progress');
   assert.equal(document.querySelector('.watch-episode-progress i').style.width, '50%');
   assert.equal(document.querySelector('.episode-art-card').getAttribute('aria-describedby'), 'watch-episode-progress-1');
