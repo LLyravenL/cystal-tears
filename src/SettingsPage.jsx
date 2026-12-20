@@ -665,11 +665,11 @@ export default function SettingsPage({
   >
     {!started ? <main className={`ct-settings-splash${launching ? " is-launching" : ""}`} onClick={startGame} aria-label="Crystal Tears welcome screen. Click anywhere or press start to continue.">
       <div className="ct-splash-sky" aria-hidden="true" />
-      <span className="xmas-splash-hat" aria-hidden="true" />
-      <span className="xmas-splash-stripe-orn" aria-hidden="true" />
+            <span className="xmas-splash-stripe-orn" aria-hidden="true" />
       <div className="ct-splash-silhouette" aria-hidden="true">
         <img className="ct-splash-girl-echo" src="/menu-artist.png" alt="" />
         <img className="ct-splash-girl" src="/menu-artist.png" alt="" />
+        <span className="xmas-splash-hat" aria-hidden="true" />
       </div>
       <div className="ct-splash-checker" aria-hidden="true"><span className="xmas-splash-band-orn" /></div>
       <div className="ct-splash-ribbons" aria-hidden="true"><i className="ribbon-lilac"/><i className="ribbon-indigo"/><i className="ribbon-coral"/><i className="ribbon-cyan"/><i className="ribbon-mint"/><i className="ribbon-lime"/></div>

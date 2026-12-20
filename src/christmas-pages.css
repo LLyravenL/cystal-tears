@@ -592,17 +592,20 @@ html[data-site-theme="christmas"] .xmas-menu-corner {
   z-index: 3;
 }
 /* Welcome screen */
+/* The hat lives inside the figure's own box (same 230:575 ratio as the image),
+   so its position is a share of the figure and stays on the head at any screen ratio.
+   Measured from menu-artist.png: head centre x 117/230, crown at the top edge. */
 html[data-site-theme="christmas"] .xmas-splash-hat {
   display: block;
   position: absolute;
-  left: 22.1%;
-  top: 0.5%;
-  width: 14.25%;
+  left: 35.9%;
+  top: -4%;
+  width: 30%;
   aspect-ratio: 120 / 100;
   background: url("/christmas/deco/santa-hat.svg") no-repeat center / contain;
   filter: drop-shadow(0 4px 4px rgba(11, 42, 58, 0.35));
   pointer-events: none;
-  z-index: 3;
+  z-index: 2;
 }
 html[data-site-theme="christmas"] .xmas-splash-stripe-orn {
   display: block;
