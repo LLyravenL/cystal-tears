@@ -75,13 +75,13 @@ export const STATIC_SPOTS = {
   watch: [],
   title: [],
   music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
-  together: [["holly", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["gingerbread", "tr", 14, 14, 50], ["gift", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["snowflake", "bl", 14, 162, 41], ["orange", "br", 14, 236, 55]],
+  together: [], // News and Watch2Gether: only the ornaments placed by the user (christmas-pages.css)
   // My List: its ornaments are anchored to its own elements (christmas-list.css), not placed on the page layer.
   list: [],
   profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
   stats: [],
   settings: [["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
-  news: [["bauble", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["berries", "tr", 14, 162, 48]],
+  news: [],
   schedule: [["bell", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["candle", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["snowflake", "bl", 14, 162, 41], ["orange", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
   search: [["star", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["snowflake", "br", 14, 88, 57], ["fir", "bl", 14, 88, 42], ["berries", "tr", 14, 88, 49], ["ribbon", "br", 14, 162, 56]],
   creator: [["mistletoe", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["gingerbread", "bl", 14, 88, 42], ["ribbon", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["lantern", "br", 14, 236, 55]],
@@ -90,7 +90,7 @@ export const STATIC_SPOTS = {
 };
 
 // Pages whose ornaments are placed exactly, not stacked.
-const EXACT_SPOTS = new Set(["list", "stats"]);
+const EXACT_SPOTS = new Set(["list", "stats", "news", "together"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {
