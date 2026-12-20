@@ -1,0 +1,90 @@
+/*
+ * My List: the ornaments are anchored to the elements they sit beside, so they keep their place on every
+ * screen width. Christmas only; outside Christmas they are not shown.
+ *  - top bar: a holly just right of the brand, a bauble just left of the avatar
+ *  - title: a bell right after "My List."
+ *  - sync card: a lantern on its top-right corner, and a row of three along the bottom middle
+ */
+.xmas-list-orn,
+.xmas-lo-row {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .topbar {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .xmas-list-orn {
+  display: block;
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+
+html[data-site-theme="christmas"] .xmas-lo-top-holly {
+  left: 138px;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  background-image: url("/christmas/deco/holly.png");
+  transform: rotate(-12deg);
+}
+
+html[data-site-theme="christmas"] .xmas-lo-top-bauble {
+  right: 44px;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  background-image: url("/christmas/deco/bauble.png");
+}
+
+/* The title's bell is part of the heading line, so it sits right after the full stop. */
+html[data-site-theme="christmas"] .page-title h1 .xmas-lo-title {
+  position: static;
+  display: inline-block;
+  vertical-align: middle;
+  width: 34px;
+  height: 34px;
+  margin-left: 8px;
+  background-image: url("/christmas/deco/bell.png");
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+}
+
+html[data-site-theme="christmas"] .list-action-bar {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .xmas-lo-card {
+  top: -34px;
+  right: 6px;
+  width: 46px;
+  height: 46px;
+  background-image: url("/christmas/deco/lantern.png");
+}
+
+html[data-site-theme="christmas"] .xmas-lo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  left: 50%;
+  bottom: 11px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+html[data-site-theme="christmas"] .xmas-lo-row .xmas-list-orn {
+  position: static;
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+html[data-site-theme="christmas"] .xmas-lo-row-gift { background-image: url("/christmas/deco/gift.svg"); }
+html[data-site-theme="christmas"] .xmas-lo-row-star { background-image: url("/christmas/deco/star.svg"); }
+html[data-site-theme="christmas"] .xmas-lo-row-candle { background-image: url("/christmas/deco/candle.png"); }
