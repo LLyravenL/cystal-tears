@@ -183,6 +183,16 @@ html[data-site-theme="christmas"] .xmas-bauble {
   to { transform: translate3d(0, -115vh, 0); }
 }
 
+/* Rising baubles live in a layer fixed to the device screen, so they start from the bottom of what the reader sees,
+   on every device, not from the bottom of the page. */
+html[data-site-theme="christmas"] .xmas-rise {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  pointer-events: none;
+  contain: layout style paint;
+}
+
 /* The string of lights lives in its own layer, fixed to the bottom of the device screen. It does not scroll. */
 html[data-site-theme="christmas"] .xmas-strand {
   position: fixed;
