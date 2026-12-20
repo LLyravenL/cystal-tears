@@ -241,6 +241,15 @@ const Backdrop = memo(function Backdrop({ art, index, playing }) {
   );
 });
 
+// Christmas: a row of small ornaments (file names from /christmas/deco) placed inside a music room element.
+function mrOrnaments(names, className) {
+  return (
+    <span className={`xmas-mr-row ${className}`} aria-hidden="true">
+      {names.map((n) => <span key={n} className="xmas-mr-o" style={{ backgroundImage: `url(/christmas/deco/${n})` }} />)}
+    </span>
+  );
+}
+
 export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
   // Christmas: the room gets its own ornaments, since the site's decoration layer sits under this page.
   const roomRef = useRef(null);
@@ -597,11 +606,13 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                 <MusicIcon size={18} />
               </button>
             </nav>
+            {mrOrnaments(["star.svg", "bauble.png", "candle.png"], "xmas-mr-rail-row")}
             <span className="mr-rail-mark" aria-hidden="true">Light Music Club</span>
           </aside>
 
           <div className="mr-page">
             <header className="mr-top">
+            {mrOrnaments(["holly.png", "snowflake.png", "bell.png", "gingerbread.png", "mitten.svg"], "xmas-mr-garland")}
               <div className="mr-tabs" role="tablist" aria-label="Music source">
                 <button type="button" role="tab" aria-selected={isLive} className={`mr-tab${isLive ? " is-on" : ""}`} onClick={() => switchTo("live")}>
                   <span className="mr-lamp" aria-hidden="true" /> Live Radio
@@ -654,6 +665,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
               </div>
 
               <div className="mr-card">
+                <span className="xmas-mr-card-orn" aria-hidden="true" />
                 <div>
                   <h1 className="mr-track">
                     {isLive
@@ -756,6 +768,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
                 {isLive && (
                   <div className="mr-station">
                     <span className="mr-station-ask">Having compatibility issues?</span>
+                    {mrOrnaments(["pinecone.svg", "wreath.svg", "lantern.png"], "xmas-mr-station-row")}
                     <div className="mr-knob" role="group" aria-label="Choose a station">
                       <button type="button" aria-pressed={stationId !== "listenmoe"} onClick={() => switchStation("rad")}>R/a/dio</button>
                       <button type="button" aria-pressed={stationId === "listenmoe"} onClick={() => switchStation("listenmoe")}>listen.moe</button>
@@ -778,6 +791,7 @@ export default function MusicPage({ onClose, onOpenAnime, onSearch, avatar }) {
             <section className="mr-queue" aria-label="Queue">
               <header className="mr-queue-head">
                 <h2>Queue</h2>
+                {mrOrnaments(["robin.png", "bow.png", "cane.png"], "xmas-mr-queue-row")}
                 <span>
                   {isLive
                     ? (isMoe ? "next in their own rotation, played in order" : "next on air, mixed live by a human DJ")
