@@ -650,3 +650,14 @@ html[data-site-theme="christmas"] .xmas-splash-start-r {
   right: -46px;
   background-image: url("/christmas/deco/bell.png");
 }
+
+/* ---- Music, landscape only: the rail is a column here, so its ornament row sits under the nav
+   icons at its natural height and centred in the rail. Portrait (horizontal top bar) is unchanged. ---- */
+@media (orientation: landscape) {
+  html[data-site-theme="christmas"] .xmas-mr-rail-row {
+    flex: none;
+    justify-content: center;
+    gap: 6px;
+    margin: 14px 0 0;
+  }
+}
