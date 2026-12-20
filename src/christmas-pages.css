@@ -136,7 +136,7 @@ html[data-site-theme="christmas"] .section-heading {
 .xmas-head-row,
 .xmas-hr,
 .xmas-disc-orn,
-.xmas-pf-corner,
+.xmas-spot-orn,
 .xmas-tr-orn {
   display: none;
 }
@@ -179,28 +179,27 @@ html[data-site-theme="christmas"] .xmas-disc-orn {
   pointer-events: none;
 }
 
-/* Watch page: two corners of the player frame */
-html[data-site-theme="christmas"] .xmas-pf-corner {
+/* Spotlight (Home featured banner): top-right and bottom-left corners, kept inside the card since it clips its contents */
+html[data-site-theme="christmas"] .xmas-spot-orn {
   display: block;
   position: absolute;
-  width: 56px;
-  height: 56px;
+  width: 46px;
+  height: 46px;
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
-  filter: drop-shadow(0 4px 4px rgba(11, 42, 58, 0.32));
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
   pointer-events: none;
+  z-index: 3;
 }
-html[data-site-theme="christmas"] .xmas-pc-tr {
-  top: 4px;
-  right: 6px;
-  width: 60px;
-  height: 60px;
+html[data-site-theme="christmas"] .xmas-spot-tr {
+  top: 10px;
+  right: 10px;
   background-image: url("/christmas/deco/bauble.png");
 }
-html[data-site-theme="christmas"] .xmas-pc-bl {
-  left: 14px;
-  bottom: -12px;
+html[data-site-theme="christmas"] .xmas-spot-bl {
+  left: 10px;
+  bottom: 10px;
   background-image: url("/christmas/deco/gift.svg");
 }
 
