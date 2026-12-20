@@ -4,6 +4,7 @@
 
 export const LAYER_ID = "xmas-decor";
 export const STRAND_ID = "xmas-strand";
+export const RISE_ID = "xmas-rise";
 export const BURST_ID = "xmas-burst";
 
 // String-light presets: six colour sets and six patterns. A pattern decides how each bulb blinks.
@@ -238,9 +239,11 @@ export function mountDecor(view, lights = {}, ambient = false) {
   layer.dataset.pattern = LIGHT_PATTERNS[lights.pattern] ? lights.pattern : "twinkle";
   const nodes = [];
   const strandNodes = [];
+  const riseNodes = [];
   items.forEach((item) => {
     const el = nodeFor(item);
     if (item.kind === "wire" || item.kind === "bulb") strandNodes.push(el);
+    else if (item.kind === "bauble") riseNodes.push(el);
     else nodes.push(el);
   });
   // Ambience mode: a soft dim over the anime player. Each bulb throws a pool of light into the dim,
@@ -263,6 +266,8 @@ export function mountDecor(view, lights = {}, ambient = false) {
   // The string of lights is pinned to the bottom of the device screen, not to the bottom of the page.
   const strand = strandElement();
   strand.replaceChildren(...strandNodes);
+  // Baubles rise through the screen itself, so they come from the bottom of the device, not the bottom of the page.
+  riseElement().replaceChildren(...riseNodes);
   layer.replaceChildren(...nodes);
   sizeLayer(layer);
   return layer;
@@ -286,6 +291,18 @@ function sizeLayer(layer) {
   }
 }
 
+function riseElement() {
+  let rise = document.getElementById(RISE_ID);
+  if (!rise) {
+    rise = document.createElement("div");
+    rise.id = RISE_ID;
+    rise.className = "xmas-rise";
+    rise.setAttribute("aria-hidden", "true");
+    document.body.appendChild(rise);
+  }
+  return rise;
+}
+
 function strandElement() {
   let strand = document.getElementById(STRAND_ID);
   if (!strand) {
@@ -301,6 +318,7 @@ function strandElement() {
 export function unmountDecor() {
   document.getElementById(LAYER_ID)?.remove();
   document.getElementById(STRAND_ID)?.remove();
+  document.getElementById(RISE_ID)?.remove();
   document.getElementById(BURST_ID)?.remove();
 }
 
