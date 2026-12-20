@@ -686,6 +686,7 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
   return (
     <>
       <section className="profile-banner glass" style={u.bannerImage ? { backgroundImage: `linear-gradient(90deg,rgba(224,249,252,.98),rgba(224,249,252,.72)),url(${u.bannerImage})` } : {}}>
+        <span className="xmas-pb xmas-pb-tl" aria-hidden="true" /><span className="xmas-pb xmas-pb-av" aria-hidden="true" /><span className="xmas-pb xmas-pb-right" aria-hidden="true" />
         <div className="profile-identity">
           {u.avatar?.large ? <img src={u.avatar.large} alt={`${u.name}'s avatar`} /> : <span className="profile-fallback"><Leaf /></span>}
           <div>
@@ -776,6 +777,11 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
   );
 }
 
+// A row of three Christmas ornaments (file names from /christmas/deco), set on a heading row.
+function xmasRow(names) {
+  return <span className="xmas-head-row" aria-hidden="true">{names.map((n) => <span key={n} className="xmas-hr" style={{ backgroundImage: `url(/christmas/deco/${n})` }} />)}</span>;
+}
+
 function ProfileLibrary({ entries, localEntries, providerName, provider, listLoading = false, listError = "", listUpdated, reloadList, onWatch }) {
   const [status, setStatus] = useState("CURRENT");
   const [filter, setFilter] = useState("");
@@ -805,6 +811,7 @@ function ProfileLibrary({ entries, localEntries, providerName, provider, listLoa
 
       <div className="profile-library-tools">
         <h2>{STATUS.find(([key]) => key === status)?.[1]}</h2>
+        {xmasRow(["bell.png", "gingerbread.png", "bow.png"])}
         <div className="library-search">
           <Search size={15} />
           <input

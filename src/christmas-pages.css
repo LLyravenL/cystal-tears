@@ -137,7 +137,8 @@ html[data-site-theme="christmas"] .section-heading {
 .xmas-hr,
 .xmas-disc-orn,
 .xmas-spot-orn,
-.xmas-tr-orn {
+.xmas-tr-orn,
+.xmas-pb {
   display: none;
 }
 html[data-site-theme="christmas"] .xmas-head-row {
@@ -159,9 +160,6 @@ html[data-site-theme="christmas"] .xmas-hr {
   background-size: contain;
   filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
 }
-html[data-site-theme="christmas"] .xmas-hr-bell { background-image: url("/christmas/deco/bell.png"); }
-html[data-site-theme="christmas"] .xmas-hr-star { background-image: url("/christmas/deco/star.svg"); }
-html[data-site-theme="christmas"] .xmas-hr-candle { background-image: url("/christmas/deco/candle.png"); }
 
 /* Home: right of "Where will you wander?" */
 html[data-site-theme="christmas"] .discovery-strip {
@@ -218,10 +216,10 @@ html[data-site-theme="christmas"] .xmas-tr-orn {
   pointer-events: none;
 }
 html[data-site-theme="christmas"] .xmas-tr-top {
-  top: -26px;
-  right: 20px;
-  width: 46px;
-  height: 46px;
+  top: 0;
+  right: 14px;
+  width: 32px;
+  height: 32px;
   background-image: url("/christmas/deco/star.svg");
 }
 html[data-site-theme="christmas"] .xmas-tr-side {
@@ -244,4 +242,63 @@ html[data-site-theme="christmas"] .xmas-tile-left {
 html[data-site-theme="christmas"] .xmas-tile-right {
   right: 0;
   background-image: url("/christmas/deco/gift.svg");
+}
+
+/* Profile: three ornaments on the banner (top-left corner, left of the avatar's bottom, right side) */
+html[data-site-theme="christmas"] .profile-banner {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-pb {
+  display: block;
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-pb-tl {
+  top: 4px;
+  left: 4px;
+  width: 40px;
+  height: 40px;
+  background-image: url("/christmas/deco/pinecone.svg");
+}
+html[data-site-theme="christmas"] .xmas-pb-av {
+  top: 170px;
+  left: 26px;
+  width: 40px;
+  height: 40px;
+  background-image: url("/christmas/deco/mitten.svg");
+}
+html[data-site-theme="christmas"] .xmas-pb-right {
+  top: 200px;
+  right: 22px;
+  width: 100px;
+  height: 100px;
+  background-image: url("/christmas/deco/snowman.svg");
+}
+
+/* Profile: a star at the top-right of each status tile */
+html[data-site-theme="christmas"] .profile-status-grid > button {
+  position: relative;
+}
+html[data-site-theme="christmas"] .profile-status-grid > button::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  background: url("/christmas/deco/star.svg") no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+
+/* Profile: the Watching row ornaments sit in the gap between the heading and the Refresh button */
+html[data-site-theme="christmas"] .profile-library-tools h2 {
+  margin-right: 0;
+}
+html[data-site-theme="christmas"] .profile-library-tools > .xmas-head-row {
+  margin-right: auto;
 }
