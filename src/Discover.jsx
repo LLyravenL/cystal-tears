@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import fallbackTags from './discover-tags.json';
 import { GENRES, DEMOGRAPHICS, blank, safeTag, discover, tagIdsByName } from './discover-api.js';
 import { fetchJikan } from './catalogue.js';
+import './christmas-discover.css';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './discover-polish.css';
 
