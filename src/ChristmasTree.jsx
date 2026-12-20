@@ -137,7 +137,7 @@ export default function ChristmasTreeSection({ onOpen }) {
   };
 
   return (
-    <section className="xt-section glass" aria-labelledby="xt-title">
+    <section className="xt-section glass" aria-labelledby="xt-title"><span className="xmas-tr-orn xmas-tr-top" aria-hidden="true" /><span className="xmas-tr-orn xmas-tr-side" aria-hidden="true" />
       <header className="xt-head">
         <div>
           <p className="xt-eyebrow">Season’s greetings</p>
@@ -165,7 +165,7 @@ export default function ChristmasTreeSection({ onOpen }) {
             <div className="xt-wish">
               <ChristmasWishes />
             </div>
-            <div className="xt-anime">
+            <div className="xt-anime"><span className="xmas-tr-orn xmas-tile-left" aria-hidden="true" /><span className="xmas-tr-orn xmas-tile-right" aria-hidden="true" />
               <CollectionTile picks={picks} open={browse} onToggle={() => setBrowse((b) => !b)} />
               {browse && (
                 <div className="xt-rail-wrap">
