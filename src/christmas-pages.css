@@ -369,6 +369,7 @@ html[data-site-theme="christmas"] .xmas-mr-strand polyline {
   vector-effect: non-scaling-stroke;
 }
 html[data-site-theme="christmas"] .xmas-mr-hang {
+  display: block;
   position: absolute;
   width: 26px;
   height: 26px;
