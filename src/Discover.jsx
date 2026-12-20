@@ -243,6 +243,7 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
             const cleared = { ...initial(), genres: [] };
             setDraft(cleared); setApplied(cleared); setPage(1); setStudioSearch(''); setTagSearch('');
           }}>Clear filters</button>
+          <span className="xmas-filter-row" aria-hidden="true"><span className="xmas-fr xmas-fr-bauble" /><span className="xmas-fr xmas-fr-lantern" /><span className="xmas-fr xmas-fr-star" /></span>
         </div>
         <p className="muted">Year ranges use premiere dates. Non-adult results only.</p>
       </form>
