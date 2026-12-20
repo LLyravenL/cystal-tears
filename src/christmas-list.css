@@ -213,3 +213,21 @@ html[data-site-theme="christmas"] .xmas-so-hours { background-image: url("/chris
     bottom: -20px;
   }
 }
+
+/* ---- Statistics, landscape only. Portrait is unchanged. ---- */
+@media (orientation: landscape) {
+  /* the random stars and sparkles drift over the numbers and captions, so they are left off here */
+  .xmas-decor[data-view="stats"] .xmas-star,
+  .xmas-decor[data-view="stats"] .xmas-sparkle {
+    display: none;
+  }
+  /* the switch's ornament sits on its top-right corner, clear of the caption beside it */
+  html[data-site-theme="christmas"] .xmas-so-scope {
+    left: auto;
+    right: -12px;
+    top: -20px;
+    margin-top: 0;
+    width: 30px;
+    height: 30px;
+  }
+}
