@@ -76,7 +76,8 @@ export const STATIC_SPOTS = {
   title: [],
   music: [["bell", "br", 14, 14, 36], ["bell", "bl", 14, 14, 43], ["cane", "tr", 14, 14, 50], ["ornament", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mistletoe", "br", 14, 236, 55]],
   together: [["holly", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["gingerbread", "tr", 14, 14, 50], ["gift", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["snowflake", "bl", 14, 162, 41], ["orange", "br", 14, 236, 55]],
-  list: [["cane", "br", 14, 14, 36], ["wreath", "bl", 14, 14, 43], ["bell", "tr", 14, 14, 50], ["snowflake", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["berries", "br", 14, 162, 56], ["mitten", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["star", "br", 14, 236, 55]],
+  // My List: placed exactly where the user marked them. y is measured from the top bar (see .xmas-deco).
+  list: [["holly", "tl", 134, 0, 30], ["bauble", "tr", 48, 0, 30], ["bell", "tl", 74, 58, 36], ["lantern", "tr", 6, 96, 46], ["gift", "tl", 140, 190, 26], ["star", "tl", 176, 190, 26], ["candle", "tl", 212, 190, 26]],
   profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
   stats: [["star", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["gingerbread", "tr", 14, 88, 49], ["robin", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
   settings: [["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
@@ -87,6 +88,9 @@ export const STATIC_SPOTS = {
   "visual-novels": [["mistletoe", "br", 14, 14, 36], ["cane", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bauble", "bl", 14, 88, 42], ["bell", "tr", 14, 88, 49], ["candle", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48], ["gift", "br", 14, 236, 55], ["lantern", "bl", 14, 236, 40]],
   default: [["holly", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["gift", "bl", 14, 88, 42], ["snowflake", "tr", 14, 88, 49], ["fir", "bl", 14, 162, 41]],
 };
+
+// Pages whose ornaments are placed exactly, not stacked.
+const EXACT_SPOTS = new Set(["list"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {
@@ -107,6 +111,8 @@ const SPOT_GAP = 14;
 // touch the one above it, in which case it moves down to sit just below. So no two ornaments ever overlap.
 export function staticSpots(view) {
   const known = Object.prototype.hasOwnProperty.call(STATIC_SPOTS, view) ? view : "default";
+  // Views with exact placements: their spots are used as given, with no frame and no stacking.
+  if (EXACT_SPOTS.has(known)) return STATIC_SPOTS[known].map(([name, corner, x, y, size]) => ({ kind: "deco", name, corner, x, y, size }));
   const next = { left: 0, right: 0 };
   // The player and title pages frame their own content (christmas-watch.css, christmas-title.css), so they get no corner spots.
   const removed = REMOVED_SPOTS[known] || [];
