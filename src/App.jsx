@@ -1843,6 +1843,7 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
 
   return (
     <section className={`hero spotlight${paused || !visible ? " feature-paused" : ""}${hero ? ` is-${spotlightSizeClass(hero)}` : ""}`} aria-label="Featured anime" aria-roledescription="carousel">
+      <span className="xmas-spot-orn xmas-spot-tr" aria-hidden="true" /><span className="xmas-spot-orn xmas-spot-bl" aria-hidden="true" />
       <div className={`spotlight-artwork${keepsake ? " has-keepsake" : ""}`} aria-hidden="true">
         {slides.length ? (
           slides.map((anime, i) => (
@@ -2470,7 +2471,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
             <span>{special?.parts ? specialEpisodeName(special, episode) || `Episode ${episode}` : special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
           </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}><span className="xmas-pf-corner xmas-pc-tr" aria-hidden="true" /><span className="xmas-pf-corner xmas-pc-bl" aria-hidden="true" />
+          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
@@ -2585,7 +2586,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
         <section className="watch-main" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}><span className="xmas-pf-corner xmas-pc-tr" aria-hidden="true" /><span className="xmas-pf-corner xmas-pc-bl" aria-hidden="true" />
+          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
