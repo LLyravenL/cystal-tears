@@ -246,19 +246,24 @@ html[data-site-theme="christmas"] .xmas-lf-cane {
   }
 }
 
-/* Desktop: the Editor's choice badge gets a holly sprig and a bell sitting on its corners. */
-.xmas-badge-layer {
+/* Desktop: a holly sprig and a bell on the top corners of the title summary. They sit on the Editor's choice
+   badge when there is one, and in the clear space above the title when there is not. */
+.xmas-summary-layer {
   display: none;
 }
 
 @media (min-width: 761px) {
-  html[data-site-theme="christmas"] .editors-choice {
+  html[data-site-theme="christmas"] .simple-title-summary {
     position: relative;
+    padding-top: 36px;
   }
-  html[data-site-theme="christmas"] .xmas-badge-layer {
+  html[data-site-theme="christmas"] .xmas-summary-layer {
     display: block;
     position: absolute;
-    inset: 0;
+    left: 0;
+    top: 0;
+    right: 0;
+    height: 0;
     z-index: 4;
     pointer-events: none;
   }
@@ -273,8 +278,8 @@ html[data-site-theme="christmas"] .xmas-bd {
 }
 
 html[data-site-theme="christmas"] .xmas-bd-holly {
-  left: -16px;
-  top: -16px;
+  left: -14px;
+  top: 10px;
   width: 38px;
   height: 38px;
   background-image: url("/christmas/deco/holly.png");
@@ -282,8 +287,8 @@ html[data-site-theme="christmas"] .xmas-bd-holly {
 }
 
 html[data-site-theme="christmas"] .xmas-bd-bell {
-  right: -14px;
-  top: -12px;
+  left: 124px;
+  top: 8px;
   width: 30px;
   height: 30px;
   background-image: url("/christmas/deco/bell.png");
