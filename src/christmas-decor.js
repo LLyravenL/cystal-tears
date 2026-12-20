@@ -49,7 +49,7 @@ export const DECOR_MIX = {
   watch: { flakes: 6, sparkles: 0, stars: 0, baubles: 0, bulbs: 28, corners: "none" },
   music: { flakes: 0, sparkles: 0, stars: 0, baubles: 0, bulbs: 26, corners: "none" },
   together: { flakes: 16, sparkles: 18, stars: 0, baubles: 10, bulbs: 34, corners: "candy" },
-  list: { flakes: 20, sparkles: 0, stars: 0, baubles: 8, bulbs: 30, corners: "frost" },
+  list: { flakes: 20, sparkles: 0, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
   profile: { flakes: 0, sparkles: 0, stars: 0, baubles: 0, bulbs: 36, corners: "none" },
   stats: { flakes: 14, sparkles: 8, stars: 16, baubles: 0, bulbs: 24, corners: "frost" },
   settings: { flakes: 26, sparkles: 0, stars: 0, baubles: 0, bulbs: 30, corners: "frost" },
