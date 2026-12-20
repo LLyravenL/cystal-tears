@@ -127,3 +127,123 @@ html[data-site-theme="christmas"] .xmas-sched-orn {
 html[data-site-theme="christmas"] .xmas-sched-bauble { background-image: url("/christmas/deco/bauble.png"); }
 html[data-site-theme="christmas"] .xmas-sched-star { background-image: url("/christmas/deco/star.svg"); }
 html[data-site-theme="christmas"] .xmas-sched-candle { background-image: url("/christmas/deco/candle.png"); }
+
+/* ---- Home: a row of three in the heading band of every section (Continue Watching, For You, My List,
+        Popular, This Season, Upcoming). Christmas only. ---- */
+html[data-site-theme="christmas"] .section-heading {
+  position: relative;
+}
+.xmas-head-row,
+.xmas-hr,
+.xmas-disc-orn,
+.xmas-pf-corner,
+.xmas-tr-orn {
+  display: none;
+}
+html[data-site-theme="christmas"] .xmas-head-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  left: 134px;
+  top: -16px;
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-hr {
+  display: block;
+  position: static;
+  width: 26px;
+  height: 26px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+}
+html[data-site-theme="christmas"] .xmas-hr-bell { background-image: url("/christmas/deco/bell.png"); }
+html[data-site-theme="christmas"] .xmas-hr-star { background-image: url("/christmas/deco/star.svg"); }
+html[data-site-theme="christmas"] .xmas-hr-candle { background-image: url("/christmas/deco/candle.png"); }
+
+/* Home: right of "Where will you wander?" */
+html[data-site-theme="christmas"] .discovery-strip {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-disc-orn {
+  display: block;
+  position: absolute;
+  right: 44px;
+  top: -18px;
+  width: 46px;
+  height: 46px;
+  background: url("/christmas/deco/snowflake.png") no-repeat center / contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+
+/* Watch page: two corners of the player frame */
+html[data-site-theme="christmas"] .xmas-pf-corner {
+  display: block;
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 4px 4px rgba(11, 42, 58, 0.32));
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-pc-tr {
+  top: 4px;
+  right: 6px;
+  width: 60px;
+  height: 60px;
+  background-image: url("/christmas/deco/bauble.png");
+}
+html[data-site-theme="christmas"] .xmas-pc-bl {
+  left: 14px;
+  bottom: -12px;
+  background-image: url("/christmas/deco/gift.svg");
+}
+
+/* Christmas tree: the card's top-right and right side, and one either side of the picks tile */
+html[data-site-theme="christmas"] .xt-section,
+html[data-site-theme="christmas"] .xt-anime {
+  position: relative;
+}
+html[data-site-theme="christmas"] .xmas-tr-orn {
+  display: block;
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+html[data-site-theme="christmas"] .xmas-tr-top {
+  top: -26px;
+  right: 20px;
+  width: 46px;
+  height: 46px;
+  background-image: url("/christmas/deco/star.svg");
+}
+html[data-site-theme="christmas"] .xmas-tr-side {
+  top: 58px;
+  right: 17px;
+  width: 44px;
+  height: 44px;
+  background-image: url("/christmas/deco/candle.png");
+}
+html[data-site-theme="christmas"] .xmas-tile-left,
+html[data-site-theme="christmas"] .xmas-tile-right {
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+}
+html[data-site-theme="christmas"] .xmas-tile-left {
+  left: calc(50% - 178px);
+  background-image: url("/christmas/deco/bell.png");
+}
+html[data-site-theme="christmas"] .xmas-tile-right {
+  left: calc(50% + 142px);
+  background-image: url("/christmas/deco/gift.svg");
+}
