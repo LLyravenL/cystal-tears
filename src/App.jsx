@@ -97,6 +97,9 @@ const WORLD = "/aero-world.jpg";
 // Keep the episode panel's Similar tab compact: at most 11 recommendations.
 const SIMILAR_LIMIT = 11;
 
+// One ornament per sidebar section, so every heading has its own mark.
+const NAV_ORNAMENTS = ["holly.png", "bauble.png", "candle.png", "gift.svg", "snowflake.png", "bell.png"];
+
 const SIDEBAR_NAV_GROUPS = [
   { label: "START", items: [["home", "Home", Home]] },
   { label: "DISCOVER", items: [["discover", "Discover", Compass]] },
@@ -1116,15 +1119,15 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
         <aside id="site-navigation" ref={sidebarRef} className={`sidebar glass ${menu ? " open" : ""}`} inert={compact && !menu} aria-label={t("Main navigation")}>
           <button className="sidebar-close" onClick={() => setMenu(false)} aria-label={t("Close navigation")}><X size={20} /></button>
           <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
-            <img className="brand-image" src="/site-icon.jpg" alt="" />
+            <span className="xmas-brand-pic"><img className="brand-image" src="/site-icon.jpg" alt="" /><span className="xmas-brand-hat" aria-hidden="true" /></span>
             <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
             <span className="xmas-brand-hat" aria-hidden="true" />
             <span className="xmas-brand-orn" aria-hidden="true" />
           </button>
           <div className="sidebar-nav-content">
-            {SIDEBAR_NAV_GROUPS.map(({ label, items }) => (
+            {SIDEBAR_NAV_GROUPS.map(({ label, items }, gi) => (
               <section className="sidebar-nav-section" key={label}>
-                <div className="nav-label">{t(label)}<span className="xmas-nav-orn" aria-hidden="true" /></div>
+                <div className="nav-label">{t(label)}<span className="xmas-nav-orn" aria-hidden="true" style={{ backgroundImage: `url(/christmas/deco/${NAV_ORNAMENTS[gi % NAV_ORNAMENTS.length]})` }} /></div>
                 <nav aria-label={label.toLowerCase()}>
                   {items.map(([id, itemLabel, Icon]) => (
                     <button key={id} className={`nav-item ${view === id && (id !== "discover" || discoverSearch) ? "active" : ""}`} onClick={() => nav(id)}>
@@ -1154,7 +1157,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           </button>
 
           <div className="sidebar-developer">
-            <span className="xmas-dev-orn" aria-hidden="true" />
             <button type="button" onClick={() => nav("creator")} style={{ cursor: "pointer" }}>
               <img src="/site-icon.jpg" alt="" />
               <span>{t("made by")}<small>Léloill Lyraven<br />Lenoirmystère</small></span>
