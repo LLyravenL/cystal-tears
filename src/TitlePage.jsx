@@ -516,7 +516,7 @@ export default function TitlePage({
           <div className="simple-title-poster">
             <Poster anime={d} />
           </div>
-          <span className="xmas-logo-frame xmas-logo-frame-mobile"><TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" /><span className="xmas-logo-layer" aria-hidden="true"><span className="xmas-lf xmas-lf-gift" /><span className="xmas-lf xmas-lf-bell" /><span className="xmas-lf xmas-lf-holly" /><span className="xmas-lf xmas-lf-cane" /></span></span>
+          <TitleLogo logo={titleLogo} className="simple-title-logo simple-title-logo-mobile" />
           <dl>
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -530,11 +530,12 @@ export default function TitlePage({
         <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>
           <div className="simple-title-glass-header">
             <section className="simple-title-summary">
-              <span className="xmas-summary-layer" aria-hidden="true"><span className="xmas-bd xmas-bd-holly" /><span className="xmas-bd xmas-bd-bell" /></span>
+              <span className="xmas-title-orn" aria-hidden="true" />
               {editorsChoice && (
                 <span className="editors-choice" title="Editor's choice: rated 8 to 10 by the site's curator">
                   <Award size={12} aria-hidden="true" />
                   Editor’s choice
+                  <span className="xmas-badge-orn" aria-hidden="true" />
                 </span>
               )}
               <h1 className="simple-title-heading">
