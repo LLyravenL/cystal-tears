@@ -686,8 +686,8 @@ export function AccountPage({ account, localEntries = [], onWatch }) {
   return (
     <>
       <section className="profile-banner glass" style={u.bannerImage ? { backgroundImage: `linear-gradient(90deg,rgba(224,249,252,.98),rgba(224,249,252,.72)),url(${u.bannerImage})` } : {}}>
-        <span className="xmas-pb xmas-pb-tl" aria-hidden="true" /><span className="xmas-pb xmas-pb-av" aria-hidden="true" /><span className="xmas-pb xmas-pb-right" aria-hidden="true" />
-        <div className="profile-identity">
+        <span className="xmas-pb xmas-pb-tl" aria-hidden="true" /><span className="xmas-pb xmas-pb-right" aria-hidden="true" />
+        <div className="profile-identity"><span className="xmas-pb xmas-pb-av" aria-hidden="true" />
           {u.avatar?.large ? <img src={u.avatar.large} alt={`${u.name}'s avatar`} /> : <span className="profile-fallback"><Leaf /></span>}
           <div>
             <span className="eyebrow">YOUR OWN LITTLE WORLD</span>
