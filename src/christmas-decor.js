@@ -79,7 +79,7 @@ export const STATIC_SPOTS = {
   // My List: its ornaments are anchored to its own elements (christmas-list.css), not placed on the page layer.
   list: [],
   profile: [["wreath", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["bauble", "tr", 14, 14, 50], ["mitten", "br", 14, 88, 57], ["star", "br", 14, 162, 56], ["ornament", "bl", 14, 162, 41], ["snowflake", "tr", 14, 162, 48]],
-  stats: [["star", "br", 14, 14, 36], ["bauble", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "bl", 14, 88, 42], ["gingerbread", "tr", 14, 88, 49], ["robin", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
+  stats: [],
   settings: [["pinecone", "bl", 14, 14, 43], ["holly", "tr", 14, 14, 50], ["star", "br", 14, 88, 57], ["bell", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["orange", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["lantern", "tr", 14, 162, 48], ["mitten", "br", 14, 236, 55]],
   news: [["bauble", "br", 14, 14, 36], ["mistletoe", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["snowflake", "br", 14, 162, 56], ["gift", "bl", 14, 162, 41], ["berries", "tr", 14, 162, 48]],
   schedule: [["bell", "br", 14, 14, 36], ["holly", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["wreath", "br", 14, 88, 57], ["candle", "bl", 14, 88, 42], ["gift", "tr", 14, 88, 49], ["snowflake", "bl", 14, 162, 41], ["orange", "tr", 14, 162, 48], ["ornament", "br", 14, 236, 55]],
@@ -90,7 +90,7 @@ export const STATIC_SPOTS = {
 };
 
 // Pages whose ornaments are placed exactly, not stacked.
-const EXACT_SPOTS = new Set(["list"]);
+const EXACT_SPOTS = new Set(["list", "stats"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {

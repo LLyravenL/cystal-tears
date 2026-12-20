@@ -25,7 +25,7 @@ html[data-site-theme="christmas"] .xmas-list-orn {
 }
 
 html[data-site-theme="christmas"] .xmas-lo-top-holly {
-  left: 138px;
+  left: 150px;
   top: 50%;
   width: 32px;
   height: 32px;
@@ -88,3 +88,100 @@ html[data-site-theme="christmas"] .xmas-lo-row .xmas-list-orn {
 html[data-site-theme="christmas"] .xmas-lo-row-gift { background-image: url("/christmas/deco/gift.svg"); }
 html[data-site-theme="christmas"] .xmas-lo-row-star { background-image: url("/christmas/deco/star.svg"); }
 html[data-site-theme="christmas"] .xmas-lo-row-candle { background-image: url("/christmas/deco/candle.png"); }
+
+/*
+ * Statistics: a small ornament at the right of every numbered section header (01 to 09), and at the spots marked
+ * on the page: beside the Watched / Entire list switch, left of the For You button, under the caption, and on the
+ * right of the Hours watched tile. Christmas only.
+ */
+.xmas-stat-orn {
+  display: none;
+}
+
+html[data-site-theme="christmas"] .xmas-stat-orn {
+  display: block;
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
+  pointer-events: none;
+}
+
+html[data-site-theme="christmas"] .stats-card-head {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .stats-card-head > div {
+  padding-right: 46px;
+}
+
+html[data-site-theme="christmas"] .stats-card-head > .xmas-stat-orn {
+  top: 50%;
+  right: 6px;
+  margin-top: -17px;
+}
+
+html[data-site-theme="christmas"] .stats-scope {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .xmas-so-scope {
+  left: calc(100% + 16px);
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+}
+
+html[data-site-theme="christmas"] .stats-controls > p {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .xmas-so-caption {
+  left: 0;
+  top: 100%;
+  margin-top: 6px;
+  width: 40px;
+  height: 40px;
+}
+
+html[data-site-theme="christmas"] .stats-analytics-toggle {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .xmas-so-toggle {
+  right: calc(100% + 12px);
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+}
+
+html[data-site-theme="christmas"] .stats-kpi {
+  position: relative;
+}
+
+html[data-site-theme="christmas"] .xmas-so-hours {
+  right: 18px;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+}
+
+html[data-site-theme="christmas"] .xmas-so-1 { background-image: url("/christmas/deco/bell.png"); }
+html[data-site-theme="christmas"] .xmas-so-2 { background-image: url("/christmas/deco/holly.png"); }
+html[data-site-theme="christmas"] .xmas-so-3 { background-image: url("/christmas/deco/bauble.png"); }
+html[data-site-theme="christmas"] .xmas-so-4 { background-image: url("/christmas/deco/star.svg"); }
+html[data-site-theme="christmas"] .xmas-so-5 { background-image: url("/christmas/deco/gift.svg"); }
+html[data-site-theme="christmas"] .xmas-so-6 { background-image: url("/christmas/deco/lantern.png"); }
+html[data-site-theme="christmas"] .xmas-so-7 { background-image: url("/christmas/deco/candle.png"); }
+html[data-site-theme="christmas"] .xmas-so-8 { background-image: url("/christmas/deco/snowflake.png"); }
+html[data-site-theme="christmas"] .xmas-so-9 { background-image: url("/christmas/deco/cane.png"); }
+html[data-site-theme="christmas"] .xmas-so-scope,
+html[data-site-theme="christmas"] .xmas-so-caption,
+html[data-site-theme="christmas"] .xmas-so-toggle,
+html[data-site-theme="christmas"] .xmas-so-hours { background-image: url("/christmas/deco/holly.png"); }
