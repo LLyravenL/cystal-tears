@@ -1121,7 +1121,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           <button className="brand" onClick={() => nav("home")} aria-label={t("Crystal Tears home")}>
             <span className="xmas-brand-pic"><img className="brand-image" src="/site-icon.jpg" alt="" /><span className="xmas-brand-hat" aria-hidden="true" /></span>
             <span>Crystal<span className="brand-light">Tears</span><small>{t("A LITTLE ESCAPE, EVERY DAY")}</small></span>
-            <span className="xmas-brand-hat" aria-hidden="true" />
             <span className="xmas-brand-orn" aria-hidden="true" />
           </button>
           <div className="sidebar-nav-content">
