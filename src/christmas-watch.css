@@ -194,10 +194,6 @@ html[data-site-theme="christmas"] .xmas-logo-frame-mobile {
   display: none;
 }
 
-html[data-site-theme="christmas"] .xmas-logo-frame-desktop {
-  display: block;
-}
-
 html[data-site-theme="christmas"] .xmas-lf {
   display: block;
   position: absolute;
@@ -248,15 +244,48 @@ html[data-site-theme="christmas"] .xmas-lf-cane {
   html[data-site-theme="christmas"] .xmas-logo-frame-mobile {
     display: block;
   }
-  html[data-site-theme="christmas"] .xmas-logo-frame-desktop {
-    display: none;
+}
+
+/* Desktop: the Editor's choice badge gets a holly sprig and a bell sitting on its corners. */
+.xmas-badge-layer {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  html[data-site-theme="christmas"] .editors-choice {
+    position: relative;
+  }
+  html[data-site-theme="christmas"] .xmas-badge-layer {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
   }
 }
 
-/* Wide screens: the heading logo gets slightly larger pieces, with a wider gap. */
-@media (min-width: 761px) {
-  html[data-site-theme="christmas"] .xmas-lf-gift { left: -96px; width: 62px; height: 62px; }
-  html[data-site-theme="christmas"] .xmas-lf-bell { left: -78px; width: 44px; height: 44px; bottom: -34px; }
-  html[data-site-theme="christmas"] .xmas-lf-holly { right: -100px; width: 66px; height: 66px; }
-  html[data-site-theme="christmas"] .xmas-lf-cane { right: -74px; width: 32px; height: 80px; bottom: -36px; }
+html[data-site-theme="christmas"] .xmas-bd {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 6px 5px rgba(11, 42, 58, 0.36)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45));
+}
+
+html[data-site-theme="christmas"] .xmas-bd-holly {
+  left: -16px;
+  top: -16px;
+  width: 38px;
+  height: 38px;
+  background-image: url("/christmas/deco/holly.png");
+  transform: rotate(-14deg);
+}
+
+html[data-site-theme="christmas"] .xmas-bd-bell {
+  right: -14px;
+  top: -12px;
+  width: 30px;
+  height: 30px;
+  background-image: url("/christmas/deco/bell.png");
+  transform: rotate(12deg);
 }
