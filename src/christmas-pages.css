@@ -314,7 +314,9 @@ html[data-site-theme="christmas"] .profile-library-tools > .xmas-head-row {
    Selectors are scoped under the theme so they outrank the room's own span rules. */
 .xmas-mr-row,
 .xmas-mr-o,
-.xmas-mr-card-orn {
+.xmas-mr-card-orn,
+.xmas-mr-bulb,
+.xmas-mr-hang {
   display: none;
 }
 html[data-site-theme="christmas"] .xmas-mr-row {
@@ -338,24 +340,52 @@ html[data-site-theme="christmas"] .xmas-mr-rail-row {
   flex: 1 1 0;
   min-width: 0;
 }
-/* Under the tabs: a garland that follows the wave */
+/* Under the tabs: a string of lights that follows the wave, with the ornaments hanging from it */
 html[data-site-theme="christmas"] .mr-top {
   position: relative;
 }
-html[data-site-theme="christmas"] .xmas-mr-garland {
+.xmas-mr-strand {
+  display: none;
+}
+html[data-site-theme="christmas"] .xmas-mr-strand {
+  display: block;
   position: absolute;
   left: 8px;
   right: 8px;
   top: 100%;
   margin-top: 4px;
-  justify-content: space-between;
+  height: 40px;
   pointer-events: none;
 }
-html[data-site-theme="christmas"] .xmas-mr-garland .xmas-mr-o:nth-child(odd) {
-  transform: translateY(-6px);
+html[data-site-theme="christmas"] .xmas-mr-strand svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-html[data-site-theme="christmas"] .xmas-mr-garland .xmas-mr-o:nth-child(even) {
-  transform: translateY(5px);
+html[data-site-theme="christmas"] .xmas-mr-strand polyline {
+  fill: none;
+  stroke: #2e6b4f;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+html[data-site-theme="christmas"] .xmas-mr-bulb {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px 2px rgba(255, 240, 200, 0.55);
+}
+html[data-site-theme="christmas"] .xmas-mr-hang {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
 }
 /* Track card: the top-right corner, half in and half out */
 html[data-site-theme="christmas"] .xmas-mr-card-orn {
