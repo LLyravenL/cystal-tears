@@ -88,6 +88,11 @@ export const STATIC_SPOTS = {
   default: [["holly", "br", 14, 14, 36], ["pinecone", "bl", 14, 14, 43], ["star", "tr", 14, 14, 50], ["bell", "br", 14, 88, 57], ["gift", "bl", 14, 88, 42], ["snowflake", "tr", 14, 88, 49], ["fir", "bl", 14, 162, 41]],
 };
 
+// Ornaments removed from a single page by request. Each name is dropped from that page only.
+const REMOVED_SPOTS = {
+  discover: ["cane", "mitten", "wreath", "ribbon"],
+};
+
 // The frame every page shares: holly top-right and a candy cane on the right edge.
 // Each spot: ornament, corner, x and y offsets from that corner, size.
 export const FRAME_SPOTS = [
@@ -104,7 +109,8 @@ export function staticSpots(view) {
   const known = Object.prototype.hasOwnProperty.call(STATIC_SPOTS, view) ? view : "default";
   const next = { left: 0, right: 0 };
   // The player and title pages frame their own content (christmas-watch.css, christmas-title.css), so they get no corner spots.
-  const spots = FRAMED_VIEWS.has(known) ? [] : [...FRAME_SPOTS, ...STATIC_SPOTS[known]];
+  const removed = REMOVED_SPOTS[known] || [];
+  const spots = (FRAMED_VIEWS.has(known) ? [] : [...FRAME_SPOTS, ...STATIC_SPOTS[known]]).filter(([name]) => !removed.includes(name));
   return spots.map(([name, corner, x, y, size]) => {
     const edge = corner.endsWith("l") ? "left" : "right";
     const top = Math.max(y, next[edge]);
