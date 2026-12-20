@@ -22,6 +22,7 @@ import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-prefer
 import { applyChristmas, readChristmas, setChristmas, readLights, setLights } from "./site-theme.js";
 import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
 import PlayerLights from "./PlayerLights.jsx";
+import { CreatorTopOrnaments, CreatorCardOrnaments, CreatorStrand } from "./CreatorOrnaments.jsx";
 import ChristmasTree from "./ChristmasTree.jsx";
 import "./christmas-watch.css";
 import "./christmas-list.css";
@@ -1450,11 +1451,14 @@ function CreatorMusic({ active }) {
 
 function CreatorPage() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '40px', padding: '50px 20px', maxWidth: '950px', margin: '0 auto', alignItems: 'flex-start', minHeight: 'calc(100vh - 200px)' }}>
-      <div style={{ flex: '0 0 260px', maxWidth: '100%' }}>
+    <div className="xmas-bio-page" style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '40px', padding: '50px 20px', maxWidth: '950px', margin: '0 auto', alignItems: 'flex-start', minHeight: 'calc(100vh - 200px)' }}>
+      <div className="xmas-bio-picture" style={{ flex: '0 0 260px', maxWidth: '100%' }}>
+        <CreatorTopOrnaments />
         <img src="/creator.jpg" alt="Léloill Lyraven Lenoirmystère" style={{ width: '100%', borderRadius: '12px', border: '2px solid rgba(255, 255, 255, 0.9)', boxShadow: '0 12px 40px rgba(0, 0, 0, 0.15)', objectFit: 'cover' }} onError={(e) => { e.currentTarget.src = "/site-icon.jpg"; }} />
       </div>
-      <div className="glass" style={{ flex: '1 1 450px', minWidth: '300px', padding: '35px 40px', borderRadius: '24px' }}>
+      <div className="glass xmas-bio-card-box" style={{ flex: '1 1 450px', minWidth: '300px', padding: '35px 40px', borderRadius: '24px' }}>
+        <CreatorCardOrnaments />
+        <CreatorStrand />
         <p style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '2.5px', color: '#5a7d86', marginBottom: '12px', fontWeight: '600' }}>the person behind crystal tears</p>
         <h1 style={{ fontSize: '32px', color: '#164858', marginBottom: '25px', lineHeight: '1.15', letterSpacing: '-1px', fontFamily: '"Manrope", sans-serif' }}>hey, i'm<br/>Léloill Lyraven Lenoirmystère</h1>
         <div style={{ fontSize: '14px', color: '#4b737f', lineHeight: '1.8', display: 'flex', flexDirection: 'column', gap: '16px' }}>

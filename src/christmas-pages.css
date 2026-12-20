@@ -751,13 +751,14 @@ html[data-site-theme="christmas"] .sidebar-developer::after {
   pointer-events: none;
 }
 
-/* ---- Made by page: ornaments and a string of lights, placed on the page itself. Christmas only. ---- */
+/* ---- Made by page (CreatorPage in App.jsx): ornaments and a string of lights. Christmas only. ---- */
 .xmas-bio,
 .xmas-bio-string {
   display: none;
 }
-html[data-site-theme="christmas"] .biography-page,
-html[data-site-theme="christmas"] .biography-copy {
+html[data-site-theme="christmas"] .xmas-bio-page,
+html[data-site-theme="christmas"] .xmas-bio-picture,
+html[data-site-theme="christmas"] .xmas-bio-card-box {
   position: relative;
 }
 html[data-site-theme="christmas"] .xmas-bio {
@@ -771,37 +772,40 @@ html[data-site-theme="christmas"] .xmas-bio {
   background-size: contain;
   filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.3));
   pointer-events: none;
+  z-index: 2;
 }
-/* row above the picture, on the page's top edge */
+/* row above the picture, on its top edge */
 html[data-site-theme="christmas"] .xmas-bio-top {
-  top: -36px;
+  top: -30px;
 }
 /* row along the top edge of the card */
-html[data-site-theme="christmas"] .biography-copy .xmas-bio-card {
+html[data-site-theme="christmas"] .xmas-bio-card {
   top: 0;
   width: 34px;
   height: 34px;
 }
 /* wreath at the card's bottom-right corner */
-html[data-site-theme="christmas"] .biography-copy .xmas-bio-corner {
+html[data-site-theme="christmas"] .xmas-bio-corner {
   top: auto;
   left: auto;
-  right: 52px;
-  bottom: 65px;
+  right: 16px;
+  bottom: 16px;
   width: 46px;
   height: 46px;
   transform: translate(50%, 50%);
 }
+/* string of lights across the card's top-right corner */
 html[data-site-theme="christmas"] .xmas-bio-string {
   display: block;
   position: absolute;
-  left: 60%;
-  top: -70px;
-  width: 40%;
+  right: 0;
+  top: -58px;
+  width: 42%;
   height: auto;
   aspect-ratio: 280 / 130;
   overflow: visible;
   pointer-events: none;
+  z-index: 2;
 }
 html[data-site-theme="christmas"] .xmas-bio-string .xmas-bio-wire {
   fill: none;
