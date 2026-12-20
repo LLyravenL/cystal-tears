@@ -70,7 +70,7 @@ const FRAMED_VIEWS = new Set(["watch", "title"]);
 // Each spot: which ornament, the corner it is pinned to (br, bl or tr), how far in from the two edges of that
 // corner, and its size, in pixels. The top-left corner is left free for the menu button.
 export const STATIC_SPOTS = {
-  home: [["holly", "br", 14, 14, 36], ["gift", "bl", 14, 14, 43], ["bell", "bl", 14, 88, 42], ["star", "br", 14, 162, 56], ["snowflake", "bl", 14, 162, 41], ["ornament", "br", 14, 236, 55]],
+  home: [], // removed; the Home ornaments are placed in christmas-pages.css
   discover: [["bauble", "br", 14, 14, 36], ["gingerbread", "bl", 14, 14, 43], ["lantern", "tr", 14, 14, 50], ["berries", "bl", 14, 88, 42], ["star", "tr", 14, 88, 49], ["mitten", "br", 14, 162, 56], ["orange", "bl", 14, 162, 41], ["wreath", "tr", 14, 162, 48], ["ribbon", "br", 14, 236, 55]],
   watch: [],
   title: [],
@@ -90,7 +90,7 @@ export const STATIC_SPOTS = {
 };
 
 // Pages whose ornaments are placed exactly, not stacked.
-const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule"]);
+const EXACT_SPOTS = new Set(["list", "stats", "news", "together", "schedule", "home"]);
 
 // Ornaments removed from a single page by request. Each name is dropped from that page only.
 const REMOVED_SPOTS = {

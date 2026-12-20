@@ -1024,7 +1024,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   function searchSubmit(e) { e.preventDefault(); if (!search.trim()) { setQuery(""); nav("home"); return; } setQuery(search.trim()); nav("search"); }
   
   const busy = catalogLoading && !catalog.popular.length;
-  const shelf = (name, items, key, subtitle) => <Shelf key={key} title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
+  const shelf = (name, items, key, subtitle) => <Shelf key={key} ornaments title={name} subtitle={subtitle} items={items} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} loading={busy} onAll={() => nav("discover", name)} />;
   
   const accountControl = view === "profile" ? null : (
     <button className="account-button" onClick={() => nav("profile")} aria-label={account.auth.user ? `Open ${accountProvider} profile` : "Sign in with AniList or MyAnimeList"}>
@@ -1168,7 +1168,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
             <>
               <Spotlight heroes={heroes} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} compact={compact} />
               <div className="home-tools">{pageHeader}</div>
-              <div className="discovery-strip">
+              <div className="discovery-strip"><span className="xmas-disc-orn" aria-hidden="true" />
                 <span><Compass size={17} />{t("Where will you wander?")}</span>
                 {["All", "Action", "Romance", "Fantasy", "Slice of Life"].map((g) => (
                   <button key={g} onClick={() => { setGenre(g); nav("discover"); }}>{g === "All" ? "Explore all" : g}<ChevronRight size={12} /></button>
@@ -1180,7 +1180,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                 <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
-                    <Shelf title="For You" subtitle={recLoading ? "Finding recommendations for your profile…" : "A little something for you"} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
+                    <Shelf ornaments title="For You" subtitle={recLoading ? "Finding recommendations for your profile…" : "A little something for you"} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
                   ) : (
                     <>
                       <div className="section-heading"><div><h2>{t("For You")}</h2><p>{t("A little something for you")}</p></div><Sparkles size={20} /></div>
@@ -1192,7 +1192,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                     </>
                   )}
                 </section>
-                {saved.length > 0 && <Shelf title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
+                {saved.length > 0 && <Shelf ornaments title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}
@@ -1944,6 +1944,7 @@ function HistoryShelf({ items, onWatch, onRemove, onExplore }) {
   return (
     <section className="home-history" aria-label="Continue Watching">
       <div className="section-heading">
+        <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>
         <div><h2>{t("Continue Watching")}</h2><p>{t("Your story, right where you left your episode selection.")}</p></div>
         {items.length > 0 && (
           <div className="shelf-actions">
@@ -2113,7 +2114,7 @@ function moveShelf(row, direction) {
   stepShelf(row, direction, scrollBehaviour());
 }
 
-function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll }) {
+function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll, ornaments }) {
   const t = useT();
   const ref = useRef(null);
   // A television draws a shelf in one row and scrolls it sideways, so cards beyond the first
@@ -2123,6 +2124,7 @@ function Shelf({ title, subtitle, items, loading, saved, onWatch, onSave, onAll 
   return (
     <section className="shelf">
       <div className="section-heading">
+        {ornaments && <span className="xmas-head-row" aria-hidden="true"><span className="xmas-hr xmas-hr-bell" /><span className="xmas-hr xmas-hr-star" /><span className="xmas-hr xmas-hr-candle" /></span>}
         <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
         <div className="shelf-actions">
           <svg className="ribbon-knot" viewBox="0 0 36 28" aria-hidden="true"><path d="M18 13C2 -4 0 18 18 13C34 -4 36 18 18 13M18 13L9 25M18 13L25 25" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
@@ -2468,7 +2470,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
             <span>{special?.parts ? specialEpisodeName(special, episode) || `Episode ${episode}` : special?.groups ? special.groups[episode - 1] : `Episode ${episode}`}</span>
           </div>
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
+          <div className="player-frame" ref={frameRef}><span className="xmas-pf-corner xmas-pc-tr" aria-hidden="true" /><span className="xmas-pf-corner xmas-pc-bl" aria-hidden="true" />
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
@@ -2583,7 +2585,7 @@ export function WatchPage({ anime, autoNext = false, autoNextAt = 0.98, episode,
         <section className="watch-main" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
+          <div className="player-frame" ref={frameRef}><span className="xmas-pf-corner xmas-pc-tr" aria-hidden="true" /><span className="xmas-pf-corner xmas-pc-bl" aria-hidden="true" />
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
