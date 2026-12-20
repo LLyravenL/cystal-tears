@@ -36,12 +36,14 @@ html[data-site-theme="christmas"] .watch-brand .xmas-lo-top-holly {
   transform: rotate(-12deg);
 }
 
-html[data-site-theme="christmas"] .xmas-lo-top-bauble {
-  right: 44px;
-  top: 50%;
-  width: 30px;
-  height: 30px;
-  margin-top: -15px;
+/* The bauble sits in the header's flex row, just before the avatar, so it can never land on the chip. */
+html[data-site-theme="christmas"] .header-tools .xmas-lo-top-bauble {
+  position: static;
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
   background-image: url("/christmas/deco/bauble.png");
 }
 
@@ -69,13 +71,14 @@ html[data-site-theme="christmas"] .xmas-lo-card {
   background-image: url("/christmas/deco/lantern.png");
 }
 
+/* Hangs on the card's bottom edge, clear of the sync text and the covers below. */
 html[data-site-theme="christmas"] .xmas-lo-row {
   display: flex;
   align-items: center;
   gap: 10px;
   position: absolute;
   left: 50%;
-  bottom: 11px;
+  bottom: -20px;
   transform: translateX(-50%);
   pointer-events: none;
 }

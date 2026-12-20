@@ -1045,9 +1045,8 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           <button type="submit" className="search-go">Search</button>
         </form>
       )}
-      <div className="header-tools">{accountControl}</div>
-      {XMAS_TOPBAR_VIEWS.includes(view) && <span className="xmas-list-orn xmas-lo-top-bauble" aria-hidden="true" />}
-    </header>
+      <div className="header-tools">{XMAS_TOPBAR_VIEWS.includes(view) && <span className="xmas-list-orn xmas-lo-top-bauble" aria-hidden="true" />}{accountControl}</div>
+      </header>
   );
 
   return (
