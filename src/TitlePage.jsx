@@ -535,6 +535,7 @@ export default function TitlePage({
 
         <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>
           <div className="simple-title-glass-header">
+            <span className="xmas-glass-orn" aria-hidden="true" />
             <section className="simple-title-summary">
               <span className="xmas-title-orn" aria-hidden="true" />
               {editorsChoice && (
@@ -614,6 +615,9 @@ export default function TitlePage({
                 </div>
               </div>
               <div className="simple-title-chips">
+                <i className="xmas-chips-orn xmas-chips-orn-1" aria-hidden="true" />
+                <i className="xmas-chips-orn xmas-chips-orn-2" aria-hidden="true" />
+                <i className="xmas-chips-orn xmas-chips-orn-3" aria-hidden="true" />
                 <div className="chips-start">
                   <span>{d.format?.replaceAll("_", " ") || "Anime"}</span>
                   {d.duration && <span>{d.duration} min</span>}
