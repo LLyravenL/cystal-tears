@@ -212,7 +212,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
-          sandbox="allow-scripts allow-same-origin allow-presentation"
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-fullscreen"
           onLoad={handleLoad}
         />
       </div>
