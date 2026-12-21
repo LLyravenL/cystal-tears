@@ -2341,6 +2341,33 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
+  // Phones: theatre mode asks for fullscreen and a landscape lock, so the screen rotates; the landscape theatre layout applies.
+  const phoneTheatreRef = useRef(false);
+  const theatreClick = async () => {
+    if (theatre) { setTheatre(false); return; }
+    setTheatreBase(frameRef.current?.offsetHeight || 0);
+    if (window.matchMedia?.("(pointer: coarse)").matches) {
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        await screen.orientation.lock("landscape");
+        phoneTheatreRef.current = true;
+      } catch { /* this browser cannot rotate the screen: theatre still applies in landscape */ }
+    }
+    setTheatre(true);
+  };
+  // Leaving theatre mode on a phone unlocks the screen and leaves fullscreen.
+  useEffect(() => {
+    if (theatreOn || !phoneTheatreRef.current) return;
+    phoneTheatreRef.current = false;
+    try { screen.orientation?.unlock?.(); } catch { /* ignore */ }
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }, [theatreOn]);
+  // If the browser leaves fullscreen (back gesture), leave theatre mode too.
+  useEffect(() => {
+    const onFs = () => { if (!document.fullscreenElement && phoneTheatreRef.current) setTheatre(false); };
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
   // Theatre mode: a tap outside the player's sides, or Escape, leaves theatre mode. The page dim steps aside while it is on.
   useEffect(() => {
     if (!theatreOn) return undefined;
@@ -2556,6 +2583,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
             {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
             {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
           </div>
+          {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn xmas-theatre-portrait" aria-pressed={theatreOn} onClick={theatreClick}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
           <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>watch with friends</span><span className="party-tiny-dot" /></button></div>
           {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
           <p className="provider-note">{special?.note || p.note || "Player unavailable? Try another server."} <span>{t("Playback is supplied by third-party players.")}</span></p>
@@ -2671,7 +2699,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
               {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
-              {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn" aria-pressed={theatreOn} onClick={() => { if (!theatre) setTheatreBase(frameRef.current?.offsetHeight || 0); setTheatre((v) => !v); }}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
+              {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn" aria-pressed={theatreOn} onClick={theatreClick}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
               <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>{t("Watch with friends")}</span></button></div>
             </div>
           </div>
