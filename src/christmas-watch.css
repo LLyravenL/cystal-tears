@@ -326,9 +326,9 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   html[data-site-theme="christmas"] .watch-layout.is-theatre {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The player keeps 16:9 and fills the height between the ribbon and the bottom string; the sides stay empty. */
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
-    aspect-ratio: auto;
-    height: calc(100vh - 260px);
-    min-height: 460px;
+    width: min(100%, calc((100vh - 260px) * 16 / 9));
+    margin: 0 auto;
   }
 }
