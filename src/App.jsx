@@ -2323,6 +2323,10 @@ function WatchTaskbar({ detail, logo, artwork, portrait = false, onBack, onHome,
 export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext = false, autoNextAt = 0.98, episode, onEpisode, variant, onVariant, provider, onProvider, saved, onSave, onBack, onHome, onDiscover, onList, accountControl, onWatch, onLoaded, onHostParty }) {
   const t = useT();
   const landscapeWatch = useLandscapeWatch();
+  // Desktop theatre mode (ambience only): the player fills the height between the ribbon and the bottom string.
+  const [theatre, setTheatre] = useState(false);
+  const ambienceOn = !!(christmasOn && lightsSettings?.ambience);
+  const theatreOn = theatre && ambienceOn;
   const [detail, setDetail] = useState(anime);
   const [settledDetailId, setSettledDetailId] = useState("");
   const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
@@ -2604,7 +2608,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   return (
     <div className="watch-page">
       <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} accountControl={accountControl} />
-      <div className="watch-layout">
+      <div className={`watch-layout${theatreOn ? " is-theatre" : ""}`}>
         <section className="watch-main" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
@@ -2648,6 +2652,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
               {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
+              {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn" aria-pressed={theatreOn} onClick={() => setTheatre((v) => !v)}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
               <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>{t("Watch with friends")}</span></button></div>
             </div>
           </div>
