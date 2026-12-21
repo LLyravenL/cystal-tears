@@ -153,7 +153,8 @@ export function buildDecorItems(view, random = Math.random, scale = 1, lights = 
   const add = (kind, count, make) => {
     for (let i = 0; i < count; i += 1) items.push({ kind, ...make(i, count) });
   };
-  add("flake", mix.flakes, () => ({ x: between(0, 100), size: between(3, 9), delay: between(-18, 0), dur: between(9, 20), c: "#ffffff" }));
+  // More flakes than before, each with its own sway width, sway speed and phase, so the snow does not repeat a pattern.
+  add("flake", Math.round(mix.flakes * 1.8), () => ({ x: between(0, 100), size: between(3, 9), delay: between(-18, 0), dur: between(7, 22), c: "#ffffff", sway: between(6, 22), swayDur: between(2.5, 6.5), swayDelay: between(-6, 0) }));
   add("sparkle", mix.sparkles, () => ({ x: between(0, 100), y: between(5, 95), size: between(3, 6), delay: between(0, 4), dur: between(1.5, 3), c: "#ffffff" }));
   add("star", mix.stars, () => ({ x: between(0, 100), y: between(0, 100), size: between(10, 18), delay: between(0, 6), dur: between(2, 4), c: "#ffd27a" }));
   add("bauble", mix.baubles, () => ({ x: between(0, 100), size: between(12, 20), delay: between(-20, 0), dur: between(14, 26), c: COLOURS[Math.floor(random() * 4)] }));
@@ -201,6 +202,9 @@ function nodeFor(item) {
   if (item.size !== undefined) el.style.setProperty("--half", `${item.size / 2}px`);
   if (item.delay !== undefined) el.style.setProperty("--delay", `${item.delay}s`);
   if (item.dur !== undefined) el.style.setProperty("--dur", `${item.dur}s`);
+  if (item.sway !== undefined) el.style.setProperty("--sway", `${item.sway}px`);
+  if (item.swayDur !== undefined) el.style.setProperty("--sway-dur", `${item.swayDur}s`);
+  if (item.swayDelay !== undefined) el.style.setProperty("--sway-delay", `${item.swayDelay}s`);
   if (item.c) el.style.setProperty("--c", item.c);
   if (item.anim) el.style.animation = bulbAnimation(item);
   return el;
