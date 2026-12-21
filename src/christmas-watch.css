@@ -313,3 +313,22 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
     background-image: url("/christmas/deco/gift.svg");
   }
 }
+
+/* Theatre mode (ambience only, desktop only): the player grows to fill the height between the top ribbon
+   and the bottom string of lights. Touch devices never see the button, so phones and tablets are unchanged. */
+.xmas-theatre-btn {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 1000px) {
+  html[data-site-theme="christmas"] .xmas-theatre-btn {
+    display: inline-flex;
+  }
+  html[data-site-theme="christmas"] .watch-layout.is-theatre {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
+    aspect-ratio: auto;
+    height: calc(100vh - 260px);
+    min-height: 460px;
+  }
+}
