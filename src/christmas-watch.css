@@ -332,10 +332,6 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   html[data-site-theme="christmas"].xmas-theatre .xmas-ambience {
     opacity: 0;
   }
-  /* No falling snow over the picture in theatre mode. */
-  html[data-site-theme="christmas"].xmas-theatre .xmas-flake {
-    display: none;
-  }
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
     position: fixed;
     top: 30px;
