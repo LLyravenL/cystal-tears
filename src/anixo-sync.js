@@ -19,7 +19,7 @@ export function isAnixoOrigin(origin) {
 
 export function anixoUrl(id, episode, variant) {
   const track = variant === "dub" ? "dub" : "sub";
-  return `https://anixo.buzz/embed/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}?track=${track}`;
+  return `https://anixo.buzz/embed/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}?track=${track}&server=3`;
 }
 
 // One message → the two facts a room or a progress bar needs.
