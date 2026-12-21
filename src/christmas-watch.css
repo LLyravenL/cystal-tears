@@ -194,7 +194,7 @@ html[data-site-theme="christmas"] .xmas-badge-orn {
   right: -14px;
   width: 26px;
   height: 26px;
-  background: url("/christmas/deco/holly.png") no-repeat center / contain;
+  background: url("/christmas/deco/star.svg") no-repeat center / contain;
   filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
   transform: rotate(12deg);
   pointer-events: none;
@@ -360,7 +360,8 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
  * info chips, evenly spaced. Portrait is unchanged. Outside Christmas nothing is added.
  */
 .xmas-chips-orn,
-.xmas-glass-orn {
+.xmas-glass-orn,
+.xmas-poster-corner {
   display: none;
 }
 
@@ -378,17 +379,32 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
     pointer-events: none;
     z-index: 2;
   }
-  html[data-site-theme="christmas"] .xmas-glass-orn-left {
-    left: 23px;
-    background: url("/christmas/deco/holly.png") no-repeat center / contain;
-    transform: rotate(-12deg);
-  }
   html[data-site-theme="christmas"] .xmas-glass-orn-right {
     right: 23px;
     background: url("/christmas/deco/bauble.png") no-repeat center / contain;
   }
   html[data-site-theme="christmas"] .simple-title-chips {
     position: relative;
+  }
+  html[data-site-theme="christmas"] .xmas-poster-frame {
+    position: relative;
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  html[data-site-theme="christmas"] .xmas-poster-corner {
+    display: block;
+    position: absolute;
+    top: -30px;
+    left: -22px;
+    width: 40px;
+    height: 40px;
+    background: url("/christmas/deco/bell.png") no-repeat center / contain;
+    filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
+    transform: rotate(-10deg);
+    pointer-events: none;
+    z-index: 2;
   }
   html[data-site-theme="christmas"] .xmas-chips-orn {
     display: block;
