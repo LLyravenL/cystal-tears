@@ -3,7 +3,7 @@ import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { anipmUrl, ANIPM_ALLOW, messageData } from "./anipm-sync.js";
 import { PAGANI_RETRY_MS, paganiPlan, paganiSignal } from "./pagani-subs.js";
-import React, { Suspense, useEffect, useLayoutEffect, useRef, useState, useMemo, Component } from "react";
+import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
   ChevronRight, ChevronLeft, X, Sun, ArrowUpRight,
@@ -2347,24 +2347,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
-  // Theatre mode height: from the player's top edge down to just above the bottom string of lights, measured on this screen.
-  const [theatreBox, setTheatreBox] = useState({ top: 0, h: 0 });
   const [theatreBase, setTheatreBase] = useState(0);
-  const theatrePlaceholderRef = useRef(null);
-  useLayoutEffect(() => {
-    if (!theatreOn) return undefined;
-    const measure = () => {
-      const r = theatrePlaceholderRef.current?.getBoundingClientRect();
-      if (r) setTheatreBox({ top: Math.round(r.top), h: Math.max(240, Math.round(window.innerHeight - r.top - 28)) });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure);
-    };
-  }, [theatreOn]);
   const [error, setError] = useState("");
   const [episodePage, setEpisodePage] = useState(() => Math.floor((episode - 1) / 24));
   const [expanded, setExpanded] = useState(false);
@@ -2632,11 +2615,11 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   return (
     <div className="watch-page">
       <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} accountControl={accountControl} />
-      <div className={`watch-layout${theatreOn ? " is-theatre" : ""}`} style={theatreOn ? { "--theatre-h": `${theatreBox.h}px`, "--theatre-top": `${theatreBox.top}px` } : undefined}>
+      <div className={`watch-layout${theatreOn ? " is-theatre" : ""}`}>
         <section className="watch-main" onClick={onTheatreSideTap} style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          {theatreOn && <div ref={theatrePlaceholderRef} className="xmas-theatre-placeholder" aria-hidden="true" style={{ height: theatreBase }} />}<div className="player-frame" ref={frameRef}><PlayerLights frameRef={frameRef} enabled={!!(christmasOn && lightsSettings?.ambience)} lights={lightsSettings} /><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
+          {theatreOn && <div className="xmas-theatre-placeholder" aria-hidden="true" style={{ height: theatreBase }} />}<div className="player-frame" ref={frameRef}><PlayerLights frameRef={frameRef} enabled={!!(christmasOn && lightsSettings?.ambience)} lights={lightsSettings} /><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
