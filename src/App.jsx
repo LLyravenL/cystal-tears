@@ -88,6 +88,7 @@ import { reconcileProfileImports, removeProfileImports } from "./profile-imports
 import { getAniListId, getMalId } from './id-mapper.js';
 import { isTv, scrollBehaviour } from './tv.js';
 import FerrariRoom from './FerrariRoom.jsx';
+import { bindPlayerOrientation } from './player-orientation.js';
 import { artLadder, artMemory, artProxy, artPicture, sharpenArt } from './art.js';
 import {
   SPECIAL, isYouTubeSpecial, specialEpisodesSelectable, specialEpisodeTotal, specialEpisodeParts, specialEpisodeName, specialIsPartPlayer, specialYoutubeId, specialEpisodeWarning, megaplayUrl,
@@ -279,6 +280,8 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [xmasLights, setXmasLightsState] = useState(readLights);
   const setXmasLights = (patch) => setXmasLightsState(setLights(patch));
   useEffect(() => { applyChristmas(christmas); }, [christmas]);
+  // A player that goes fullscreen turns the phone to landscape, so its picture is not stretched.
+  useEffect(() => bindPlayerOrientation(), []);
   // While the decoration is on, each page gets its own overlay mix, and every page change throws a burst of ribbons and confetti.
   useEffect(() => {
     if (!christmas) { unmountDecor(); return undefined; }
