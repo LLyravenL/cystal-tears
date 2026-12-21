@@ -271,18 +271,18 @@ html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-wire {
 }
 html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-glow {
   fill: none;
-  stroke: rgba(255, 214, 140, 0.55);
-  stroke-width: 6;
+  stroke: rgba(255, 214, 140, 0.75);
+  stroke-width: 8;
   filter: blur(5px);
 }
 html[data-site-theme="christmas"] .xmas-pf-bulb {
   position: absolute;
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--c);
   /* bloom: a tight halo and a wider soft glow in the bulb's own colour */
-  box-shadow: 0 0 4px 1px var(--c), 0 0 12px 5px var(--c), 0 0 24px 10px rgba(255, 220, 160, 0.25);
+  box-shadow: 0 0 5px 2px var(--c), 0 0 14px 6px var(--c), 0 0 26px 11px rgba(255, 220, 160, 0.3);
 }
 
 /* Title page, portrait phone: a wreath and a gift on the lower outside corners of the poster, in the empty
@@ -331,9 +331,9 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
     position: fixed;
     top: 30px;
-    bottom: 30px;
-    left: 8px;
-    right: 8px;
+    bottom: 14px;
+    left: 40px;
+    right: 40px;
     width: auto;
     height: auto;
     aspect-ratio: auto;
