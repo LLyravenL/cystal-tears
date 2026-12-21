@@ -314,12 +314,12 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   }
 }
 
-/* Theatre mode (ambience only, desktop only): the player grows to fill the height between the top ribbon
-   and the bottom string of lights. Touch devices never see the button, so phones and tablets are unchanged. */
+/* Theatre mode (ambience only, landscape desktop layout): the player grows to fill the height between the top ribbon
+   and the bottom string of lights. Portrait screens never see the button, so the portrait layout is unchanged. */
 .xmas-theatre-btn {
   display: none;
 }
-@media (hover: hover) and (pointer: fine) and (min-width: 1000px) {
+@media (orientation: landscape) and (min-width: 1000px) {
   html[data-site-theme="christmas"] .xmas-theatre-btn {
     display: inline-flex;
   }
