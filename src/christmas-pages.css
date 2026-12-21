@@ -287,6 +287,24 @@ html[data-site-theme="christmas"] .xmas-pb-right {
   height: 96px;
   background-image: url("/christmas/deco/snowman.svg");
 }
+/* Phones: the mitten sits in the empty space right of the name (not on the Sign out button), and the snowman
+   sits in the banner's top-right corner (not on the stats). Desktop keeps its placement. */
+@media (max-width: 760px) {
+  html[data-site-theme="christmas"] .xmas-pb-av {
+    top: 34px;
+    left: auto;
+    right: 6px;
+    width: 34px;
+    height: 34px;
+  }
+  html[data-site-theme="christmas"] .xmas-pb-right {
+    top: 6px;
+    bottom: auto;
+    right: 6px;
+    width: 52px;
+    height: 52px;
+  }
+}
 
 /* Profile: a star at the top-right of each status tile */
 html[data-site-theme="christmas"] .profile-status-grid > button {
