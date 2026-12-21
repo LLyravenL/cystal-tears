@@ -213,183 +213,13 @@ html[data-site-theme="christmas"] .xmas-badge-orn {
 }
 
 @media (max-width: 760px) {
-  html[data-site-theme="christmas"] .xmas-poster-frame {
-    position: relative;
-    display: block;
-    width: fit-content;
-    max-width: 100%;
-    margin: 0 auto;
-  }
-
-  html[data-site-theme="christmas"] .xmas-poster-frame .simple-title-poster {
-    margin: 0;
-  }
-
-  html[data-site-theme="christmas"] .xmas-poster-orn {
-    display: block;
-    position: absolute;
-    top: 50%;
-    width: 66px;
-    height: 66px;
-    margin-top: -33px;
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: contain;
-    filter: drop-shadow(0 4px 4px rgba(11, 42, 58, 0.32));
-    pointer-events: none;
-  }
-
-  html[data-site-theme="christmas"] .xmas-poster-orn-left {
-    right: calc(100% + 10px);
-    background-image: url("/christmas/deco/holly.png");
-    transform: rotate(-12deg);
-  }
-
-  html[data-site-theme="christmas"] .xmas-poster-orn-right {
-    left: calc(100% + 10px);
-    background-image: url("/christmas/deco/bell.png");
-    transform: rotate(12deg);
-  }
-}
-
-/* ---- Ambience mode: a string of lights around the player frame, with a soft bloom. Christmas only. ---- */
-html[data-site-theme="christmas"] .xmas-pf-string {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-}
-html[data-site-theme="christmas"] .xmas-pf-string svg {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-}
-html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-wire {
-  fill: none;
-  stroke: #1f5b44;
-  stroke-width: 1.5;
-}
-html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-glow {
-  fill: none;
-  stroke: rgba(255, 214, 140, 0.75);
-  stroke-width: 8;
-  filter: blur(5px);
-}
-html[data-site-theme="christmas"] .xmas-pf-bulb {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--c);
-  /* bloom: a tight halo and a wider soft glow in the bulb's own colour */
-  box-shadow: 0 0 5px 2px var(--c), 0 0 14px 6px var(--c), 0 0 26px 11px rgba(255, 220, 160, 0.3);
-}
-
-/* Title page, portrait phone: a wreath and a gift on the lower outside corners of the poster, in the empty
-   space beside it. Positioned as shares of the poster, so they stay in place on any phone width. */
-.xmas-poster-low {
-  display: none;
-}
-@media (max-width: 760px) {
-  html[data-site-theme="christmas"] .xmas-poster-low {
-    display: block;
-    position: absolute;
-    top: 100%;
-    width: 30%;
-    aspect-ratio: 1 / 1;
-    transform: translate(-50%, -50%);
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: contain;
-    filter: drop-shadow(0 4px 4px rgba(11, 42, 58, 0.32));
-    pointer-events: none;
-  }
-  html[data-site-theme="christmas"] .xmas-poster-low-left {
-    left: -62%;
-    background-image: url("/christmas/deco/wreath.svg");
-  }
-  html[data-site-theme="christmas"] .xmas-poster-low-right {
-    left: 159%;
-    background-image: url("/christmas/deco/gift.svg");
-  }
-}
-
-/* Theatre mode (ambience only, landscape desktop layout): the player grows to fill the height between the top ribbon
-   and the bottom string of lights. Portrait screens never see the button, so the portrait layout is unchanged. */
-.xmas-theatre-btn {
-  display: none;
-}
-@media (orientation: landscape) {
-  html[data-site-theme="christmas"] .xmas-theatre-btn {
-    display: inline-flex;
-  }
-  /* Theatre mode: the episode section is hidden, and the player fills the width and the height between the
-     top ribbon lights and the bottom string of lights. It is fixed on the page; a placeholder keeps the layout in place. */
-  html[data-site-theme="christmas"] .watch-layout.is-theatre .episode-panel {
-    display: none;
-  }
-  /* No dim over the picture in theatre mode; the dim returns when theatre mode is off. */
-  html[data-site-theme="christmas"].xmas-theatre .xmas-ambience {
-    opacity: 0;
-  }
-  html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
-    position: fixed;
-    top: 30px;
-    bottom: 4px;
-    left: 40px;
-    right: 40px;
-    width: auto;
-    height: auto;
-    aspect-ratio: auto;
-    transform: none;
-    margin: 0;
-    z-index: 80;
-  }
-}
-
-/* Phones in portrait: the theatre button sits in the portrait controls. Tapping it rotates the screen to landscape. */
-@media (orientation: portrait) and (pointer: coarse) {
-  html[data-site-theme="christmas"] .xmas-theatre-portrait {
-    display: inline-flex;
-  }
-}
-
-/*
- * Title page, landscape (wider than a portrait phone): a holly above the poster's top-left corner, a bauble at the
- * summary card's top-right corner, and three small ornaments in the empty space right of the info chips.
- * Portrait is unchanged. Outside Christmas nothing is added.
- */
-.xmas-chips-orn,
-.xmas-glass-orn {
-  display: none;
-}
-
-@media (orientation: landscape) and (min-width: 761px) {
-  html[data-site-theme="christmas"] .xmas-poster-frame {
-    position: relative;
-    display: block;
-    width: fit-content;
-    max-width: 100%;
-  }
-  html[data-site-theme="christmas"] .xmas-poster-orn-left {
-    display: block;
-    position: absolute;
-    left: 68px;
-    top: -30px;
-    width: 40px;
-    height: 40px;
-    transform: translate(-50%, -50%) rotate(-12deg);
-    background: url("/christmas/deco/holly.png") no-repeat center / contain;
-    filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
-    pointer-events: none;
-  }
   html[data-site-theme="christmas"] .simple-title-glass-header {
     position: relative;
   }
+  /* Both corner ornaments straddle the seam between the banner and the summary card, mirrored about the card's centre. */
   html[data-site-theme="christmas"] .xmas-glass-orn {
     display: block;
     position: absolute;
-    right: 23px;
     top: -13px;
     width: 40px;
     height: 40px;
@@ -397,6 +227,17 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
     filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
     pointer-events: none;
     z-index: 2;
+  }
+  html[data-site-theme="christmas"] .xmas-glass-orn-right {
+    right: 23px;
+    left: auto;
+    background-image: url("/christmas/deco/bauble.png");
+  }
+  html[data-site-theme="christmas"] .xmas-glass-orn-left {
+    left: 23px;
+    right: auto;
+    background-image: url("/christmas/deco/holly.png");
+    transform: rotate(-12deg);
   }
   html[data-site-theme="christmas"] .simple-title-chips {
     position: relative;
@@ -412,7 +253,7 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
     filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
     pointer-events: none;
   }
-  html[data-site-theme="christmas"] .xmas-chips-orn-1 { left: 52%; background-image: url("/christmas/deco/candle.png"); }
-  html[data-site-theme="christmas"] .xmas-chips-orn-2 { left: 66%; background-image: url("/christmas/deco/star.svg"); }
-  html[data-site-theme="christmas"] .xmas-chips-orn-3 { left: 91%; background-image: url("/christmas/deco/bauble.png"); }
+  html[data-site-theme="christmas"] .xmas-chips-orn-1 { left: 61.5%; background-image: url("/christmas/deco/candle.png"); }
+  html[data-site-theme="christmas"] .xmas-chips-orn-2 { left: 71.5%; background-image: url("/christmas/deco/star.svg"); }
+  html[data-site-theme="christmas"] .xmas-chips-orn-3 { left: 81.5%; background-image: url("/christmas/deco/bauble.png"); }
 }
