@@ -113,7 +113,7 @@ const SIDEBAR_NAV_GROUPS = [
 const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
 
 const PROVIDERS = {
-  mclaren: { label: "McLaren", url: (id, ep) => `https://plyr.animex.one/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed", sandbox: "allow-scripts allow-same-origin allow-presentation" },
+  mclaren: { label: "McLaren", url: (id, ep) => `https://plyr.animex.one/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed", sandbox: "allow-scripts allow-same-origin allow-presentation allow-fullscreen" },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "anixo" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
@@ -123,7 +123,7 @@ const PROVIDERS = {
   pagani: { label: "Pagani", aniPM: true, variant: true, progress: "anipm" },
   // Retain the provider key for saved preferences and existing watch-party rooms.
   // The same Hennessey slot, served by a different embed. It takes the AniList id the rest of the app uses.
-  hennessey: { label: "Hennessey", url: (id, ep, v) => `https://anime.playapi.cyou/embed?id=${id}&ep=${ep}&server=flixcloud&audio=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "playapi", sandbox: "allow-scripts allow-same-origin allow-presentation" },
+  hennessey: { label: "Hennessey", url: (id, ep, v) => `https://anime.playapi.cyou/embed?id=${id}&ep=${ep}&server=flixcloud&audio=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "playapi", sandbox: "allow-scripts allow-same-origin allow-presentation allow-fullscreen" },
   // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
   porsche: { label: "Porsche", porsche: true, url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
@@ -1541,7 +1541,7 @@ function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowE
 
 function FerrariFrame({ title, episode, iframeTitle }) {
   // No popups and no top-level navigation: the same sandbox the Hennessey player uses.
-  return <TmdbEmbedFrame label="Ferrari" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} sandbox="allow-scripts allow-same-origin allow-presentation" />;
+  return <TmdbEmbedFrame label="Ferrari" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} sandbox="allow-scripts allow-same-origin allow-presentation allow-fullscreen" />;
 }
 
 function BugattiFrame({ title, episode, iframeTitle }) {

@@ -4,7 +4,7 @@ import { fetchFerrariUrl } from "./catalogue.js";
 import { VIDRIFT_ORIGIN, hostSeekDetected, planGuest } from "./ferrari-sync.js";
 
 const PUBLISH_GAP = 1100;
-const SANDBOX = "allow-scripts allow-same-origin allow-presentation";
+const SANDBOX = "allow-scripts allow-same-origin allow-presentation allow-fullscreen";
 
 export default function FerrariRoom({ selection, isHost, telemetry, onTelemetry }) {
   const frame = useRef(null);
