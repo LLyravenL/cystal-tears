@@ -109,8 +109,9 @@ html[data-site-theme="christmas"] .xmas-decor[data-corners="candy"]::after {
   right: 0;
 }
 
-/* Snowflakes: start above the top edge and fall at their own speed, swaying as they go. */
+/* Snowflakes: each one falls at its own speed and sways side to side on its own width, speed and phase. */
 html[data-site-theme="christmas"] .xmas-flake {
+  --sway: 10px;
   position: absolute;
   top: -12px;
   left: calc(var(--x) * 1%);
@@ -120,17 +121,21 @@ html[data-site-theme="christmas"] .xmas-flake {
   background-color: #ffffff;
   opacity: 0.7;
   box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
-  will-change: transform;
-  animation: xmas-fall var(--dur) linear var(--delay) infinite;
+  will-change: transform, translate;
+  animation:
+    xmas-fall var(--dur) linear var(--delay) infinite,
+    xmas-sway var(--sway-dur, 4s) ease-in-out var(--sway-delay, 0s) infinite alternate;
 }
 
-/* Falls and sways in the same transform, so the browser can move it on the compositor. */
+/* Falls straight down; the sway is on the separate translate property, so the two combine. */
 @keyframes xmas-fall {
-  0% { transform: translate3d(-8px, 0, 0); }
-  25% { transform: translate3d(8px, 27vh, 0); }
-  50% { transform: translate3d(-8px, 55vh, 0); }
-  75% { transform: translate3d(8px, 82vh, 0); }
-  100% { transform: translate3d(-8px, 110vh, 0); }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, 110vh, 0); }
+}
+
+@keyframes xmas-sway {
+  0% { translate: calc(var(--sway) * -1) 0; }
+  100% { translate: var(--sway) 0; }
 }
 
 /* Stars: a gold five-point shape that twinkles in place. */
