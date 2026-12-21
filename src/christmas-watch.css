@@ -319,7 +319,7 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
 .xmas-theatre-btn {
   display: none;
 }
-@media (orientation: landscape) and (min-width: 1000px) {
+@media (orientation: landscape) {
   html[data-site-theme="christmas"] .xmas-theatre-btn {
     display: inline-flex;
   }
@@ -344,5 +344,12 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
     transform: none;
     margin: 0;
     z-index: 80;
+  }
+}
+
+/* Phones in portrait: the theatre button sits in the portrait controls. Tapping it rotates the screen to landscape. */
+@media (orientation: portrait) and (pointer: coarse) {
+  html[data-site-theme="christmas"] .xmas-theatre-portrait {
+    display: inline-flex;
   }
 }
