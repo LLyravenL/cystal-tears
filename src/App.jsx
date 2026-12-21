@@ -2327,12 +2327,6 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   const [theatre, setTheatre] = useState(false);
   const ambienceOn = !!(christmasOn && lightsSettings?.ambience);
   const theatreOn = theatre && ambienceOn;
-  // In theatre mode, a tap on the empty sides beside the player leaves theatre mode.
-  const onTheatreSideTap = (e) => {
-    if (!theatreOn || e.target.closest("button,a,input,select,textarea,iframe")) return;
-    const r = frameRef.current?.getBoundingClientRect();
-    if (r && (e.clientX < r.left || e.clientX > r.right)) setTheatre(false);
-  };
   const [detail, setDetail] = useState(anime);
   const [settledDetailId, setSettledDetailId] = useState("");
   const playerId = anime.idAniList || getAniListId(anime.id) || anime.id;
@@ -2347,6 +2341,24 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   const artMeta = { bannerOnly: titleBannerOnly, title: titleOf(anime), alt: anime.title?.romaji || "", year: anime.seasonYear || "", episodes: anime.episodes || "", format: anime.format, aniListId: anime.idAniList, grouped: !!SPECIAL[anime.idAniList || getAniListId(anime.id) || anime.id]?.groups };
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
+  // Theatre mode: a tap outside the player's sides, or Escape, leaves theatre mode. The page dim steps aside while it is on.
+  useEffect(() => {
+    if (!theatreOn) return undefined;
+    document.documentElement.classList.add("xmas-theatre");
+    const onDown = (e) => {
+      if (e.target.closest?.("button,a,input,select,textarea,iframe")) return;
+      const r = frameRef.current?.getBoundingClientRect();
+      if (r && (e.clientX < r.left || e.clientX > r.right)) setTheatre(false);
+    };
+    const onKey = (e) => { if (e.key === "Escape") setTheatre(false); };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.documentElement.classList.remove("xmas-theatre");
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [theatreOn]);
   const [theatreBase, setTheatreBase] = useState(0);
   const [error, setError] = useState("");
   const [episodePage, setEpisodePage] = useState(() => Math.floor((episode - 1) / 24));
@@ -2616,7 +2628,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
     <div className="watch-page">
       <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} accountControl={accountControl} />
       <div className={`watch-layout${theatreOn ? " is-theatre" : ""}`}>
-        <section className="watch-main" onClick={onTheatreSideTap} style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
+        <section className="watch-main" style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
           {theatreOn && <div className="xmas-theatre-placeholder" aria-hidden="true" style={{ height: theatreBase }} />}<div className="player-frame" ref={frameRef}><PlayerLights frameRef={frameRef} enabled={!!(christmasOn && lightsSettings?.ambience)} lights={lightsSettings} /><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
