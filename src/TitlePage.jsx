@@ -535,7 +535,8 @@ export default function TitlePage({
 
         <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>
           <div className="simple-title-glass-header">
-            <span className="xmas-glass-orn" aria-hidden="true" />
+            <span className="xmas-glass-orn xmas-glass-orn-left" aria-hidden="true" />
+            <span className="xmas-glass-orn xmas-glass-orn-right" aria-hidden="true" />
             <section className="simple-title-summary">
               <span className="xmas-title-orn" aria-hidden="true" />
               {editorsChoice && (
