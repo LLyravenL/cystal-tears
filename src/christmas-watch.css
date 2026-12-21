@@ -323,12 +323,15 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   html[data-site-theme="christmas"] .xmas-theatre-btn {
     display: inline-flex;
   }
-  html[data-site-theme="christmas"] .watch-layout.is-theatre {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* The player keeps 16:9 and fills the height between the ribbon and the bottom string; the sides stay empty. */
+  /* Theatre mode: only the player grows. It is fixed and centred on the page at 16:9, from its own top edge
+     down to just above the bottom string; the sides stay empty. A placeholder keeps the page layout in place. */
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
-    width: min(100%, calc(var(--theatre-h, 0px) * 16 / 9));
-    margin: 0 auto;
+    position: fixed;
+    top: var(--theatre-top, 0px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(calc(var(--theatre-h, 0px) * 16 / 9), calc(100vw - 32px));
+    margin: 0;
+    z-index: 80;
   }
 }
