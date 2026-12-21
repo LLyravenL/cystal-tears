@@ -514,6 +514,7 @@ export default function TitlePage({
       <div className="simple-title-layout">
         <aside className="simple-title-aside">
           <div className="xmas-poster-frame">
+            <span className="xmas-poster-corner" aria-hidden="true" />
             <div className="simple-title-poster">
               <Poster anime={d} />
             </div>
@@ -535,10 +536,9 @@ export default function TitlePage({
 
         <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>
           <div className="simple-title-glass-header">
-            <span className="xmas-glass-orn xmas-glass-orn-left" aria-hidden="true" />
             <span className="xmas-glass-orn xmas-glass-orn-right" aria-hidden="true" />
             <section className="simple-title-summary">
-              <span className="xmas-title-orn" aria-hidden="true" />
+              {!editorsChoice && <span className="xmas-title-orn" aria-hidden="true" />}
               {editorsChoice && (
                 <span className="editors-choice" title="Editor's choice: rated 8 to 10 by the site's curator">
                   <Award size={12} aria-hidden="true" />
