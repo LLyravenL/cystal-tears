@@ -160,6 +160,7 @@ html[data-site-theme="christmas"] .xmas-sparkle {
   border-radius: 50%;
   background-color: #ffffff;
   box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.7);
+  will-change: transform, opacity;
   animation: xmas-twinkle var(--dur) ease-in-out var(--delay) infinite alternate;
 }
 
@@ -234,6 +235,7 @@ html[data-site-theme="christmas"] .xmas-bulb {
   border-radius: 50%;
   background-color: var(--c);
   box-shadow: 0 0 6px 2px var(--c);
+  will-change: opacity;
   animation: xmas-twinkle-bulb var(--dur) ease-in-out var(--delay) infinite alternate;
 }
 
@@ -339,6 +341,7 @@ html[data-site-theme="christmas"] .xmas-halo {
   border-radius: 50%;
   background: radial-gradient(circle, var(--c) 0%, transparent 68%);
   opacity: 0.8;
+  will-change: opacity;
 }
 
 /* Ambience mode: a soft dim over the anime player. Light enough that the buttons stay readable. */
