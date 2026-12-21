@@ -323,14 +323,21 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   html[data-site-theme="christmas"] .xmas-theatre-btn {
     display: inline-flex;
   }
-  /* Theatre mode: only the player grows. It is fixed and centred on the page at 16:9, from its own top edge
-     down to just above the bottom string; the sides stay empty. A placeholder keeps the page layout in place. */
+  /* Theatre mode: the episode section is hidden, and the player fills the width and the height between the
+     top ribbon lights and the bottom string of lights. It is fixed on the page; a placeholder keeps the layout in place. */
+  html[data-site-theme="christmas"] .watch-layout.is-theatre .episode-panel {
+    display: none;
+  }
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
     position: fixed;
-    top: var(--theatre-top, 0px);
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(calc(var(--theatre-h, 0px) * 16 / 9), calc(100vw - 32px));
+    top: 30px;
+    bottom: 30px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+    transform: none;
     margin: 0;
     z-index: 80;
   }
