@@ -241,15 +241,30 @@ export default function App() {
   );
 }
 
+// A player's own fullscreen (its iframe, or the player box) rotates the device. The watch page is two different
+// trees (portrait and landscape), so following the rotation would remount the player and drop fullscreen.
+// While a player is fullscreen the layout is held; it follows the orientation again when fullscreen ends.
+// Theatre mode on phones uses fullscreen on the whole page, so it still follows the orientation.
+function playerIsFullscreen() {
+  const el = document.fullscreenElement || document.webkitFullscreenElement;
+  return !!el && el !== document.documentElement;
+}
+
 function useLandscapeWatch() {
   const [landscape, setLandscape] = useState(() => typeof window.matchMedia !== "function" || window.matchMedia("(orientation: landscape)").matches);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return undefined;
     const media = window.matchMedia("(orientation: landscape)");
-    const update = () => setLandscape(media.matches);
+    const update = () => { if (!playerIsFullscreen()) setLandscape(media.matches); };
     update();
     media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    document.addEventListener("fullscreenchange", update);
+    document.addEventListener("webkitfullscreenchange", update);
+    return () => {
+      media.removeEventListener("change", update);
+      document.removeEventListener("fullscreenchange", update);
+      document.removeEventListener("webkitfullscreenchange", update);
+    };
   }, []);
   return landscape;
 }
