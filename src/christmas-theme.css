@@ -348,7 +348,7 @@ html[data-site-theme="christmas"] .xmas-halo {
 html[data-site-theme="christmas"] .xmas-ambience {
   position: absolute;
   inset: 0;
-  background: rgba(6, 8, 22, 0.42);
+  background: rgba(6, 8, 22, 0.25);
   pointer-events: none;
 }
 
