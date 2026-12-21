@@ -2348,12 +2348,14 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   const extraArt = useEpisodeImages(anime.id, artMeta);
   const frameRef = useRef(null);
   // Theatre mode height: from the player's top edge down to just above the bottom string of lights, measured on this screen.
-  const [theatreH, setTheatreH] = useState(0);
+  const [theatreBox, setTheatreBox] = useState({ top: 0, h: 0 });
+  const [theatreBase, setTheatreBase] = useState(0);
+  const theatrePlaceholderRef = useRef(null);
   useLayoutEffect(() => {
     if (!theatreOn) return undefined;
     const measure = () => {
-      const r = frameRef.current?.getBoundingClientRect();
-      if (r) setTheatreH(Math.max(240, Math.round(window.innerHeight - r.top - 28)));
+      const r = theatrePlaceholderRef.current?.getBoundingClientRect();
+      if (r) setTheatreBox({ top: Math.round(r.top), h: Math.max(240, Math.round(window.innerHeight - r.top - 28)) });
     };
     measure();
     window.addEventListener("resize", measure);
@@ -2630,11 +2632,11 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   return (
     <div className="watch-page">
       <WatchTaskbar detail={detail} logo={watchLogo} artwork={watchHeaderArtwork} onBack={onBack} onHome={onHome} onDiscover={onDiscover} onList={onList} accountControl={accountControl} />
-      <div className={`watch-layout${theatreOn ? " is-theatre" : ""}`} style={theatreOn ? { "--theatre-h": `${theatreH}px` } : undefined}>
+      <div className={`watch-layout${theatreOn ? " is-theatre" : ""}`} style={theatreOn ? { "--theatre-h": `${theatreBox.h}px`, "--theatre-top": `${theatreBox.top}px` } : undefined}>
         <section className="watch-main" onClick={onTheatreSideTap} style={{ "--player-backdrop": `url("${posterUrl || coverOf(detail)}")` }}>
           <div className="watch-player-backdrop" aria-hidden="true" />
           {specialEpisodeWarning(special, episode) && <p role="note" className="provider-note">{specialEpisodeWarning(special, episode)}</p>}
-          <div className="player-frame" ref={frameRef}><PlayerLights frameRef={frameRef} enabled={!!(christmasOn && lightsSettings?.ambience)} lights={lightsSettings} /><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
+          {theatreOn && <div ref={theatrePlaceholderRef} className="xmas-theatre-placeholder" aria-hidden="true" style={{ height: theatreBase }} />}<div className="player-frame" ref={frameRef}><PlayerLights frameRef={frameRef} enabled={!!(christmasOn && lightsSettings?.ambience)} lights={lightsSettings} /><div className="xmas-pf-layer" aria-hidden="true"><span className="xmas-pf xmas-pf-holly" /><span className="xmas-pf xmas-pf-cane" /><span className="xmas-pf xmas-pf-bow" /><span className="xmas-pf xmas-pf-bell" /></div>
             {detail?.status === "NOT_YET_RELEASED" ? (
               <div className="unreleased"><CalendarDays size={40} /><h2>{t("Good things are worth waiting for.")}</h2><p>This anime hasn’t been released yet. Save it to your list.</p></div>
 
@@ -2674,7 +2676,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
               {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
-              {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn" aria-pressed={theatreOn} onClick={() => setTheatre((v) => !v)}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
+              {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn" aria-pressed={theatreOn} onClick={() => { if (!theatre) setTheatreBase(frameRef.current?.offsetHeight || 0); setTheatre((v) => !v); }}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
               <div className="watch-party-mini"><button onClick={onHostParty} aria-label="Host a watch party"><Users size={15} /><span>{t("Watch with friends")}</span></button></div>
             </div>
           </div>
