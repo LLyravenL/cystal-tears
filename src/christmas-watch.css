@@ -283,6 +283,7 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   background: var(--c);
   /* bloom: a tight halo and a wider soft glow in the bulb's own colour */
   box-shadow: 0 0 5px 2px var(--c), 0 0 14px 6px var(--c), 0 0 26px 11px rgba(255, 220, 160, 0.3);
+  will-change: opacity;
 }
 
 /* Title page, portrait phone: a wreath and a gift on the lower outside corners of the poster, in the empty
