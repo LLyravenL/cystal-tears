@@ -328,10 +328,14 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   html[data-site-theme="christmas"] .watch-layout.is-theatre .episode-panel {
     display: none;
   }
+  /* No dim over the picture in theatre mode; the dim returns when theatre mode is off. */
+  html[data-site-theme="christmas"].xmas-theatre .xmas-ambience {
+    opacity: 0;
+  }
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
     position: fixed;
     top: 30px;
-    bottom: 14px;
+    bottom: 4px;
     left: 40px;
     right: 40px;
     width: auto;
