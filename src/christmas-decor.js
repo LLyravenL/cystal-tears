@@ -299,9 +299,16 @@ function sizeLayer(layer) {
   const page = Math.max(document.documentElement.scrollHeight, window.innerHeight);
   layer.style.height = `${page}px`;
   if (!layerObserver && typeof ResizeObserver !== "undefined") {
+    // A burst of resizes (content loading, images arriving) re-measures once per frame, not once per resize.
+    let queued = false;
     layerObserver = new ResizeObserver(() => {
-      const current = document.getElementById(LAYER_ID);
-      if (current) sizeLayer(current);
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const current = document.getElementById(LAYER_ID);
+        if (current) sizeLayer(current);
+      });
     });
     layerObserver.observe(document.body);
   }
