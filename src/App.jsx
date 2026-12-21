@@ -114,7 +114,7 @@ const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcomin
 
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep) => `https://plyr.animex.one/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed", sandbox: "allow-scripts allow-same-origin allow-presentation allow-fullscreen" },
-  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "anixo" },
+  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&server=3`, variant: true, progress: "anixo" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
   // treat it as an optional start offset, and a host that ignores it simply starts at the top.
