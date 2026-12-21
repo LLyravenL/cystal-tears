@@ -353,3 +353,66 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
     display: inline-flex;
   }
 }
+
+/*
+ * Title page, landscape (wider than a portrait phone): a holly above the poster's top-left corner, a bauble at the
+ * summary card's top-right corner, and three small ornaments in the empty space right of the info chips.
+ * Portrait is unchanged. Outside Christmas nothing is added.
+ */
+.xmas-chips-orn,
+.xmas-glass-orn {
+  display: none;
+}
+
+@media (orientation: landscape) and (min-width: 761px) {
+  html[data-site-theme="christmas"] .xmas-poster-frame {
+    position: relative;
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+  }
+  html[data-site-theme="christmas"] .xmas-poster-orn-left {
+    display: block;
+    position: absolute;
+    left: 68px;
+    top: -30px;
+    width: 40px;
+    height: 40px;
+    transform: translate(-50%, -50%) rotate(-12deg);
+    background: url("/christmas/deco/holly.png") no-repeat center / contain;
+    filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
+    pointer-events: none;
+  }
+  html[data-site-theme="christmas"] .simple-title-glass-header {
+    position: relative;
+  }
+  html[data-site-theme="christmas"] .xmas-glass-orn {
+    display: block;
+    position: absolute;
+    right: 23px;
+    top: -13px;
+    width: 40px;
+    height: 40px;
+    background: url("/christmas/deco/bauble.png") no-repeat center / contain;
+    filter: drop-shadow(0 3px 3px rgba(11, 42, 58, 0.32));
+    pointer-events: none;
+    z-index: 2;
+  }
+  html[data-site-theme="christmas"] .simple-title-chips {
+    position: relative;
+  }
+  html[data-site-theme="christmas"] .xmas-chips-orn {
+    display: block;
+    position: absolute;
+    top: 50%;
+    width: 26px;
+    height: 26px;
+    transform: translate(-50%, -50%);
+    background: no-repeat center / contain;
+    filter: drop-shadow(0 2px 2px rgba(11, 42, 58, 0.3));
+    pointer-events: none;
+  }
+  html[data-site-theme="christmas"] .xmas-chips-orn-1 { left: 52%; background-image: url("/christmas/deco/candle.png"); }
+  html[data-site-theme="christmas"] .xmas-chips-orn-2 { left: 66%; background-image: url("/christmas/deco/star.svg"); }
+  html[data-site-theme="christmas"] .xmas-chips-orn-3 { left: 91%; background-image: url("/christmas/deco/bauble.png"); }
+}
