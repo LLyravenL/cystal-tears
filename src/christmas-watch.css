@@ -328,7 +328,7 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   }
   /* The player keeps 16:9 and fills the height between the ribbon and the bottom string; the sides stay empty. */
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
-    width: min(100%, calc((100vh - 260px) * 16 / 9));
+    width: min(100%, calc(var(--theatre-h, 0px) * 16 / 9));
     margin: 0 auto;
   }
 }
