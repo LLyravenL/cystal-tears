@@ -240,6 +240,14 @@ if (typeof document !== "undefined") {
   });
 }
 
+// Speed: a new tab is still loading its app, so the decorations wait until the page has loaded and has painted once.
+// Then the snow and the page-change burst start on a quiet main thread instead of competing with the page's own work.
+export function whenSettled(fn) {
+  const go = () => requestAnimationFrame(() => setTimeout(fn, 350));
+  if (typeof document === "undefined" || document.readyState === "complete") go();
+  else window.addEventListener("load", go, { once: true });
+}
+
 export function mountDecor(view, lights = {}, ambient = false) {
   let layer = document.getElementById(LAYER_ID);
   if (!layer) {
