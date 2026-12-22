@@ -8,8 +8,8 @@
   justify-content: center;
   padding: 18px;
   background: radial-gradient(circle at 50% 30%, #bff3ff55, #00344d88 70%);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  /* No backdrop-filter/blur: compositing the whole viewport behind the dialog
+     is a real freeze risk on low-end devices when the page underneath is heavy. */
 }
 .dl-dialog {
   position: relative;
