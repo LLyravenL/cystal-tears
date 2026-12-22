@@ -295,6 +295,7 @@ html[data-site-theme="christmas"] .xmas-piece {
 /* Respect the site's reduce-motion switch and the operating-system setting: keep the decorations, stop the movement. */
 html[data-site-theme="christmas"].ct-motion-reduced .xmas-decor *,
 html[data-site-theme="christmas"].ct-motion-reduced .xmas-strand *,
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-rise *,
 html[data-site-theme="christmas"].ct-motion-reduced .xmas-decor *::after,
 html[data-site-theme="christmas"].ct-motion-reduced .aero-app::before,
 html[data-site-theme="christmas"].ct-motion-reduced .aero-app::after {
@@ -309,6 +310,7 @@ html[data-site-theme="christmas"].ct-motion-reduced .xmas-shimmer {
 @media (prefers-reduced-motion: reduce) {
   html[data-site-theme="christmas"] .xmas-decor *,
   html[data-site-theme="christmas"] .xmas-strand *,
+  html[data-site-theme="christmas"] .xmas-rise *,
   html[data-site-theme="christmas"] .xmas-decor *::after,
   html[data-site-theme="christmas"] .aero-app::before,
   html[data-site-theme="christmas"] .aero-app::after {
@@ -325,7 +327,8 @@ html[data-site-theme="christmas"].ct-motion-reduced .xmas-shimmer {
 html[data-site-theme="christmas"].xmas-idle .xmas-decor,
 html[data-site-theme="christmas"].xmas-idle .xmas-decor *,
 html[data-site-theme="christmas"].xmas-idle .xmas-strand,
-html[data-site-theme="christmas"].xmas-idle .xmas-strand * {
+html[data-site-theme="christmas"].xmas-idle .xmas-strand *,
+html[data-site-theme="christmas"].xmas-idle .xmas-rise * {
   animation-play-state: paused !important;
 }
 
