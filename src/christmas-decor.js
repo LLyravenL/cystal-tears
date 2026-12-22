@@ -267,7 +267,7 @@ export function mountDecor(view, lights = {}, ambient = false) {
   items.forEach((item) => {
     const el = nodeFor(item);
     if (item.kind === "wire" || item.kind === "bulb") strandNodes.push(el);
-    else if (item.kind === "bauble") riseNodes.push(el);
+    else if (item.kind === "bauble" || item.kind === "flake") riseNodes.push(el);
     else nodes.push(el);
   });
   // Ambience mode: a soft dim over the anime player. Each bulb throws a pool of light into the dim,
@@ -290,7 +290,7 @@ export function mountDecor(view, lights = {}, ambient = false) {
   // The string of lights is pinned to the bottom of the device screen, not to the bottom of the page.
   const strand = strandElement();
   strand.replaceChildren(...strandNodes);
-  // Baubles rise through the screen itself, so they come from the bottom of the device, not the bottom of the page.
+  // Snow falls and baubles rise through the screen itself, not the page, so both are still there after scrolling.
   riseElement().replaceChildren(...riseNodes);
   layer.replaceChildren(...nodes);
   pauseOffscreen(layer);
@@ -298,7 +298,7 @@ export function mountDecor(view, lights = {}, ambient = false) {
   return layer;
 }
 
-// Speed: a snowflake, sparkle or star that is scrolled out of view stops animating until it comes back. Each one is
+// Speed: a sparkle or star that is scrolled out of view stops animating until it comes back. Each one is
 // animated by CSS, so every off-screen one would still cost the page a style pass on every frame. Pausing it is not
 // visible (it is not on screen), and it carries on from the same place when it returns. The hidden-tab and reduced-motion
 // rules (christmas-theme.css) still apply on top of this.
@@ -312,7 +312,7 @@ function pauseOffscreen(layer) {
       entry.target.style.animationPlayState = entry.isIntersecting ? "" : "paused";
     });
   });
-  layer.querySelectorAll(":scope > .xmas-flake, :scope > .xmas-sparkle, :scope > .xmas-star").forEach((el) => offscreenObserver.observe(el));
+  layer.querySelectorAll(":scope > .xmas-sparkle, :scope > .xmas-star").forEach((el) => offscreenObserver.observe(el));
 }
 
 // The layer covers the whole page, so it scrolls with the content: the bulbs stay at the bottom of the page,

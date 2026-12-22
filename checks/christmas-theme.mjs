@@ -87,6 +87,12 @@ const cases = [
     assert.ok(new Set(counts).size > 3, "pages should differ in how much they decorate");
     assert.equal(decor.buildDecorItems("no-such-page", () => 0.5).view, "default");
   }],
+  ["snow falls in the screen-fixed layer, so it stays after scrolling", () => {
+    decor.mountDecor("home");
+    assert.ok(document.querySelectorAll(`#${decor.RISE_ID} > .xmas-flake`).length > 0);
+    assert.equal(document.querySelectorAll(`#${decor.LAYER_ID} .xmas-flake`).length, 0);
+    decor.unmountDecor();
+  }],
   ["the layer is decorative only: hidden from assistive tech, appended outside the app", () => {
     decor.mountDecor("watch");
     const layer = document.getElementById(decor.LAYER_ID);
