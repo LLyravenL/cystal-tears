@@ -208,7 +208,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
         <iframe
           ref={frame}
           src={src}
-          title={`${selection.title} — synchronized McLaren room player`}
+          title={`${selection.title} — synchronized ${selection.provider === "porsche" ? "Porsche" : "McLaren"} room player`}
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
@@ -216,7 +216,7 @@ export default function AniEmbedRoom({ src, selection, isHost, telemetry, onTele
         />
       </div>
       <div className="room-synced-status" aria-live="polite">
-        <strong><Radio size={14} />{isHost ? "MCLAREN SYNC · HOST CONTROLS" : "MCLAREN SYNC · FOLLOWING HOST"}</strong>
+        <strong><Radio size={14} />{(selection.provider === "porsche" ? "PORSCHE SYNC" : "MCLAREN SYNC") + (isHost ? " · HOST CONTROLS" : " · FOLLOWING HOST")}</strong>
         <span>{!ready ? "Connecting to the room player…" : isHost ? "Your player controls the room. Progress updates automatically." : "Play, pause and position follow the room host."}</span>
         {!isHost && <small>Each browser may need one click to allow playback.</small>}
         {error && <small className="error-text" role="status">{error}</small>}
