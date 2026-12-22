@@ -451,9 +451,11 @@ export default function NovelTitle({
     return () => window.removeEventListener("message", receive);
   }, [playing, activeVideoId, markCompleted]);
 
-  const watchTools = (activeVideoId && (!isHigurashi || activePart) && <div className="tp-watch-tools" aria-label="Watchthrough tools">
+  // Higurashi's playlist loads after the page opens; its buttons are shown at once and wait for the first chapter.
+  const toolsReady = !isHigurashi || Boolean(activePart);
+  const watchTools = (activeVideoId && <div className="tp-watch-tools" aria-label="Watchthrough tools">
       <XmasOrnRow names={["lantern.png", "wreath.svg", "candle.png"]} className="xmas-vn-tools-row" />
-    <button type="button" className="tp-btn" aria-label="Save my place" title="Save my place" onClick={() => {
+    <button type="button" className="tp-btn" aria-label="Save my place" title="Save my place" disabled={!toolsReady} onClick={() => {
       const seconds = Math.floor(watchPosition.current);
       if (!seconds) { setPlaceNote("Start the video, then save your place."); return; }
       try {
@@ -463,7 +465,7 @@ export default function NovelTitle({
         setPlaceNote("Place saved on this device.");
       } catch { setPlaceNote("This browser could not save your place."); }
     }}><BookOpen size={14} /><span>Save my place</span></button>
-    <button type="button" className="tp-btn" aria-label="Resume saved place" title="Resume saved place" onClick={async () => {
+    <button type="button" className="tp-btn" aria-label="Resume saved place" title="Resume saved place" disabled={!toolsReady} onClick={async () => {
       try {
         // A title-wide pointer remembers the most recent explicit Save across parts.
         // Older installations retain their per-video bookmark as a fallback.
@@ -490,7 +492,7 @@ export default function NovelTitle({
         setPlaceNote("Returned to your saved place.");
       } catch { setPlaceNote("No saved place available."); }
     }}><span>Resume saved place</span></button>
-    {hasThemedPlayer && <button type="button" className={`tp-btn tp-completion-toggle${currentCompleted ? " is-completed" : ""}`} aria-label={currentCompleted ? "Mark as unwatched" : "Mark as completed"} aria-pressed={currentCompleted} onClick={() => markCompleted(activeVideoId, !currentCompleted)}>
+    {hasThemedPlayer && <button type="button" className={`tp-btn tp-completion-toggle${currentCompleted ? " is-completed" : ""}`} aria-label={currentCompleted ? "Mark as unwatched" : "Mark as completed"} aria-pressed={currentCompleted} disabled={!toolsReady} onClick={() => markCompleted(activeVideoId, !currentCompleted)}>
       <CompletionEmblem hourglass={isHourglass} higurashi={isHigurashi} corpse={isCorpseParty} air={isAir} clannad={isClannad} kanon={isKanon} littleBusters={isLittleBusters} narcissu={isNarcissu} /><span>{currentCompleted ? "Completed · undo" : "Mark completed"}</span>
     </button>}
 
