@@ -32,7 +32,6 @@ import { installVnRequests } from "./vn-requests.mjs";
 import { installWishes } from "./wishes.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
-import { createTokyoInsiderResolver } from "./tokyoinsider.mjs";
 import { createMalAccountResolver } from "./mal-account.mjs";
 
 const app = express();
@@ -979,7 +978,6 @@ const catalogueLimit = rateLimit({
 // JSON catalogue APIs go through the shared cache (server/upstream-cache.mjs).
 // Tenrai allows about 4 requests a second per IP, so its limiter keeps well under that.
 const upstreamCache = createUpstreamCache();
-const resolveTokyoInsider = createTokyoInsiderResolver({ cache: upstreamCache });
 const resolveMalAccount = createMalAccountResolver({ cache: upstreamCache });
 // Public, read-only MAL username profiles. No MAL password or OAuth token is requested.
 app.get("/api/mal/account/:username", asyncRoute(async (req, res) => {
@@ -996,32 +994,6 @@ app.get("/api/mal/account/:username", asyncRoute(async (req, res) => {
       ? "MyAnimeList is busy right now. Please try again in a moment."
       : "MyAnimeList is temporarily unavailable. Please try again shortly.";
     throw Object.assign(new Error(message), { status: error.status || 502, publicMessage: message });
-  }
-}));
-// Protected by the existing /api entrance gate. The browser never needs a
-// cross-origin request to TokyoInsider, and only an indexed series URL is returned.
-app.get("/api/downloads/tokyoinsider/:malId", asyncRoute(async (req, res) => {
-  if (!/^\d+$/.test(req.params.malId)) return res.status(400).json({ error: "Invalid anime id." });
-  // The title page already has catalogue metadata. Send it as a fallback so a
-  // Tenrai outage does not hide a download link for a title the user can see.
-  const hint = {
-    english: req.query.english,
-    romaji: req.query.romaji,
-    native: req.query.native,
-    synonyms: (() => {
-      try { return typeof req.query.synonyms === "string" && req.query.synonyms.length <= 5000 ? JSON.parse(req.query.synonyms) : []; }
-      catch { return []; }
-    })(),
-    format: req.query.format,
-    year: req.query.year,
-  };
-  try {
-    const download = await resolveTokyoInsider(Number(req.params.malId), hint);
-    res.json({ download });
-  } catch {
-    // An unavailable index is not evidence that a title is absent. Fail closed:
-    // the title page hides the optional link rather than guessing a destination.
-    res.status(503).json({ error: "The download catalogue is unavailable right now." });
   }
 }));
 const CATALOGUE_UPSTREAMS = {
