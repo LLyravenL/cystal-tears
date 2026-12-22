@@ -46,7 +46,10 @@ try {
     assert.match(geometry.style, /snowman\.svg/);
     assert.equal(geometry.overflow, false, `${width}: no horizontal overflow`);
     assert(snow.left >= banner.left && snow.right <= banner.right && snow.top >= banner.top && snow.bottom <= banner.bottom, `${width}: snowman stays inside the banner`);
-    if (width < height) {
+    if (width <= 480 && width < height) {
+      assert.equal(snow.width, 52, `${width}: small portrait phones retain the original size`);
+      assert(Math.abs(snow.top - banner.top - 7) <= 1 && Math.abs(banner.right - snow.right - 7) <= 1, `${width}: small portrait phones retain the original top-right spot`);
+    } else if (width < height) {
       const size = Math.max(76, Math.min(96, width * .24));
       assert(Math.abs(snow.width - size) <= 1 && Math.abs(snow.height - size) <= 1, `${width}: portrait snowman is ${size}px`);
       assert(snow.top > signout.bottom, `${width}: snowman stays below Sign out`);
@@ -68,7 +71,7 @@ try {
     if (process.env.PROFILE_SCREENSHOTS && width === 615) await page.screenshot({ path: `${process.env.PROFILE_SCREENSHOTS}/profile-mobile.png` });
     await page.close();
   }
-  console.log('Profile snowman: screenshot placement, small-phone clearance and unchanged landscape layouts passed.');
+  console.log('Profile snowman: screenshot placement, original small-phone spot and unchanged landscape layouts passed.');
 } finally {
   await browser?.close();
   await server.close();

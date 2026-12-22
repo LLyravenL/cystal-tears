@@ -290,7 +290,10 @@ export default function TitlePage({
     if (mal) {
       // The detail goes first: the banner waits for it when a title lacks its format or year.
       fetchJikan(`anime/${mal}/full`).then(result => {
-        if (!cancel && result.data) setDetail({ ...anime, ...mapJikanAnime(result.data) });
+        if (!cancel && result.data) {
+          const mapped = mapJikanAnime(result.data);
+          setDetail({ ...anime, ...mapped, episodes: Math.max(episodeCountFor(mapped), episodeCountFor(anime)) || mapped?.episodes || 0 });
+        }
       }).catch(e => { if (!cancel) setError(e.message); })
         .finally(() => { if (!cancel) { setLoading(false); setBannerDetailSettledKey(detailIdentityKey); } });
 
@@ -349,7 +352,7 @@ export default function TitlePage({
   const d = detail;
   const description = clean(d.description);
 
-  const alId = getAniListId(d.id) || d.idAniList;
+  const alId = anime.idAniList || getAniListId(Number(anime.idMal || anime.id)) || (detailMatchesAnime && (d.idAniList || getAniListId(Number(d.idMal || d.id))));
   // Imported AniList-only titles use their AniList id as `id`; resolve the MAL
   // id explicitly rather than sending that number to the MAL-keyed catalogue.
   const malId = d.idMal || anime.idMal || getMalId(d.idAniList || anime.idAniList || d.id);
@@ -429,7 +432,7 @@ export default function TitlePage({
   // Download: every title with an AniList id opens a panel listing its episodes, each one a link to AniSnatch.
   const [downloadOpen, setDownloadOpen] = useState(false);
   const closeDownload = useCallback(() => setDownloadOpen(false), []);
-  const downloadEpisodes = episodeCountFor(d);
+  const downloadEpisodes = Math.max(episodeCountFor(anime), detailMatchesAnime ? episodeCountFor(d) : 0);
 
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
@@ -689,7 +692,7 @@ export default function TitlePage({
         </div>
       </div>
       {downloadOpen && alId && (
-        <AniSnatchEpisodes title={title(d)} aniListId={alId} episodes={downloadEpisodes} onClose={closeDownload} />
+        <AniSnatchEpisodes key={alId} title={title(d)} aniListId={alId} malId={malId} episodes={downloadEpisodes} status={d.status} onClose={closeDownload} />
       )}
       {syncOpen && (
         <ListEditor
