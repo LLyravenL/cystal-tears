@@ -57,7 +57,6 @@ The password gate is application-level, protecting APIs and room connections—n
 - `src/Community.jsx`, `src/community.css`, `src/AniLinkRoom.jsx`: account, feeds, schedule and rooms
 - `src/EpisodeMedia.jsx`, `server/episode-art.mjs`, `server/episode-images.mjs`: metadata, attribution and protected image delivery
 - `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
-- `server/tokyoinsider.mjs`, `src/tokyoinsider.js`, `data/tokyoinsider-catalog.json`: optional title-page Download link, resolved against a supplied/verified TokyoInsider catalogue first, then TokyoInsider's autocomplete catalogue and full series index; hidden when no exact catalogue match exists (`npm run test:downloads`)
 - `src/MusicPage.jsx`, `src/music.css`: the music room. A jewel case on a pale desk: a spinning CD whose rim is the seek bar, the cover art standing behind it, an obi strip with the anime's name, and a glass transport panel. Two sources share the case — **LIVE** (the R/a/dio anime station, full-length tracks mixed by a human, real queue and DJ art) and **MY TAPE** (your own YouTube playlist, shuffled and looping)
 - `server/music.mjs`: the station's now-playing answer, its DJ artwork and the AniList cover lookup. Cached hard (12 s for the station, a week for art); the audio stream is never proxied, so the browser talks to the station directly. `MUSIC_DEMO=1` serves a canned answer for previews on a machine with no network — off by default and labelled "DEMO" on the page
 - `src/youtube.js`, `src/radio.js`: the two players, created once and mounted outside the page views, so music keeps playing while you browse
@@ -79,21 +78,6 @@ Desktop: `Air-Cover.png`, `Clannad-Cover.jpg`, `Kanon-Cover.jpg`, `Angel Beats!-
 Mobile: `Air-Mobile.jpg`, `Clannad-Mobile.jpg`, `Kanon-Mobile.jpg`, `Angel Beats!-Mobile.jpg`, `Little Busters!-Mobile.jpg`.
 
 Audio: `Air (TV), Kanon (2006), Clannad After Story - Key anime piano medley.mp3`.
-
-## TokyoInsider download catalogue
-
-**Individually reviewed batch:** the bundled catalogue now contains **725 explicit MAL-ID mappings across every letter A–Z**. The alphabet-wide pass adds **275 mappings under B–X and Z** on top of the A/Y work. These use the listed TokyoInsider series URLs directly and do not need a live TokyoInsider scrape to resolve. This is a partial reviewed batch, **not** a completed alphabet or full-catalogue audit; `complete` remains `false`. See [`data/tokyoinsider-verified-audit.json`](data/tokyoinsider-verified-audit.json) for every reviewed title, MAL identity, format, year and sources. [`data/tokyoinsider-alphabet-progress.json`](data/tokyoinsider-alphabet-progress.json) tracks per-letter counts and deferred identities. Every letter now has individually assigned identities, but **every letter remains partial**: the remaining catalogue rows still need review. The alphabet-wide batch uses actual autocomplete links from chunks 0–2, not a complete index snapshot. Mixed ARIEL, Major and original Yu-Gi-Oh pages are deliberately deferred; Meguriau Sekai has no MAL ID in the pinned metadata. The identity cross-check metadata is attributed to [manami-project's Anime Offline Database](https://github.com/manami-project/anime-offline-database/tree/2025-18) under [ODbL/DbCL](data/tokyoinsider-audit-LICENSE.txt); the large source dataset is not bundled. Tests exercise every reviewed mapping with metadata offline and forbid TokyoInsider requests, plus season/remake negative checks.
-
-Anime title pages link directly to a matched TokyoInsider series page through the existing **Download** action. The server checks TokyoInsider's live autocomplete first, then checks the full index when a title is missing—even when autocomplete loaded successfully. It never guesses slugs or uses search-result URLs. Matching checks English, romaji, native and synonym titles; bilingual catalogue labels and hyphen/spacing differences are supported, while format, year and season distinctions remain intact. MAL 185 explicitly identifies “Initial D (TV)” as First Stage. Both catalogue mappers retain synonyms, and sparse upstream responses cannot erase title-page aliases. Title metadata hydration triggers a fresh lookup; cache keys include the supplied aliases so an early miss cannot hide a later match. Unavailable or ambiguous matches leave the optional button hidden instead of sending viewers to the wrong season. Most entries depend on the live catalogue unless a complete snapshot has been imported below.
-
-The title page only shows **Download · TokyoInsider** when a verified series URL exists. To use a supplied full index without depending on a live scrape, save the index HTML or TokyoInsider `autocomplete.js` file and run:
-
-```sh
-npm run update:tokyoinsider -- ./tokyoinsider-index.html
-# or: npm run update:tokyoinsider -- ./autocomplete.js
-```
-
-This writes `data/tokyoinsider-catalog.json` with `complete: true`; the backend then uses that bundled catalogue authoritatively. `npm run update:tokyoinsider -- --live` refreshes from TokyoInsider when the host is reachable. The file must contain the actual series links; title text alone is not enough to guarantee correct URLs.
 
 ## Editor’s choice
 
