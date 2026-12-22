@@ -16,6 +16,9 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) => cache.addAll(SHELL)).catch(() => undefined)
   );
+  // Take over immediately instead of waiting for every tab to close. A new build
+  // must not keep serving the old bundle (the old all-episodes renderer) to users.
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
