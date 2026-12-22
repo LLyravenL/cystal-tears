@@ -22,4 +22,15 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => undefined);
   });
+  // Once a new service worker takes control (a new deploy), reload once so users get the fresh
+  // bundle instead of being held on the old one. Only reload when a controller already existed at
+  // load time (i.e. an update landed in a tab that was already under the old SW), and never more
+  // than once per tab — sessionStorage is guards against any stray loop.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) return;
+    if (sessionStorage.getItem("ct-sw-reload")) return;
+    sessionStorage.setItem("ct-sw-reload", "1");
+    window.location.reload();
+  });
 }

@@ -8,11 +8,8 @@
   justify-content: center;
   padding: 18px;
   background: radial-gradient(circle at 50% 30%, #bff3ff55, #00344d88 70%);
-  /* Kept intentionally light: a full-viewport backdrop blur over a heavy page
-     (long shows have many DOM nodes behind the dialog) is a known cause of
-     jank/freezes on lower-end devices, so we avoid blurring the whole screen. */
-  backdrop-filter: blur(1px);
-  -webkit-backdrop-filter: blur(1px);
+  /* No backdrop-filter/blur: compositing the whole viewport behind the dialog
+     is a real freeze risk on low-end devices when the page underneath is heavy. */
 }
 .dl-dialog {
   position: relative;
