@@ -8,14 +8,13 @@ import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached,
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
-import { loadTokyoInsider } from './tokyoinsider.js';
-import { libraryDownloadForMal } from './tokyo-insider-library.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
 import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates, prefersHistoryBackdrop, historyCover } from "./title-banners.js";
 import ListEditor from "./ListEditor.jsx";
+import AniSnatchEpisodes, { episodeCountFor } from "./AniSnatchEpisodes.jsx";
 import TitleNote from "./TitleNote.jsx";
 import { KITSU_DEFAULT_BANNER } from "./kitsu-banner-default.js";
 import { loadKitsuBanner, readKitsuBannerCache } from "./kitsu-banner-client.js";
@@ -427,30 +426,10 @@ export default function TitlePage({
     return () => { cancel = true; };
   }, [alId, malId, bannerSearch]);
 
-  const [download, setDownload] = useState(null);
-  const downloadHints = JSON.stringify({
-    english: d.title?.english || anime.title?.english,
-    romaji: d.title?.romaji || anime.title?.romaji,
-    native: d.title?.native || anime.title?.native,
-    synonyms: d.synonyms || anime.synonyms || [],
-    format: d.format || anime.format,
-    year: d.seasonYear || anime.seasonYear,
-  });
-  // Tokyo Insider's own download is looked up first. Only when it has no page for this title does a
-  // title in the library "#" list fall back to its library page, so the existing button always wins.
-  const [downloadChecked, setDownloadChecked] = useState(false);
-  const libraryLink = libraryDownloadForMal(malId);
-  const shownDownload = download || (downloadChecked ? libraryLink : null);
-  useEffect(() => {
-    let cancel = false;
-    setDownload(null);
-    setDownloadChecked(false);
-    if (malId) loadTokyoInsider(Number(malId), JSON.parse(downloadHints)).then((match) => {
-      if (!cancel) { setDownload(match); setDownloadChecked(true); }
-    });
-    else setDownloadChecked(true);
-    return () => { cancel = true; };
-  }, [malId, downloadHints]);
+  // Download: every title with an AniList id opens a panel listing its episodes, each one a link to AniSnatch.
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const closeDownload = useCallback(() => setDownloadOpen(false), []);
+  const downloadEpisodes = episodeCountFor(d);
 
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
@@ -591,18 +570,11 @@ export default function TitlePage({
                   {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
                   {shareNote || "Share"}
                 </button>
-                {shownDownload && (
-                  <a
-                    className="soft-button tokyoinsider-download"
-                    href={shownDownload.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Download ${title(d)} (opens in a new tab)`}
-                    title={`Download ${shownDownload.title}`}
-                  >
+                {alId && (
+                  <button type="button" className="soft-button title-download-button" aria-haspopup="dialog" aria-expanded={downloadOpen} onClick={() => setDownloadOpen(true)}>
                     <Download size={15} aria-hidden="true" />
                     <span>Download</span>
-                  </a>
+                  </button>
                 )}
                 <div className="minimal-database-links">
                   <a href={`https://myanimelist.net/anime/${d.id}`} target="_blank" rel="noreferrer">
@@ -716,6 +688,9 @@ export default function TitlePage({
           <p className="simple-title-source">Information and posters: MyAnimeList (via Tenrai) and AniList.{bannerProvider && <> Backdrop: <a href={bannerProviderUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open backdrop image from ${bannerProvider}`}>{bannerProvider}</a>.</>}</p>
         </div>
       </div>
+      {downloadOpen && alId && (
+        <AniSnatchEpisodes title={title(d)} aniListId={alId} episodes={downloadEpisodes} onClose={closeDownload} />
+      )}
       {syncOpen && (
         <ListEditor
           anime={d}
