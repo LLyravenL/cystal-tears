@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X, Download } from "lucide-react";
 import { apiJson } from "./network.js";
 import { fetchJikan } from "./catalogue.js";
 import "./title-download.css";
 
-// AniSnatch serves one page per episode, addressed by the AniList id and the episode number.
+// AniSnatch serves one page per episode, addressed by the MyAnimeList id and the episode number.
 export const ANISNATCH_BASE = "https://dl.anisnatch.ru/anime/";
 export const DOWNLOAD_PAGE_SIZE = 50;
 
@@ -14,8 +15,8 @@ export const DOWNLOAD_PAGE_SIZE = 50;
 const MAX_EPISODE_TOTAL = 10000;
 const MAX_PAGE_OPTIONS = 60;
 
-export function anisnatchEpisodeUrl(aniListId, episode) {
-  return `${ANISNATCH_BASE}${Number(aniListId)}/${Number(episode)}`;
+export function anisnatchEpisodeUrl(malId, episode) {
+  return `${ANISNATCH_BASE}${Number(malId)}/${Number(episode)}`;
 }
 
 function positiveCount(value) {
@@ -84,7 +85,7 @@ export default function AniSnatchEpisodes({ title, aniListId, malId, episodes, s
     setPage(0);
     setRemoteCount(0);
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
-  }, [aniListId]);
+  }, [malId]);
 
   useEffect(() => {
     if (known || unreleased) return undefined;
@@ -110,7 +111,8 @@ export default function AniSnatchEpisodes({ title, aniListId, malId, episodes, s
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   };
 
-  return (
+  // Mounted on <body>, so the title page's size and effects never affect where or how fast it draws.
+  return createPortal(
     <div className="dl-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="dl-dialog" role="dialog" aria-modal="true" aria-labelledby="dl-title">
         <header className="dl-head">
@@ -138,7 +140,7 @@ export default function AniSnatchEpisodes({ title, aniListId, malId, episodes, s
             <ol className="dl-episodes" aria-label={`${title} episodes`} start={firstEpisode}>
               {list.map((episode) => (
                 <li key={episode}>
-                  <a href={anisnatchEpisodeUrl(aniListId, episode)} target="_blank" rel="noopener noreferrer" aria-label={`Download episode ${episode} of ${title} (opens in a new tab)`}>
+                  <a href={anisnatchEpisodeUrl(malId, episode)} target="_blank" rel="noopener noreferrer" aria-label={`Download episode ${episode} of ${title} (opens in a new tab)`}>
                     <span className="dl-episode-number">{String(episode).padStart(2, '0')}</span>
                     <span className="dl-episode-label">Episode {episode}</span>
                     <Download size={14} aria-hidden="true" />
@@ -149,7 +151,7 @@ export default function AniSnatchEpisodes({ title, aniListId, malId, episodes, s
           ) : (
             <>
               <p className="dl-empty">No episode count is listed for this title yet. Episode 1 is still available:</p>
-              <a className="dl-episode-one" href={anisnatchEpisodeUrl(aniListId, 1)} target="_blank" rel="noopener noreferrer">
+              <a className="dl-episode-one" href={anisnatchEpisodeUrl(malId, 1)} target="_blank" rel="noopener noreferrer">
                 <Download size={14} aria-hidden="true" /> Episode 1
               </a>
             </>
@@ -157,6 +159,7 @@ export default function AniSnatchEpisodes({ title, aniListId, malId, episodes, s
         </div>
         <footer className="dl-foot">{list.length ? `Showing episodes ${firstEpisode}–${list[list.length - 1]}. Choose one to download it.` : 'Episodes are listed in order. Choose one to download it.'}</footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
