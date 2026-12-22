@@ -53,7 +53,7 @@ The password gate is application-level, protecting APIs and room connections—n
 ## Files and setup
 
 - `src/App.jsx`, `src/App.css`, `src/v5.css`: main UI and current styling
-- `src/TitlePage.jsx`, `src/Biography.jsx`, `src/AccessGate.jsx`: simplified title page, biography and entrance. The title-page **Download** button opens `src/AniSnatchEpisodes.jsx`, a panel listing every episode linked to `https://dl.anisnatch.ru/anime/{anilistId}/{episode}`
+- `src/TitlePage.jsx`, `src/Biography.jsx`, `src/AccessGate.jsx`: simplified title page, biography and entrance
 - `src/Community.jsx`, `src/community.css`, `src/AniLinkRoom.jsx`: account, feeds, schedule and rooms
 - `src/EpisodeMedia.jsx`, `server/episode-art.mjs`, `server/episode-images.mjs`: metadata, attribution and protected image delivery
 - `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
