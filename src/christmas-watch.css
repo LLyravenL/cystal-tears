@@ -272,18 +272,20 @@ html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-wire {
 }
 html[data-site-theme="christmas"] .xmas-pf-string .xmas-pf-glow {
   fill: none;
-  stroke: rgba(255, 214, 140, 0.95);
-  stroke-width: 10;
+  stroke: rgba(255, 224, 160, 1);
+  stroke-width: 12;
   filter: blur(5px);
 }
 html[data-site-theme="christmas"] .xmas-pf-bulb {
   position: absolute;
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
+  margin: -2px 0 0 -2px; /* keeps the bulb centred on the wire */
   border-radius: 50%;
-  background: var(--c);
-  /* bloom: a tight halo and a wider soft glow in the bulb's own colour, brighter than before */
-  box-shadow: 0 0 6px 2px var(--c), 0 0 16px 7px var(--c), 0 0 30px 13px rgba(255, 220, 160, 0.42);
+  /* a pale hot spot in the middle, so each bulb reads as lit through the ambience dim */
+  background: radial-gradient(circle, #fffdf2 0 18%, var(--c) 62%);
+  /* bloom: a tight halo and a wider soft glow in the bulb's own colour */
+  box-shadow: 0 0 7px 3px var(--c), 0 0 19px 8px var(--c), 0 0 34px 15px rgba(255, 226, 170, 0.52);
   will-change: opacity;
 }
 
