@@ -560,7 +560,8 @@ html[data-site-theme="christmas"] .xmas-vn-watch-row {
 /* Soft decoration for the whole player page: slow snowflakes and a faint light sweep, behind the content. */
 html[data-site-theme="christmas"] .xmas-vn-soft {
   display: block;
-  position: absolute;
+  /* Fixed to the screen, so the snow is still falling after the page is scrolled. */
+  position: fixed;
   inset: 0;
   overflow: hidden;
   z-index: 2;
