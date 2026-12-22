@@ -8,6 +8,12 @@ import "./title-download.css";
 export const ANISNATCH_BASE = "https://dl.anisnatch.ru/anime/";
 export const DOWNLOAD_PAGE_SIZE = 50;
 
+// Defensive caps so a malformed or absurdly large episode total can never
+// produce a runaway DOM (which is what froze the tab for long shows like
+// Naruto and Detective Conan before the list was paginated).
+const MAX_EPISODE_TOTAL = 10000;
+const MAX_PAGE_OPTIONS = 60;
+
 export function anisnatchEpisodeUrl(aniListId, episode) {
   return `${ANISNATCH_BASE}${Number(aniListId)}/${Number(episode)}`;
 }
@@ -61,9 +67,16 @@ export default function AniSnatchEpisodes({ title, aniListId, malId, episodes, s
   const [page, setPage] = useState(0);
   const [remoteCount, setRemoteCount] = useState(0);
   const known = positiveCount(episodes);
-  const total = Math.max(known, remoteCount);
+  const total = Math.min(Math.max(known, remoteCount), MAX_EPISODE_TOTAL);
   const unreleased = status === 'NOT_YET_RELEASED' && !total;
   const pageCount = total ? Math.ceil(total / DOWNLOAD_PAGE_SIZE) : page + 2;
+  // Never render more than MAX_PAGE_OPTIONS <option>s, even when the total is huge.
+  const visiblePageOptions = useMemo(() => {
+    if (pageCount <= MAX_PAGE_OPTIONS) return Array.from({ length: pageCount }, (_, i) => i);
+    const half = Math.floor(MAX_PAGE_OPTIONS / 2);
+    const start = Math.max(0, Math.min(page - half, pageCount - MAX_PAGE_OPTIONS));
+    return Array.from({ length: MAX_PAGE_OPTIONS }, (_, i) => start + i);
+  }, [pageCount, page]);
   const firstEpisode = page * DOWNLOAD_PAGE_SIZE + 1;
   const list = useMemo(() => Array.from({ length: unreleased ? 0 : Math.min(DOWNLOAD_PAGE_SIZE, total ? Math.max(0, total - page * DOWNLOAD_PAGE_SIZE) : DOWNLOAD_PAGE_SIZE) }, (_, i) => firstEpisode + i), [total, page, firstEpisode, unreleased]);
 
@@ -115,7 +128,7 @@ export default function AniSnatchEpisodes({ title, aniListId, malId, episodes, s
           <nav className="dl-pagination" aria-label="Download episode groups">
             <button type="button" className="soft-button" disabled={page === 0} aria-label="Previous episode group" onClick={() => changePage(page - 1)}><ChevronLeft size={15} /></button>
             <select aria-label="Episode range" value={page} onChange={(event) => changePage(Number(event.target.value))}>
-              {Array.from({ length: pageCount }, (_, i) => <option value={i} key={i}>{i * DOWNLOAD_PAGE_SIZE + 1}–{total ? Math.min((i + 1) * DOWNLOAD_PAGE_SIZE, total) : (i + 1) * DOWNLOAD_PAGE_SIZE}</option>)}
+              {visiblePageOptions.map((i) => <option value={i} key={i}>{i * DOWNLOAD_PAGE_SIZE + 1}–{total ? Math.min((i + 1) * DOWNLOAD_PAGE_SIZE, total) : (i + 1) * DOWNLOAD_PAGE_SIZE}</option>)}
             </select>
             <button type="button" className="soft-button" disabled={Boolean(total && page >= pageCount - 1)} aria-label="Next episode group" onClick={() => changePage(page + 1)}><ChevronRight size={15} /></button>
           </nav>
