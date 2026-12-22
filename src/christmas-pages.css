@@ -287,8 +287,7 @@ html[data-site-theme="christmas"] .xmas-pb-right {
   height: 96px;
   background-image: url("/christmas/deco/snowman.svg");
 }
-/* Phones: the mitten sits in the empty space right of the name (not on the Sign out button), and the snowman
-   sits in the banner's top-right corner (not on the stats). Desktop keeps its placement. */
+/* Narrow layouts keep the mitten beside the name and retain their existing landscape placement. */
 @media (max-width: 760px) {
   html[data-site-theme="christmas"] .xmas-pb-av {
     top: 34px;
@@ -303,6 +302,22 @@ html[data-site-theme="christmas"] .xmas-pb-right {
     right: 6px;
     width: 52px;
     height: 52px;
+  }
+}
+
+/* Portrait: the full-size snowman sits in the open lower-right area, clear of Sign out and the stats. */
+@media (max-width: 760px) and (orientation: portrait) {
+  html[data-site-theme="christmas"] .xmas-pb-right {
+    top: auto;
+    bottom: clamp(18px, 6vw, 36px);
+    right: clamp(8px, calc(24vw - 80px), 72px);
+    width: clamp(76px, 24vw, 96px);
+    height: clamp(76px, 24vw, 96px);
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  html[data-site-theme="christmas"] .profile-stats {
+    gap: clamp(4px, calc(25vw - 76px), 14px);
   }
 }
 
