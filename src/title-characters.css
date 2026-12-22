@@ -77,3 +77,7 @@
   padding: 2px 5px;
   border-radius: 8px;
 }
+.simple-character-more {
+  display: block;
+  margin: 14px auto 0;
+}
