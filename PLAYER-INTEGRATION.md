@@ -14,9 +14,13 @@ The room player uses `https://anilink.cc/watch/{anilistId}/{episode}?variant={su
 - Stale room updates are aged using server timestamps. Selection changes remount the room player.
 - AniLink reports `progress` events during playback. Loading and network latency mean catch-up is approximate, not frame-perfect. Browsers may require a user gesture to allow playback.
 
+## AniEmbed / Porsche
+
+Porsche serves `https://plyr.animex.one/e/{anilistId}/{episode}?autoplay=1` and follows the AniEmbed PostMessage contract: messages use `source: "aniembed"`, commands use `version: 1`, `type: "command"`, `name`, `requestId`, and `data`, with `command-result` replies. The host listens for `progress`, `play`, `pause`, `seeked`, and `ended`, publishes its position through the room telemetry event, and guests send documented `seek`, `play`, and `pause` commands to their own iframe with drift correction. The backend accepts Porsche telemetry through the same `SYNCED_PROVIDERS` gate as McLaren and Pagani. The watch page reads the same protocol for the per-episode progress bars (`progress: "aniembed"`), gated on the exact iframe origin and source.
+
 ## Solo episode progress bars
 
-The watch page stores the last reported position per episode on this device only when the McLaren iframe sends a valid `anilink-player:progress` event with both a finite `position` and `duration` in its payload. Opening an episode is not playback progress. Unsupported providers and events without a duration remain unknown, although a previously reported position remains visible as the last known value. The same origin (`https://anilink.cc`) and iframe-source checks apply; storage is optional.
+The watch page stores the last reported position per episode on this device only when the McLaren (AniLink) or Porsche (AniEmbed) iframe sends a valid `anilink-player:progress` event with both a finite `position` and `duration` in its payload. Opening an episode is not playback progress. Unsupported providers and events without a duration remain unknown, although a previously reported position remains visible as the last known value. The same origin (`https://anilink.cc`) and iframe-source checks apply; storage is optional.
 
 ## Other anime providers
 
