@@ -3810,3 +3810,28 @@
 @media (max-height:520px) and (max-width:560px) and (orientation:landscape) {
   .tp-actions { max-width:100%; flex-wrap:wrap; gap:4px; }
 }
+
+/* Watchthrough tools on the Hourglass of Summer, Corpse Party and Higurashi screening pages: one row of labelled
+   buttons directly under the video, at every screen size, so they can never sit in a gutter too narrow to read or
+   off the edge of the screen. */
+:is(.tp-player-summer, .tp-player-corpse) .tp-watch-layout {
+  grid-template-rows: auto auto;
+}
+:is(.tp-player-summer, .tp-player-corpse, .tp-player-higurashi) .tp-watch-layout > .tp-watch-tools {
+  position: static; top: auto; right: auto; left: auto;
+  grid-column: 1 / -1; grid-row: auto; grid-area: auto;
+  width: 100%; max-width: none; min-width: 0; height: auto;
+  margin: 10px 0 0; padding: 0;
+  display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; align-self: stretch;
+}
+:is(.tp-player-summer, .tp-player-corpse, .tp-player-higurashi) .tp-watch-layout > .tp-watch-tools .tp-btn {
+  width: auto; height: auto; min-width: 0; min-height: 40px; flex: 1 1 110px;
+  padding: 8px 10px; justify-content: center; text-align: center;
+  font-size: 11px; line-height: 1.3;
+}
+:is(.tp-player-summer, .tp-player-corpse, .tp-player-higurashi) .tp-watch-layout > .tp-watch-tools .tp-btn span {
+  display: inline;
+}
+:is(.tp-player-summer, .tp-player-corpse, .tp-player-higurashi) .tp-watch-layout > .tp-watch-tools .tp-btn:disabled {
+  opacity: .5; cursor: not-allowed;
+}

@@ -594,7 +594,7 @@ export default function VisualNovels({ onClose, onWatchTogether }) {
       {screen === "sheet" && (
         <>
         <header className="vn-bar">
-          <button type="button" className="vn-brand" onClick={onClose} aria-label="Back to Crystal Tears" title="Back to Crystal Tears">
+          <button type="button" className="vn-brand" onClick={() => { if (screen === "title") toSheet(); else if (lens !== "home") selectLens("home"); else onClose(); }} aria-label="Back to Crystal Tears" title="Back to Crystal Tears">
             <img src="/site-icon.jpg" alt="" />
             <span>Crystal<span>Tears</span></span>
             <i aria-hidden="true" />
