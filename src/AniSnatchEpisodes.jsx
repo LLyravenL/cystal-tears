@@ -66,7 +66,7 @@ export default function AniSnatchEpisodes({ title, aniListId, episodes, onClose 
             </a>
           )}
         </div>
-        <footer className="dl-foot">Downloads open on AniSnatch in a new tab.</footer>
+        <footer className="dl-foot">Episodes are listed in order. Choose one to download it.</footer>
       </section>
     </div>
   );
