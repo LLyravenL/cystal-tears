@@ -6,7 +6,7 @@ import { fetchNovel, fetchNovelScreens, fetchCuratedDetails, similarNovels, rela
 import { rankRecommendations } from "./vn-recommendations.js";
 import { walkthroughEmbed, walkthroughFor, walkthroughDuration, formatWalkthroughDuration, soundtrackFor } from "./visual-novels.js";
 import { useNovelAudio, VN_GO_FADE_MS, navigateWithAudioFade } from "./vn-audio.js";
-import { XmasStrand, XmasOrnRow } from "./xmas-strand.jsx";
+import { XmasStrand, XmasOrnRow, XmasSoftSnow } from "./xmas-strand.jsx";
 import { prepareVnAudio } from "./vn-youtube-audio.js";
 import { vnShareUrl } from "./vn-share.js";
 import { usePhoneNotes } from "./vn-responsive.js";
@@ -784,9 +784,9 @@ export default function NovelTitle({
       {roomLauncherOpen && resolvedWalkthrough && <VnRoomLauncher vnId={resolvedWalkthrough.id} placeBase={placeBase} onClose={()=>setRoomLauncherOpen(false)} onChoose={selection=>afterSoundtrack(()=>{setRoomLauncherOpen(false);setPlaying(false);onWatchTogether?.(selection);})} />}
       {playing && hasWalkthrough && (
         <div className={`tp-player-wrap${hasThemedPlayer ? " tp-player-responsive" : ""}${isLittleBusters ? " tp-player-little-busters" : isKanon ? " tp-player-kanon" : isClannad ? " tp-player-clannad" : isAir ? " tp-player-air" : isHigurashi ? " tp-player-summer tp-player-higurashi" : isHourglass ? " tp-player-summer" : isCorpseParty ? " tp-player-corpse" : isNarcissu ? " tp-player-narcissu" : ""}`} role="dialog" aria-label="Walkthrough player">
+          <XmasSoftSnow />
           <div className="tp-player">
             <header className="tp-watch-head" style={isNarcissu ? {"--narcissu-art": IMG(data.cover || resolvedWalkthrough.cover)} : undefined}>
-              <XmasOrnRow names={["robin.png", "cane.png", "bow.png"]} className="xmas-vn-watch-row" />
               <button type="button" className="tp-back" onClick={() => setPlaying(false)} aria-label="Back to title"><ChevronLeft size={18} /></button>
               <div className="tp-watch-heading"><small>CRYSTAL TEARS / SCREENING ROOM</small>
                 <h2>{isNarcissu ? <PlayerWordmark title={data.title} logo={resolvedWalkthrough.logo} /> : isLittleBusters ? data.title : hasThemedPlayer ? <img className="tp-themed-wordmark" src={isKanon ? "/vn/logos/kanon.webp" : isClannad ? "/vn/logos/clannad.webp" : isAir ? "/featured/logos/101.webp" : isHigurashi ? "/vn/logos/higurashi.webp" : isHourglass ? "/vn/logos/hourglass-of-summer.webp" : "/vn/logos/corpse-party.webp"} alt={data.title} /> : data.title}</h2>
