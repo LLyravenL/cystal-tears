@@ -15,7 +15,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 560px;
   width: min(560px, 100%);
+  max-height: 78vh;
   max-height: min(78vh, 720px);
   overflow: hidden;
   border: 1px solid #a1f6ff;
@@ -33,8 +36,8 @@
 }
 .dl-head {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 14px;
   padding: 20px 20px 16px;
   border-bottom: 1px solid #b5ecf7;
   background: radial-gradient(circle at 100% 0, #ffffffb0, transparent 60%);
@@ -84,8 +87,45 @@
 }
 .dl-close:hover { background: #ffffff; }
 .dl-close:focus-visible,
+.dl-pagination button:focus-visible,
+.dl-pagination select:focus-visible,
 .dl-episodes a:focus-visible,
 .dl-episode-one:focus-visible { outline: 2px solid #00acd4; outline-offset: 2px; }
+.dl-pagination {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin: 12px 16px 0;
+}
+.dl-pagination select {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #b8eef8;
+  border-radius: 8px;
+  background: #ffffffb3;
+  color: #14475c;
+  font: inherit;
+  font-size: 12px;
+}
+.dl-pagination .soft-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  display: grid;
+  width: 38px;
+  min-height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #b8eef8;
+  border-radius: 8px;
+  background: #ffffffb3;
+  color: #14475c;
+}
+.dl-pagination .soft-button:not(:disabled):hover { background: #fff; }
+.dl-pagination .soft-button:disabled { opacity: .45; cursor: default; }
 .dl-body {
   min-height: 0;
   flex: 1 1 auto;
@@ -93,6 +133,8 @@
   padding: 14px 16px 12px;
 }
 .dl-episodes {
+  display: flex;
+  flex-wrap: wrap;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;
@@ -100,11 +142,16 @@
   padding: 0;
   list-style: none;
 }
+.dl-episodes li { flex: 1 1 150px; min-width: 0; }
+.dl-head > * + * { margin-left: 14px; }
+.dl-pagination > * + * { margin-left: 7px; }
+@supports not (display: grid) {
+  .dl-episodes li { margin: 0 8px 8px 0; }
+}
 .dl-episodes a {
   display: flex;
   min-height: 44px;
   align-items: center;
-  gap: 9px;
   padding: 8px 10px;
   border: 1px solid #b8eef8;
   border-radius: 12px;
@@ -114,6 +161,7 @@
   box-shadow: 0 2px 6px #00607a10;
   transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
+.dl-episodes a > * + * { margin-left: 9px; }
 .dl-episodes a:hover {
   border-color: #43e6ff;
   background: #ffffff;
@@ -142,6 +190,7 @@
   text-decoration: none;
 }
 .dl-foot {
+  flex: 0 0 auto;
   padding: 10px 20px 14px;
   border-top: 1px solid #b5ecf7;
   color: #3f7b92;
@@ -151,4 +200,5 @@
 @media (max-width: 480px) {
   .dl-dialog { max-height: 86vh; }
   .dl-episodes { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+  .dl-episodes li { flex-basis: 124px; }
 }
