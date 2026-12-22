@@ -1,7 +1,7 @@
 // Crystal Tears service worker: makes the app installable and keeps the app shell
 // and artwork available offline. Live data (API, Tenrai, TMDB, sockets, cross-origin)
 // is never cached, so the site-password gate and fresh listings are unaffected.
-const CACHE = "ct-shell-v1";
+const CACHE = "ct-shell-v2";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
