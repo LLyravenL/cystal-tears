@@ -465,14 +465,21 @@ export default function TitlePage({
         }
         .simple-title-main {
           background: rgba(255, 255, 255, 0.45) !important;
-          backdrop-filter: blur(16px) !important;
-          -webkit-backdrop-filter: blur(16px) !important;
+          backdrop-filter: blur(var(--ct-glass-blur, 16px)) !important;
+          -webkit-backdrop-filter: blur(var(--ct-glass-blur, 16px)) !important;
           border-radius: 24px !important;
           padding: 35px !important;
           border: 1px solid rgba(255, 255, 255, 0.8) !important;
           box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05) !important;
           margin-top: 10px !important;
           margin-left: 20px !important;
+        }
+        /* The low graphics profile drops glass entirely on weak devices (phones, tablets);
+           without this, the 20px backdrop blur above survives it and freezes the title page. */
+        html.ct-graphics-no-glass .simple-title-main {
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+          background: rgba(255, 255, 255, 0.92) !important;
         }
         .simple-title-main h1,
         .simple-title-main p,
