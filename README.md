@@ -44,7 +44,7 @@ Light-only; exact five spotlight titles and 11-second rotation; Home-only Contin
 
 The Music room is honest about its sources. **LIVE** is a live stream: everyone hears the same song at the same second, the rim shows the station's own progress, and nothing can be scrubbed or skipped — that is the DJ's job. **MY TAPE** plays a public YouTube playlist through the official IFrame player, so it needs YouTube to be reachable and it cannot report every track's title without a YouTube Data API key (thumbnails and the current title come from the player). Artwork for live tracks is an AniList search on the anime the station tags; when that finds nothing, the sleeve shows a plain placeholder rather than someone else's art.
 
-YouTube and AniEmbed/McLaren have API-driven room synchronization. AniEmbed guests follow the host's play, pause and seek commands through its documented PostMessage interface; other anime embeds share the selection but play independently. Autoplay restrictions, provider loading and network delay can still cause drift. See PLAYER-INTEGRATION.md.
+YouTube and AniLink/McLaren have room synchronization. McLaren hosts publish their live playback position; guests catch up with one click. Pagani guests follow the host's play, pause and seek commands. Other anime embeds share the selection but play independently. Autoplay restrictions, provider loading and network delay can still cause drift. See PLAYER-INTEGRATION.md.
 
 Continue Watching records selected episode/audio, not actual completion or timestamps. AniList data, news and providers can fail or rate-limit. Episode pictures are only available where metadata sources supply them. The app uses AniList plus conservatively matched TVmaze metadata; see METADATA-LICENSE.md.
 

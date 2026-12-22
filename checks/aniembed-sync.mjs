@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { hostJumped, shouldSeek, SEEK_COOLDOWN_MS } from '../src/aniembed-sync.js';
+import { hostJumped, shouldSeek, SEEK_COOLDOWN_MS } from '../src/room-sync.js';
 const base = { current: 100, target: 102, lastSeekAt: null, now: 1000, hostSeek: false };
 assert.equal(shouldSeek(base), false, 'small drift does not flush a guest buffer');
-assert.equal(shouldSeek({ ...base, target: 110 }), true, 'substantial drift is corrected');
-assert.equal(shouldSeek({ ...base, target: 110, lastSeekAt: 500 }), false, 'a buffering guest is not repeatedly sought');
-assert.equal(shouldSeek({ ...base, target: 110, lastSeekAt: 500, now: 500 + SEEK_COOLDOWN_MS }), true, 'corrections resume after cooldown');
-assert.equal(shouldSeek({ ...base, target: 130, lastSeekAt: 500, hostSeek: true }), true, 'an explicit host jump bypasses cooldown');
+assert.equal(shouldSeek({ ...base, target: 115 }), true, 'substantial drift is corrected');
+assert.equal(shouldSeek({ ...base, target: 115, lastSeekAt: 500 }), false, 'a buffering guest is not repeatedly sought');
+assert.equal(shouldSeek({ ...base, target: 115, lastSeekAt: 500, now: 500 + SEEK_COOLDOWN_MS }), true, 'corrections resume after cooldown');
+assert.equal(shouldSeek({ ...base, target: 130, lastSeekAt: 500, now: 500 + 2500, hostSeek: true }), true, 'an explicit host jump is followed after its short cooldown');
 assert.equal(shouldSeek({ ...base, current: null }), true, 'unknown position is initialized');
 assert.equal(hostJumped({time: 10, playing: true, updatedAt: 1000}, {time: 12, updatedAt: 3000}), false);
 assert.equal(hostJumped({time: 10, playing: true, updatedAt: 1000}, {time: 45, updatedAt: 3000}), true);

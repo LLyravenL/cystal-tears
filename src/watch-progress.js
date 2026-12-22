@@ -60,6 +60,15 @@ function anixoProgress(message) {
   return fractionFromState({ time: message.currentTime ?? message.time, duration: message.duration });
 }
 
+// AniLink posts {type:"anilink-player:progress", payload:{position, duration}} events from its iframe.
+function anilinkProgress(message) {
+  if (!message || typeof message !== "object") return null;
+  if (typeof message.type !== "string" || !message.type.startsWith("anilink-player:")) return null;
+  const p = message.payload;
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  return fractionFromState({ time: p.position, duration: p.duration });
+}
+
 // The Bugatti player posts JSON text with a timestamp and a duration (in seconds) while it plays.
 function vidstuckProgress(message) {
   if (!message || typeof message !== "object") return null;
@@ -138,6 +147,7 @@ export function progressFromMessage(event, frame, origin, protocol = "aniembed")
   if (protocol === "anigato") return anigatoProgress(message);
   if (protocol === "anipm") return anipmProgress(message);
   if (protocol === "anixo") return anixoProgress(message);
+  if (protocol === "anilink") return anilinkProgress(message);
   if (protocol === "vidrift") return vidriftProgress(message);
   if (protocol === "vidstuck") return vidstuckProgress(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
