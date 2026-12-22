@@ -89,7 +89,16 @@ try {
   assert.equal(links().length, 50, 'network failures never blank the list');
   await click('Next episode group');
   assert.match(links()[0].href, /\/99997\/51$/);
-  console.log('Downloads: Naruto ranges, ongoing Conan counts, 50 links per page and offline fallback passed.');
+  await render({ title: 'Huge total', aniListId: 1, episodes: 100000, status: 'FINISHED' });
+  assert.equal(links().length, 50, 'a huge announced total still renders only 50 links at once');
+  assert.ok(range().options.length <= 60, 'the range selector never renders a runaway number of <option>s');
+  await select(59);
+  assert.equal(links().length, 50);
+  assert.match(links()[0].href, /\/1\/2951$/, 'windowed range keeps the page in view');
+  await click('Next episode group');
+  assert.match(links()[0].href, /\/1\/3001$/);
+
+  console.log('Downloads: Naruto ranges, ongoing Conan counts, 50 links per page, bounded selector and offline fallback passed.');
 } finally {
   if (root) await act(async () => root.unmount());
   await vite.close();
