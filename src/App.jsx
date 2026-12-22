@@ -19,7 +19,8 @@ import { createPortal } from "react-dom";
 import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
-import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
+import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
+import { isLowPowerDevice } from "./weak-device.js";
 import { applyChristmas, readChristmas, setChristmas, readLights, setLights } from "./site-theme.js";
 import { mountDecor, unmountDecor, burstDecor, whenSettled } from "./christmas-decor.js";
 import PlayerLights from "./PlayerLights.jsx";
@@ -306,8 +307,16 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [graphics, setGraphics] = useState(() => {
     const saved = read("ct-graphics-preferences", null);
     const legacyBubbles = read("ct-ambient-visuals", true);
-    return saved && typeof saved === "object" && !Array.isArray(saved)
-      ? { ...GRAPHICS_DEFAULTS, ...saved }
+    // A saved graphics profile always wins. Without one, a fresh session on a weak device
+    // (phone / tablet, low cores, low memory, data-saver, reduced motion) starts on the
+    // light-weight "low" profile instead of the default "high" one — the "high" profile
+    // (20px glass blur, 80 ambient particles, parallax) is what froze the Downloads button
+    // on phones and tablets before it could even open the episode list.
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      return { ...GRAPHICS_DEFAULTS, ...saved };
+    }
+    return isLowPowerDevice()
+      ? { ...GRAPHICS_PRESETS.low, ambientBubbles: legacyBubbles }
       : { ...GRAPHICS_DEFAULTS, ambientBubbles: legacyBubbles };
   });
   const [watchPreferences, setWatchPreferences] = useState(() => preferenceObject("ct-watch-preferences", WATCH_DEFAULTS));
