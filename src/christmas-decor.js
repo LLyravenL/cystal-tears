@@ -285,8 +285,26 @@ export function mountDecor(view, lights = {}, ambient = false) {
   // Baubles rise through the screen itself, so they come from the bottom of the device, not the bottom of the page.
   riseElement().replaceChildren(...riseNodes);
   layer.replaceChildren(...nodes);
+  pauseOffscreen(layer);
   sizeLayer(layer);
   return layer;
+}
+
+// Speed: a snowflake, sparkle or star that is scrolled out of view stops animating until it comes back. Each one is
+// animated by CSS, so every off-screen one would still cost the page a style pass on every frame. Pausing it is not
+// visible (it is not on screen), and it carries on from the same place when it returns. The hidden-tab and reduced-motion
+// rules (christmas-theme.css) still apply on top of this.
+let offscreenObserver = null;
+function pauseOffscreen(layer) {
+  offscreenObserver?.disconnect();
+  offscreenObserver = null;
+  if (typeof IntersectionObserver === "undefined") return;
+  offscreenObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      entry.target.style.animationPlayState = entry.isIntersecting ? "" : "paused";
+    });
+  });
+  layer.querySelectorAll(":scope > .xmas-flake, :scope > .xmas-sparkle, :scope > .xmas-star").forEach((el) => offscreenObserver.observe(el));
 }
 
 // The layer covers the whole page, so it scrolls with the content: the bulbs stay at the bottom of the page,
