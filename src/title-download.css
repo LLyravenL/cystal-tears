@@ -1,0 +1,154 @@
+/* Download panel: a crystal glass sheet over the title page, styled like the list editor (title-sync.css). */
+.dl-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: radial-gradient(circle at 50% 30%, #bff3ff55, #00344d88 70%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.dl-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(78vh, 720px);
+  overflow: hidden;
+  border: 1px solid #a1f6ff;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f4fdff, #e3f7fc);
+  box-shadow: 0 24px 60px #00384f55, inset 0 1px 0 #ffffffcc;
+  color: #14475c;
+}
+.dl-dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, #43e6ff, #7cf0ff, #00acd4);
+}
+.dl-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid #b5ecf7;
+  background: radial-gradient(circle at 100% 0, #ffffffb0, transparent 60%);
+}
+.dl-head-icon {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(#43e6ff, #00acd4);
+  box-shadow: inset 0 1px 0 #ffffff80, 0 4px 12px #006b8e33;
+}
+.dl-head-text { min-width: 0; flex: 1 1 auto; }
+.dl-head-text small {
+  display: block;
+  color: #2a8aa3;
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.dl-head-text h2 {
+  margin: 4px 0 2px;
+  overflow: hidden;
+  color: #0c3c52;
+  font-size: 19px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dl-head-text p { margin: 0; color: #3f7b92; font-size: 12px; }
+.dl-close {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #a1f6ff;
+  border-radius: 50%;
+  color: #0c5a74;
+  background: #ffffffcc;
+  cursor: pointer;
+}
+.dl-close:hover { background: #ffffff; }
+.dl-close:focus-visible,
+.dl-episodes a:focus-visible,
+.dl-episode-one:focus-visible { outline: 2px solid #00acd4; outline-offset: 2px; }
+.dl-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 16px 12px;
+}
+.dl-episodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dl-episodes a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid #b8eef8;
+  border-radius: 12px;
+  color: #124d63;
+  background: #ffffffb3;
+  text-decoration: none;
+  box-shadow: 0 2px 6px #00607a10;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.dl-episodes a:hover {
+  border-color: #43e6ff;
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+.dl-episode-number {
+  color: #2a9fbd;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+}
+.dl-episode-label { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; }
+.dl-episodes a svg { flex: 0 0 auto; color: #00acd4; }
+.dl-empty { margin: 6px 0 12px; color: #3f7b92; font-size: 14px; }
+.dl-episode-one {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #43e6ff;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(#43e6ff, #00acd4);
+  font-weight: 600;
+  text-decoration: none;
+}
+.dl-foot {
+  padding: 10px 20px 14px;
+  border-top: 1px solid #b5ecf7;
+  color: #3f7b92;
+  font-size: 11px;
+  text-align: center;
+}
+@media (max-width: 480px) {
+  .dl-dialog { max-height: 86vh; }
+  .dl-episodes { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+}
