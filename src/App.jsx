@@ -1,6 +1,6 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
-import AniEmbedRoom from "./AniEmbedRoom.jsx";
+import AniLinkRoom from "./AniLinkRoom.jsx";
 import { anipmUrl, ANIPM_ALLOW, messageData } from "./anipm-sync.js";
 import { PAGANI_RETRY_MS, paganiPlan, paganiSignal } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
@@ -114,7 +114,7 @@ const SIDEBAR_NAV_GROUPS = [
 const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
 
 const PROVIDERS = {
-  mclaren: { label: "McLaren", url: (id, ep) => `https://plyr.animex.one/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
+  mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v === "dub" ? "dub" : "sub"}&autoplay=1&autonext=false`, variant: true, progress: "anilink" },
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&server=3`, variant: true, progress: "anixo" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
@@ -1838,7 +1838,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   if (!special && provider === "mclaren")
-    return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+    return <AniLinkRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
     <>
       <div className="player-frame-inner">
