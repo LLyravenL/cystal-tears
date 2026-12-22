@@ -46,6 +46,13 @@ try {
   const anime = { id: 1, idMal: 1, title: { english: 'Anime 1' }, genres: [], studios: { nodes: [] } };
   await act(async () => { root.render(React.createElement(TitlePage, { anime, onBack() {}, onOpen(value) { opened = value; }, onWatch() {}, onSave() {} })); await new Promise(resolve => setTimeout(resolve, 80)); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)); });
+  assert.equal(document.querySelectorAll('.simple-character-card').length, 60, 'only the first batch of characters is drawn');
+  const showMore = async () => {
+    while (document.querySelector('.simple-character-more')) {
+      await act(async () => document.querySelector('.simple-character-more').click());
+    }
+  };
+  await showMore();
   assert.equal(document.querySelectorAll('.simple-character-card').length, 200, 'every character remains available');
   assert(document.querySelector('.simple-title-main.characters-visible'));
   const header = document.querySelector('.simple-title-glass-header');

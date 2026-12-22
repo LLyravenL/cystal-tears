@@ -37,6 +37,9 @@ const nice = (s) =>
     : "—";
 
 const PLACEHOLDER = "/site-icon.jpg";
+// Long series list a thousand or more characters. Drawing them all at once keeps a phone busy for so
+// long that taps (Download included) wait behind it, so they are drawn a batch at a time.
+export const CHARACTER_BATCH = 60;
 
 /** The poster's addresses: every size of one picture, direct ones first, then this site's copies. */
 function pictureChain(...values) {
@@ -175,6 +178,7 @@ export default function TitlePage({
 }) {
   const [detail, setDetail] = useState(anime);
   const [characters, setCharacters] = useState([]);
+  const [characterLimit, setCharacterLimit] = useState(CHARACTER_BATCH);
   const [relations, setRelations] = useState([]);
   const [recommended, setRecommended] = useState([]);
   const [recError, setRecError] = useState("");
@@ -275,6 +279,7 @@ export default function TitlePage({
     const mal = anime.idMal || (anime.idAniList ? getMalId(anime.idAniList) : anime.id);
     setDetail(anime);
     setCharacters([]);
+    setCharacterLimit(CHARACTER_BATCH);
     setRelations([]);
     setRecommended([]);
     setLoading(true);
@@ -429,9 +434,11 @@ export default function TitlePage({
     return () => { cancel = true; };
   }, [alId, malId, bannerSearch]);
 
-  // Download: every title with an AniList id opens a panel listing its episodes, each one a link to AniSnatch.
+  // Download: every title with a MyAnimeList id opens a panel listing its episodes, each one a link to AniSnatch.
   const [downloadOpen, setDownloadOpen] = useState(false);
   const closeDownload = useCallback(() => setDownloadOpen(false), []);
+  // AniSnatch is keyed by MyAnimeList id. currentMalId is known from the card that was opened.
+  const downloadMalId = anime.idMal || (detailMatchesAnime && d.idMal) || currentMalId;
   const downloadEpisodes = Math.max(episodeCountFor(anime), detailMatchesAnime ? episodeCountFor(d) : 0);
 
   const facts = [
@@ -580,7 +587,7 @@ export default function TitlePage({
                   {shareNote ? <Check size={15} /> : <Share2 size={15} />}{" "}
                   {shareNote || "Share"}
                 </button>
-                {alId && (
+                {downloadMalId && (
                   <button type="button" className="soft-button title-download-button" aria-haspopup="dialog" aria-expanded={downloadOpen} onClick={() => setDownloadOpen(true)}>
                     <Download size={15} aria-hidden="true" />
                     <span>Download</span>
@@ -644,7 +651,7 @@ export default function TitlePage({
                   <p className="muted">No characters listed yet.</p>
                 ) : (
                   <div className="simple-character-grid">
-                    {characters.map((edge) => (
+                    {characters.slice(0, characterLimit).map((edge) => (
                       <div key={edge.node.id} className="simple-character-card">
                         <img
                           src={edge.node.image?.large || "/site-icon.jpg"}
@@ -656,6 +663,11 @@ export default function TitlePage({
                       </div>
                     ))}
                   </div>
+                )}
+                {characters.length > characterLimit && (
+                  <button type="button" className="soft-button simple-character-more" onClick={() => setCharacterLimit((limit) => limit + CHARACTER_BATCH)}>
+                    Show more characters ({characters.length - characterLimit} left)
+                  </button>
                 )}
               </>
             )}
@@ -698,8 +710,8 @@ export default function TitlePage({
           <p className="simple-title-source">Information and posters: MyAnimeList (via Tenrai) and AniList.{bannerProvider && <> Backdrop: <a href={bannerProviderUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open backdrop image from ${bannerProvider}`}>{bannerProvider}</a>.</>}</p>
         </div>
       </div>
-      {downloadOpen && alId && (
-        <AniSnatchEpisodes key={alId} title={title(d)} aniListId={alId} malId={malId} episodes={downloadEpisodes} status={d.status} onClose={closeDownload} />
+      {downloadOpen && downloadMalId && (
+        <AniSnatchEpisodes key={downloadMalId} title={title(d)} aniListId={alId} malId={downloadMalId} episodes={downloadEpisodes} status={d.status} onClose={closeDownload} />
       )}
       {syncOpen && (
         <ListEditor

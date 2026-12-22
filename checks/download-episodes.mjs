@@ -35,7 +35,7 @@ try {
   root = createRoot(document.querySelector('#root'));
   let closed = 0;
   const close = () => { closed++; };
-  const render = (props) => act(async () => root.render(React.createElement(AniSnatchEpisodes, { title: 'Naruto', aniListId: 20, episodes: 220, onClose: close, ...props })));
+  const render = (props) => act(async () => root.render(React.createElement(AniSnatchEpisodes, { title: 'Naruto', aniListId: 9020, malId: 20, episodes: 220, onClose: close, ...props })));
 
   await render({});
   assert.equal(links().length, 50, 'Naruto renders only 50 links at once');
@@ -89,7 +89,7 @@ try {
   assert.equal(links().length, 50, 'network failures never blank the list');
   await click('Next episode group');
   assert.match(links()[0].href, /\/99997\/51$/);
-  await render({ title: 'Huge total', aniListId: 1, episodes: 100000, status: 'FINISHED' });
+  await render({ title: 'Huge total', aniListId: 9001, malId: 1, episodes: 100000, status: 'FINISHED' });
   assert.equal(links().length, 50, 'a huge announced total still renders only 50 links at once');
   assert.ok(range().options.length <= 60, 'the range selector never renders a runaway number of <option>s');
   await select(59);
