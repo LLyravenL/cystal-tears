@@ -305,19 +305,19 @@ html[data-site-theme="christmas"] .xmas-pb-right {
   }
 }
 
-/* Portrait: the full-size snowman sits in the open lower-right area, clear of Sign out and the stats. */
-@media (max-width: 760px) and (orientation: portrait) {
+/* Larger portrait phones keep the full-size snowman in the open lower-right area.
+   Small phones (including older Android layouts) retain the original top-right spot. */
+@media (min-width: 481px) and (max-width: 760px) and (orientation: portrait) {
   html[data-site-theme="christmas"] .xmas-pb-right {
     top: auto;
+    bottom: 24px;
+    right: 24px;
+    width: 96px;
+    height: 96px;
     bottom: clamp(18px, 6vw, 36px);
     right: clamp(8px, calc(24vw - 80px), 72px);
     width: clamp(76px, 24vw, 96px);
     height: clamp(76px, 24vw, 96px);
-  }
-}
-@media (max-width: 360px) and (orientation: portrait) {
-  html[data-site-theme="christmas"] .profile-stats {
-    gap: clamp(4px, calc(25vw - 76px), 14px);
   }
 }
 
