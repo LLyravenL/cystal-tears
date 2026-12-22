@@ -1538,7 +1538,8 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
   // A part-based title is a YouTube player we own, so the host drives it exactly as it drives the other
   // synced servers.
   const isParts = selection?.type === "anime" && !!roomSpecial && (!!roomSpecial.parts || roomSpecial.type === "list");
-  const isSynced = isAniLink || isParts || (selection?.type === "anime" && selection.provider === "pagani" && !roomSpecial);
+  const isAniEmbed = selection?.type === "anime" && selection.provider === "porsche" && !roomSpecial;
+  const isSynced = isAniLink || isAniEmbed || isParts || (selection?.type === "anime" && selection.provider === "pagani" && !roomSpecial);
   const guestReceivingShare = !isHost && isPorsche && !!room?.screenShare?.active && room.screenShare.hostId === room.hostId;
   // Aston Martin, Ferrari and Porsche get the room-only fullscreen control; ordinary watch pages keep their existing controls.
   const roomFullscreenable = !!selection && (selection.type === "youtube" || guestReceivingShare || (selection.type === "anime" && (selection.provider === "astonmartin" || providers?.[selection.provider]?.ferrari || selection.provider === "porsche" || isYouTubeSpecial(roomSpecial))));
@@ -1680,7 +1681,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
             <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>McLaren or Pagani · synchronized</h3><p>On McLaren the host’s playback position is shared live and guests can catch up with one click. On Pagani the host’s player drives the room directly. Other anime servers share the selection, but each person’s play and pause stay their own.</p></span></div>
+            <div><Play size={22} /><span><h3>McLaren, Porsche or Pagani · synchronized</h3><p>On McLaren the host’s playback position is shared live and guests can catch up with one click. On Porsche and Pagani the host’s player drives the room directly: guests follow play, pause and seeking. Other anime servers share the selection, but each person’s play and pause stay their own.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
@@ -1725,7 +1726,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
                   ) : isHost && isPorsche && sharingScreen ? (
                     <><span className="synced-badge">SHARING PORSCHE SCREEN</span>Guests see your shared Porsche tab or window.</>
                   ) : isSynced ? (
-                    <><span className="synced-badge">{isParts ? "SYNCHRONIZED YOUTUBE" : isAniLink ? "SYNCHRONIZED MCLAREN" : selection.provider === "pagani" ? "SYNCHRONIZED PAGANI" : selection.provider === "koenigsegg" ? "SYNCHRONIZED KOENIGSEGG" : "FOLLOWING THE HOST"}</span>{isParts ? (isHost ? "Your play, pause, seeking and part drive the room." : "Following the host’s part, play and position.") : isHost ? "Your player controls the room." : isAniLink ? "Host position is shared live - catch up with one click." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
+                    <><span className="synced-badge">{isParts ? "SYNCHRONIZED YOUTUBE" : isAniLink ? "SYNCHRONIZED MCLAREN" : isAniEmbed ? "SYNCHRONIZED PORSCHE" : selection.provider === "pagani" ? "SYNCHRONIZED PAGANI" : selection.provider === "koenigsegg" ? "SYNCHRONIZED KOENIGSEGG" : "FOLLOWING THE HOST"}</span>{isParts ? (isHost ? "Your play, pause, seeking and part drive the room." : "Following the host’s part, play and position.") : isHost ? "Your player controls the room." : isAniLink ? "Host position is shared live - catch up with one click." : selection.provider === "astonmartin" ? "Your player catches up to the host’s position." : "Following the host’s play, pause and seeking."}</>
                   ) : selection?.type === "anime" ? (
                     <><span className="independent-badge">INDEPENDENT PLAYBACK</span>Only the anime, episode and server selection is shared.</>
                   ) : (

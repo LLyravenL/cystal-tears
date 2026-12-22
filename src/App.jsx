@@ -1,6 +1,7 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
 import AniLinkRoom from "./AniLinkRoom.jsx";
+import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { anipmUrl, ANIPM_ALLOW, messageData } from "./anipm-sync.js";
 import { PAGANI_RETRY_MS, paganiPlan, paganiSignal } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
@@ -125,13 +126,13 @@ const PROVIDERS = {
   // Retain the provider key for saved preferences and existing watch-party rooms.
   // The same Hennessey slot, served by a different embed. It takes the AniList id the rest of the app uses.
   hennessey: { label: "Hennessey", url: (id, ep, v) => `https://anime.playapi.cyou/embed?id=${id}&ep=${ep}&server=flixcloud&audio=${v === "dub" ? "dub" : "sub"}`, variant: true, progress: "playapi", sandbox: "allow-scripts allow-same-origin allow-presentation allow-fullscreen" },
-  // Lunar's TV route is player-focused and uses AniList IDs with absolute episode numbers.
-  porsche: { label: "Porsche", porsche: true, url: (id, ep) => `https://lunarx.to/anime/${id}/1/${ep}/tv`, variant: false, note: "Available audio" },
+  // Porsche serves the AniEmbed player (same protocol family McLaren used before AniLink).
+  porsche: { label: "Porsche", porsche: true, url: (id, ep) => `https://plyr.animex.one/e/${id}/${ep}?autoplay=1`, variant: false, progress: "aniembed" },
   // TMDB-keyed embed. Its URL needs a TMDB lookup first, so it is resolved by FerrariFrame.
   ferrari: { label: "Ferrari", ferrari: true, variant: false, progress: "vidrift" },
 };
 
-// Every server stays selectable in Watch2Gether; only McLaren implements synchronized playback.
+// Every server stays selectable in Watch2Gether; McLaren, Porsche and Pagani implement synchronized playback.
 const ROOM_PROVIDERS = PROVIDERS;
 
 // Titles are localised by the language in effect: English and Russian keep the
@@ -1839,6 +1840,8 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   else src = p.url(id, episode, variant);
   if (!special && provider === "mclaren")
     return <AniLinkRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  if (!special && provider === "porsche")
+    return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
     <>
       <div className="player-frame-inner">
