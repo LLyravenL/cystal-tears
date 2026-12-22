@@ -542,6 +542,58 @@ html[data-site-theme="christmas"] .xmas-vn-watch-row {
   top: 50%;
   transform: translateY(-50%);
 }
+/* Soft decoration for the whole player page: slow snowflakes and a faint light sweep, behind the content. */
+html[data-site-theme="christmas"] .xmas-vn-soft {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 2;
+  pointer-events: none;
+}
+/* The video stays clear of the snow; the cards, tools and episode list are drifted over, softly. */
+html[data-site-theme="christmas"] .tp-player-wrap .tp-player-frame {
+  position: relative;
+  z-index: 3;
+}
+html[data-site-theme="christmas"] .xmas-vn-soft-flake {
+  position: absolute;
+  top: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0 35%, rgba(255, 255, 255, 0.2) 70%, transparent 72%);
+  opacity: 0.6;
+  will-change: transform, translate;
+  animation: xmas-vn-soft-fall linear infinite, xmas-vn-soft-sway ease-in-out infinite alternate;
+}
+html[data-site-theme="christmas"] .xmas-vn-soft-glow {
+  position: absolute;
+  top: 0;
+  left: -45%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 246, 220, 0.14), transparent);
+  will-change: transform;
+  animation: xmas-vn-soft-sweep 11s ease-in-out infinite alternate;
+}
+@keyframes xmas-vn-soft-fall {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, calc(100vh + 28px), 0); }
+}
+@keyframes xmas-vn-soft-sway {
+  from { translate: -10px 0; }
+  to { translate: 10px 0; }
+}
+@keyframes xmas-vn-soft-sweep {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(320vw, 0, 0); }
+}
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-vn-soft *,
+html[data-site-theme="christmas"].xmas-idle .xmas-vn-soft * {
+  animation-play-state: paused !important;
+}
+html[data-site-theme="christmas"].ct-motion-reduced .xmas-vn-soft * {
+  animation: none !important;
+}
 html[data-site-theme="christmas"] .xmas-vn-parts-orn {
   display: block;
   position: absolute;
