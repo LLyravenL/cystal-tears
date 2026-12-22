@@ -560,8 +560,9 @@ html[data-site-theme="christmas"] .xmas-vn-soft-flake {
   position: absolute;
   top: -14px;
   border-radius: 50%;
-  background: radial-gradient(circle, #ffffff 0 35%, rgba(255, 255, 255, 0.2) 70%, transparent 72%);
-  opacity: 0.6;
+  /* A white core with a soft blue-grey edge, so the flakes read on the light players (Kanon, Clannad, Air) and the dark ones. */
+  background: radial-gradient(circle, #ffffff 0 30%, #a9c4d6 55%, rgba(169, 196, 214, 0.35) 72%, transparent 74%);
+  opacity: 0.7;
   will-change: transform, translate;
   animation: xmas-vn-soft-fall linear infinite, xmas-vn-soft-sway ease-in-out infinite alternate;
 }
@@ -571,7 +572,7 @@ html[data-site-theme="christmas"] .xmas-vn-soft-glow {
   left: -45%;
   width: 45%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 246, 220, 0.14), transparent);
+  background: linear-gradient(90deg, transparent, rgba(190, 215, 230, 0.18), transparent);
   will-change: transform;
   animation: xmas-vn-soft-sweep 11s ease-in-out infinite alternate;
 }
