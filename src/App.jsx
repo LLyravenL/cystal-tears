@@ -20,7 +20,7 @@ import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
 import { GRAPHICS_DEFAULTS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { applyChristmas, readChristmas, setChristmas, readLights, setLights } from "./site-theme.js";
-import { mountDecor, unmountDecor, burstDecor } from "./christmas-decor.js";
+import { mountDecor, unmountDecor, burstDecor, whenSettled } from "./christmas-decor.js";
 import PlayerLights from "./PlayerLights.jsx";
 import { CreatorTopOrnaments, CreatorCardOrnaments, CreatorStrand } from "./CreatorOrnaments.jsx";
 import ChristmasTree from "./ChristmasTree.jsx";
@@ -285,9 +285,13 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   // While the decoration is on, each page gets its own overlay mix, and every page change throws a burst of ribbons and confetti.
   useEffect(() => {
     if (!christmas) { unmountDecor(); return undefined; }
-    mountDecor(view, xmasLights, xmasLights.ambience && view === "watch");
-    burstDecor();
-    return undefined;
+    let current = true;
+    whenSettled(() => {
+      if (!current || document.documentElement.dataset.siteTheme !== "christmas") return;
+      mountDecor(view, xmasLights, xmasLights.ambience && view === "watch");
+      burstDecor();
+    });
+    return () => { current = false; };
   }, [view, christmas, xmasLights]);
   const [returnView, setReturnView] = useState(initialNavigation.returnView);
   const [interfaceSounds, setInterfaceSounds] = useState(() => read("ct-interface-sounds", true));
