@@ -33,6 +33,7 @@ fs.writeFileSync(
     `/klipy-api/*  https://api.klipy.com/:splat  200\n` +
     `/tmdb-api/*  https://api.themoviedb.org/3/:splat  200\n` +
     `/tmdb-img/*  https://image.tmdb.org/:splat  200\n` +
+    `/christmas-music.mp3  https://file.garden/ayz3SQiHMic8z9lL/Christmas%20Music%20Playlist%20%F0%9F%8E%84%20Christmas%20Songs%20to%20Enjoy%20All%20Season.mp3  302\n` +
     `/*  /index.html  200\n`,
 );
 console.log(
