@@ -4027,9 +4027,6 @@ html.ct-graphics-no-shadows .spotlight { box-shadow: none !important; }
 html.ct-graphics-no-glow * { text-shadow: none !important; }
 html.ct-graphics-no-glow .aero-app { --glow-strength: 0; }
 
-html.ct-graphics-no-parallax .spotlight-image,
-html.ct-graphics-no-parallax .spotlight { transform: none !important; }
-
 html.ct-graphics-no-transitions *,
 html.ct-graphics-no-transitions *::before,
 html.ct-graphics-no-transitions *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }

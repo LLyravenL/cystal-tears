@@ -2,7 +2,7 @@
  * Low-power / weak-device detection. Used to pick the site's graphics profile for a fresh session.
  *
  * The default profile ("high") leans on heavy effects — 20px glass backdrop blur on every panel,
- * 80 floating ambient particles, parallax, glow, shadows. That measures as instant on a laptop and
+ * 80 floating ambient particles, glow, shadows. That measures as instant on a laptop and
  * as a multi-minute freeze on phones and low-end tablets. This detector keeps a fresh session
  * (one that has no saved graphics preference yet) on the light "low" profile on those devices.
  * A user who saves their own graphics settings is always respected, on any device.
