@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import express from "express";
-import { cleanWish, installWishes } from "../server/wishes.mjs";
+import { STARTER_WISHES, addStarterWishes, cleanWish, installWishes } from "../server/wishes.mjs";
 
 const safeEqual = (a, b) => {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -137,6 +137,17 @@ const tests = [
     assert.ok(Buffer.from(await photo.arrayBuffer()).equals(Buffer.from(PNG.split(",")[1], "base64")));
     assert.deepEqual(readdirSync(second.empty), [], "nothing is written to the disk");
     second.listening.close();
+  }],
+  ["the starter wishes are added to Redis once, not again after a restart", async () => {
+    const kept = new Map(), list = [];
+    const redis = {
+      set: async (k, v, o) => { if (o?.NX && kept.has(k)) return null; kept.set(k, v); return "OK"; },
+      rPush: async (_k, v) => { list.push(...v); }, del: async (k) => { kept.delete(k); },
+    };
+    assert.equal(await addStarterWishes(redis), true);
+    assert.equal(await addStarterWishes(redis), false);
+    assert.equal(list.length, STARTER_WISHES.length);
+    for (const line of list) assert.ok(cleanWish(JSON.parse(line)));
   }],
 ];
 

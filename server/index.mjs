@@ -29,7 +29,7 @@ import { installVnWalkthrough } from "./vn-walkthrough.mjs";
 import { installMusic } from "./music.mjs";
 import { installVndbGateway } from "./vndb-gateway.mjs";
 import { installVnRequests } from "./vn-requests.mjs";
-import { installWishes } from "./wishes.mjs";
+import { addStarterWishes, installWishes } from "./wishes.mjs";
 import { tvmazePoster } from "./tvmaze-poster.mjs";
 import { createUpstreamCache } from "./upstream-cache.mjs";
 import { createMalAccountResolver } from "./mal-account.mjs";
@@ -281,6 +281,7 @@ installMusic(app, { cached, anilist, asyncRoute, log: (message) => console.warn(
 installVndbGateway(app, { log: (message) => console.warn(message) });
 installVnRequests(app, { log: (message) => console.warn(message), csrf });
 installWishes(app, { csrf, safeEqual, redis: sessions.client, log: (message) => console.warn(message) });
+if (sessions.client) addStarterWishes(sessions.client).catch(() => console.warn("The starter wishes could not be added."));
 app.get("/api/discover/studio/:id", rateLimit({windowMs:60000,limit:12,standardHeaders:"draft-7",legacyHeaders:false,message:{error:"Too many studio requests. Please wait a minute before retrying."}}), asyncRoute(async(req,res)=>{
   const id=Number(req.params.id);
   if(!Number.isInteger(id)||id<1||id>1000000)return res.status(400).json({error:"Invalid studio ID."});
