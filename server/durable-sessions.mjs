@@ -41,6 +41,7 @@ export async function openSessionStore({ url = process.env.REDIS_URL, production
   return {
     store,
     kind: "redis",
+    client,
     close: async () => { if (client.isOpen) await client.close(); },
   };
 }

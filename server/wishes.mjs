@@ -2,6 +2,8 @@
 // Nothing is shown publicly. Wishes go to a private file on the server, one JSON line each, and photos go to a
 // private folder. Only the owner can read them, with the secret ADMIN_TOKEN, through /api/admin/wishes.
 // Without ADMIN_TOKEN, reading is switched off and the routes answer 404.
+// With REDIS_URL set, wishes and photos are kept in Redis instead: a host such as Render wipes its own disk on
+// every deploy, restart or idle sleep, and the files with it.
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -42,7 +44,46 @@ export function cleanWish(body) {
   return { message, name: rawName || "Anonymous", photos };
 }
 
-export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_FILE || ".wishes.jsonl", photosDir = process.env.WISH_PHOTOS_DIR || ".wish-photos", log = () => {} }) {
+// Where wishes are kept. Both stores have the same four operations.
+function fileStore(file, photosDir) {
+  const lines = async () => {
+    try {
+      return (await readFile(file, "utf8")).split("\n").filter(Boolean);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      return [];
+    }
+  };
+  return {
+    async savePhoto(name, data) {
+      await mkdir(photosDir, { recursive: true });
+      await writeFile(path.join(photosDir, name), data);
+    },
+    async add(entry) { await appendFile(file, `${JSON.stringify(entry)}\n`, "utf8"); },
+    lines,
+    async count() { return (await lines()).length; },
+    photo: (name) => readFile(path.join(photosDir, name)),
+  };
+}
+
+function redisStore(client) {
+  const list = "ct:wishes";
+  const photoKey = (name) => `ct:wish-photo:${name}`;
+  return {
+    async savePhoto(name, data) { await client.set(photoKey(name), data.toString("base64")); },
+    async add(entry) { await client.rPush(list, JSON.stringify(entry)); },
+    lines: () => client.lRange(list, 0, -1),
+    count: () => client.lLen(list),
+    async photo(name) {
+      const saved = await client.get(photoKey(name));
+      if (!saved) throw new Error("missing");
+      return Buffer.from(saved, "base64");
+    },
+  };
+}
+
+export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_FILE || ".wishes.jsonl", photosDir = process.env.WISH_PHOTOS_DIR || ".wish-photos", log = () => {}, redis = null }) {
+  const store = redis ? redisStore(redis) : fileStore(file, photosDir);
   // No limit on how many wishes can be sent: every valid wish is saved.
   app.post("/api/wishes", csrf, async (req, res) => {
     const wish = cleanWish(req.body);
@@ -50,14 +91,13 @@ export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_
     const id = randomUUID();
     const photoNames = [];
     try {
-      await mkdir(photosDir, { recursive: true });
       for (let i = 0; i < wish.photos.length; i += 1) {
         const name = `${id}-${i}.${wish.photos[i].ext}`;
-        await writeFile(path.join(photosDir, name), wish.photos[i].data);
+        await store.savePhoto(name, wish.photos[i].data);
         photoNames.push(name);
       }
       const entry = { id, at: new Date().toISOString(), name: wish.name, message: wish.message, photos: photoNames };
-      await appendFile(file, `${JSON.stringify(entry)}\n`, "utf8");
+      await store.add(entry);
     } catch (error) {
       log(`Wish could not be saved: ${error.message}`);
       return res.status(500).json({ error: "The wish could not be saved right now. Please try again later." });
@@ -67,13 +107,12 @@ export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_
 
   // Public, but only the number: the admin button shows how many wishes are waiting. Nothing inside them is shared.
   app.get("/api/wishes/count", async (req, res) => {
-    let count = 0;
     try {
-      count = (await readFile(file, "utf8")).split("\n").filter(Boolean).length;
-    } catch (error) {
-      if (error.code !== "ENOENT") return res.status(500).json({ error: "The count could not be read." });
+      const count = await store.count();
+      return res.set("Cache-Control", "no-store").json({ count });
+    } catch {
+      return res.status(500).json({ error: "The count could not be read." });
     }
-    return res.set("Cache-Control", "no-store").json({ count });
   });
 
   // Private: only with the secret token set in the server environment. Hidden entirely when it is not set.
@@ -88,11 +127,11 @@ export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_
 
   app.get("/api/admin/wishes", async (req, res) => {
     if (!hidden(req, res)) return undefined;
-    let lines = [];
+    let lines;
     try {
-      lines = (await readFile(file, "utf8")).split("\n").filter(Boolean);
-    } catch (error) {
-      if (error.code !== "ENOENT") return res.status(500).json({ error: "The wishes could not be read." });
+      lines = await store.lines();
+    } catch {
+      return res.status(500).json({ error: "The wishes could not be read." });
     }
     const wishes = lines.map((line) => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
     return res.set("Cache-Control", "no-store").json({ count: wishes.length, wishes });
@@ -104,7 +143,7 @@ export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_
     const name = req.params.name;
     if (!/^[0-9a-f-]{36}-[0-3]\.(jpg|png|webp|gif)$/.test(name)) return res.status(404).json({ error: "Not found." });
     try {
-      const data = await readFile(path.join(photosDir, name));
+      const data = await store.photo(name);
       const type = name.endsWith(".jpg") ? "jpeg" : name.split(".").pop();
       return res.set("Cache-Control", "no-store").type(`image/${type}`).send(data);
     } catch {
