@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { readChristmas } from './site-theme.js';
-import { createVnYouTubeAudio } from './vn-youtube-audio.js';
 
 export const PLAYLIST = '/catbox/z7e8ku.mp3';
 // Played instead of PLAYLIST while Christmas mode is on. Same fades and transitions as the normal track.
-export const CHRISTMAS_VIDEO_ID = '-YZPHrNDQ3Y'; // https://youtu.be/-YZPHrNDQ3Y
+export const CHRISTMAS_PLAYLIST = 'https://file.garden/ayz3SQiHMic8z9lL/Christmas%20Music%20Playlist%20%F0%9F%8E%84%20Christmas%20Songs%20to%20Enjoy%20All%20Season.mp3';
 
 export function announceScene(scene) {
   window.dispatchEvent(new CustomEvent('ct-audio-scene', { detail: scene }));
@@ -24,14 +23,19 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
   const vnHold = useRef(false);
   const vnPlayer = useRef(false);
   const christmas = useRef(readChristmas());
+  // Christmas has its own audio element, so its track can be downloaded before the button is tapped.
   const holiday = useRef(null);
+  const preloaded = useRef(false);
+  const [holidayPreload] = useState(() => (readChristmas() ? 'auto' : 'none'));
+  const current = () => (christmas.current ? holiday.current : audio.current);
 
-  // The hidden YouTube player for Christmas mode. It is prepared silently, so a tap only has to press play.
-  function holidayPlayer() {
-    if (!holiday.current) holiday.current = createVnYouTubeAudio(CHRISTMAS_VIDEO_ID, 'Christmas background music');
-    return holiday.current;
+  function preloadHoliday() {
+    const h = holiday.current;
+    if (preloaded.current || !h || christmas.current || !enabledRef.current || navigator.connection?.saveData) return;
+    preloaded.current = true;
+    h.preload = 'auto';
+    h.load();
   }
-  const current = () => (christmas.current ? holidayPlayer() : audio.current);
 
   enabledRef.current = enabled;
 
@@ -80,6 +84,8 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
     
     // Try to start on any click anywhere on the site
     const interaction = () => { 
+      // Phones may ignore preloading until the visitor has touched the page.
+      preloadHoliday();
       if (enabledRef.current && current()?.paused) start(); 
     };
     
@@ -107,16 +113,12 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
     current().volume = 0.7 * Math.max(0, Math.min(1, Number(volumeRef.current) / 100));
     if (enabledRef.current) start();
 
-    // Christmas is off: get its player ready once the page is quiet, unless music is off or data is being saved.
-    const warm = setTimeout(() => {
-      if (enabledRef.current && !navigator.connection?.saveData) holidayPlayer();
-    }, 4000);
+    // Christmas is off: fetch its track once the page has settled, so switching it on starts at once.
+    const warm = setTimeout(preloadHoliday, 3000);
 
     return () => {
       clearInterval(timer.current);
       clearTimeout(warm);
-      holiday.current?.destroy();
-      holiday.current = null;
       window.removeEventListener('ct-christmas', xmas);
       window.removeEventListener('ct-vn-player', vp);
       window.removeEventListener('ct-vn-audio', vn);
@@ -141,6 +143,15 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
   useEffect(() => { fade(300); }, [volume]);
 
   return (
+    <>
+    <audio
+      data-background-holiday
+      ref={holiday}
+      src={CHRISTMAS_PLAYLIST}
+      loop
+      preload={holidayPreload}
+      onError={() => console.error("Audio failed to load.")}
+    />
     <audio
       data-background-playlist
       ref={audio}
@@ -149,5 +160,6 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
       preload="auto"
       onError={(e) => console.error("Audio failed to load.")}
     />
+    </>
   );
 }
