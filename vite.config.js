@@ -17,6 +17,12 @@ export default defineConfig({
     proxy: {
       // 🟢 ADD THIS: Proxy TMDB Images to fix Android 6 Mixed Content blocks
       // Music files are served from the same origin (Android 6 cannot load catbox directly).
+      "/christmas-music.mp3": {
+        target: "https://file.garden",
+        changeOrigin: true,
+        rewrite: () => "/ayz3SQiHMic8z9lL/Christmas%20Music%20Playlist%20%F0%9F%8E%84%20Christmas%20Songs%20to%20Enjoy%20All%20Season.mp3",
+        secure: true,
+      },
       "/catbox": {
         target: "https://files.catbox.moe",
         changeOrigin: true,
