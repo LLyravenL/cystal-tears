@@ -3,7 +3,9 @@ import { readChristmas } from './site-theme.js';
 
 export const PLAYLIST = '/catbox/z7e8ku.mp3';
 // Played instead of PLAYLIST while Christmas mode is on. Same fades and transitions as the normal track.
-export const CHRISTMAS_PLAYLIST = 'https://file.garden/ayz3SQiHMic8z9lL/Christmas%20Music%20Playlist%20%F0%9F%8E%84%20Christmas%20Songs%20to%20Enjoy%20All%20Season.mp3';
+// The file lives on file.garden. It is relayed through this site, like the normal music, because
+// loading it from file.garden directly was very slow for visitors (see vercel.json).
+export const CHRISTMAS_PLAYLIST = '/christmas-music.mp3';
 
 export function announceScene(scene) {
   window.dispatchEvent(new CustomEvent('ct-audio-scene', { detail: scene }));
@@ -26,7 +28,7 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
   // Christmas has its own audio element, so its track can be downloaded before the button is tapped.
   const holiday = useRef(null);
   const preloaded = useRef(false);
-  const [holidayPreload] = useState(() => (readChristmas() ? 'auto' : 'none'));
+  const [christmasAtLoad] = useState(() => readChristmas());
   const current = () => (christmas.current ? holiday.current : audio.current);
 
   function preloadHoliday() {
@@ -149,7 +151,7 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
       ref={holiday}
       src={CHRISTMAS_PLAYLIST}
       loop
-      preload={holidayPreload}
+      preload={christmasAtLoad ? 'auto' : 'none'}
       onError={() => console.error("Audio failed to load.")}
     />
     <audio
@@ -157,7 +159,8 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
       ref={audio}
       src={PLAYLIST}
       loop
-      preload="auto"
+      // Not downloaded while Christmas is on, so it does not slow the Christmas track down.
+      preload={christmasAtLoad ? 'none' : 'auto'}
       onError={(e) => console.error("Audio failed to load.")}
     />
     </>
