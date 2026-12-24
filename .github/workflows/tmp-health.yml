@@ -1,0 +1,13 @@
+name: tmp-health
+on: { push: { branches: ['arena/16fb6c79-cystal-tears'], paths: ['.github/workflows/tmp-health.yml'] } }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in $(seq 1 32); do
+            r=$(curl -sS -m 90 -w ' http=%{http_code}' https://cystal-tears-1.onrender.com/api/health 2>&1)
+            case "$r" in *'"storage"'*) break;; esac
+            sleep 15
+          done
+          echo "::notice::after $i tries: $r"
