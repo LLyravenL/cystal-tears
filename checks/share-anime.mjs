@@ -47,7 +47,7 @@ const cases = [
         return Response.json({ data: { mal_id: 5680, title: "Perfect Blue", title_english: "Perfect Blue", synopsis: "Synopsis.", images: { jpg: { large_image_url: "https://cdn/x.jpg" } } } });
       }
       if (u.includes("api.themoviedb.org/3/search/movie")) {
-        return Response.json({ results: [{ title: "Perfect Blue", original_language: "ja", genre_ids: [53], backdrop_path: "/backdrop.jpg" }] });
+        return Response.json({ results: [{ title: "Perfect Blue", original_language: "ja", genre_ids: [16], backdrop_path: "/backdrop.jpg" }] });
       }
       if (u.includes("api.themoviedb.org/3/search/tv")) return Response.json({ results: [] });
       throw new Error("unexpected " + u);
