@@ -26,7 +26,9 @@ function lastClosed() {
 
 export default function HolidayPopup() {
   const [open, setOpen] = useState(false);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true); // on unless the visitor mutes it
+  const [blocked, setBlocked] = useState(false); // the browser refused sound before the visitor touched the page
+  const audible = sound && !blocked;
   const [source, setSource] = useState(HOLIDAY_VIDEO);
   const video = useRef(null);
   const close = useRef(null);
@@ -47,7 +49,8 @@ export default function HolidayPopup() {
     closedInMemory = Date.now();
     try { localStorage.setItem(KEY, String(closedInMemory)); } catch { /* memory copy still works */ }
     setOpen(false);
-    setSound(false);
+    setSound(true);
+    setBlocked(false);
     schedule(REPEAT_MS);
   }, [schedule]);
 
@@ -66,33 +69,57 @@ export default function HolidayPopup() {
     return () => window.removeEventListener("keydown", key, true);
   }, [open, dismiss]);
 
-  // Muted autoplay is the only kind every browser allows. The background music steps aside while the video has sound.
+  // Play with sound. A browser that has not seen a tap on the page yet refuses that, so the video then plays
+  // muted and the sound comes on with the first tap or key press.
   useEffect(() => {
     const element = video.current;
     if (!open || !element) return;
-    element.muted = !sound;
-    element.play()?.catch(() => {});
-  }, [open, sound, source]);
+    element.muted = !audible;
+    element.play()?.catch((error) => {
+      if (error?.name !== "NotAllowedError" || element.muted) return;
+      element.muted = true;
+      setBlocked(true);
+      element.play()?.catch(() => {});
+    });
+  }, [open, audible, source]);
+
+  const turnSound = useCallback((on) => {
+    const element = video.current;
+    // Changed inside the tap itself, which is what iPhones require.
+    if (element) { element.muted = !on; element.play()?.catch(() => {}); }
+    setSound(on);
+    setBlocked(false);
+  }, []);
 
   useEffect(() => {
-    if (!open || !sound) return undefined;
+    if (!open || !blocked || !sound) return undefined;
+    // The speaker and close buttons do their own thing.
+    const first = (event) => { if (!event.target?.closest?.(".holiday-popup button")) turnSound(true); };
+    window.addEventListener("pointerup", first, true);
+    window.addEventListener("keydown", first, true);
+    return () => { window.removeEventListener("pointerup", first, true); window.removeEventListener("keydown", first, true); };
+  }, [open, blocked, sound, turnSound]);
+
+  // The background music steps aside while the video has sound.
+  useEffect(() => {
+    if (!open || !audible) return undefined;
     window.dispatchEvent(new window.CustomEvent("ct-popup-audio", { detail: true }));
     return () => window.dispatchEvent(new window.CustomEvent("ct-popup-audio", { detail: false }));
-  }, [open, sound]);
+  }, [open, audible]);
 
   if (!open) return null;
   return createPortal(
     <div className="holiday-popup" role="dialog" aria-modal="true" aria-label="Holiday greeting" onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
       <div className="holiday-popup-box">
         <div className="holiday-popup-frame">
-          <video ref={video} src={source} autoPlay muted loop playsInline preload="auto"
+          <video ref={video} src={source} autoPlay loop playsInline preload="auto"
             onError={() => setSource(HOLIDAY_VIDEO_DIRECT)} />
-          <button type="button" className="holiday-popup-sound" onClick={() => setSound((on) => !on)} aria-label={sound ? "Mute video" : "Unmute video"}>
-            {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+          <button type="button" className="holiday-popup-sound" onClick={() => turnSound(!audible)} aria-label={audible ? "Mute video" : "Unmute video"}>
+            {audible ? <Volume2 size={20} /> : <VolumeX size={20} />}
           </button>
         </div>
         <button ref={close} type="button" className="holiday-popup-close" onClick={dismiss} aria-label="Close holiday greeting"><X size={20} /></button>
-        <p>Merry Christmas from Crystal Tears! May your days be cosy, your cocoa warm and your watchlist never-ending.</p>
+        <p>Merry Christmas! Thanks for spending a bit of your holiday here. Grab something warm, put on a good show and enjoy yourself.</p>
       </div>
     </div>,
     document.body,
