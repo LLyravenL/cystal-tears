@@ -885,11 +885,27 @@ export function watchAndTranslate(t) {
   if (typeof MutationObserver !== "function") return () => {};
   const run = () => translateTree(document.body, t);
   run();
+  // Speed: only the parts that changed are looked at again. Re-reading the whole page after every small change
+  // (a clock, a new row) took time on every such frame.
+  const changed = new Set();
   let queued = false;
-  const observer = new MutationObserver(() => {
-    if (queued) return;
+  const flush = () => {
+    queued = false;
+    for (const node of changed) {
+      if (!node.isConnected) continue;
+      if (node.nodeType === 1) translateTree(node, t);
+      else if (node.nodeType === 3 && node.parentElement && !SKIP_TAGS.has(node.parentElement.tagName)) translateNode(node, t);
+    }
+    changed.clear();
+  };
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "childList") record.addedNodes.forEach((node) => changed.add(node));
+      else changed.add(record.target);
+    }
+    if (queued || !changed.size) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; run(); });
+    requestAnimationFrame(flush);
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: TRANSLATABLE_ATTRIBUTES });
   return () => observer.disconnect();

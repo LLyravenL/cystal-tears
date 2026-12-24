@@ -4205,3 +4205,21 @@ html[data-ct-density="spacious"] .shelf-row { gap: 17px; }
   font-size: 12px;
   background: #eef8f4e0;
 }
+
+/* Speed: on wide screens only the fixed wallpaper is visibly behind the sidebar, yet its live blur was worked out again
+   every time a bubble or snowflake moved, which made the whole page stutter. A small copy of the wallpaper, already
+   blurred, looks the same and is drawn once. It is sized like the wallpaper (1376x768, "cover") and shifted by the
+   sidebar's place on screen; a pinned background would be repainted during scrolling. Phones keep their own drawer. */
+@media (min-width: 761px) {
+  html.ct-frosted-still .aero-app .sidebar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background:
+      linear-gradient(160deg, #e4fbffb3, #b7eff0a6 40%, #8cd3c580),
+      linear-gradient(180deg, #3ebde51a, #b5efef38 40%, #dffaf18c) -26px -24px / 100vw 100vh no-repeat,
+      url("/aero-world-frost.jpg")
+        calc((100vw - max(100vw, 179.17vh)) / 2 - 26px) calc((100vh - max(55.81vw, 100vh)) / 2 - 24px) /
+        max(100vw, 179.17vh) auto no-repeat,
+      #b7eff0;
+  }
+}
