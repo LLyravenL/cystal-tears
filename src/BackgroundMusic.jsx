@@ -24,6 +24,7 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
   const hold = useRef(false);
   const vnHold = useRef(false);
   const vnPlayer = useRef(false);
+  const popupHold = useRef(false); // the holiday greeting is playing with sound
   const christmas = useRef(readChristmas());
   // Christmas has its own audio element, so its track can be downloaded before the button is tapped.
   const holiday = useRef(null);
@@ -43,7 +44,7 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
 
   function fade(ms = 5000) {
     // Mutes the main music on the Creator page
-    const sceneVolume = (hold.current || vnHold.current || vnPlayer.current) ? 0 : duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
+    const sceneVolume = (hold.current || vnHold.current || vnPlayer.current || popupHold.current) ? 0 : duck.current ? 0 : ({ entrance: 0.7, title: 0.3, watch: 0, together: 0, creator: 0, music: 0 }[scene.current] ?? 0.5);
     const end = sceneVolume * Math.max(0, Math.min(1, Number(volumeRef.current) / 100));
 
     clearInterval(timer.current);
@@ -106,6 +107,8 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
     window.addEventListener('ct-christmas', xmas);
     window.addEventListener('ct-vn-player', vp);
     window.addEventListener('ct-vn-audio', vn);
+    const popup = (e) => { popupHold.current = !!e.detail; fade(popupHold.current ? 300 : 1000); };
+    window.addEventListener('ct-popup-audio', popup);
     window.addEventListener('ct-audio-scene', sc);
     window.addEventListener('ct-tribute-audio', tr);
     window.addEventListener('ct-audio-room', room);
@@ -124,6 +127,7 @@ export default function BackgroundMusic({ enabled, volume = 70 }) {
       window.removeEventListener('ct-christmas', xmas);
       window.removeEventListener('ct-vn-player', vp);
       window.removeEventListener('ct-vn-audio', vn);
+      window.removeEventListener('ct-popup-audio', popup);
       window.removeEventListener('ct-audio-scene', sc);
       window.removeEventListener('ct-tribute-audio', tr);
       window.removeEventListener('ct-audio-room', room);
