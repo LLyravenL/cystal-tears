@@ -343,6 +343,9 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     root.classList.toggle("ct-graphics-no-shadows", !graphics.softShadows);
     root.classList.toggle("ct-graphics-no-glow", !graphics.glowEffects);
     root.classList.toggle("ct-graphics-no-transitions", !graphics.pageTransitions);
+    // Speed: the sidebar can use a ready-blurred copy of the wallpaper (see App.css) while the look is unchanged by
+    // the visitor's own settings. A dimmed backdrop or a light blur still needs the live effect.
+    root.classList.toggle("ct-frosted-still", graphics.glassPanels && graphics.backgroundBrightness === 100 && graphics.glassBlur >= 10);
     root.classList.toggle("ct-graphics-low", graphics.preset === "low");
     root.classList.toggle("ct-artwork-soft", graphics.artworkQuality === "soft");
     root.classList.toggle("ct-artwork-balanced", graphics.artworkQuality === "balanced");
@@ -355,7 +358,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     root.style.setProperty("--ct-interface-scale", `${(graphics.interfaceScale || 100) / 100}`);
     root.dataset.ctDensity = graphics.layoutDensity || "comfortable";
     return () => {
-      ["ct-motion-reduced","ct-graphics-no-waves","ct-graphics-no-glass","ct-graphics-no-reflections","ct-graphics-no-shadows","ct-graphics-no-glow","ct-graphics-no-transitions","ct-graphics-low","ct-artwork-soft","ct-artwork-balanced","ct-girl-silhouette","ct-menu-no-art"].forEach((name) => root.classList.remove(name));
+      ["ct-motion-reduced","ct-graphics-no-waves","ct-graphics-no-glass","ct-graphics-no-reflections","ct-graphics-no-shadows","ct-graphics-no-glow","ct-graphics-no-transitions","ct-frosted-still","ct-graphics-low","ct-artwork-soft","ct-artwork-balanced","ct-girl-silhouette","ct-menu-no-art"].forEach((name) => root.classList.remove(name));
       ["--ct-background-brightness","--ct-glass-blur","--ct-glow-strength","--ct-interface-scale"].forEach((name) => root.style.removeProperty(name));
       delete root.dataset.ctDensity;
     };
