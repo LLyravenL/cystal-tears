@@ -5,6 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          {
           X='https://file.garden/ayz3SQiHMic8z9lL/Christmas%20Music%20Playlist%20%F0%9F%8E%84%20Christmas%20Songs%20to%20Enjoy%20All%20Season.mp3'
           for U in "$X" https://files.catbox.moe/z7e8ku.mp3; do
             echo "===== $U"
@@ -17,3 +18,5 @@ jobs:
           print('id3 bytes',n,'has Xing/Info',b'Xing' in d or b'Info' in d,'first bytes',d[:12])
           P
           done
+          } > out.txt 2>&1 || true
+          echo "::notice::$(sed 's/\r//' out.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
