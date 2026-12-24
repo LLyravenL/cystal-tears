@@ -3,7 +3,7 @@ import { readChristmas } from './site-theme.js';
 
 export const PLAYLIST = '/catbox/z7e8ku.mp3';
 // Played instead of PLAYLIST while Christmas mode is on. Same fades and transitions as the normal track.
-export const CHRISTMAS_PLAYLIST = 'https://files.catbox.moe/txngto.m4a';
+export const CHRISTMAS_PLAYLIST = 'https://file.garden/ayz3SQiHMic8z9lL/Christmas%20Music%20Playlist%20%F0%9F%8E%84%20Christmas%20Songs%20to%20Enjoy%20All%20Season.mp3';
 
 export function announceScene(scene) {
   window.dispatchEvent(new CustomEvent('ct-audio-scene', { detail: scene }));
