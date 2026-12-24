@@ -310,7 +310,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     // A saved graphics profile always wins. Without one, a fresh session on a weak device
     // (phone / tablet, low cores, low memory, data-saver, reduced motion) starts on the
     // light-weight "low" profile instead of the default "high" one — the "high" profile
-    // (20px glass blur, 80 ambient particles, parallax) is what froze the Downloads button
+    // (20px glass blur, 80 ambient particles) is what froze the Downloads button
     // on phones and tablets before it could even open the episode list.
     if (saved && typeof saved === "object" && !Array.isArray(saved)) {
       return { ...GRAPHICS_DEFAULTS, ...saved };
@@ -342,7 +342,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     root.classList.toggle("ct-graphics-no-reflections", !graphics.reflections);
     root.classList.toggle("ct-graphics-no-shadows", !graphics.softShadows);
     root.classList.toggle("ct-graphics-no-glow", !graphics.glowEffects);
-    root.classList.toggle("ct-graphics-no-parallax", !graphics.parallaxBackdrop);
     root.classList.toggle("ct-graphics-no-transitions", !graphics.pageTransitions);
     root.classList.toggle("ct-graphics-low", graphics.preset === "low");
     root.classList.toggle("ct-artwork-soft", graphics.artworkQuality === "soft");
@@ -356,7 +355,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     root.style.setProperty("--ct-interface-scale", `${(graphics.interfaceScale || 100) / 100}`);
     root.dataset.ctDensity = graphics.layoutDensity || "comfortable";
     return () => {
-      ["ct-motion-reduced","ct-graphics-no-waves","ct-graphics-no-glass","ct-graphics-no-reflections","ct-graphics-no-shadows","ct-graphics-no-glow","ct-graphics-no-parallax","ct-graphics-no-transitions","ct-graphics-low","ct-artwork-soft","ct-artwork-balanced","ct-girl-silhouette","ct-menu-no-art"].forEach((name) => root.classList.remove(name));
+      ["ct-motion-reduced","ct-graphics-no-waves","ct-graphics-no-glass","ct-graphics-no-reflections","ct-graphics-no-shadows","ct-graphics-no-glow","ct-graphics-no-transitions","ct-graphics-low","ct-artwork-soft","ct-artwork-balanced","ct-girl-silhouette","ct-menu-no-art"].forEach((name) => root.classList.remove(name));
       ["--ct-background-brightness","--ct-glass-blur","--ct-glow-strength","--ct-interface-scale"].forEach((name) => root.style.removeProperty(name));
       delete root.dataset.ctDensity;
     };
