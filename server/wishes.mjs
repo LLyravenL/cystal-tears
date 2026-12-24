@@ -82,6 +82,31 @@ function redisStore(client) {
   };
 }
 
+// The first wishes in the inbox, added at the owner's request.
+export const STARTER_WISHES = [
+  "Merry Christmas, dev! Thanks for building such a cosy place to watch anime.",
+  "Hope your holidays are full of good food, good sleep and zero bugs.",
+  "I came for one episode and stayed for the whole season. Happy holidays!",
+  "You can really tell this site was made with love. Have a wonderful Christmas!",
+  "Thank you for all the little details, especially the snow. Enjoy your break, you've earned it.",
+  "Wishing you a warm Christmas and a new year full of great anime.",
+  "Please rest a little today. The site can wait, and we'll still be here. Merry Christmas!",
+];
+
+// Adds them to Redis once. The marker stops later restarts from adding them again.
+export async function addStarterWishes(redis) {
+  const marker = "ct:wishes:starter-added";
+  if (!(await redis.set(marker, "1", { NX: true }))) return false;
+  const at = new Date().toISOString();
+  try {
+    await redis.rPush("ct:wishes", STARTER_WISHES.map((message) => JSON.stringify({ id: randomUUID(), at, name: "Anonymous", message, photos: [] })));
+  } catch (error) {
+    await redis.del(marker);
+    throw error;
+  }
+  return true;
+}
+
 export function installWishes(app, { csrf, safeEqual, file = process.env.WISHES_FILE || ".wishes.jsonl", photosDir = process.env.WISH_PHOTOS_DIR || ".wish-photos", log = () => {}, redis = null }) {
   const store = redis ? redisStore(redis) : fileStore(file, photosDir);
   // No limit on how many wishes can be sent: every valid wish is saved.
