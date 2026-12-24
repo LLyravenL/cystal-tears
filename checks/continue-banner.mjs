@@ -1,5 +1,5 @@
-// Continue Watching banner order: TMDB first, then Kitsu (never the forest default), then the title's
-// Catbox picture only, and otherwise the cover, zoomed to fill the widescreen frame.
+// Continue Watching banner order: the title's Catbox picture first, then TMDB, then Kitsu (never the
+// forest default), and otherwise the cover, zoomed to fill the widescreen frame.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -9,19 +9,18 @@ const start = app.indexOf("export function HistoryThumb");
 const thumb = app.slice(start, app.indexOf("function HistoryShelf(", start));
 
 const tests = [
-  ["TMDB is asked first and returned when it has a banner", () => {
+  ["the title's Catbox picture is used first", () => {
+    const catbox = thumb.indexOf("userTitleBackdropCandidates(mal, ani)[0]");
+    assert.ok(catbox > 0 && catbox < thumb.indexOf("fetchTMDbBannerCached(name)"), "Catbox comes before TMDB");
+    assert.match(thumb, /if \(catbox\) return catbox;/);
+  }],
+  ["TMDB comes second, before Kitsu", () => {
     const tmdb = thumb.indexOf("fetchTMDbBannerCached(name)");
-    const kitsu = thumb.indexOf("loadKitsuBanner(kitsuKey)");
-    assert.ok(tmdb > 0 && kitsu > tmdb, "TMDB comes before Kitsu");
+    assert.ok(tmdb > 0 && thumb.indexOf("loadKitsuBanner(kitsuKey)") > tmdb);
     assert.match(thumb, /if \(tmdb\) return tmdb;/);
   }],
-  ["Kitsu comes second, and the forest default never counts as a banner", () => {
+  ["Kitsu comes third, and the forest default never counts as a banner", () => {
     assert.match(thumb, /if \(kitsu && kitsu !== KITSU_DEFAULT_BANNER\) return kitsu;/);
-  }],
-  ["with no TMDB or Kitsu, only the title's Catbox picture is used, never the cover", () => {
-    const catbox = thumb.indexOf("userTitleBackdropCandidates(mal, ani)[0]");
-    assert.ok(catbox > thumb.indexOf("KITSU_DEFAULT_BANNER"), "Catbox is after Kitsu");
-    assert.match(thumb, /return userTitleBackdropCandidates\(mal, ani\)\[0\] \|\| "";/);
   }],
   ["with nothing else, the card falls back to the cover (empty banner)", () => {
     assert.match(thumb, /setBanner\(url \|\| ""\)/);

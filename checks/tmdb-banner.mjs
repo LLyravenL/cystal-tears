@@ -9,15 +9,15 @@ const cases = [
     ];
     assert.equal(pickTmdbBackdrop(results, "Perfect Blue"), "/anim.jpg");
   }],
-  ["falls back to an exact Japanese title match when the genre is not Animation", () => {
+  ["never takes a same-named live-action title (genres without Animation)", () => {
     const results = [
       { title: "Perfect Blue", original_title: "Perfect Blue", original_language: "ja", genre_ids: [53, 18], backdrop_path: "/film.jpg" },
     ];
-    assert.equal(pickTmdbBackdrop(results, "Perfect Blue"), "/film.jpg");
+    assert.equal(pickTmdbBackdrop(results, "Perfect Blue"), null);
   }],
   ["matches names that differ only in case or punctuation", () => {
     const results = [
-      { name: "Perfect-Blue!", original_name: "パーフェクトブルー", original_language: "ja", genre_ids: [53], backdrop_path: "/x.jpg" },
+      { name: "Perfect-Blue!", original_name: "パーフェクトブルー", original_language: "ja", genre_ids: [16], backdrop_path: "/x.jpg" },
     ];
     assert.equal(pickTmdbBackdrop(results, "perfect blue"), "/x.jpg");
   }],
