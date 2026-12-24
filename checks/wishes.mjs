@@ -109,6 +109,35 @@ const tests = [
   ["there is no public route that lists wishes", async () => {
     assert.equal((await fetch(`${base}/api/wishes`)).status, 404);
   }],
+  ["with Redis, wishes and photos are kept there, so a restart with an empty disk loses nothing", async () => {
+    const kept = new Map(), list = [];
+    const redis = {
+      set: async (k, v) => { kept.set(k, v); }, get: async (k) => kept.get(k) ?? null,
+      rPush: async (_k, v) => { list.push(v); }, lRange: async () => [...list], lLen: async () => list.length,
+    };
+    const start = async () => {
+      const other = express();
+      other.use(express.json({ limit: "8mb" }));
+      const empty = mkdtempSync(path.join(tmpdir(), "wishes-redis-"));
+      installWishes(other, { csrf, safeEqual, redis, file: path.join(empty, "w.jsonl"), photosDir: path.join(empty, "p") });
+      const listening = other.listen(0, "127.0.0.1");
+      await new Promise((r) => listening.once("listening", r));
+      return { listening, url: `http://127.0.0.1:${listening.address().port}`, empty };
+    };
+    const first = await start();
+    const sent = await fetch(`${first.url}/api/wishes`, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": "token-ok" }, body: JSON.stringify({ message: "kept", photos: [PNG] }) });
+    assert.equal(sent.status, 201);
+    first.listening.close();
+    const second = await start();
+    assert.deepEqual(await (await fetch(`${second.url}/api/wishes/count`)).json(), { count: 1 });
+    const inbox = await (await fetch(`${second.url}/api/admin/wishes`, { headers: ADMIN })).json();
+    assert.equal(inbox.wishes[0].message, "kept");
+    const photo = await fetch(`${second.url}/api/admin/wish-photos/${inbox.wishes[0].photos[0]}`, { headers: ADMIN });
+    assert.equal(photo.status, 200);
+    assert.ok(Buffer.from(await photo.arrayBuffer()).equals(Buffer.from(PNG.split(",")[1], "base64")));
+    assert.deepEqual(readdirSync(second.empty), [], "nothing is written to the disk");
+    second.listening.close();
+  }],
 ];
 
 let passed = 0;
