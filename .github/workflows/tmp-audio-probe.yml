@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for U in https://cystal-tears-git-arena-cbb98e11-cystal-tears-no-team-9b22.vercel.app/christmas-music.mp3 https://cystal-tears.vercel.app/catbox/z7e8ku.mp3; do
+          for U in https://aero-anime.netlify.app/catbox/z7e8ku.mp3 https://cystal-tears-no-team-9b22.vercel.app/catbox/z7e8ku.mp3 https://crystal-tears.vercel.app/catbox/z7e8ku.mp3 https://cystal-tears-git-main-no-team-9b22.vercel.app/catbox/z7e8ku.mp3 https://deploy-preview-601--aero-anime.netlify.app/christmas-music.mp3; do
             for n in 1 2; do
               r=$(curl -sS -m 60 -o /dev/null -r 0-1048575 -w 'status=%{http_code} type=%{content_type} bytes=%{size_download} firstbyte=%{time_starttransfer}s total=%{time_total}s' "$U" || true)
               echo "::notice title=probe::$U $r"
