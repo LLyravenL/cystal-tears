@@ -1959,9 +1959,9 @@ function Spotlight({ heroes, saved, onWatch, onSave, compact }) {
 }
 
 // Continue Watching card image, in this order:
-//   1. the TMDB backdrop for the title;
-//   2. the Kitsu banner (the forest default does not count);
-//   3. the title's Catbox picture, when it has one (only that, never the cover);
+//   1. the title's Catbox picture, when it has one;
+//   2. the TMDB backdrop for the title;
+//   3. the Kitsu banner (the forest default does not count);
 //   4. otherwise the cover. The cover is vertical, and the card crops it with object-fit: cover,
 //      so it is zoomed in to fill the widescreen frame.
 // The cover shows while the lookups are still running, so a card is never empty.
@@ -1975,11 +1975,13 @@ export function HistoryThumb({ anime }) {
     let cancel = false;
     setBanner("");
     (async () => {
+      const catbox = userTitleBackdropCandidates(mal, ani)[0];
+      if (catbox) return catbox;
       const tmdb = await fetchTMDbBannerCached(name).catch(() => null);
       if (tmdb) return tmdb;
       const kitsu = kitsuKey ? await loadKitsuBanner(kitsuKey).catch(() => "") : "";
       if (kitsu && kitsu !== KITSU_DEFAULT_BANNER) return kitsu;
-      return userTitleBackdropCandidates(mal, ani)[0] || "";
+      return "";
     })().then((url) => { if (!cancel) setBanner(url || ""); });
     return () => { cancel = true; };
   }, [name, kitsuKey, mal, ani]);

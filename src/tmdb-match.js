@@ -8,16 +8,20 @@ export function sameName(a, b) {
   const clean = value => {
     let text = String(value || "").toLowerCase();
     if (typeof text.normalize === "function") text = text.normalize("NFKC");
-    return text.replace(/[\s!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~・：！？。、「」『』（）［］〜～]+/g, "");
+    return text.replace(/[\s!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~・：！？。、「」『』（）［］〜～★☆♥♡♪]+/g, "");
   };
   const x = clean(a), y = clean(b);
   return x !== "" && x === y;
 }
 
+/** A Japanese live-action film or drama often has the same name as the anime (Lovely★Complex).
+ * Genre 16 is TMDB's "Animation"; an entry that lists other genres only is not the anime. */
+const isLiveAction = item => Array.isArray(item.genre_ids) && item.genre_ids.length > 0 && item.genre_ids.indexOf(16) === -1;
+
 /** Only accept an exact title match. A TMDB search can include unrelated anime;
  * being Japanese animation alone is not proof that it is this title. */
 export function pickTmdbBannerMatch(results, title) {
-  const matches = (results || []).filter(item => item && item.backdrop_path && item.original_language === "ja" &&
+  const matches = (results || []).filter(item => item && item.backdrop_path && item.original_language === "ja" && !isLiveAction(item) &&
     [item.title, item.name, item.original_title, item.original_name].some(name => sameName(name, title)));
   return matches.find(item => item.genre_ids && item.genre_ids.indexOf(16) !== -1) || matches[0] || null;
 }
@@ -49,7 +53,7 @@ export function pickTitleTmdbBackdrop(found, { names = [], format, year } = {}) 
   const unique = new Map();
   for (const kind of allowed) {
     for (const item of found?.[kind] || []) {
-      if (!item || !item.backdrop_path || item.original_language !== "ja") continue;
+      if (!item || !item.backdrop_path || item.original_language !== "ja" || isLiveAction(item)) continue;
       const titles = [item.title, item.name, item.original_title, item.original_name];
       if (!titles.some(candidate => requestedNames.some(name => sameName(candidate, name)))) continue;
       const date = kind === "movie" ? item.release_date : item.first_air_date;
