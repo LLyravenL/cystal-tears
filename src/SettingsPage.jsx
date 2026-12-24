@@ -491,7 +491,6 @@ export default function SettingsPage({
         <SectionHeading aside="BACKGROUND & ATMOSPHERE">Environment</SectionHeading>
         <SettingsSwitch label="Animated wave backdrop" description="Show the flowing water ribbons behind full-screen settings." icon={Waves} checked={graphics.backgroundWaves} onChange={(value) => setGraphic("backgroundWaves", value)} />
         <SettingsSwitch label="Floating glass bubbles" description="Decorative bubbles drift through the website background." icon={Sparkles} checked={graphics.ambientBubbles} onChange={(value) => setGraphic("ambientBubbles", value)} />
-        <SettingsSwitch label="Parallax scenery" description="Allow decorative backdrops to shift gently with the page." icon={Move} checked={graphics.parallaxBackdrop} onChange={(value) => setGraphic("parallaxBackdrop", value)} />
         <SettingsRange label="Particle density" description="How many ambient bubbles appear at once." value={graphics.ambientParticles} onChange={(value) => setGraphic("ambientParticles", value)} />
         <SettingsRange label="Background brightness" description="Adjust the luminosity of the site’s ambient backdrop." value={graphics.backgroundBrightness} onChange={(value) => setGraphic("backgroundBrightness", value)} />
         <SectionHeading aside="SURFACES & LIGHT">Interface rendering</SectionHeading>
@@ -546,7 +545,6 @@ export default function SettingsPage({
         <p className="os-panel-intro">Tune the ambient details around pages. These options never hide anime artwork or page content.</p>
         <SettingsSwitch label="Floating bubbles" description="Show the soft ambient bubbles in the site background." icon={Sparkles} checked={graphics.ambientBubbles} onChange={(value) => setGraphic("ambientBubbles", value)} />
         <SettingsRange label="Bubble density" description="Control how many glass bubbles float at once." value={graphics.ambientParticles} onChange={(value) => setGraphic("ambientParticles", value)} />
-        <SettingsSwitch label="Parallax scenery" description="Let decorative backdrops shift gently as you explore." icon={Move} checked={graphics.parallaxBackdrop} onChange={(value) => setGraphic("parallaxBackdrop", value)} />
         <InfoCard icon={Compass} title="A calm place to wander">Turn ambient details off whenever you want a quieter page.</InfoCard>
       </>;
       case "watching": return <>
