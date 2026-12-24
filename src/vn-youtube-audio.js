@@ -10,22 +10,22 @@ export function youtubeVideoId(url) {
   } catch { return null; }
 }
 
-export function createVnYouTubeAudio(videoId) {
+export function createVnYouTubeAudio(videoId, label = "Visual novel soundtrack") {
   // A DOM event target also works in older Android WebViews.
   const events = document.createElement("span");
   const host = document.createElement("div");
-  host.setAttribute("data-vn-soundtrack", videoId);
+  host.setAttribute(label === "Visual novel soundtrack" ? "data-vn-soundtrack" : "data-background-video", videoId);
   host.setAttribute("aria-hidden", "true");
   host.style.cssText = "position:fixed;left:-10000px;top:0;width:200px;height:200px;opacity:.01;pointer-events:none;";
   const frame = document.createElement("iframe");
-  frame.title = "Visual novel soundtrack";
+  frame.title = label;
   frame.width = "200"; frame.height = "200";
   frame.allow = "autoplay; encrypted-media";
   frame.tabIndex = -1;
   frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
   const origin = "https://www.youtube.com";
   frame.src = `${origin}/embed/${videoId}?autoplay=0&controls=0&playsinline=1&enablejsapi=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`;
-  let volume = 0, ready = false, wanted = false, destroyed = false;
+  let volume = 0, ready = false, wanted = false, destroyed = false, playing = false;
   let pending = null, resolvePlay, rejectPlay, watchdog;
   const post = message => { if (!destroyed) frame.contentWindow?.postMessage(JSON.stringify(message), origin); };
   const command = (func, args = []) => post({event:"command",func,args});
@@ -63,6 +63,7 @@ export function createVnYouTubeAudio(videoId) {
       start();
     }
     const state = message.event === "onStateChange" ? Number(message.info) : Number(message.info?.playerState);
+    if (state === 1 || state === 2 || state === 0) playing = state === 1;
     if (state === 1) {
       if (wanted) settle(); else command("pauseVideo");
     } else if (state === 0 && wanted) { command("seekTo", [0, true]); command("playVideo"); }
@@ -74,18 +75,21 @@ export function createVnYouTubeAudio(videoId) {
     get volume() { return volume; },
     set volume(value) { volume = Math.max(0, Math.min(1, Number(value) || 0)); if (ready) command("setVolume", [Math.round(volume * 100)]); },
     loop: true,
+    get paused() { return !wanted; },
     addEventListener: (...args) => events.addEventListener(...args),
     removeEventListener: (...args) => events.removeEventListener(...args),
     play() {
       if (destroyed) return Promise.reject(new Error("Soundtrack closed"));
       if (pending) return pending;
+      // Already playing: the player sends no new state, so waiting for one would time out and pause it.
+      if (wanted && playing) return Promise.resolve();
       wanted = true;
       pending = new Promise((resolve,reject) => { resolvePlay=resolve; rejectPlay=reject; });
       const result = pending;
       watchdog = setTimeout(() => { wanted=false; command("pauseVideo"); settle(new Error("Playback did not start")); }, 12000);
       start(); return result;
     },
-    pause() { wanted=false; command("pauseVideo"); },
+    pause() { wanted=false; playing=false; command("pauseVideo"); settle(new Error("Paused")); },
     destroy() {
       if (destroyed) return;
       wanted=false; command("pauseVideo"); settle(new Error("Soundtrack closed"));
