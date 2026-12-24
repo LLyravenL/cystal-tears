@@ -1,0 +1,13 @@
+name: tmp-frame
+on: { push: { branches: ['arena/f1ba1082-cystal-tears'], paths: ['.github/workflows/tmp-frame.yml'] } }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sS -m 120 -o v.mp4 https://files.catbox.moe/2uil7n.mp4
+          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg >/dev/null
+          ffmpeg -v error -i v.mp4 -vf "fps=1/3,scale=240:180,tile=3x2" -frames:v 1 -q:v 9 t.jpg
+          ffmpeg -i v.mp4 -vf cropdetect=limit=40:round=2:reset=0 -f null - 2>&1 | grep -o 'crop=[0-9:]*' | sort | uniq -c | sort -rn | head -4 > c.txt
+          echo "::notice title=crop::$(tr '\n' ';' < c.txt)"
+          echo "::notice title=img::$(base64 -w0 t.jpg)"
