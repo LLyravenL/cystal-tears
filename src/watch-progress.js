@@ -366,19 +366,34 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
 }
 
 const RESUME_FALLBACK_ORIGINS = { aniembed: "https://plyr.animex.one", anixo: "https://anixo.buzz", vidrift: "https://embed.vidrift.net" };
+// A seek sent before the player has loaded its media is silently dropped by some players
+// (Koenigsegg announced ready before it could seek, so the one-shot version never landed and the
+// episode restarted). So the seek is repeated until the player reports it is at the saved position,
+// with a cap on attempts and on how long after opening the episode it keeps trying. Once the player
+// is there — or anywhere ahead of it, because the viewer seeked — it never seeks again this visit.
+const RESUME_MAX_ATTEMPTS = 20;
+const RESUME_WINDOW_MS = 60000;
+const RESUME_RETRY_MS = 1200;
+const RESUME_TOLERANCE = 6;
 
 // "Resume where I left off" for the players that take a seek command instead of a start parameter:
-// Porsche (AniEmbed `seek`), Koenigsegg (anixo `seek`) and Ferrari (VidRift `resume`). The seek is
-// sent once per player mount, when the player announces it is ready; a player that never announces
-// gets one more try a few seconds in, in case its ready beat raced past this listener. The mount
-// key changes with the episode, provider and audio, which is exactly when the frame remounts.
+// Porsche (AniEmbed `seek`), Koenigsegg (anixo `seek`) and Ferrari (VidRift `resume`). The seek
+// answers the player's ready and play beats, is retried whenever a progress beat still reports the
+// start of the episode, and goes to the origin the player actually answers from (an embed can be
+// served from a host other than its URL). The mount key changes with the episode, provider and
+// audio, which is exactly when the frame remounts.
 export function usePlayerResume({ protocol, seconds, frameRef, enabled = true, mountKey = "" }) {
   useEffect(() => {
     if (!enabled || !seconds || !(protocol in RESUME_FALLBACK_ORIGINS)) return undefined;
-    let sent = false;
-    let fallback = null;
+    const startedAt = Date.now();
+    let attempts = 0;
+    let lastSentAt = 0;
+    let arrived = false;
+    let lastOrigin = RESUME_FALLBACK_ORIGINS[protocol];
+    let retryTimer = null;
+    const exhausted = () => arrived || attempts >= RESUME_MAX_ATTEMPTS || Date.now() - startedAt > RESUME_WINDOW_MS;
     const send = (origin) => {
-      if (sent) return;
+      if (exhausted() || Date.now() - lastSentAt < RESUME_RETRY_MS) return;
       const frame = frameRef?.current?.querySelector("iframe") || null;
       if (!frame?.contentWindow) return;
       try {
@@ -386,25 +401,39 @@ export function usePlayerResume({ protocol, seconds, frameRef, enabled = true, m
         else if (protocol === "anixo") frame.contentWindow.postMessage({ command: "seek", time: seconds }, origin);
         else frame.contentWindow.postMessage({ type: "vidrift:resume", currentTime: seconds }, origin);
       } catch { return; }
-      sent = true;
-      if (fallback) clearTimeout(fallback);
+      attempts += 1;
+      lastSentAt = Date.now();
+      if (origin) lastOrigin = origin;
     };
     const onMessage = (event) => {
       const frame = frameRef?.current?.querySelector("iframe") || null;
       if (!frame || event.source !== frame.contentWindow) return;
+      if (event.origin) lastOrigin = event.origin;
+      // A progress beat says where the player really is: still near the start means the seek did
+      // not land (or has not been sent yet), so ask again; at or past the saved position, done.
+      const detail = progressDetailFromMessage(event, frame, protocol === "aniembed" ? "https://plyr.animex.one" : "", protocol);
+      if (detail && Number.isFinite(detail.time)) {
+        if (detail.time >= seconds - RESUME_TOLERANCE) arrived = true;
+        else send(event.origin || lastOrigin);
+        return;
+      }
       const data = messageData(event.data);
       if (!data) return;
-      if (protocol === "aniembed" && event.origin === "https://plyr.animex.one" && data.source === "aniembed" && data.name === "ready") send(event.origin);
+      if (protocol === "aniembed" && event.origin === "https://plyr.animex.one" && data.source === "aniembed" && (data.name === "ready" || data.name === "play")) send(event.origin);
       else if (protocol === "anixo" && ANIXO_HOSTS.includes(String(event.origin || "").toLowerCase()) &&
-        (data.type === "aniembed:ready" || (data.source === "jwplayer" && data.event === "ready"))) send(event.origin);
+        (data.type === "aniembed:ready" || data.type === "aniembed:play" || (data.source === "jwplayer" && (data.event === "ready" || data.event === "play")))) send(event.origin);
       else if (protocol === "vidrift" && event.origin === "https://embed.vidrift.net" &&
         typeof data.type === "string" && data.type.startsWith("vidrift:")) send(event.origin);
     };
     window.addEventListener("message", onMessage);
-    fallback = setTimeout(() => send(RESUME_FALLBACK_ORIGINS[protocol]), 6000);
+    // Backstop for a player that never beats: keep asking the origin it was last heard from.
+    retryTimer = setInterval(() => {
+      if (exhausted()) clearInterval(retryTimer);
+      else send(lastOrigin);
+    }, 4000);
     return () => {
       window.removeEventListener("message", onMessage);
-      if (fallback) clearTimeout(fallback);
+      if (retryTimer) clearInterval(retryTimer);
     };
   }, [protocol, seconds, enabled, mountKey, frameRef]);
 }
