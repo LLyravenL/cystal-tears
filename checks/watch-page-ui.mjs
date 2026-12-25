@@ -96,7 +96,7 @@ try {
   provider = 'astonmartin';
   await render();
   const anigatoFrame = document.querySelector('.player-frame iframe');
-  assert.equal(anigatoFrame.getAttribute('src'), 'https://anigato.lol/embed/anime/9921/1?audio=dub&watermark=CrystalTears', 'Aston Martin uses the AniGato anime embed');
+  assert.equal(anigatoFrame.getAttribute('src'), 'https://anigato.lol/embed/anime/9921/1?audio=dub&watermark=CrystalTears&t=50', 'Aston Martin uses the AniGato anime embed, resumed where the episode was left off');
   assert.equal(anigatoFrame.getAttribute('referrerpolicy'), 'origin', 'AniGato receives the requested referrer policy');
   assert.match(anigatoFrame.getAttribute('allow'), /autoplay/, 'AniGato keeps autoplay enabled');
   await send('https://wrong.example', anigatoFrame.contentWindow, { event: 'time', time: 200, duration: 200 });
