@@ -30,7 +30,7 @@ way to ask for it. The last reported position is kept beside the progress fracti
 - Hennessey (PlayAPI): `startAt=` in the embed URL.
 - Pagani (ani.pm): `start=` in the embed URL, the same extra key the room player uses.
 - Bugatti (VidStuck): `progress=` in the embed URL, its documented start position in seconds.
-- Porsche (AniEmbed): a `seek` command once the player announces `ready`.
+- Porsche (AniEmbed): a `seek` command once the player announces `ready`, repeated while its progress beats still report the start of the episode (a seek sent before the media loads is dropped).
 - Koenigsegg (anixo): a `{ command: "seek", time }` message once the player announces `ready`.
 - Ferrari (VidRift): a `vidrift:resume` command with `currentTime`, sent on the player's first report.
 

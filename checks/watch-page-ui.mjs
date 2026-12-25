@@ -137,6 +137,27 @@ try {
   assert.match(document.querySelector('#watch-episode-progress-1').textContent, /50 percent/, 'portrait receives trusted player progress');
   assert.equal(document.querySelector('.watch-episode-progress i').style.width, '50%');
   assert.equal(document.querySelector('.episode-art-card').getAttribute('aria-describedby'), 'watch-episode-progress-1');
+  // Koenigsegg resume: the seek lands on ready, is repeated while the player still reports the
+  // start of the episode, and stops once the player reports the saved position.
+  localStorage.setItem('ct-episode-progress-v1:9921', JSON.stringify({ 1: { f: 0.5, t: 600 } }));
+  episode = 1; provider = 'koenigsegg';
+  await render();
+  const koenigFrame = document.querySelector('.player-frame iframe');
+  assert.ok(koenigFrame, 'Koenigsegg player frame renders');
+  const seeks = [];
+  koenigFrame.contentWindow.postMessage = (message, origin) => seeks.push({ message, origin });
+  await send('https://anixo.buzz', koenigFrame.contentWindow, { type: 'aniembed:ready' });
+  assert.equal(seeks.length, 1, 'Koenigsegg is told to seek on ready');
+  assert.deepEqual(seeks[0], { message: { command: 'seek', time: 600 }, origin: 'https://anixo.buzz' }, 'the seek carries the saved position to the serving origin');
+  await send('https://anixo.buzz', koenigFrame.contentWindow, { type: 'aniembed:timeupdate', currentTime: 2, duration: 1200 });
+  assert.equal(seeks.length, 1, 'no instant re-seek while the first one settles');
+  await new Promise((resolve) => setTimeout(resolve, 1300));
+  await send('https://anixo.buzz', koenigFrame.contentWindow, { type: 'aniembed:timeupdate', currentTime: 3, duration: 1200 });
+  assert.equal(seeks.length, 2, 'the seek repeats when the player still reports the start');
+  await send('https://anixo.buzz', koenigFrame.contentWindow, { type: 'aniembed:timeupdate', currentTime: 605, duration: 1200 });
+  await new Promise((resolve) => setTimeout(resolve, 1300));
+  await send('https://anixo.buzz', koenigFrame.contentWindow, { type: 'aniembed:timeupdate', currentTime: 606, duration: 1200 });
+  assert.equal(seeks.length, 2, 'no more seeks once the player is at the saved position');
   console.log('PASS: landscape and portrait watch controls, folder, backdrop, episode selection and trusted progress');
 } finally {
   if (root) await act(async () => root.unmount());
