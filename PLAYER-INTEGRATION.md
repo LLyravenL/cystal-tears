@@ -18,6 +18,22 @@ The room player uses `https://anilink.cc/watch/{anilistId}/{episode}?variant={su
 
 Porsche serves `https://plyr.animex.one/e/{anilistId}/{episode}?autoplay=1` and follows the AniEmbed PostMessage contract: messages use `source: "aniembed"`, commands use `version: 1`, `type: "command"`, `name`, `requestId`, and `data`, with `command-result` replies. The host listens for `progress`, `play`, `pause`, `seeked`, and `ended`, publishes its position through the room telemetry event, and guests send documented `seek`, `play`, and `pause` commands to their own iframe with drift correction. The backend accepts Porsche telemetry through the same `SYNCED_PROVIDERS` gate as McLaren and Pagani. The watch page reads the same protocol for the per-episode progress bars (`progress: "aniembed"`), gated on the exact iframe origin and source.
 
+## Resume playback (solo watch page)
+
+Opening an episode again resumes where it was left off on this device, for every server that offers a
+way to ask for it. The last reported position is kept beside the progress fraction (in seconds) by
+`src/watch-progress.js`, and `resumeSecondsFor` returns it unless the episode was barely started
+(under 15 seconds) or essentially finished (95% or more). Each server is then asked in its own way:
+
+- McLaren (AniLink): `start=` in the embed URL (the documented room catch-up parameter).
+- Aston Martin (AniGato): `t=` in the embed URL (the start offset its embed docs describe).
+- Hennessey (PlayAPI): `startAt=` in the embed URL.
+- Pagani (ani.pm): `start=` in the embed URL, the same extra key the room player uses.
+- Bugatti (VidStuck): `progress=` in the embed URL, its documented start position in seconds.
+- Porsche (AniEmbed): a `seek` command once the player announces `ready`.
+- Koenigsegg (anixo): a `{ command: "seek", time }` message once the player announces `ready`.
+- Ferrari (VidRift): a `vidrift:resume` command with `currentTime`, sent on the player's first report.
+
 ## Solo episode progress bars
 
 The watch page stores the last reported position per episode on this device only when the McLaren (AniLink) or Porsche (AniEmbed) iframe sends a valid `anilink-player:progress` event with both a finite `position` and `duration` in its payload. Opening an episode is not playback progress. Unsupported providers and events without a duration remain unknown, although a previously reported position remains visible as the last known value. The same origin (`https://anilink.cc`) and iframe-source checks apply; storage is optional.

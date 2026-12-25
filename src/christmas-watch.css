@@ -338,6 +338,11 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   html[data-site-theme="christmas"].xmas-theatre .xmas-ambience {
     opacity: 0;
   }
+  /* Theatre mode: the page-wide string of lights along the bottom edge comes off, so it never sits
+     under the subtitles. The string of lights around the player itself (ambience mode) stays. */
+  html[data-site-theme="christmas"].xmas-theatre #xmas-strand {
+    display: none !important;
+  }
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
     position: fixed;
     top: 30px;
