@@ -23,7 +23,7 @@ const cases = [
     assert.ok(app.includes('ferrari: { label: "Ferrari"'));
     assert.ok(app.includes('bugatti: { label: "Bugatti", bugatti: true'));
     assert.ok(catalogue.includes('return ferrariEmbedUrl(show.id, position.season, position.episode, { title, logo })'));
-    assert.ok(catalogue.includes('return bugattiEmbedUrl(show.id, position.season, position.episode)'));
+    assert.ok(catalogue.includes('return bugattiEmbedUrl(show.id, position.season, position.episode, startAt)'));
   }],
   ["Ferrari and Bugatti URLs use the TMDB TV id, season, episode and configured params", () => {
     assert.equal(FERRARI_COLOR, "00a8ce");

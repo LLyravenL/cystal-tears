@@ -14,7 +14,8 @@ for (const audio of ['sub', 'dub']) {
   assert.equal(provider.url(1887, 24, audio), `https://anime.playapi.cyou/embed?id=1887&ep=24&server=flixcloud&audio=${audio}`);
 }
 assert.ok(app.includes('else src = p.url(id, episode, variant);'), 'watch-together uses direct provider URL');
-assert.ok(app.includes('else if (!p.aniPM && !p.ferrari) src = p.url(playerId, episode, variant);'), 'solo uses direct provider URL');
+assert.ok(app.includes('else if (!p.aniPM && !p.ferrari) {') && app.includes('src = p.url(playerId, episode, variant);'), 'solo uses direct provider URL');
+assert.ok(app.includes('provider === "hennessey") src += `&startAt=${resumeAt}`'), 'solo resumes Hennessey at the saved position');
 assert.ok(app.includes('key={`${playerId}-${episode}-${provider}-${variant}`}'), 'solo iframe resets on episode/audio/provider changes');
 assert.ok(app.includes('key={`${id}-${episode}-${variant}-${provider}`}'), 'room iframe resets on selection changes');
 assert.ok(app.includes('(!special && p.variant) || special?.type === "megaplay"') && app.includes('<select aria-label="Audio language"'), 'standard audio selector is retained');

@@ -22,8 +22,11 @@ export function ferrariEmbedUrl(tvId, season, episode, options = {}) {
   return FERRARI_ORIGIN + "/embed/tv/" + tvId + "/" + season + "/" + episode + "?" + query;
 }
 
-export function bugattiEmbedUrl(tvId, season, episode) {
-  return "https://vidstuck.cc/embed/tv/" + tvId + "/" + season + "/" + episode + "?branding=CrystalTears&loading=2&back=true";
+// VidStuck's `progress` parameter is a start position in seconds: the embed opens there instead of
+// at the beginning, which is how Bugatti resumes an episode where it was left off.
+export function bugattiEmbedUrl(tvId, season, episode, startAt = 0) {
+  const base = "https://vidstuck.cc/embed/tv/" + tvId + "/" + season + "/" + episode + "?branding=CrystalTears&loading=2&back=true";
+  return startAt > 0 ? base + "&progress=" + Math.floor(startAt) : base;
 }
 
 // seasons: the "seasons" array from TMDB /tv/{id} ({ season_number, episode_count }).

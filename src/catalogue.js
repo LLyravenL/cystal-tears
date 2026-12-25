@@ -322,11 +322,11 @@ export async function fetchFerrariUrl(title, number) {
 /**
  * Bugatti embed URL (iShowStream) for an anime episode, or null when TMDB has no TV match.
  */
-export async function fetchBugattiUrl(title, number) {
+export async function fetchBugattiUrl(title, number, startAt = 0) {
   const resolved = await resolveTmdbShowPosition(title, number);
   if (!resolved) return null;
   const { show, position } = resolved;
-  return bugattiEmbedUrl(show.id, position.season, position.episode);
+  return bugattiEmbedUrl(show.id, position.season, position.episode, startAt);
 }
 
 // Per-session cache for fetchTMDbBannerCached (Continue Watching cards).
