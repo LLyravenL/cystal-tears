@@ -66,7 +66,7 @@ import "./watch-performance.css";
 import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
-import { useEpisodeProgress, announceEpisodeProgress, crossedAutoNext, autoNextThreshold } from "./watch-progress.js";
+import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, autoNextThreshold } from "./watch-progress.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
@@ -1568,13 +1568,15 @@ function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowE
   );
 }
 
-function FerrariFrame({ title, episode, iframeTitle }) {
-  // No popups and no top-level navigation: the same sandbox the Hennessey player uses.
+function FerrariFrame({ title, episode, iframeTitle, startAt = 0 }) {
+  // No popups and no top-level navigation: the same sandbox the Hennessey player uses. Its resume
+  // position is sent as a seek command once the player is ready (see usePlayerResume), not in the URL.
   return <TmdbEmbedFrame label="Ferrari" resolveUrl={fetchFerrariUrl} title={title} episode={episode} iframeTitle={iframeTitle} sandbox="allow-scripts allow-same-origin allow-presentation allow-fullscreen" />;
 }
 
-function BugattiFrame({ title, episode, iframeTitle }) {
-  return <TmdbEmbedFrame label="Bugatti" resolveUrl={fetchBugattiUrl} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
+function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
+  // VidStuck takes the resume position as its `progress` start parameter, resolved into the URL.
+  return <TmdbEmbedFrame label="Bugatti" resolveUrl={(title, episode) => fetchBugattiUrl(title, episode, startAt)} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
 // A title that plays as several YouTube parts per episode. The parts play in order, each one starting
@@ -2218,12 +2220,12 @@ function MiniAnime({ anime, onWatch }) {
 // The order of attempts is what was asked for: hard subtitles preferred first, soft second. Hard is
 // `hardsub=1`, a preference in their documentation ("where the episode has one"), so it is safe to ask
 // for on every episode; soft is the plain embed their own site hands a visitor.
-function AniPM({ id, episode, variant }) {
+function AniPM({ id, episode, variant, startAt = 0 }) {
   const [step, setStep] = useState(0); // 0: hard, on the first mirror. Then mirrors, then soft.
   const [exhausted, setExhausted] = useState(false);
   const plan = useMemo(() => paganiPlan(), []);
   const current = plan[Math.min(step, plan.length - 1)];
-  const src = anipmUrl(id, episode, variant, current.hard ? { hardsub: "1" } : {}, { api: false, origin: current.origin });
+  const src = anipmUrl(id, episode, variant, { ...(current.hard ? { hardsub: "1" } : {}), ...(startAt > 0 ? { start: String(startAt) } : {}) }, { api: false, origin: current.origin });
 
   useEffect(() => {
     let cancelled = false;
@@ -2499,6 +2501,13 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
     return () => { cancel = true; };
   }, [malId, fillerEnabled]);
 
+  // Resume where this episode was left off on this device. Read once per episode and server, so the
+  // player URL stays still while the episode plays: a start offset in the URL for the players that
+  // take one (McLaren, Aston Martin, Hennessey, Pagani, Bugatti), and a seek command for the
+  // players that accept one (Porsche, Koenigsegg, Ferrari).
+  const resumeAt = useMemo(() => resumeSecondsFor(playerId, episode), [playerId, episode, provider]);
+  usePlayerResume({ protocol: special?.progress || p.progress, seconds: resumeAt, frameRef, enabled: !special, mountKey: `${playerId}-${episode}-${provider}-${variant}` });
+
   let src = "";
   if (special?.type === "youtube") src = `https://www.youtube.com/embed/${special.id}`;
   else if (special?.type === "playlist") src = `https://www.youtube.com/embed/videoseries?list=${special.id}`;
@@ -2507,7 +2516,12 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   else if (special?.type === "megaplay") src = megaplayUrl(special, episode, variant);
 
   else if (p.bugatti) src = "";
-  else if (!p.aniPM && !p.ferrari) src = p.url(playerId, episode, variant);
+  else if (!p.aniPM && !p.ferrari) {
+    src = p.url(playerId, episode, variant);
+    if (resumeAt > 0 && provider === "mclaren") src += `&start=${resumeAt}`;
+    else if (resumeAt > 0 && provider === "astonmartin") src += `&t=${resumeAt}`;
+    else if (resumeAt > 0 && provider === "hennessey") src += `&startAt=${resumeAt}`;
+  }
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
   const episodeProgress = useEpisodeProgress({ animeId: playerId, episode, provider, protocol: special?.progress || p.progress, special, src, frameRef });
@@ -2592,12 +2606,12 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
             ) : !special && p.aniPM ? (
-              <AniPM id={playerId} episode={episode} variant={variant} />
+              <AniPM id={playerId} episode={episode} variant={variant} startAt={resumeAt} />
 
             ) : !special && p.ferrari ? (
-              <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+              <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
             ) : !special && p.bugatti ? (
-              <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+              <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
             ) : (
               <div className="player-frame-inner">
                 <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
@@ -2708,12 +2722,12 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
             ) : special?.type === "bilibili" ? (
               <BilibiliFrame special={special} episode={episode} title={`${titleOf(anime)} — Lamborghini player`} />
             ) : !special && p.aniPM ? (
-              <AniPM id={playerId} episode={episode} variant={variant} />
+              <AniPM id={playerId} episode={episode} variant={variant} startAt={resumeAt} />
 
             ) : !special && p.ferrari ? (
-              <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+              <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
             ) : !special && p.bugatti ? (
-              <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} />
+              <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
             ) : (
               <div className="player-frame-inner">
                 <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
