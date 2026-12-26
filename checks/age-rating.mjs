@@ -36,6 +36,8 @@ const cases = [
     const css = readFileSync(new URL("../src/title-age-rating.css", import.meta.url), "utf8");
     assert.match(css, /\.title-age-rating \{\s*\n\s*display: none;/, "hidden by default (mobile/portrait untouched)");
     assert.match(css, /@media \(orientation: landscape\) and \(min-width: 761px\)/, "landscape wide screens only");
+    assert.match(css, /linear-gradient\(165deg/, "tinted glass like the facts card, not plain white");
+    assert.match(page, /<ShieldCheck size=\{13\}/, "heading carries the shield icon");
   }],
 ];
 let failed = 0;
