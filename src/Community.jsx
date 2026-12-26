@@ -887,7 +887,7 @@ function monday(date) {
 }
 
 // 🟢 SCHEDULE PAGE
-export function SchedulePage({ onWatch }) {
+export function SchedulePage({ onWatch, parentalMax = null }) {
   const [offset, setOffset] = useState(0);
   const [chosen, setChosen] = useState(() => dateKey(new Date()));
   const [items, setItems] = useState([]);
@@ -930,7 +930,7 @@ export function SchedulePage({ onWatch }) {
       }).filter(item => item.media);
       
       mapped.sort((a, b) => a.airingAt - b.airingAt);
-      const keepMedia = new Set(await excludeDonghuaAndHentai(mapped.map((item) => item.media)));
+      const keepMedia = new Set(await excludeDonghuaAndHentai(mapped.map((item) => item.media), undefined, parentalMax));
       if (!cancel) setItems(mapped.filter((item) => keepMedia.has(item.media)));
     };
 
@@ -1029,7 +1029,7 @@ export function SchedulePage({ onWatch }) {
 }
 
 // 🟢 NEWS PAGE
-export function NewsPage({ upcoming, onWatch }) {
+export function NewsPage({ upcoming, onWatch, parentalMax = null }) {
   const [tab, setTab] = useState("articles");
   const [feed, setFeed] = useState(null);
   const [airing, setAiring] = useState([]);
@@ -1061,7 +1061,7 @@ export function NewsPage({ upcoming, onWatch }) {
       .then(async (data) => {
         if (!cancel && data.data) {
           const mapped = data.data.map((item) => ({ id: item.mal_id, media: mapJikanAnime(item), episode: "TBA", airingAt: Date.now() / 1000 })).filter((item) => item.media);
-          const keepMedia = new Set(await excludeDonghuaAndHentai(mapped.map((item) => item.media)));
+          const keepMedia = new Set(await excludeDonghuaAndHentai(mapped.map((item) => item.media), undefined, parentalMax));
           if (!cancel) setAiring(mapped.filter((item) => keepMedia.has(item.media)));
         }
       })
