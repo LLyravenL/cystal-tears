@@ -3,6 +3,7 @@ import fallbackTags from './discover-tags.json';
 import { GENRES, DEMOGRAPHICS, blank, safeTag, discover, tagIdsByName } from './discover-api.js';
 import { fetchJikan } from './catalogue.js';
 import { isExcludedAnime } from './excluded-titles.js';
+import { exceedsAgeRating } from './age-rating.js';
 import './christmas-discover.css';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './discover-polish.css';
@@ -20,7 +21,8 @@ function pageWindow(current, last) {
 
 const formats = [['TV', 'TV'], ['MOVIE', 'Movie'], ['OVA', 'OVA'], ['ONA', 'ONA'], ['SPECIAL', 'Special'], ['MUSIC', 'Music'], ['TV_SHORT', 'TV Short']];
 
-export default function Discover({ category, initialGenre = 'All', saved, onWatch, onSave, Grid }) {
+export default function Discover({
+  parentalMax = null, category, initialGenre = 'All', saved, onWatch, onSave, Grid }) {
   const initial = () => ({
     ...blank,
     genres: initialGenre !== 'All' ? [initialGenre] : [],
@@ -106,13 +108,13 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
     setError(''); 
     setData(null);
     
-    discover(applied, page)
+    discover(applied, page, parentalMax)
       .then(d => { if (id === serial.current) setData(d); })
       .catch(e => { if (id === serial.current) setError(e.message); })
       .finally(() => { if (id === serial.current) setBusy(false); });
       
     return () => { serial.current++; };
-  }, [applied, page, retry]);
+  }, [applied, page, retry, parentalMax]);
 
   function tag(name, mode) {
     setDraft(f => ({
@@ -264,7 +266,7 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
 
       {data && (
         <>
-          <Grid items={(data.media || []).filter(a => !isExcludedAnime(a))} saved={saved} onWatch={onWatch} onSave={onSave} empty="No matches. Try clearing a filter." />
+          <Grid items={(data.media || []).filter(a => !isExcludedAnime(a) && !exceedsAgeRating(a.rating, parentalMax))} saved={saved} onWatch={onWatch} onSave={onSave} empty="No matches. Try clearing a filter." />
           <nav className="discover-pager" aria-label="Discover pages">
             <button type="button" disabled={page === 1 || busy} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft size={15} aria-hidden="true" /> Previous

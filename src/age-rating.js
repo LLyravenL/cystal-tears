@@ -32,3 +32,31 @@ export function ageRatingFromMal(rating) {
   if (!known) return { code, badge: code, label: label || code, text: "", tone: "other" };
   return { code, badge: known.badge, label: label || known.badge, text: known.text, tone: known.tone };
 }
+
+export const AGE_RATING_LEVELS = ["G", "PG", "PG-13", "R", "R+"];
+
+export const AGE_RATING_LABELS = {
+  G: "All ages",
+  PG: "Children",
+  "PG-13": "Teens 13+",
+  R: "17+ (violence & profanity)",
+  "R+": "17+ (mild nudity)",
+};
+
+// Where a MAL rating sits on the G -> R+ ladder (Rx above it), or -1 when MAL has no
+// rating we recognise for the title.
+export function ageRatingLevel(rating) {
+  const parsed = ageRatingFromMal(rating);
+  if (!parsed) return -1;
+  if (parsed.code === "Rx") return AGE_RATING_LEVELS.length;
+  const index = AGE_RATING_LEVELS.indexOf(parsed.code);
+  return index >= 0 ? index : -1;
+}
+
+// True when the rating is known and above the chosen maximum. Unknown ratings are
+// never hidden by this alone.
+export function exceedsAgeRating(rating, maxCode) {
+  const max = AGE_RATING_LEVELS.indexOf(maxCode);
+  if (max < 0) return false;
+  return ageRatingLevel(rating) > max;
+}

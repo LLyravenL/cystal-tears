@@ -66,7 +66,7 @@ import "./watch-performance.css";
 import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
-import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, autoNextThreshold } from "./watch-progress.js";
+import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai } from "./catalogue.js";
@@ -672,6 +672,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     setCatalogLoading(true);
     setCatalogError("");
     
+    const parentalMax = watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null;
     const loadCatalogue = async () => {
       try {
         const results = await Promise.allSettled([
@@ -686,7 +687,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
         const shelfItems = results.map((res) => res.status === 'fulfilled' ? res.value.data.map(mapJikanAnime).filter(Boolean) : []);
         // No donghua or adult titles on any shelf — AniList knows each MAL id's country and
         // adult flag, Jikan does not say. The curated spotlight goes through the same check.
-        const kept = new Set(await excludeDonghuaAndHentai([...shelfItems.flat(), ...featured]));
+        const kept = new Set(await excludeDonghuaAndHentai([...shelfItems.flat(), ...featured], undefined, parentalMax));
         if (cancel) return;
         const [popular, trending, upcoming, season] = shelfItems.map((items) => items.filter((item) => kept.has(item)));
         const spotlight = featured.filter((item) => kept.has(item));
@@ -714,7 +715,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
 
     loadCatalogue();
     return () => { cancel = true; };
-  }, [reload]);
+  }, [reload, watchPreferences.parentalEnabled, watchPreferences.parentalMax]);
   
   // Keep Sprout's candidates, but give the shelf a deterministic new order each day
   // or when the connected profile / locally saved titles change.
@@ -820,16 +821,17 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     if (!query) { setSearchResults([]); return; }
     let cancel = false;
     setSearchLoading(true);
+    const parentalMax = watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null;
     setSearchError("");
     fetchJikan(`anime?q=${encodeURIComponent(query)}&limit=25`)
       .then(async (d) => {
-        const items = await excludeDonghuaAndHentai(d.data.map(mapJikanAnime).filter(Boolean));
+        const items = await excludeDonghuaAndHentai(d.data.map(mapJikanAnime).filter(Boolean), undefined, parentalMax);
         if (!cancel) setSearchResults(items);
       })
       .catch((e) => { if (!cancel) setSearchError(e.message); })
       .finally(() => { if (!cancel) setSearchLoading(false); });
     return () => { cancel = true; };
-  }, [query]);
+  }, [query, watchPreferences.parentalEnabled, watchPreferences.parentalMax]);
   
   const heroes = catalog.spotlight;
   
@@ -1245,7 +1247,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           )}
 
           <div style={{ display: view === "discover" ? "block" : "none" }}>
-            <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} Grid={AnimeGrid} />
+            <Discover key={`${discoverSearch}-${section}-${genre}`} category={discoverSearch ? null : section} initialGenre={genre} saved={savedIndex} onWatch={openTitle} onSave={toggleSave} parentalMax={watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null} Grid={AnimeGrid} />
           </div>
 
           {view === "search" && (
@@ -1287,8 +1289,8 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
             </>
           )}
           
-          {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} />}
-          {view === "schedule" && <SchedulePage onWatch={openTitle} />}
+          {view === "news" && <NewsPage upcoming={catalog.upcoming} onWatch={openTitle} parentalMax={watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null} />}
+          {view === "schedule" && <SchedulePage onWatch={openTitle} parentalMax={watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null} />}
           {view === "stats" && <Suspense fallback={<div className="stats-state" role="status">{t("Loading statistics…")}</div>}><StatsView account={account} onSignIn={() => nav("profile")} onWatch={openTitle} /></Suspense>}
           {view === "profile" && <AccountPage account={account} localEntries={allSaved.filter((item) => item.status)} onWatch={openTitle} />}
           
@@ -1302,6 +1304,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
               anime={selected} 
               account={account} 
               accountControl={accountControl} 
+              parentalMax={watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null}
               menuControl={<button className="icon-button mobile-menu" aria-label="Toggle navigation" onClick={() => setMenu(!menu)}><Menu size={21}/></button>} 
               initialEpisode={episode} 
               variant={variant} 
@@ -2538,20 +2541,26 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   }
   const episodeEnabled = specialEpisodesSelectable(special);
   const total = specialEpisodeTotal(special, detail?.episodes || 0);
-  const episodeProgress = useEpisodeProgress({ animeId: playerId, episode, provider, protocol: special?.progress || p.progress, special, src, frameRef });
+  const { fractions: episodeProgress, remainingSeconds } = useEpisodeProgress({ animeId: playerId, episode, provider, protocol: special?.progress || p.progress, special, src, frameRef });
   // Autoplay needs a progress feed from this player. A player without one gets a note instead.
   const progressFeed = Boolean(special?.progress || p.progress);
   const canAutoNext = autoNext && progressFeed && episodeEnabled && total > 0 && episode < total && detail?.status !== "NOT_YET_RELEASED";
   const autoNextSeen = useRef({ episode: null, last: 0 });
   useEffect(() => {
     const now = episodeProgress[episode];
-    if (typeof now !== "number") return;
+    const left = remainingSeconds?.[episode];
+    if (typeof now !== "number" && typeof left !== "number") return;
     const seen = autoNextSeen.current;
-    if (seen.episode !== episode) { autoNextSeen.current = { episode, last: now }; return; }
-    const crossed = crossedAutoNext(seen.last, now, autoNextThreshold(autoNextAt));
+    if (seen.episode !== episode) { autoNextSeen.current = { episode, last: now, lastLeft: left }; return; }
+    // Seconds from the end first (99% means the last 2 seconds); a player that
+    // never reports a duration still crosses by percentage.
+    const crossed = typeof left === "number" && typeof seen.lastLeft === "number"
+      ? crossedAutoNextSeconds(seen.lastLeft, left, autoNextAt)
+      : crossedAutoNext(seen.last, now, autoNextThreshold(autoNextAt));
     seen.last = now;
+    seen.lastLeft = left;
     if (crossed && canAutoNext) onEpisode(episode + 1);
-  }, [episodeProgress, episode, canAutoNext, autoNextAt]);
+  }, [episodeProgress, remainingSeconds, episode, canAutoNext, autoNextAt]);
 
   // A full soft-green glass card marks episodes already opened on this device.
   const [visitedEpisodes, setVisitedEpisodes] = useState(() => loadVisitedEpisodes(malId));
