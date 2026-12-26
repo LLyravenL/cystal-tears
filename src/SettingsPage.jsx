@@ -23,21 +23,20 @@ const GROUPS = [
     { id: "connected", label: "Connected accounts", icon: Link2, search: "anilist myanimelist connect accounts" },
     { id: "data", label: "Data management", icon: Database, search: "export backup reset preferences" },
   ] },
+  { title: "Watching", items: [
+    { id: "watching", label: "Defaults", icon: Clapperboard, description: "Set the defaults for the next story you open.", search: "watching provider subtitles dub playback preferred player audio autoplay" },
+    { id: "history", label: "History & progress", icon: History, search: "watch history progress clear local" },
+    { id: "shortcuts-watching", label: "Playback shortcuts", icon: Gamepad2, search: "keyboard shortcuts watching episode keys controls fullscreen captions seek player" },
+  ] },
   { title: "Preferences", items: [
     { id: "theme", label: "Theme & addons", icon: Sparkles, search: "theme addons default christmas string lights ambience" },
-    { id: "browsing", label: "Browsing", icon: Compass, search: "browsing bubbles ambient effects" },
     { id: "graphics", label: "Graphics", icon: MonitorCog, search: "graphics quality low medium high ultra visuals waves glass" },
+    { id: "browsing", label: "Browsing", icon: Compass, search: "browsing bubbles ambient effects" },
     { id: "language", label: "Language", icon: Languages, search: "language locale interface english" },
-    { id: "watching", label: "Watching", icon: Clapperboard, search: "watching provider subtitles dub playback" },
-    { id: "history", label: "History & progress", icon: History, search: "watch history progress clear local" },
     { id: "sounds", label: "Sounds", icon: AudioWaveform, search: "sounds audio music volume tick" },
     { id: "motion", label: "Motion", icon: Move, search: "motion animation accessibility reduced" },
     { id: "eyes", label: "Eye protection", icon: Eye, search: "eye protection warm night filter glare comfort screen" },
-  ] },
-  { title: "Shortcuts", items: [
-    { id: "shortcuts-general", label: "General", icon: Keyboard, search: "keyboard shortcuts general navigation arrows home end" },
-    { id: "shortcuts-watching", label: "Watching", icon: Clapperboard, search: "keyboard shortcuts watching episode" },
-    { id: "shortcuts-player", label: "Player", icon: Gamepad2, search: "keyboard shortcuts player controls" },
+    { id: "shortcuts-general", label: "Keyboard shortcuts", icon: Keyboard, search: "keyboard shortcuts general navigation arrows home end" },
   ] },
 ];
 const PANELS = Object.fromEntries(GROUPS.flatMap((group) => group.items.map((item) => [item.id, item])));
@@ -46,7 +45,7 @@ const DESCRIPTIONS = {
   profile: "Your little corner of Crystal Tears.", connected: "Keep your anime accounts in sync.", data: "Your settings, exports and device-only history.",
   browsing: "Make the world around your pages feel just right.", graphics: "Find the sweet spot between speed, shine and detail.", language: "Choose the words you see around the site.",
   watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.", eyes: "A warm, softer tint over every page and video.",
-  "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.", "shortcuts-player": "Your video source provides its own playback controls.",
+  "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.",
 };
 const PROVIDERS = [
   ["mclaren", "McLaren"], ["koenigsegg", "Koenigsegg"], ["bugatti", "Bugatti"],
@@ -627,17 +626,14 @@ export default function SettingsPage({
       case "shortcuts-general": return <ShortcutList title="General shortcuts" rows={[["↑ / ↓", "Move between settings sections"], ["Home", "Jump to the first settings section"], ["End", "Jump to the last settings section"], ["Esc", "Close the settings screen"]]} />;
       case "shortcuts-watching": return <>
         <SectionHeading>Watching shortcuts</SectionHeading>
-        <InfoCard icon={Clapperboard} title="Shortcuts depend on the provider">Video providers run inside their own player frames, so their playback keys can differ. Use the controls shown by the selected provider.</InfoCard>
-        <SettingsSelect label="Default audio" description="Choose the audio track preference used for new titles." value={watchPreferences.defaultVariant === "dub" ? "dub" : "sub"} options={[["sub", "Subtitled"], ["dub", "Dubbed"]]} onChange={(value) => setWatchPref("defaultVariant", value)} />
-      </>;
-      case "shortcuts-player": return <>
-        <SectionHeading>Player controls</SectionHeading>
-        <InfoCard icon={Gamepad2} title="Your player, your controls">The player is supplied by the selected video source. For reliable controls across providers, use the on-screen buttons.</InfoCard>
+        <p className="os-panel-intro">Video players run inside their own provider frames, so playback keys and controls come from the selected provider.</p>
+        <InfoCard icon={Clapperboard} title="Shortcuts depend on the provider">Their playback keys can differ from server to server. Use the controls shown by the selected provider.</InfoCard>
         <div className="os-key-row"><span>FULL SCREEN</span><kbd>Player control</kbd></div>
         <div className="os-key-row"><span>CAPTIONS & AUDIO</span><kbd>Provider menu</kbd></div>
         <div className="os-key-row"><span>PLAYBACK SEEK</span><kbd>Provider controls</kbd></div>
+        <InfoCard icon={Gamepad2} title="Your player, your controls">For reliable controls across providers, use the on-screen buttons.</InfoCard>
       </>;
-      default: return <ShortcutList title="Watching shortcuts" rows={[["↑ / ↓", "Move through settings sections"], ["Esc", "Close settings"]]} />;
+      default: return <ShortcutList title="Playback shortcuts" rows={[["↑ / ↓", "Move through settings sections"], ["Esc", "Close settings"]]} />;
     }
   };
 
