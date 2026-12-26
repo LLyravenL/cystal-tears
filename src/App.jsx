@@ -55,7 +55,7 @@ import { fadeOutRoom, cancelRoomFade, holdSiteMusic } from "./room-audio.js";
 import {
   useAnimeAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
 } from "./Community.jsx";
-import { accountProviderName } from "./account-provider.js";
+import { accountProviderName, readSavedAccount, saveSavedAccount } from "./account-provider.js";
 import "./v5.css";
 import "./v6.css";
 import "./v7.css";
@@ -480,6 +480,40 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const account = useAnimeAccount();
   const accountProviderKey = account.auth.user?.provider || "anilist";
   const accountProvider = accountProviderName(accountProviderKey);
+  // One sign-in everywhere. The OAuth sessions (Settings buttons, the list editor) and the
+  // device profile (Profile screen) used to be separate systems, so signing in on one side
+  // still showed "not connected" on the other and the editor asked all over again. On load,
+  // any live OAuth session links the device profile to that account — without overwriting a
+  // different saved profile unless this visit just came back from that provider's sign-in —
+  // and both sessions go to Settings so its panel tells the truth.
+  const [oauthSessions, setOauthSessions] = useState({ anilist: null, mal: null });
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      const found = { anilist: null, mal: null };
+      try { const me = await apiJson("/api/auth/me"); if (me?.user) found.anilist = me.user; } catch {}
+      try { const mal = await apiJson("/api/mal-auth/me"); if (mal?.user) found.mal = mal.user; } catch {}
+      if (cancel) return;
+      if (found.anilist || found.mal) setOauthSessions(found);
+      const params = new URLSearchParams(window.location.search);
+      const justSignedIn = params.get("auth") === "success" || /success/.test(params.get("malAuth") || "");
+      const saved = readSavedAccount(localStorage);
+      const mayLink = (provider) => !saved || saved.provider === provider || justSignedIn;
+      const link = (provider, username) => {
+        if (typeof username !== "string" || !username.trim()) return false;
+        if (saved?.provider === provider && saved?.username?.toLowerCase() === username.trim().toLowerCase()) return false;
+        saveSavedAccount(localStorage, provider, username.trim());
+        return true;
+      };
+      let linked = false;
+      if (found.anilist && mayLink("anilist")) linked = link("anilist", found.anilist.name) || linked;
+      if (!linked && found.mal && mayLink("mal")) linked = link("mal", found.mal.name || found.mal.username) || linked;
+      if (linked) account.refresh?.();
+    })();
+    return () => { cancel = true; };
+    // Once per visit, deliberately: sign-in returns reload the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [section, setSection] = useState(initialNavigation.section);
   const [discoverSearch, setDiscoverSearch] = useState(initialNavigation.discoverSearch);
   const [genre, setGenre] = useState(initialNavigation.genre);
@@ -1488,6 +1522,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
           watchPreferences={watchPreferences}
           setWatchPreferences={setWatchPreferences}
           account={account}
+          oauthSessions={oauthSessions}
           historyCount={history.length}
           onClearHistory={() => setHistory([])}
           onOpenProfile={() => nav("profile")}

@@ -97,10 +97,23 @@ app.use(
 // local file remains a development fallback, not durable on ephemeral hosts.
 const sessions = await openSessionStore({ production, log: (message) => console.warn(message) });
 const sessionStore = sessions.store;
+// The cookie-signing secret must survive restarts, or every sign-in dies whenever the
+// server redeploys or wakes up. An explicit SESSION_SECRET always wins; without one, a
+// secret kept in the durable store is reused (created there on first boot).
+let sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret && sessions.client) {
+  try {
+    sessionSecret = await sessions.client.get("ct:session-secret");
+    if (!sessionSecret) {
+      sessionSecret = randomBytes(32).toString("hex");
+      await sessions.client.set("ct:session-secret", sessionSecret);
+    }
+  } catch { sessionSecret = null; }
+}
 const sessionMiddleware = session({
   store: sessionStore,
   name: "ct.sid",
-  secret: process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
+  secret: sessionSecret || process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
   resave: false,
   saveUninitialized: false,
   // A month-long cookie that refreshes on use: signing in once should survive deploys, tab
