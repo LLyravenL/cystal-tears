@@ -556,6 +556,7 @@ export default function SettingsPage({
         <SettingsSwitch label="Autoplay next episode" description="When an episode reaches its end on the player, the next episode opens. Players without progress reports need Next." checked={!!watchPreferences.autoNext} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNext: value }))} icon={Clapperboard} />
         <SettingsSelect label="Autoplay threshold" description="Opens the next episode this many seconds before the end (99% = last 2 seconds, 98% = last 3). Players that don't report their length use the percentage instead." value={String(autoNextThreshold(watchPreferences.autoNextAt))} options={AUTO_NEXT_CHOICES.map((v) => [String(v), `${Math.round(v * 100)}%`])} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNextAt: Number(value) }))} />
         <InfoCard icon={Clapperboard} title="You’re always in control">The selected provider and audio can still be changed from the watch page.</InfoCard>
+        <InfoCard icon={Upload} title="Settings follow your account">Every setting is saved in this browser as you change it. Signed in with AniList, they also save to your account and come back on any device you sign in on.</InfoCard>
       </>;
       case "parental": return <>
         <SectionHeading>Parental controls</SectionHeading>
