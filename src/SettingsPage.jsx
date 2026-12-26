@@ -150,7 +150,7 @@ function InfoCard({ icon: Icon = CircleHelp, title, children, action }) {
   return <div className="os-info-card"><span className="os-info-icon"><Icon size={19} /></span><div><strong>{t(title)}</strong><p>{children}</p>{action}</div></div>;
 }
 
-function ParentalPinDialog({ mode, onSubmit, onCancel, onForgotPin }) {
+function ParentalPinDialog({ mode, onSubmit, onCancel, onForgotPin, onSignInToReset }) {
   const t = useContext(LangContext);
   const [digits, setDigits] = useState("");
   const [stage, setStage] = useState("enter");
@@ -206,6 +206,7 @@ function ParentalPinDialog({ mode, onSubmit, onCancel, onForgotPin }) {
         </div>
         <div className="os-pin-actions">
           {onForgotPin && <button type="button" className="os-pin-forgot" onClick={onForgotPin}>{t("Forgot your PIN? Reset with your account sign-in")}</button>}
+          {!onForgotPin && onSignInToReset && <button type="button" className="os-pin-forgot" onClick={onSignInToReset}>{t("No account signed in? Sign in with AniList to reset")}</button>}
           <button type="button" className="os-pin-cancel" onClick={onCancel}>{t("CANCEL")}</button>
         </div>
       </div>
@@ -886,6 +887,7 @@ export default function SettingsPage({
         onSubmit={submitPin}
         onCancel={cancelPin}
         onForgotPin={pinRequest.mode === "verify" && (oauthSessions?.anilist || oauthSessions?.mal || user) ? forgotParentalPin : null}
+        onSignInToReset={pinRequest.mode === "verify" && !oauthSessions?.anilist && !oauthSessions?.mal && !user ? () => window.location.assign("/api/auth/login") : null}
       />}
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>}
