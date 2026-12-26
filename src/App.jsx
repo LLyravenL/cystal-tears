@@ -69,7 +69,7 @@ import "./watch-redesign.css";
 import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, autoNextThreshold } from "./watch-progress.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
@@ -683,14 +683,20 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
 
         if (cancel) return;
 
-        const getSafeData = (res) => res.status === 'fulfilled' ? res.value.data.map(mapJikanAnime).filter(Boolean) : [];
-        
+        const shelfItems = results.map((res) => res.status === 'fulfilled' ? res.value.data.map(mapJikanAnime).filter(Boolean) : []);
+        // No donghua or adult titles on any shelf — AniList knows each MAL id's country and
+        // adult flag, Jikan does not say. The curated spotlight goes through the same check.
+        const kept = new Set(await excludeDonghuaAndHentai([...shelfItems.flat(), ...featured]));
+        if (cancel) return;
+        const [popular, trending, upcoming, season] = shelfItems.map((items) => items.filter((item) => kept.has(item)));
+        const spotlight = featured.filter((item) => kept.has(item));
+
         setCatalog({
-          popular: getSafeData(results[0]),
-          trending: getSafeData(results[1]),
-          upcoming: getSafeData(results[2]),
-          season: getSafeData(results[3]),
-          spotlight: featured 
+          popular,
+          trending,
+          upcoming,
+          season,
+          spotlight
         });
 
         // 🟢 Check if any request failed and show the REAL error
@@ -816,7 +822,10 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     setSearchLoading(true);
     setSearchError("");
     fetchJikan(`anime?q=${encodeURIComponent(query)}&limit=25`)
-      .then((d) => { if (!cancel) setSearchResults(d.data.map(mapJikanAnime).filter(Boolean)); })
+      .then(async (d) => {
+        const items = await excludeDonghuaAndHentai(d.data.map(mapJikanAnime).filter(Boolean));
+        if (!cancel) setSearchResults(items);
+      })
       .catch((e) => { if (!cancel) setSearchError(e.message); })
       .finally(() => { if (!cancel) setSearchLoading(false); });
     return () => { cancel = true; };

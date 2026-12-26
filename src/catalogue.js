@@ -1,5 +1,7 @@
 // src/catalogue.js
 import { xhrJson } from "./xhr.js";
+import { apiJson } from "./network.js";
+import { filterExcludedTitles } from "./excluded-titles.js";
 import { pickTmdbBackdrop, pickTmdbMatch, pickTitleTmdbBackdrop, pickTitleTmdbLogoMatch, pickTmdbLogoPath } from "./tmdb-match.js";
 import { mappedTmdbSeason, matchEpisodeShow, unambiguousSeason, tmdbEpisodeItems } from "./tmdb-episode-match.js";
 import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
@@ -355,7 +357,7 @@ export const mapJikanAnime = (a) => {
   if (!a) return null;
 
   // Check for Hentai / Adult content only
-  const isAdultRating = a.rating === 'Rx'; 
+  const isAdultRating = typeof a.rating === 'string' && a.rating.startsWith('Rx'); 
   const hasHentaiGenre = a.genres?.some(g => 
     g.name.toLowerCase() === 'hentai' || 
     g.name.toLowerCase() === 'erotica'
@@ -447,9 +449,34 @@ export const mapAniListAnime = (al) => {
     genres: al.genres || [],
     tags: al.tags || [],
     status: al.status || "FINISHED",
+    countryOfOrigin: al.countryOfOrigin || null,
+    isAdult: al.isAdult === true,
     studios: { nodes: al.studios?.nodes || [] }
   };
 };
+// Remove donghua and adult titles from a MAL-sourced list (home shelves, search, schedule,
+// recommendations). Jikan rows carry no country, so each MAL id is cross-checked against
+// AniList in batches of 50; rows already carrying the facts are settled locally. If AniList
+// is unreachable the list is returned unfiltered rather than emptied.
+export async function excludeDonghuaAndHentai(items, getMalId) {
+  return filterExcludedTitles(items, async (ids) => {
+    const rows = [];
+    for (let i = 0; i < ids.length; i += 50) {
+      const answer = await apiJson("/api/anilist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Anilist-Lane": "background" },
+        body: JSON.stringify({
+          query: "query ($ids: [Int]) { Page(page: 1, perPage: 50) { media(idMal_in: $ids, type: ANIME) { idMal countryOfOrigin isAdult } } }",
+          variables: { ids: ids.slice(i, i + 50) },
+        }),
+        timeout: 30000,
+      });
+      rows.push(...(answer?.data?.Page?.media || []));
+    }
+    return rows;
+  }, getMalId);
+}
+
 // Episode stills use the same browser-configured key and proxy as title artwork.
 // Fail closed on ambiguous adaptations and multipart/unknown season numbering.
 export async function fetchTMDbEpisodeArt({ malId, names = [], year, episodes, format } = {}) {
