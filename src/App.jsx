@@ -69,7 +69,7 @@ import "./watch-redesign.css";
 import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai, fetchAgeBandShelves } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai, fetchRatedShelf } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
@@ -464,7 +464,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [syncEnabled, setSyncEnabled] = useState(() => read("ct-anilist-sync-enabled", false));
 
   const [history, setHistory] = useState(() => { const x = read("ct-aero-history", []); return Array.isArray(x) ? x : []; });
-  const [catalog, setCatalog] = useState({ popular: [], trending: [], upcoming: [], season: [], spotlight: featured, ageBands: [] });
+  const [catalog, setCatalog] = useState({ popular: [], trending: [], upcoming: [], season: [], spotlight: featured });
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
   const [reload, setReload] = useState(0);
@@ -675,33 +675,33 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     const parentalMax = watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null;
     const loadCatalogue = async () => {
       try {
-        const bandShelves = parentalMax ? fetchAgeBandShelves(parentalMax).catch(() => []) : Promise.resolve([]);
+        // With parental controls on, each shelf fetches respectively by rating band
+        // (Popular by score, the season shelves by popularity) so it stays full of
+        // titles at or below the chosen maximum; off, these are the plain fetches.
         const results = await Promise.allSettled([
-          fetchJikan("top/anime?limit=18"),
-          fetchJikan("top/anime?filter=airing&limit=12"),
-          fetchJikan("seasons/upcoming?limit=18"),
-          fetchJikan("seasons/now?limit=18")
+          fetchRatedShelf((rating) => rating ? `top/anime?rating=${rating}&limit=18` : "top/anime?limit=18", parentalMax, { sortBy: "score", limit: 18 }),
+          fetchJikan("top/anime?filter=airing&limit=12").then((r) => (r?.data || []).map(mapJikanAnime).filter(Boolean)),
+          fetchRatedShelf((rating) => rating ? `anime?status=upcoming&order_by=members&sort=desc&rating=${rating}&limit=18` : "seasons/upcoming?limit=18", parentalMax, { sortBy: "popularity", limit: 18 }),
+          fetchRatedShelf((rating) => rating ? `anime?status=airing&order_by=members&sort=desc&rating=${rating}&limit=18` : "seasons/now?limit=18", parentalMax, { sortBy: "popularity", limit: 18 }),
         ]);
 
         if (cancel) return;
 
-        const shelfItems = results.map((res) => res.status === 'fulfilled' ? res.value.data.map(mapJikanAnime).filter(Boolean) : []);
+        const shelfItems = results.map((res) => res.status === 'fulfilled' ? res.value : []);
         // No donghua or adult titles on any shelf — AniList knows each MAL id's country and
         // adult flag, Jikan does not say. The curated spotlight goes through the same check.
         const kept = new Set(await excludeDonghuaAndHentai([...shelfItems.flat(), ...featured], undefined, parentalMax));
         if (cancel) return;
-        const [popular, trending, upcoming, season] = shelfItems.map((items) => items.filter((item) => kept.has(item)));
+        const shelfLimits = [18, 12, 18, 18];
+        const [popular, trending, upcoming, season] = shelfItems.map((items, i) => items.filter((item) => kept.has(item)).slice(0, shelfLimits[i]));
         const spotlight = featured.filter((item) => kept.has(item));
-        const ageBands = await bandShelves;
-        if (cancel) return;
 
         setCatalog({
           popular,
           trending,
           upcoming,
           season,
-          spotlight,
-          ageBands
+          spotlight
         });
 
         // 🟢 Check if any request failed and show the REAL error
@@ -1243,7 +1243,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                   )}
                 </section>
                 {saved.length > 0 && <Shelf ornaments={["bell.png", "holly.png", "cane.png"]} title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
-                {(catalog.ageBands || []).map((band) => shelf(band.title, band.items, band.key, band.subtitle))}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}

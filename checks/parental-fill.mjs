@@ -1,6 +1,7 @@
-// Parental controls fill, not just filter: Discover asks Jikan for each allowed rating band
-// and merges them, and the home page gains its own age-band shelves, so a restricted view
-// stays full of suitable titles instead of thinning out.
+// Parental shelves fill respectively: each existing home shelf (Popular, Upcoming,
+// This Season) is fetched per allowed rating band and merged in the shelf's own order,
+// so a restricted home page stays full of titles at or below the chosen rating.
+// Discover fills the same way. With no maximum, everything is the plain single fetch.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { allowedAgeBands, AGE_RATING_JIKAN } from "../src/age-rating.js";
@@ -26,18 +27,19 @@ const cases = [
     assert.match(api, /append\(["']rating["'], band\.jikan\)/);
     assert.match(api, /seen\.has\(item\.idMal\)/);
   }],
-  ["the catalogue builds age-band shelves through the same exclusion", () => {
+  ["shelves fill through one catalogue helper, band by band", () => {
     const catalogue = read("catalogue.js");
-    assert.match(catalogue, /export async function fetchAgeBandShelves\(maxCode\)/);
-    assert.match(catalogue, /All ages & children/);
-    assert.match(catalogue, /rating=\$\{band\.jikan\}/);
+    assert.match(catalogue, /export async function fetchRatedShelf\(buildEndpoint, maxCode/);
+    assert.match(catalogue, /allowedAgeBands\(maxCode\)/);
+    assert.ok(!catalogue.includes("fetchAgeBandShelves"), "the separate age-band shelves are gone");
   }],
-  ["home fetches the band shelves and renders them ahead of the regular shelves", () => {
+  ["home fills Popular, Upcoming and This Season respectively by rating", () => {
     const app = read("App.jsx");
-    assert.match(app, /fetchAgeBandShelves\(parentalMax\)/);
-    const bandAt = app.indexOf("(catalog.ageBands || [])");
-    const popularAt = app.indexOf('shelf("Popular"');
-    assert.ok(bandAt > 0 && popularAt > 0 && bandAt < popularAt, "age-band shelves should render before Popular");
+    assert.match(app, /fetchRatedShelf\(\(rating\) => rating \? `top\/anime\?rating=\$\{rating\}&limit=18`/);
+    assert.match(app, /status=upcoming&order_by=members&sort=desc&rating=\$\{rating\}/);
+    assert.match(app, /status=airing&order_by=members&sort=desc&rating=\$\{rating\}/);
+    assert.ok(!app.includes("ageBands"), "no separate age-band sections on the home page");
+    assert.ok(!app.includes("fetchAgeBandShelves"));
   }],
 ];
 let failed = 0;
