@@ -1,0 +1,67 @@
+/* Age rating card on the title page (MAL rating via Jikan).
+   Landscape layout only for now: portrait and phones keep exactly the old page.
+   On wide landscape screens the title column has dead space under the facts, and
+   this fills it. */
+.title-age-rating {
+  display: none;
+}
+
+@media (orientation: landscape) and (min-width: 761px) {
+  .title-age-rating {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 18px;
+    padding: 18px 16px 20px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 18px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 26px rgba(15, 50, 60, 0.18);
+  }
+
+  .title-age-rating h2 {
+    margin: 0 0 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #5b7a86;
+  }
+
+  .title-age-rating-badge {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 14px 18px;
+    border-radius: 14px;
+    border: 3px solid currentColor;
+    background: rgba(255, 255, 255, 0.65);
+  }
+
+  .title-age-rating-label {
+    margin: 12px 0 4px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #274b59;
+  }
+
+  .title-age-rating-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #55707d;
+  }
+
+  .title-age-rating--g { color: #2e9e62; }
+  .title-age-rating--pg { color: #2b7fb8; }
+  .title-age-rating--pg13 { color: #d99413; }
+  .title-age-rating--r { color: #d95b29; }
+  .title-age-rating--rplus { color: #c93a6b; }
+  .title-age-rating--rx { color: #7a3b8f; }
+  .title-age-rating--other { color: #5b7a86; }
+}
