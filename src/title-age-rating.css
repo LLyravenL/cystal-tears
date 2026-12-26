@@ -158,3 +158,40 @@
     line-height: 1.5;
   }
 }
+
+/* Shown instead of the title page when parental controls hide this title. */
+.title-parental-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  margin: 12vh auto 0;
+  padding: 30px 26px;
+  text-align: center;
+  color: #6f9aa8;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.8), rgba(214, 240, 250, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(23, 62, 75, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.title-parental-block h1 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  color: #33565f;
+}
+
+.title-parental-block p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #55707d;
+}
+
+.title-parental-block .title-parental-block-rating {
+  font-weight: 700;
+  color: #33565f;
+}

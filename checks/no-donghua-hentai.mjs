@@ -94,12 +94,12 @@ const cases = [
   ["every browse surface applies the exclusion", () => {
     const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
     const app = read("../src/App.jsx");
-    assert.match(app, /excludeDonghuaAndHentai\(\[\.\.\.shelfItems\.flat\(\), \.\.\.featured\]\)/, "home shelves");
+    assert.match(app, /excludeDonghuaAndHentai\(\[\.\.\.shelfItems\.flat\(\), \.\.\.featured\]/, "home shelves");
     assert.match(app, /const items = await excludeDonghuaAndHentai\(d\.data\.map\(mapJikanAnime\)/, "search results");
     assert.match(read("../src/discover-api.js"), /await excludeDonghuaAndHentai\(/, "discover");
     assert.match(read("../src/Community.jsx"), /await excludeDonghuaAndHentai\(mapped\.map/, "schedule and news airing");
     assert.match(read("../src/TitlePage.jsx"), /await excludeDonghuaAndHentai\(mapTenraiRecommendations/, "title recommendations");
-    assert.match(read("../src/TitlePage.jsx"), /await excludeDonghuaAndHentai\(raw, \(item\) => item\?\.node\?\.id\)/, "title relations");
+    assert.match(read("../src/TitlePage.jsx"), /await excludeDonghuaAndHentai\(raw, \(item\) => item\?\.node\?\.id/, "title relations");
     assert.match(read("../src/forYou.js"), /isExcludedAnime\(item\)/, "for you cards");
     assert.match(read("../server/index.mjs"), /!isExcludedNewsArticle\(x\)/, "news articles");
   }],

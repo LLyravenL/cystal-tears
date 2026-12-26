@@ -11,7 +11,7 @@ import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
-import { ageRatingFromMal } from "./age-rating.js";
+import { ageRatingFromMal, exceedsAgeRating, AGE_RATING_LABELS } from "./age-rating.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
 import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates, prefersHistoryBackdrop, historyCover } from "./title-banners.js";
@@ -159,6 +159,7 @@ function Poster({ anime }) {
 
 export default function TitlePage({
   anime,
+  parentalMax = null,
   account,
   accountControl,
   menuControl,
@@ -318,7 +319,7 @@ export default function TitlePage({
         .finally(() => { if (!cancel) setCharactersLoading(false); });
 
       fetchJikan(`anime/${mal}/recommendations`).then(async result => {
-        const cards = await excludeDonghuaAndHentai(mapTenraiRecommendations(result));
+        const cards = await excludeDonghuaAndHentai(mapTenraiRecommendations(result), undefined, parentalMax);
         if (!cancel) setRecommended(cards);
       }).catch(e => { if (!cancel) setRecError(e.message || "Recommendations could not be loaded right now."); })
         .finally(() => { if (!cancel) setRecommendationsLoading(false); });
@@ -334,7 +335,7 @@ export default function TitlePage({
           } })));
         // Donghua and adult relations are not listed either; the rest show names immediately,
         // then hydrate posters with bounded parallelism.
-        const cleanRaw = await excludeDonghuaAndHentai(raw, (item) => item?.node?.id);
+        const cleanRaw = await excludeDonghuaAndHentai(raw, (item) => item?.node?.id, parentalMax);
         if (cancel) return;
         setRelations(cleanRaw);
         let cursor = 0;
@@ -448,6 +449,7 @@ export default function TitlePage({
   const downloadEpisodes = Math.max(episodeCountFor(anime), detailMatchesAnime ? episodeCountFor(d) : 0);
 
   const ageRating = ageRatingFromMal(d.rating);
+  const parentalBlocked = !!parentalMax && exceedsAgeRating(d.rating, parentalMax);
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
     ["Episodes", d.episodes || "TBA"],
@@ -458,6 +460,28 @@ export default function TitlePage({
     ["Score", d.averageScore ? `${d.averageScore / 10} / 10` : "Not rated"],
     ["Native title", d.title?.native || "—"],
   ];
+
+  if (parentalBlocked) {
+    return (
+      <article className="simple-title">
+        <div className="simple-title-backdrop" aria-hidden="true" />
+        <div className="title-toolbar">
+          {menuControl}
+          <button className="back-link title-back-button" onClick={onBack}>
+            <ArrowLeft size={15} strokeWidth={2} aria-hidden="true" />
+            <span>Back</span>
+          </button>
+          {accountControl}
+        </div>
+        <section className="title-parental-block">
+          <ShieldCheck size={34} aria-hidden="true" />
+          <h1>This title is blocked</h1>
+          <p>Parental controls hide titles rated above {AGE_RATING_LABELS[parentalMax] || parentalMax}.</p>
+          {ageRating && <p className="title-parental-block-rating">{ageRating.badge} — {ageRating.label}</p>}
+        </section>
+      </article>
+    );
+  }
 
   return (
     <article

@@ -50,7 +50,7 @@ export async function tagIdsByName() {
   return jikanTagIds;
 }
 
-export async function discover(filters, page = 1) {
+export async function discover(filters, page = 1, maxRatingCode = null) {
   const params = new URLSearchParams();
   params.append('page', page);
   params.append('limit', 24);
@@ -103,7 +103,7 @@ export async function discover(filters, page = 1) {
   }
 
   const response = await fetchJikan(`anime?${params.toString()}`);
-  const validMedia = await excludeDonghuaAndHentai(response.data.map(mapJikanAnime).filter(Boolean));
+  const validMedia = await excludeDonghuaAndHentai(response.data.map(mapJikanAnime).filter(Boolean), undefined, maxRatingCode);
 
   return {
     pageInfo: {

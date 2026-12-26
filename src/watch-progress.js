@@ -117,6 +117,20 @@ export function crossedAutoNext(previous, now, threshold = AUTO_NEXT_AT) {
   return typeof previous === "number" && typeof now === "number" && previous < threshold && now >= threshold;
 }
 
+// Autoplay no longer counts percentages: the saved choice picks how many seconds before the
+// end the next episode opens (99% is the last 2 seconds, 98% the last 3, 97% the last 4, and
+// so on down: seconds-left = (1 - threshold) * 100 + 1). Seconds need a duration, so a player
+// that only ever reports a fraction still crosses by the percentage rule above as a fallback.
+export function autoNextSecondsLeft(threshold) {
+  return Math.round(((1 - autoNextThreshold(threshold)) * 100 + 1) * 1000) / 1000;
+}
+
+export function crossedAutoNextSeconds(previousRemaining, nowRemaining, threshold = AUTO_NEXT_AT) {
+  const trigger = autoNextSecondsLeft(threshold);
+  return typeof previousRemaining === "number" && typeof nowRemaining === "number"
+    && previousRemaining > trigger && nowRemaining <= trigger;
+}
+
 // The player writes its own progress into the same event bus the framed players post on, so one hook
 // feeds every bar: a fallback player is not a special case downstream.
 export const PROGRESS_EVENT = "ct:episode-progress";
@@ -293,11 +307,12 @@ function persistProgress(animeId, fractions, times) {
 
 export function useEpisodeProgress({ animeId, episode, protocol, special, src, frameRef }) {
   const [progress, setProgress] = useState(() => readWatchProgress(animeId, storageForProgress()));
+  const [remainingSeconds, setRemainingSeconds] = useState({});
   const timesRef = useRef(undefined);
   if (timesRef.current === undefined) timesRef.current = readWatchTimes(animeId, storageForProgress());
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
   useEffect(() => { setProgress(readWatchProgress(animeId, storageForProgress())); }, [animeId]);
-  useEffect(() => { timesRef.current = readWatchTimes(animeId, storageForProgress()); }, [animeId]);
+  useEffect(() => { timesRef.current = readWatchTimes(animeId, storageForProgress()); setRemainingSeconds({}); }, [animeId]);
   useEffect(() => {
     if (!animeId || !protocol) return undefined;
     // An SDK player (Pagani) mounts into our own element rather than an iframe we hold, and it has
@@ -321,6 +336,11 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
         for (const [key, detail] of Object.entries(details)) {
           if (Number(key) <= MAX_EPISODES && Number.isFinite(detail.time)) timesRef.current[key] = detail.time;
         }
+        const leftUpdates = {};
+        for (const [key, detail] of Object.entries(details)) {
+          if (Number(key) <= MAX_EPISODES && Number.isFinite(detail.time) && Number.isFinite(detail.duration)) leftUpdates[key] = Math.max(0, detail.duration - detail.time);
+        }
+        if (Object.keys(leftUpdates).length) setRemainingSeconds((previous) => ({ ...previous, ...leftUpdates }));
         setProgress((previous) => {
           const next = { ...previous };
           for (const [key, detail] of Object.entries(details)) {
@@ -335,6 +355,10 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
       const detail = progressDetailFromMessage(event, frameOf(), origin, protocol);
       if (!detail || !Number.isInteger(episode) || episode < 1 || episode > MAX_EPISODES) return;
       if (Number.isFinite(detail.time)) timesRef.current[episode] = detail.time;
+      if (Number.isFinite(detail.time) && Number.isFinite(detail.duration)) {
+        const left = Math.max(0, detail.duration - detail.time);
+        setRemainingSeconds((previous) => (previous[episode] === left ? previous : { ...previous, [episode]: left }));
+      }
       setProgress((previous) => {
         if (previous[episode] === detail.fraction) return previous;
         const next = { ...previous, [episode]: detail.fraction };
@@ -354,6 +378,12 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
       if (!Number.isInteger(number) || number < 1) return;
       recordEpisodeProgress(animeId, number, fraction, storageForProgress());
       setProgress((previous) => (previous[number] === fraction ? previous : { ...previous, [number]: fraction }));
+      const seconds = Number(detail.seconds);
+      const duration = Number(detail.duration);
+      if (Number.isFinite(seconds) && Number.isFinite(duration) && duration > 0) {
+        const left = Math.max(0, duration - seconds);
+        setRemainingSeconds((previous) => (previous[number] === left ? previous : { ...previous, [number]: left }));
+      }
     };
     window.addEventListener("message", receive);
     window.addEventListener(PROGRESS_EVENT, receiveOwn);
@@ -362,7 +392,7 @@ export function useEpisodeProgress({ animeId, episode, protocol, special, src, f
       window.removeEventListener(PROGRESS_EVENT, receiveOwn);
     };
   }, [animeId, episode, protocol, special, src, frameRef]);
-  return progress;
+  return { fractions: progress, remainingSeconds };
 }
 
 const RESUME_FALLBACK_ORIGINS = { aniembed: "https://plyr.animex.one", anixo: "https://anixo.buzz", vidrift: "https://embed.vidrift.net" };

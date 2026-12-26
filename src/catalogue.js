@@ -2,6 +2,7 @@
 import { xhrJson } from "./xhr.js";
 import { apiJson } from "./network.js";
 import { filterExcludedTitles } from "./excluded-titles.js";
+import { exceedsAgeRating } from "./age-rating.js";
 import { pickTmdbBackdrop, pickTmdbMatch, pickTitleTmdbBackdrop, pickTitleTmdbLogoMatch, pickTmdbLogoPath } from "./tmdb-match.js";
 import { mappedTmdbSeason, matchEpisodeShow, unambiguousSeason, tmdbEpisodeItems } from "./tmdb-episode-match.js";
 import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
@@ -459,7 +460,7 @@ export const mapAniListAnime = (al) => {
 // recommendations). Jikan rows carry no country, so each MAL id is cross-checked against
 // AniList in batches of 50; rows already carrying the facts are settled locally. If AniList
 // is unreachable the list is returned unfiltered rather than emptied.
-export async function excludeDonghuaAndHentai(items, getMalId) {
+export async function excludeDonghuaAndHentai(items, getMalId, maxRatingCode = null) {
   return filterExcludedTitles(items, async (ids) => {
     const rows = [];
     for (let i = 0; i < ids.length; i += 50) {
@@ -475,7 +476,7 @@ export async function excludeDonghuaAndHentai(items, getMalId) {
       rows.push(...(answer?.data?.Page?.media || []));
     }
     return rows;
-  }, getMalId);
+  }, getMalId, maxRatingCode ? (item) => exceedsAgeRating(item?.rating, maxRatingCode) : null);
 }
 
 // Episode stills use the same browser-configured key and proxy as title artwork.

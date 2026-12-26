@@ -6,11 +6,12 @@ import "@fontsource/manrope/latin-700.css";
 import {
   AudioLines, AudioWaveform, BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
   CircleHelp, Clapperboard, Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages,
-  Image, Link2, LockKeyhole, MonitorCog, Move, Palette, Search, Settings2, Sparkles, UserCog, UserRound, Volume2,
+  Image, Link2, LockKeyhole, MonitorCog, Move, Palette, Search, ShieldCheck, Settings2, Sparkles, UserCog, UserRound, Volume2,
   VolumeX, Upload, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { AUTO_NEXT_CHOICES, autoNextThreshold } from "./watch-progress.js";
+import { AGE_RATING_LEVELS, AGE_RATING_LABELS } from "./age-rating.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
 import { LIGHT_COLORS, LIGHT_PATTERNS, bulbTiming, bulbAnimation } from "./christmas-decor.js";
 import { useContext } from "react";
@@ -25,6 +26,7 @@ const GROUPS = [
   ] },
   { title: "Watching", items: [
     { id: "watching", label: "Defaults", icon: Clapperboard, description: "Set the defaults for the next story you open.", search: "watching provider subtitles dub playback preferred player audio autoplay" },
+    { id: "parental", label: "Parental controls", icon: ShieldCheck, search: "parental controls age rating pg-13 block children maximum" },
     { id: "history", label: "History & progress", icon: History, search: "watch history progress clear local" },
     { id: "shortcuts-watching", label: "Playback shortcuts", icon: Gamepad2, search: "keyboard shortcuts watching episode keys controls fullscreen captions seek player" },
   ] },
@@ -44,7 +46,7 @@ const DESCRIPTIONS = {
   theme: "Pick a theme, then switch on the addons you want.",
   profile: "Your little corner of Crystal Tears.", connected: "Keep your anime accounts in sync.", data: "Your settings, exports and device-only history.",
   browsing: "Make the world around your pages feel just right.", graphics: "Find the sweet spot between speed, shine and detail.", language: "Choose the words you see around the site.",
-  watching: "Set the defaults for the next story you open.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.", eyes: "A warm, softer tint over every page and video.",
+  watching: "Set the defaults for the next story you open.", parental: "Hide titles above the age rating you choose.", history: "Pick up where you left off — or start fresh.", sounds: "Tune the soundtrack and the little sounds in between.", motion: "Keep the flow, or slow things down.", eyes: "A warm, softer tint over every page and video.",
   "shortcuts-general": "Little ways to get around the settings bay.", "shortcuts-watching": "Playback keys vary with each video source.",
 };
 const PROVIDERS = [
@@ -552,8 +554,15 @@ export default function SettingsPage({
         <SettingsSelect label="Preferred audio" description="The default audio choice for newly opened titles." value={watchPreferences.defaultVariant === "dub" ? "dub" : "sub"} options={[["sub", "Subtitled"], ["dub", "Dubbed"]]} onChange={(value) => setWatchPref("defaultVariant", value)} />
         <SettingsSelect label="Preferred player" description="The default provider when opening a title to watch." value={PROVIDERS.some(([key]) => key === watchPreferences.defaultProvider) ? watchPreferences.defaultProvider : "mclaren"} options={PROVIDERS} onChange={(value) => setWatchPref("defaultProvider", value)} />
         <SettingsSwitch label="Autoplay next episode" description="When an episode reaches its end on the player, the next episode opens. Players without progress reports need Next." checked={!!watchPreferences.autoNext} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNext: value }))} icon={Clapperboard} />
-        <SettingsSelect label="Autoplay threshold" description="How far through an episode the player must report before the next one opens. Higher waits for the credits to end." value={String(autoNextThreshold(watchPreferences.autoNextAt))} options={AUTO_NEXT_CHOICES.map((v) => [String(v), `${Math.round(v * 100)}%`])} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNextAt: Number(value) }))} />
+        <SettingsSelect label="Autoplay threshold" description="Opens the next episode this many seconds before the end (99% = last 2 seconds, 98% = last 3). Players that don't report their length use the percentage instead." value={String(autoNextThreshold(watchPreferences.autoNextAt))} options={AUTO_NEXT_CHOICES.map((v) => [String(v), `${Math.round(v * 100)}%`])} onChange={(value) => setWatchPreferences((current) => ({ ...current, autoNextAt: Number(value) }))} />
         <InfoCard icon={Clapperboard} title="You’re always in control">The selected provider and audio can still be changed from the watch page.</InfoCard>
+      </>;
+      case "parental": return <>
+        <SectionHeading>Parental controls</SectionHeading>
+        <p className="os-panel-intro">Titles rated above your chosen level are hidden from shelves, search, schedule and recommendations, and their pages show a blocked notice instead.</p>
+        <SettingsSwitch label="Parental controls" description="Hide titles above the maximum rating below." icon={ShieldCheck} checked={!!watchPreferences.parentalEnabled} onChange={(value) => setWatchPreferences((current) => ({ ...current, parentalEnabled: value }))} />
+        <SettingsSelect label="Maximum rating" description="Only titles rated at or below this level are shown." value={AGE_RATING_LEVELS.includes(watchPreferences.parentalMax) ? watchPreferences.parentalMax : "PG-13"} options={AGE_RATING_LEVELS.map((code) => [code, AGE_RATING_LABELS[code]])} onChange={(value) => setWatchPref("parentalMax", value)} />
+        <InfoCard icon={ShieldCheck} title="An honest filter">Ratings come from MyAnimeList. A title with no rating yet is still shown, and your saved lists and accounts are never changed.</InfoCard>
       </>;
       case "profile": return <>
         <SectionHeading>Your account</SectionHeading>
