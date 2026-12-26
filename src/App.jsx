@@ -1333,7 +1333,12 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
             variant={variant}
             onVariant={(v) => { setVariant(v); record(selected, episode, v); }}
             provider={provider}
-            onProvider={setProvider}
+            onProvider={(nextProvider) => {
+              setProvider(nextProvider);
+              // Picking a server in the player makes it the preferred one and saves it the
+              // same way the Settings choice does, so the next title opens on it.
+              if (PROVIDERS[nextProvider]) setWatchPreferences((current) => (current.defaultProvider === nextProvider ? current : { ...current, defaultProvider: nextProvider }));
+            }}
             saved={!!savedIndex[selected.id]}
             onSave={() => toggleSave(selected)}
             onBack={() => nav("title")}
