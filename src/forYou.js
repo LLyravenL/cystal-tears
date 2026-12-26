@@ -3,6 +3,7 @@
 // yield nothing usable (error, rate limit, empty), the same seeds are tried on Tenrai.
 // Pure helpers, with the network loaders injected, so they can be tested without a browser.
 import { mapAniListAnime } from "./catalogue.js";
+import { isExcludedAnime } from "./excluded-titles.js";
 import { mapTenraiRecommendations } from "./recommendations.js";
 
 // Candidate artwork plus story signals used by the relevance scorer.
@@ -432,7 +433,7 @@ export function genreDiscoveryQuery(genres, perPage = 24, tags = []) {
     .map((tag) => JSON.stringify(tag.trim()))
     .join(",");
   const tagFilter = tagList ? `, tag_in: [${tagList}]` : "";
-  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}]${tagFilter}, type: ANIME, isAdult: false, sort: SCORE_DESC) { id idMal title { english romaji native } coverImage { extraLarge large } format seasonYear averageScore popularity genres tags { name rank isGeneralSpoiler isMediaSpoiler } studios { nodes { name isAnimationStudio } } isAdult } } }`;
+  return `query { Page(perPage: ${perPage}) { media(genre_in: [${list}]${tagFilter}, type: ANIME, isAdult: false, sort: SCORE_DESC) { id idMal title { english romaji native } coverImage { extraLarge large } format seasonYear averageScore popularity genres tags { name rank isGeneralSpoiler isMediaSpoiler } studios { nodes { name isAnimationStudio } } isAdult countryOfOrigin } } }`;
 }
 
 /** Discovery payload -> cards (adult titles and MAL-less entries removed). */
@@ -441,7 +442,7 @@ export function discoveryCards(payload) {
   if (!Array.isArray(media)) return [];
   const cards = [];
   for (const item of media) {
-    if (!item || item.isAdult || !item.idMal) continue;
+    if (!item || !item.idMal || isExcludedAnime(item)) continue;
     const card = mapAniListAnime(item);
     if (card) cards.push(card);
   }
@@ -640,7 +641,7 @@ export function anilistCards(payload) {
   const cards = [];
   for (const node of nodes) {
     const media = node?.mediaRecommendation;
-    if (!media || media.isAdult || !media.idMal) continue;
+    if (!media || !media.idMal || isExcludedAnime(media)) continue;
     if (node.rating != null && Number(node.rating) <= 0) continue;
     // AniList's community vote count is a stronger edge than a raw "appeared in this seed's top ten".
     cards.push({ ...mapAniListAnime(media), recommendationRating: Math.max(0, Number(node.rating) || 0) });
