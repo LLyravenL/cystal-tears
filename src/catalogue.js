@@ -2,7 +2,7 @@
 import { xhrJson } from "./xhr.js";
 import { apiJson } from "./network.js";
 import { filterExcludedTitles } from "./excluded-titles.js";
-import { exceedsAgeRating, allowedAgeBands, ageRatingFromMal } from "./age-rating.js";
+import { exceedsAgeRating, allowedAgeBands } from "./age-rating.js";
 import { pickTmdbBackdrop, pickTmdbMatch, pickTitleTmdbBackdrop, pickTitleTmdbLogoMatch, pickTmdbLogoPath } from "./tmdb-match.js";
 import { mappedTmdbSeason, matchEpisodeShow, unambiguousSeason, tmdbEpisodeItems } from "./tmdb-episode-match.js";
 import { ferrariEmbedUrl, bugattiEmbedUrl, tmdbEpisodePosition } from "./ferrari-url.js";
@@ -481,43 +481,34 @@ export async function excludeDonghuaAndHentai(items, getMalId, maxRatingCode = n
 
 // Episode stills use the same browser-configured key and proxy as title artwork.
 // Fail closed on ambiguous adaptations and multipart/unknown season numbering.
-// Home shelves by age band, for when parental controls are on: instead of the usual shelves
-// merely thinning out, the front page gains rows of titles at the allowed ratings — fetched
-// from Jikan by rating so they arrive full. G and PG share the first row (a G-only shelf is
-// thin); each later band gets its own row up to the chosen maximum. The donghua/adult
-// cross-check and the rating guard still apply, through the same exclusion as every shelf.
-const AGE_SHELF_DEFS = [
-  { key: "age-family", codes: ["G", "PG"], title: "All ages & children", subtitle: "Sweet, gentle stories for everyone" },
-  { key: "age-teens", codes: ["PG-13"], title: "Teens 13+", subtitle: "Made for teens and up" },
-  { key: "age-17", codes: ["R"], title: "Ages 17+", subtitle: "Violence & profanity" },
-  { key: "age-17-plus", codes: ["R+"], title: "17+ · mild nudity", subtitle: "For grown-up viewers" },
-];
-
-export async function fetchAgeBandShelves(maxCode) {
+// One home shelf, fetched respectively by rating when parental controls are on: Jikan takes
+// a single rating per request, so each allowed band is fetched and merged back into one list
+// in the shelf's own order (score for the top lists, popularity for the season lists), with
+// headroom left for the donghua/adult exclusion the caller applies afterwards. With no
+// maximum this is the plain single fetch of buildEndpoint(null). One band failing only
+// thins the shelf; every band failing surfaces the error, like a plain failed fetch.
+export async function fetchRatedShelf(buildEndpoint, maxCode, { sortBy = "popularity", limit = 18 } = {}) {
   const bands = allowedAgeBands(maxCode);
-  if (!bands.length) return [];
-  const lists = await Promise.allSettled(bands.map((band) =>
-    fetchJikan(`anime?rating=${band.jikan}&order_by=members&sort=desc&limit=18`)));
+  if (!bands.length) {
+    const res = await fetchJikan(buildEndpoint(null));
+    return (res?.data || []).map(mapJikanAnime).filter(Boolean);
+  }
+  const settled = await Promise.allSettled(bands.map((band) => fetchJikan(buildEndpoint(band.jikan))));
+  const fulfilled = settled.filter((res) => res.status === "fulfilled");
+  if (!fulfilled.length) throw settled[0]?.reason || new Error("Could not load the shelf.");
   const seen = new Set();
-  const pool = [];
-  for (const res of lists) {
-    if (res.status !== "fulfilled") continue;
+  const merged = [];
+  for (const res of fulfilled) {
     for (const item of (res.value?.data || []).map(mapJikanAnime).filter(Boolean)) {
       if (seen.has(item.idMal)) continue;
       seen.add(item.idMal);
-      pool.push(item);
+      merged.push(item);
     }
   }
-  const kept = new Set(await excludeDonghuaAndHentai(pool, undefined, maxCode));
-  return AGE_SHELF_DEFS
-    .map((def) => ({
-      ...def,
-      items: pool
-        .filter((item) => kept.has(item) && def.codes.includes(ageRatingFromMal(item.rating)?.code))
-        .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
-        .slice(0, 18),
-    }))
-    .filter((shelf) => shelf.items.length > 0);
+  merged.sort(sortBy === "score"
+    ? (a, b) => (b.averageScore || 0) - (a.averageScore || 0)
+    : (a, b) => (b.popularity || 0) - (a.popularity || 0));
+  return merged.slice(0, limit * 2);
 }
 
 export async function fetchTMDbEpisodeArt({ malId, names = [], year, episodes, format } = {}) {
