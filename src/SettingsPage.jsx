@@ -150,7 +150,7 @@ function InfoCard({ icon: Icon = CircleHelp, title, children, action }) {
 }
 
 export default function SettingsPage({
-  onClose, onOpenProfile, onClearHistory, historyCount = 0, account,
+  onClose, onOpenProfile, onClearHistory, historyCount = 0, account, oauthSessions = null,
   musicEnabled, setMusicEnabled, musicVolume = SOUND_DEFAULTS.musicVolume, setMusicVolume,
   interfaceSounds, setInterfaceSounds, interfaceVolume = SOUND_DEFAULTS.interfaceVolume, setInterfaceVolume,
   reducedMotion, setReducedMotion, graphics = GRAPHICS_DEFAULTS, setGraphics,
@@ -577,10 +577,11 @@ export default function SettingsPage({
         <p className="os-panel-intro">Link an anime profile to sync your library and see account-specific recommendations.</p>
         {[{ key: "anilist", label: "AniList", mark: "A", endpoint: "/api/auth/login" },
           { key: "mal", label: "MyAnimeList", mark: "M", endpoint: "/api/mal-auth/login" }].map((provider) => {
-          const connected = Boolean(user && (/anilist/i.test(accountProvider) ? provider.key === "anilist" : /myanimelist|\bmal\b/i.test(accountProvider) && provider.key === "mal"));
+          const sessionUser = oauthSessions?.[provider.key] || null;
+          const connected = Boolean(sessionUser) || Boolean(user && (/anilist/i.test(accountProvider) ? provider.key === "anilist" : /myanimelist|\bmal\b/i.test(accountProvider) && provider.key === "mal"));
           return <div className="os-connection-row" key={provider.key}>
             <span className="os-connection-mark">{provider.mark}</span>
-            <span><strong>{provider.label}</strong><small>{connected ? `${t("Connected as")} ${accountName}` : t("Not connected")}</small></span>
+            <span><strong>{provider.label}</strong><small>{connected ? `${t("Connected as")} ${sessionUser?.name || sessionUser?.username || accountName}` : t("Not connected")}</small></span>
             <span className={`os-connection-state${connected ? " is-connected" : ""}`}>{t(connected ? "CONNECTED" : "NOT LINKED")}</span>
             <button
               type="button"
@@ -590,7 +591,7 @@ export default function SettingsPage({
             >{t(connected ? "LINKED" : `SIGN IN WITH ${provider.key === "mal" ? "MAL" : "ANILIST"}`)}</button>
           </div>;
         })}
-        <InfoCard icon={Link2} title="Managed by your account">Signing in here uses the same secure sign-in as the Profile screen, and links that profile to this device.</InfoCard>
+        <InfoCard icon={Link2} title="One sign-in everywhere">This is the same secure sign-in the list editor and Profile screen use — sign in once and every part of the site knows you're connected, on this device and in your saved settings.</InfoCard>
         <button className="os-primary-action" type="button" onClick={onOpenProfile}>Open account connections<ChevronRight size={17} /></button>
       </>;
       case "data": return <>
