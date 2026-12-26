@@ -559,7 +559,7 @@ export default function SettingsPage({
       </>;
       case "parental": return <>
         <SectionHeading>Parental controls</SectionHeading>
-        <p className="os-panel-intro">Titles rated above your chosen level are hidden from shelves, search, schedule and recommendations, and their pages show a blocked notice instead.</p>
+        <p className="os-panel-intro">Titles rated above your chosen level are hidden from shelves, search, schedule and recommendations — and the shelves and Discover fill up with titles at or below it instead. A blocked title’s page shows a notice.</p>
         <SettingsSwitch label="Parental controls" description="Hide titles above the maximum rating below." icon={ShieldCheck} checked={!!watchPreferences.parentalEnabled} onChange={(value) => setWatchPreferences((current) => ({ ...current, parentalEnabled: value }))} />
         <SettingsSelect label="Maximum rating" description="Only titles rated at or below this level are shown." value={AGE_RATING_LEVELS.includes(watchPreferences.parentalMax) ? watchPreferences.parentalMax : "PG-13"} options={AGE_RATING_LEVELS.map((code) => [code, AGE_RATING_LABELS[code]])} onChange={(value) => setWatchPref("parentalMax", value)} />
         <InfoCard icon={ShieldCheck} title="An honest filter">Ratings come from MyAnimeList. A title with no rating yet is still shown, and your saved lists and accounts are never changed.</InfoCard>

@@ -60,3 +60,21 @@ export function exceedsAgeRating(rating, maxCode) {
   if (max < 0) return false;
   return ageRatingLevel(rating) > max;
 }
+
+// Jikan's rating= values for the /anime search endpoint — one value per request, which is
+// why a parent's maximum becomes several band requests (see allowedAgeBands). NB: Jikan's
+// "r17" is our R (17+ violence & profanity) and its "r" is our R+ (mild nudity).
+export const AGE_RATING_JIKAN = { G: "g", PG: "pg", "PG-13": "pg13", R: "r17", "R+": "r" };
+
+// Every rating at or below a chosen maximum, lightest first: the bands the catalogue and
+// Discover ask Jikan for, so a restricted view fills with allowed titles instead of
+// thinning out. No maximum (or an unrecognised one) means no band fetching.
+export function allowedAgeBands(maxCode) {
+  const max = AGE_RATING_LEVELS.indexOf(maxCode);
+  if (max < 0) return [];
+  return AGE_RATING_LEVELS.slice(0, max + 1).map((code) => ({
+    code,
+    jikan: AGE_RATING_JIKAN[code],
+    label: AGE_RATING_LABELS[code],
+  }));
+}
