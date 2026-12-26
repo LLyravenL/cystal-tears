@@ -69,7 +69,7 @@ import "./watch-redesign.css";
 import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
-import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai, fetchAgeBandShelves } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
@@ -464,7 +464,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const [syncEnabled, setSyncEnabled] = useState(() => read("ct-anilist-sync-enabled", false));
 
   const [history, setHistory] = useState(() => { const x = read("ct-aero-history", []); return Array.isArray(x) ? x : []; });
-  const [catalog, setCatalog] = useState({ popular: [], trending: [], upcoming: [], season: [], spotlight: featured });
+  const [catalog, setCatalog] = useState({ popular: [], trending: [], upcoming: [], season: [], spotlight: featured, ageBands: [] });
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
   const [reload, setReload] = useState(0);
@@ -675,6 +675,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     const parentalMax = watchPreferences.parentalEnabled ? watchPreferences.parentalMax : null;
     const loadCatalogue = async () => {
       try {
+        const bandShelves = parentalMax ? fetchAgeBandShelves(parentalMax).catch(() => []) : Promise.resolve([]);
         const results = await Promise.allSettled([
           fetchJikan("top/anime?limit=18"),
           fetchJikan("top/anime?filter=airing&limit=12"),
@@ -691,13 +692,16 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
         if (cancel) return;
         const [popular, trending, upcoming, season] = shelfItems.map((items) => items.filter((item) => kept.has(item)));
         const spotlight = featured.filter((item) => kept.has(item));
+        const ageBands = await bandShelves;
+        if (cancel) return;
 
         setCatalog({
           popular,
           trending,
           upcoming,
           season,
-          spotlight
+          spotlight,
+          ageBands
         });
 
         // 🟢 Check if any request failed and show the REAL error
@@ -1239,6 +1243,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
                   )}
                 </section>
                 {saved.length > 0 && <Shelf ornaments={["bell.png", "holly.png", "cane.png"]} title="My List" subtitle="Keep your favourites close." items={saved} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} onAll={() => nav("list")} />}
+                {(catalog.ageBands || []).map((band) => shelf(band.title, band.items, band.key, band.subtitle))}
                 {shelf("Popular", catalog.popular, "popular", "The stories everyone is falling for")}
                 {shelf("This Season", catalog.season, "season", "Fresh stories, a new beginning")}
                 {shelf("Upcoming", catalog.upcoming, "upcoming", "Something wonderful is on the horizon")}

@@ -1,4 +1,5 @@
 import { fetchJikan, mapJikanAnime, excludeDonghuaAndHentai } from './catalogue.js';
+import { allowedAgeBands } from './age-rating.js';
 
 export const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller'];
 export const DEMOGRAPHICS = ['Shounen', 'Seinen', 'Shoujo', 'Josei', 'Kids'];
@@ -102,15 +103,46 @@ export async function discover(filters, page = 1, maxRatingCode = null) {
     params.append('producers', sId);
   }
 
-  const response = await fetchJikan(`anime?${params.toString()}`);
-  const validMedia = await excludeDonghuaAndHentai(response.data.map(mapJikanAnime).filter(Boolean), undefined, maxRatingCode);
-
-  return {
-    pageInfo: {
+  const bands = allowedAgeBands(maxRatingCode);
+  let media;
+  let pageInfo;
+  if (bands.length) {
+    // Parental controls: ask Jikan for each allowed rating instead of filtering a mixed
+    // list down (which left pages half-empty), then merge in the order the user picked.
+    const settled = await Promise.allSettled(bands.map(async (band) => {
+      const bandParams = new URLSearchParams(params);
+      bandParams.append('rating', band.jikan);
+      return fetchJikan(`anime?${bandParams.toString()}`);
+    }));
+    const responses = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+    if (!responses.length) throw settled[0]?.reason || new Error('Could not load titles.');
+    const seen = new Set();
+    const merged = [];
+    for (const response of responses) {
+      for (const item of (response?.data || []).map(mapJikanAnime).filter(Boolean)) {
+        if (seen.has(item.idMal)) continue;
+        seen.add(item.idMal);
+        merged.push(item);
+      }
+    }
+    merged.sort(filters.sort === 'SCORE_DESC'
+      ? (a, b) => (b.averageScore || 0) - (a.averageScore || 0)
+      : (a, b) => (b.popularity || 0) - (a.popularity || 0));
+    media = (await excludeDonghuaAndHentai(merged, undefined, maxRatingCode)).slice(0, 24);
+    pageInfo = {
+      currentPage: page,
+      hasNextPage: responses.some((r) => r?.pagination?.has_next_page),
+      total: responses.reduce((sum, r) => sum + (r?.pagination?.items?.total || 0), 0),
+    };
+  } else {
+    const response = await fetchJikan(`anime?${params.toString()}`);
+    media = await excludeDonghuaAndHentai(response.data.map(mapJikanAnime).filter(Boolean), undefined, maxRatingCode);
+    pageInfo = {
       currentPage: response.pagination?.current_page || page,
       hasNextPage: response.pagination?.has_next_page || false,
-      total: response.pagination?.items?.total || 0
-    },
-    media: validMedia
-  };
+      total: response.pagination?.items?.total || 0,
+    };
+  }
+
+  return { pageInfo, media };
 }
