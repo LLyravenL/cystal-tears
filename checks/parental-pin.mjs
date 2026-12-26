@@ -48,6 +48,11 @@ const cases = [
     assert.match(settings, /askPinVerify\(\(\) => doResetSettings\(\)\)/);
     assert.match(settings, /pinProtected\(\) && data\.watchPreferences/);
   }],
+  ["signed-out parents get a sign-in path to the reset instead of a dead end", () => {
+    const settings = read("../src/SettingsPage.jsx");
+    assert.match(settings, /onSignInToReset/);
+    assert.match(settings, /window\.location\.assign\("\/api\/auth\/login"\)/);
+  }],
   ["the pad takes exactly six digits, then submits or repeats", () => {
     const settings = read("../src/SettingsPage.jsx");
     assert.match(settings, /next\.length !== 6/);
