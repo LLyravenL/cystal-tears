@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "lucide-react";
+import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil, ShieldCheck } from "lucide-react";
 import "./revision.css";
 import "./title-logo.css";
 import "./title-characters.css";
@@ -537,7 +537,7 @@ export default function TitlePage({
           </dl>
           {ageRating && (
             <section className={`title-age-rating title-age-rating--${ageRating.tone}`} aria-label={`Age rating ${ageRating.badge}`}>
-              <h2>Age rating</h2>
+              <h2><ShieldCheck size={13} aria-hidden="true" /> Age rating</h2>
               <div className="title-age-rating-badge" aria-hidden="true">{ageRating.badge}</div>
               <p className="title-age-rating-label">{ageRating.label}</p>
               <p className="title-age-rating-text">{ageRating.text}</p>
