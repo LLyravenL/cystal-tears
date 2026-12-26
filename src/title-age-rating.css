@@ -1,32 +1,97 @@
 /* Age rating card on the title page (MAL rating via Jikan).
-   Landscape layout only for now: portrait and phones keep exactly the old page.
-   On wide landscape screens the title column has dead space under the facts, and
-   this fills it. Styled to sit beside the facts card: pale tinted glass, soft
-   pastel tone for the rating level, nothing saturated. */
+   Two sizes: a compact chip between the facts and the synopsis on portrait and
+   phones (small screens included — it wraps and shrinks), and the tall centred
+   card in the wide landscape layout, where the title column has dead space
+   under the facts. Styled to sit beside the facts card: pale tinted glass,
+   soft pastel tone for the rating level, nothing saturated. */
 .title-age-rating {
-  display: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 12px 14px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.8), rgba(214, 240, 250, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 16px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(23, 62, 75, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-@media (orientation: landscape) and (min-width: 761px) {
+.title-age-rating > * {
+  position: relative;
+  z-index: 1;
+}
+
+.title-age-rating h2 {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #6f9aa8;
+}
+
+.title-age-rating-badge {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 2px solid currentColor;
+  background: rgba(255, 255, 255, 0.75);
+  background: color-mix(in srgb, currentColor 13%, rgba(255, 255, 255, 0.85));
+}
+
+.title-age-rating-copy {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.title-age-rating-label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #33565f;
+}
+
+.title-age-rating-text {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #6d8b97;
+}
+
+.title-age-rating--g { color: #3d9d6c; }
+.title-age-rating--pg { color: #4a90c2; }
+.title-age-rating--pg13 { color: #dd9a26; }
+.title-age-rating--r { color: #de7a4a; }
+.title-age-rating--rplus { color: #d16692; }
+.title-age-rating--rx { color: #8f5aa8; }
+.title-age-rating--other { color: #6f9aa8; }
+
+/* Wide, tall landscape: the full centred card filling the space under the facts.
+   Short landscape phones stay on the compact chip above. */
+@media (orientation: landscape) and (min-width: 761px) and (min-height: 500px) {
   .title-age-rating {
-    display: flex;
+    flex-wrap: nowrap;
     flex-direction: column;
-    align-items: center;
     justify-content: center;
     text-align: center;
-    width: 100%;
-    box-sizing: border-box;
     min-height: 250px;
     margin-top: 18px;
     padding: 22px 18px 24px;
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.8), rgba(214, 240, 250, 0.55));
-    border: 1px solid rgba(255, 255, 255, 0.85);
     border-radius: 20px;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 8px 24px rgba(23, 62, 75, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   }
 
   /* Two soft pools of the rating's colour behind the badge, like light through frosted glass. */
@@ -54,55 +119,42 @@
     background: radial-gradient(circle, color-mix(in srgb, currentColor 14%, transparent), transparent 70%);
   }
 
-  .title-age-rating > * {
+  .title-age-rating p {
     position: relative;
     z-index: 1;
   }
 
   .title-age-rating h2 {
-    display: flex;
-    align-items: center;
+    flex: none;
+    justify-content: center;
     gap: 7px;
-    margin: 0 0 14px;
+    margin-bottom: 14px;
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: #6f9aa8;
   }
 
   .title-age-rating-badge {
     font-size: 34px;
-    font-weight: 800;
-    line-height: 1;
     letter-spacing: 0.02em;
     padding: 16px 22px;
     border-radius: 16px;
-    border: 2.5px solid currentColor;
-    background: rgba(255, 255, 255, 0.75);
-    background: color-mix(in srgb, currentColor 13%, rgba(255, 255, 255, 0.85));
+    border-width: 2.5px;
     box-shadow: 0 4px 14px color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  /* The copy wrapper only exists for the compact layout; in the card the
+     label and line stack directly under the badge again. */
+  .title-age-rating-copy {
+    display: contents;
   }
 
   .title-age-rating-label {
     margin: 14px 0 5px;
     font-size: 17px;
-    font-weight: 700;
-    color: #33565f;
   }
 
   .title-age-rating-text {
     margin: 0;
     font-size: 13px;
     line-height: 1.5;
-    color: #6d8b97;
   }
-
-  .title-age-rating--g { color: #3d9d6c; }
-  .title-age-rating--pg { color: #4a90c2; }
-  .title-age-rating--pg13 { color: #dd9a26; }
-  .title-age-rating--r { color: #de7a4a; }
-  .title-age-rating--rplus { color: #d16692; }
-  .title-age-rating--rx { color: #8f5aa8; }
-  .title-age-rating--other { color: #6f9aa8; }
 }

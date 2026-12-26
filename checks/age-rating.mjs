@@ -29,13 +29,13 @@ const cases = [
     assert.equal(ageRatingFromMal(mapped.rating).tone, "r");
     assert.equal(mapJikanAnime({ mal_id: 903, title: "W", genres: [] }).rating, null);
   }],
-  ["the card renders from the detail rating and only in landscape", () => {
+  ["the card renders from the detail rating: compact chip plus landscape card", () => {
     const page = readFileSync(new URL("../src/TitlePage.jsx", import.meta.url), "utf8");
     assert.match(page, /ageRatingFromMal\(d\.rating\)/);
     assert.match(page, /title-age-rating--\$\{ageRating\.tone\}/);
     const css = readFileSync(new URL("../src/title-age-rating.css", import.meta.url), "utf8");
-    assert.match(css, /\.title-age-rating \{\s*\n\s*display: none;/, "hidden by default (mobile/portrait untouched)");
-    assert.match(css, /@media \(orientation: landscape\) and \(min-width: 761px\)/, "landscape wide screens only");
+    assert.match(css, /\.title-age-rating \{\s*\n\s*display: flex;/, "compact chip is the default (portrait and phones)");
+    assert.match(css, /@media \(orientation: landscape\) and \(min-width: 761px\) and \(min-height: 500px\)/, "the tall card needs a tall landscape screen; short landscape phones keep the chip");
     assert.match(css, /linear-gradient\(165deg/, "tinted glass like the facts card, not plain white");
     assert.match(page, /<ShieldCheck size=\{13\}/, "heading carries the shield icon");
   }],
