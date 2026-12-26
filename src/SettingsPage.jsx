@@ -5,13 +5,14 @@ import "@fontsource/manrope/latin-600.css";
 import "@fontsource/manrope/latin-700.css";
 import {
   AudioLines, AudioWaveform, BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
-  CircleHelp, Clapperboard, Compass, Database, Eye, Gamepad2, Gauge, History, Keyboard, Languages,
+  CircleHelp, Clapperboard, Compass, Database, Delete, Eye, Gamepad2, Gauge, History, Keyboard, Languages,
   Image, Link2, LockKeyhole, MonitorCog, Move, Palette, Search, ShieldCheck, Settings2, Sparkles, UserCog, UserRound, Volume2,
   VolumeX, Upload, Waves, X,
 } from "lucide-react";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PRESETS, SOUND_DEFAULTS, WATCH_DEFAULTS } from "./site-preferences.js";
 import { AUTO_NEXT_CHOICES, autoNextThreshold } from "./watch-progress.js";
 import { AGE_RATING_LEVELS, AGE_RATING_LABELS } from "./age-rating.js";
+import { isSixDigitPin, hashParentalPin } from "./parental-pin.js";
 import { LANGUAGES, translator, LangContext } from "./i18n.js";
 import { LIGHT_COLORS, LIGHT_PATTERNS, bulbTiming, bulbAnimation } from "./christmas-decor.js";
 import { useContext } from "react";
@@ -147,6 +148,69 @@ function SectionHeading({ children, aside }) { const t = useContext(LangContext)
 function InfoCard({ icon: Icon = CircleHelp, title, children, action }) {
   const t = useContext(LangContext);
   return <div className="os-info-card"><span className="os-info-icon"><Icon size={19} /></span><div><strong>{t(title)}</strong><p>{children}</p>{action}</div></div>;
+}
+
+function ParentalPinDialog({ mode, onSubmit, onCancel, onForgotPin }) {
+  const t = useContext(LangContext);
+  const [digits, setDigits] = useState("");
+  const [stage, setStage] = useState("enter");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const firstPin = useRef("");
+  const press = async (value) => {
+    if (busy) return;
+    const next = value === "back" ? digits.slice(0, -1) : digits.length < 6 ? digits + value : digits;
+    setError("");
+    setDigits(next);
+    if (next.length !== 6) return;
+    if (mode === "verify") {
+      setBusy(true);
+      const ok = await onSubmit(next);
+      setBusy(false);
+      if (!ok) { setDigits(""); setError(t("Wrong PIN — try again.")); }
+      return;
+    }
+    if (stage === "enter") { firstPin.current = next; setStage("confirm"); setDigits(""); return; }
+    if (next === firstPin.current) { setBusy(true); await onSubmit(next); return; }
+    setStage("enter"); setDigits(""); setError(t("PINs did not match — start again."));
+  };
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") { onCancel?.(); return; }
+      if (busy) return;
+      if (/^\d$/.test(event.key)) press(event.key);
+      else if (event.key === "Backspace") press("back");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const title = mode === "verify" ? t("Enter your PIN") : stage === "confirm" ? t("Repeat your PIN") : t("Set a 6-digit PIN");
+  const subtitle = mode === "verify"
+    ? t("Parental controls are protected by your PIN.")
+    : stage === "confirm"
+      ? t("Enter the same 6 digits again.")
+      : t("Kids will need this PIN to turn parental controls off or loosen the rating.");
+  return (
+    <div className="os-pin-overlay" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="os-pin-card">
+        <ShieldCheck size={26} aria-hidden="true" />
+        <h3>{title}</h3>
+        <p>{subtitle}</p>
+        <div className="os-pin-dots" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className={i < digits.length ? "is-filled" : ""} />)}</div>
+        <p className="os-pin-error" role="alert">{error}</p>
+        <div className="os-pin-pad">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => <button type="button" key={d} disabled={busy} onClick={() => press(String(d))} aria-label={String(d)}>{d}</button>)}
+          <span />
+          <button type="button" disabled={busy} onClick={() => press("0")} aria-label="0">0</button>
+          <button type="button" disabled={busy || !digits.length} onClick={() => press("back")} aria-label={t("Delete digit")}><Delete size={20} aria-hidden="true" /></button>
+        </div>
+        <div className="os-pin-actions">
+          {onForgotPin && <button type="button" className="os-pin-forgot" onClick={onForgotPin}>{t("Forgot your PIN? Reset with your account sign-in")}</button>}
+          <button type="button" className="os-pin-cancel" onClick={onCancel}>{t("CANCEL")}</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function SettingsPage({
@@ -383,7 +447,52 @@ export default function SettingsPage({
   }, [query]);
   const setGraphic = (name, value) => setGraphics((current) => ({ ...current, [name]: value, preset: "custom" }));
   const setWatchPref = (name, value) => setWatchPreferences((current) => ({ ...current, [name]: value }));
-  const resetSettings = () => {
+  // Parental PIN: turning controls on sets it, turning them off or loosening the rating
+  // needs it, and the reset/import shortcuts honour it too — so little fingers cannot
+  // quietly undo a parent's settings. Forgotten PINs reset through the account sign-in.
+  const [pinRequest, setPinRequest] = useState(null);
+  const pinSeqRef = useRef(0);
+  const afterPinRef = useRef(null);
+  const pinProtected = () => Boolean(watchPreferences.parentalEnabled && watchPreferences.parentalPinHash);
+  const askPinSet = (then) => setPinRequest({ id: ++pinSeqRef.current, mode: "set", then });
+  const askPinVerify = (then) => setPinRequest({ id: ++pinSeqRef.current, mode: "verify", then });
+  const submitPin = async (pin) => {
+    if (!pinRequest || !isSixDigitPin(pin)) return false;
+    if (pinRequest.mode === "set") {
+      const parentalPinHash = await hashParentalPin(pin);
+      const then = pinRequest.then;
+      setPinRequest(null);
+      then?.(parentalPinHash);
+      return true;
+    }
+    const ok = (await hashParentalPin(pin)) === watchPreferences.parentalPinHash;
+    if (ok) { const then = pinRequest.then; setPinRequest(null); then?.(true); }
+    return ok;
+  };
+  const cancelPin = () => { setPinRequest(null); afterPinRef.current = null; };
+  const forgotParentalPin = () => {
+    setPinRequest(null);
+    setWatchPreferences((c) => ({ ...c, parentalEnabled: false, parentalPinHash: "" }));
+    setToast("Parental controls reset. Turn them back on to set a new PIN.");
+    const after = afterPinRef.current;
+    afterPinRef.current = null;
+    after?.();
+  };
+  const changeParentalEnabled = (value) => {
+    if (value) {
+      askPinSet((parentalPinHash) => setWatchPreferences((c) => ({ ...c, parentalEnabled: true, parentalPinHash })));
+    } else if (pinProtected()) {
+      askPinVerify(() => setWatchPreferences((c) => ({ ...c, parentalEnabled: false, parentalPinHash: "" })));
+    } else {
+      setWatchPreferences((c) => ({ ...c, parentalEnabled: false, parentalPinHash: "" }));
+    }
+  };
+  const changeParentalMax = (value) => {
+    const raising = AGE_RATING_LEVELS.indexOf(value) > AGE_RATING_LEVELS.indexOf(watchPreferences.parentalMax);
+    if (raising && pinProtected()) askPinVerify(() => setWatchPref("parentalMax", value));
+    else setWatchPref("parentalMax", value);
+  };
+  const doResetSettings = () => {
     setConfirming("");
     setGraphics({ ...GRAPHICS_DEFAULTS });
     setMusicEnabled(true);
@@ -393,6 +502,12 @@ export default function SettingsPage({
     setReducedMotion(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     setWatchPreferences({ ...WATCH_DEFAULTS });
     setToast("Settings restored to defaults.");
+  };
+  const resetSettings = () => {
+    if (pinProtected()) {
+      afterPinRef.current = doResetSettings;
+      askPinVerify(() => doResetSettings());
+    } else doResetSettings();
   };
   const exportSettings = () => {
     const payload = {
@@ -413,6 +528,16 @@ export default function SettingsPage({
     setToast("Local watch history cleared.");
   };
   // Import the same JSON that Export writes, so a backup can be restored.
+  const applySettingsData = (data) => {
+    if (data.graphics && typeof data.graphics === "object") setGraphics({ ...GRAPHICS_DEFAULTS, ...data.graphics });
+    if (data.watchPreferences && typeof data.watchPreferences === "object") setWatchPreferences({ ...WATCH_DEFAULTS, ...data.watchPreferences });
+    if (typeof data.musicEnabled === "boolean") setMusicEnabled(data.musicEnabled);
+    if (Number.isFinite(Number(data.musicVolume))) setMusicVolume(Number(data.musicVolume));
+    if (typeof data.interfaceSounds === "boolean") setInterfaceSounds(data.interfaceSounds);
+    if (Number.isFinite(Number(data.interfaceVolume))) setInterfaceVolume(Number(data.interfaceVolume));
+    if (typeof data.reducedMotion === "boolean") setReducedMotion(data.reducedMotion);
+    setToast("Settings imported from your backup.");
+  };
   const importSettings = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -422,14 +547,10 @@ export default function SettingsPage({
       if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("bad shape");
       const wrongFile = !("graphics" in data) && !("watchPreferences" in data) && !("musicVolume" in data);
       if (wrongFile) throw new Error("not a settings file");
-      if (data.graphics && typeof data.graphics === "object") setGraphics({ ...GRAPHICS_DEFAULTS, ...data.graphics });
-      if (data.watchPreferences && typeof data.watchPreferences === "object") setWatchPreferences({ ...WATCH_DEFAULTS, ...data.watchPreferences });
-      if (typeof data.musicEnabled === "boolean") setMusicEnabled(data.musicEnabled);
-      if (Number.isFinite(Number(data.musicVolume))) setMusicVolume(Number(data.musicVolume));
-      if (typeof data.interfaceSounds === "boolean") setInterfaceSounds(data.interfaceSounds);
-      if (Number.isFinite(Number(data.interfaceVolume))) setInterfaceVolume(Number(data.interfaceVolume));
-      if (typeof data.reducedMotion === "boolean") setReducedMotion(data.reducedMotion);
-      setToast("Settings imported from your backup.");
+      if (pinProtected() && data.watchPreferences && typeof data.watchPreferences === "object") {
+        afterPinRef.current = () => applySettingsData(data);
+        askPinVerify(() => applySettingsData(data));
+      } else applySettingsData(data);
     } catch {
       setToast("That file is not a Crystal Tears settings export.");
     }
@@ -561,9 +682,9 @@ export default function SettingsPage({
       case "parental": return <>
         <SectionHeading>Parental controls</SectionHeading>
         <p className="os-panel-intro">Titles rated above your chosen level are hidden from shelves, search, schedule and recommendations — and the shelves and Discover fill up with titles at or below it instead. A blocked title’s page shows a notice.</p>
-        <SettingsSwitch label="Parental controls" description="Hide titles above the maximum rating below." icon={ShieldCheck} checked={!!watchPreferences.parentalEnabled} onChange={(value) => setWatchPreferences((current) => ({ ...current, parentalEnabled: value }))} />
-        <SettingsSelect label="Maximum rating" description="Only titles rated at or below this level are shown." value={AGE_RATING_LEVELS.includes(watchPreferences.parentalMax) ? watchPreferences.parentalMax : "PG-13"} options={AGE_RATING_LEVELS.map((code) => [code, AGE_RATING_LABELS[code]])} onChange={(value) => setWatchPref("parentalMax", value)} />
-        <InfoCard icon={ShieldCheck} title="An honest filter">Ratings come from MyAnimeList. A title with no rating yet is still shown, and your saved lists and accounts are never changed.</InfoCard>
+        <SettingsSwitch label="Parental controls" description="Hide titles above the maximum rating below. Turning this off needs your PIN." icon={ShieldCheck} checked={!!watchPreferences.parentalEnabled} onChange={changeParentalEnabled} />
+        <SettingsSelect label="Maximum rating" description="Only titles rated at or below this level are shown. Raising it needs your PIN." value={AGE_RATING_LEVELS.includes(watchPreferences.parentalMax) ? watchPreferences.parentalMax : "PG-13"} options={AGE_RATING_LEVELS.map((code) => [code, AGE_RATING_LABELS[code]])} onChange={changeParentalMax} />
+        <InfoCard icon={ShieldCheck} title="An honest filter">Ratings come from MyAnimeList. A title with no rating yet is still shown, and your saved lists and accounts are never changed. Kids can't turn this off or loosen it without your 6-digit PIN.</InfoCard>
       </>;
       case "profile": return <>
         <SectionHeading>Your account</SectionHeading>
@@ -759,6 +880,13 @@ export default function SettingsPage({
       </div>
 
 
+      {pinRequest && <ParentalPinDialog
+        key={pinRequest.id}
+        mode={pinRequest.mode}
+        onSubmit={submitPin}
+        onCancel={cancelPin}
+        onForgotPin={pinRequest.mode === "verify" && (oauthSessions?.anilist || oauthSessions?.mal || user) ? forgotParentalPin : null}
+      />}
       {toast && <div className="ct-settings-toast" role="status">{toast}</div>}
     </div>}
   </section></LangContext.Provider>;
