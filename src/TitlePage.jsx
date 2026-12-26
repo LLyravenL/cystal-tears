@@ -3,6 +3,7 @@ import { ArrowLeft, Play, Heart, Check, Share2, Award, Download, Pencil } from "
 import "./revision.css";
 import "./title-logo.css";
 import "./title-characters.css";
+import "./title-age-rating.css";
 import "./editors-choice.css";
 import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached, warmTMDbTitleSearch, excludeDonghuaAndHentai } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
@@ -10,6 +11,7 @@ import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
 import './title-controls.css';
 import { mapTenraiRecommendations } from "./recommendations.js";
+import { ageRatingFromMal } from "./age-rating.js";
 import { EDITORS_CHOICE_TTL_MS, isEditorsChoice, loadEditorsChoice } from "./editors-choice.js";
 import { apiJson } from "./network.js";
 import { buildTitleBannerQuery, mapTitleBannerMedia, preferredTitleBackdrop, userTitleBackdropCandidates, prefersHistoryBackdrop, historyCover } from "./title-banners.js";
@@ -445,6 +447,7 @@ export default function TitlePage({
   const downloadMalId = anime.idMal || (detailMatchesAnime && d.idMal) || currentMalId;
   const downloadEpisodes = Math.max(episodeCountFor(anime), detailMatchesAnime ? episodeCountFor(d) : 0);
 
+  const ageRating = ageRatingFromMal(d.rating);
   const facts = [
     ["Type", d.format?.replaceAll("_", " ") || "—"],
     ["Episodes", d.episodes || "TBA"],
@@ -532,6 +535,14 @@ export default function TitlePage({
               </div>
             ))}
           </dl>
+          {ageRating && (
+            <section className={`title-age-rating title-age-rating--${ageRating.tone}`} aria-label={`Age rating ${ageRating.badge}`}>
+              <h2>Age rating</h2>
+              <div className="title-age-rating-badge" aria-hidden="true">{ageRating.badge}</div>
+              <p className="title-age-rating-label">{ageRating.label}</p>
+              <p className="title-age-rating-text">{ageRating.text}</p>
+            </section>
+          )}
         </aside>
 
         <div className={`simple-title-main${tab === "Characters" && characters.length ? " characters-visible" : ""}`}>

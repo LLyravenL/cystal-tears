@@ -396,6 +396,7 @@ export const mapJikanAnime = (a) => {
     format: a.type ? a.type.toUpperCase() : "TV",
     seasonYear: a.year || a.aired?.prop?.from?.year || null,
     averageScore: a.score ? Math.round(a.score * 10) : 0,
+    rating: a.rating || null,
     popularity: a.members || 0,
     genres: a.genres ? a.genres.map(g => g.name) : [],
     status: 
