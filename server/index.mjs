@@ -546,6 +546,8 @@ app.get(
     res.json(data);
   }),
 );
+import { isExcludedNewsArticle } from "./news-filter.mjs";
+
 app.get(
   "/api/news",
   asyncRoute(async (_req, res) => {
@@ -581,7 +583,7 @@ app.get(
             image: safeURL(item.thumbnail?.$?.url),
             author: smallText(item.creator || item.author, 80),
           }))
-          .filter((x) => x.url),
+          .filter((x) => x.url && !isExcludedNewsArticle(x)),
       };
     });
     res.json(data);

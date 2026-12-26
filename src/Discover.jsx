@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import fallbackTags from './discover-tags.json';
 import { GENRES, DEMOGRAPHICS, blank, safeTag, discover, tagIdsByName } from './discover-api.js';
 import { fetchJikan } from './catalogue.js';
+import { isExcludedAnime } from './excluded-titles.js';
 import './christmas-discover.css';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './discover-polish.css';
@@ -263,7 +264,7 @@ export default function Discover({ category, initialGenre = 'All', saved, onWatc
 
       {data && (
         <>
-          <Grid items={(data.media || []).filter(a => !a.isAdult)} saved={saved} onWatch={onWatch} onSave={onSave} empty="No matches. Try clearing a filter." />
+          <Grid items={(data.media || []).filter(a => !isExcludedAnime(a))} saved={saved} onWatch={onWatch} onSave={onSave} empty="No matches. Try clearing a filter." />
           <nav className="discover-pager" aria-label="Discover pages">
             <button type="button" disabled={page === 1 || busy} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft size={15} aria-hidden="true" /> Previous

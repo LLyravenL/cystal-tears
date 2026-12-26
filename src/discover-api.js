@@ -1,4 +1,4 @@
-import { fetchJikan, mapJikanAnime } from './catalogue.js';
+import { fetchJikan, mapJikanAnime, excludeDonghuaAndHentai } from './catalogue.js';
 
 export const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller'];
 export const DEMOGRAPHICS = ['Shounen', 'Seinen', 'Shoujo', 'Josei', 'Kids'];
@@ -103,7 +103,7 @@ export async function discover(filters, page = 1) {
   }
 
   const response = await fetchJikan(`anime?${params.toString()}`);
-  const validMedia = response.data.map(mapJikanAnime).filter(Boolean);
+  const validMedia = await excludeDonghuaAndHentai(response.data.map(mapJikanAnime).filter(Boolean));
 
   return {
     pageInfo: {

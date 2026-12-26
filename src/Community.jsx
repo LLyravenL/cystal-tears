@@ -10,7 +10,7 @@ import {
 import "./community.css";
 import { mergeProfileEntries } from "./profile-local.js";
 import VnRoomBrowser from "./VnRoomBrowser.jsx";
-import { fetchJikan, mapJikanAnime } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, excludeDonghuaAndHentai } from "./catalogue.js";
 import { getAniListId } from "./id-mapper.js";
 import { specialEpisodeTotal, specialEpisodeWarning } from "./specials.js";
 import { announceEpisodeProgress } from "./watch-progress.js";
@@ -915,7 +915,7 @@ export function SchedulePage({ onWatch }) {
     
     setLoading(true); setError("");
 
-    const processScheduleData = (d) => {
+    const processScheduleData = async (d) => {
       if (cancel) return;
       const mapped = d.data.map((item, idx) => {
         const [h, m] = item.broadcast?.time ? item.broadcast.time.split(':') : ['00', '00'];
@@ -930,7 +930,8 @@ export function SchedulePage({ onWatch }) {
       }).filter(item => item.media);
       
       mapped.sort((a, b) => a.airingAt - b.airingAt);
-      setItems(mapped);
+      const keepMedia = new Set(await excludeDonghuaAndHentai(mapped.map((item) => item.media)));
+      if (!cancel) setItems(mapped.filter((item) => keepMedia.has(item.media)));
     };
 
     fetchJikan(`schedules?filter=${dayName}`)
@@ -1057,10 +1058,11 @@ export function NewsPage({ upcoming, onWatch }) {
     setAirLoading(true);
     setAirError("");
     fetchJikan("top/anime?filter=airing&limit=12")
-      .then((data) => {
+      .then(async (data) => {
         if (!cancel && data.data) {
           const mapped = data.data.map((item) => ({ id: item.mal_id, media: mapJikanAnime(item), episode: "TBA", airingAt: Date.now() / 1000 })).filter((item) => item.media);
-          setAiring(mapped);
+          const keepMedia = new Set(await excludeDonghuaAndHentai(mapped.map((item) => item.media)));
+          if (!cancel) setAiring(mapped.filter((item) => keepMedia.has(item.media)));
         }
       })
       .catch((e) => { if (!cancel) setAirError(e.message); })

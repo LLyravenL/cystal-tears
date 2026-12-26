@@ -4,7 +4,7 @@ import "./revision.css";
 import "./title-logo.css";
 import "./title-characters.css";
 import "./editors-choice.css";
-import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached, warmTMDbTitleSearch } from "./catalogue.js";
+import { fetchJikan, mapJikanAnime, fetchTMDbTitleBanner, fetchTMDbBannerCached, warmTMDbTitleSearch, excludeDonghuaAndHentai } from "./catalogue.js";
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { artMemory, artOrder, artPicture } from "./art.js";
 import { getAniListId, getMalId } from './id-mapper.js';
@@ -315,8 +315,9 @@ export default function TitlePage({
       }).catch(e => { if (!cancel) setCharactersError(e.message || "Characters could not be loaded."); })
         .finally(() => { if (!cancel) setCharactersLoading(false); });
 
-      fetchJikan(`anime/${mal}/recommendations`).then(result => {
-        if (!cancel) setRecommended(mapTenraiRecommendations(result));
+      fetchJikan(`anime/${mal}/recommendations`).then(async result => {
+        const cards = await excludeDonghuaAndHentai(mapTenraiRecommendations(result));
+        if (!cancel) setRecommended(cards);
       }).catch(e => { if (!cancel) setRecError(e.message || "Recommendations could not be loaded right now."); })
         .finally(() => { if (!cancel) setRecommendationsLoading(false); });
 
@@ -329,14 +330,17 @@ export default function TitlePage({
             title: { english: entry.name, romaji: entry.name },
             coverImage: { large: "/aero-world.jpg" }, type: "anime",
           } })));
-        // Show names immediately; hydrate posters with bounded parallelism.
-        setRelations(raw);
+        // Donghua and adult relations are not listed either; the rest show names immediately,
+        // then hydrate posters with bounded parallelism.
+        const cleanRaw = await excludeDonghuaAndHentai(raw, (item) => item?.node?.id);
+        if (cancel) return;
+        setRelations(cleanRaw);
         let cursor = 0;
-        await Promise.all(Array.from({ length: Math.min(3, raw.length) }, async () => {
-          while (!cancel && cursor < raw.length) {
+        await Promise.all(Array.from({ length: Math.min(3, cleanRaw.length) }, async () => {
+          while (!cancel && cursor < cleanRaw.length) {
             const index = cursor++;
             try {
-              const response = await fetchJikan(`anime/${raw[index].node.id}`);
+              const response = await fetchJikan(`anime/${cleanRaw[index].node.id}`);
               const node = mapJikanAnime(response.data);
               if (!cancel && node) setRelations(current => current.map((r, i) =>
                 i === index ? { ...r, node } : r));
