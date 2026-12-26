@@ -20,7 +20,9 @@ select {
   font: inherit;
 }
 button,
-a {
+a,
+summary,
+label {
   -webkit-tap-highlight-color: transparent;
 }
 button {
