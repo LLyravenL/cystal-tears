@@ -1,7 +1,8 @@
 /* Age rating card on the title page (MAL rating via Jikan).
    Landscape layout only for now: portrait and phones keep exactly the old page.
    On wide landscape screens the title column has dead space under the facts, and
-   this fills it. */
+   this fills it. Styled to sit beside the facts card: pale tinted glass, soft
+   pastel tone for the rating level, nothing saturated. */
 .title-age-rating {
   display: none;
 }
@@ -11,57 +12,97 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     text-align: center;
     width: 100%;
     box-sizing: border-box;
+    min-height: 250px;
     margin-top: 18px;
-    padding: 18px 16px 20px;
-    background: rgba(255, 255, 255, 0.72);
+    padding: 22px 18px 24px;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.8), rgba(214, 240, 250, 0.55));
     border: 1px solid rgba(255, 255, 255, 0.85);
-    border-radius: 18px;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 10px 26px rgba(15, 50, 60, 0.18);
+    border-radius: 20px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(23, 62, 75, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  /* Two soft pools of the rating's colour behind the badge, like light through frosted glass. */
+  .title-age-rating::before,
+  .title-age-rating::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .title-age-rating::before {
+    width: 220px;
+    height: 220px;
+    top: -110px;
+    right: -70px;
+    background: radial-gradient(circle, color-mix(in srgb, currentColor 20%, transparent), transparent 70%);
+  }
+
+  .title-age-rating::after {
+    width: 180px;
+    height: 180px;
+    bottom: -100px;
+    left: -60px;
+    background: radial-gradient(circle, color-mix(in srgb, currentColor 14%, transparent), transparent 70%);
+  }
+
+  .title-age-rating > * {
+    position: relative;
+    z-index: 1;
   }
 
   .title-age-rating h2 {
-    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 14px;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: #5b7a86;
+    color: #6f9aa8;
   }
 
   .title-age-rating-badge {
-    font-size: 30px;
+    font-size: 34px;
     font-weight: 800;
     line-height: 1;
-    padding: 14px 18px;
-    border-radius: 14px;
-    border: 3px solid currentColor;
-    background: rgba(255, 255, 255, 0.65);
+    letter-spacing: 0.02em;
+    padding: 16px 22px;
+    border-radius: 16px;
+    border: 2.5px solid currentColor;
+    background: rgba(255, 255, 255, 0.75);
+    background: color-mix(in srgb, currentColor 13%, rgba(255, 255, 255, 0.85));
+    box-shadow: 0 4px 14px color-mix(in srgb, currentColor 18%, transparent);
   }
 
   .title-age-rating-label {
-    margin: 12px 0 4px;
-    font-size: 16px;
+    margin: 14px 0 5px;
+    font-size: 17px;
     font-weight: 700;
-    color: #274b59;
+    color: #33565f;
   }
 
   .title-age-rating-text {
     margin: 0;
     font-size: 13px;
-    line-height: 1.45;
-    color: #55707d;
+    line-height: 1.5;
+    color: #6d8b97;
   }
 
-  .title-age-rating--g { color: #2e9e62; }
-  .title-age-rating--pg { color: #2b7fb8; }
-  .title-age-rating--pg13 { color: #d99413; }
-  .title-age-rating--r { color: #d95b29; }
-  .title-age-rating--rplus { color: #c93a6b; }
-  .title-age-rating--rx { color: #7a3b8f; }
-  .title-age-rating--other { color: #5b7a86; }
+  .title-age-rating--g { color: #3d9d6c; }
+  .title-age-rating--pg { color: #4a90c2; }
+  .title-age-rating--pg13 { color: #dd9a26; }
+  .title-age-rating--r { color: #de7a4a; }
+  .title-age-rating--rplus { color: #d16692; }
+  .title-age-rating--rx { color: #8f5aa8; }
+  .title-age-rating--other { color: #6f9aa8; }
 }
