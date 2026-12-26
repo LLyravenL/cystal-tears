@@ -40,8 +40,8 @@ export function excludedMalIdSet(rows) {
 // Drop excluded titles from a list. Titles already carrying country/adult facts are settled
 // locally; the rest are looked up in one AniList batch through `fetchBatch(ids) -> rows`.
 // That lookup failing must never blank a shelf, so any failure keeps the locally-clean list.
-export async function filterExcludedTitles(items, fetchBatch, getMalId = malIdOf) {
-  const list = (items || []).filter(Boolean).filter((item) => !isExcludedAnime(item));
+export async function filterExcludedTitles(items, fetchBatch, getMalId = malIdOf, beyondRating = null) {
+  const list = (items || []).filter(Boolean).filter((item) => !isExcludedAnime(item) && !(beyondRating && beyondRating(item)));
   if (typeof fetchBatch !== "function" || !list.length) return list;
   const ids = [...new Set(list.map((item) => positiveId(getMalId(item))).filter(Boolean))];
   if (!ids.length) return list;
