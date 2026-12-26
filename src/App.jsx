@@ -329,6 +329,63 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     write("ct-ambient-visuals", graphics.ambientBubbles);
   }, [graphics]);
   useEffect(() => { write("ct-watch-preferences", watchPreferences); }, [watchPreferences]);
+  // Account settings sync. Local storage above saves every setting on this site address the
+  // moment it changes. Signed in with AniList, the same bundle also lives on the account, so
+  // a new browser or device starts from your settings instead of the defaults: pulled once
+  // per visit (sign-in reloads the page, so that is enough), pushed debounced afterwards
+  // and skipped while the bundle matches what the account already holds.
+  const settingsSyncRef = useRef({ csrf: "", pulled: false, lastSynced: null });
+  const settingsBundle = {
+    graphics, watchPreferences, interfaceSounds, interfaceVolume, reducedMotion,
+    language, christmas, xmasLights, musicEnabled, musicVolume,
+  };
+  const settingsBundleJson = JSON.stringify(settingsBundle);
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      try {
+        const me = await apiJson("/api/auth/me");
+        if (cancel || !me?.user) return;
+        settingsSyncRef.current.csrf = me.csrf || "";
+        const data = await apiJson("/api/settings");
+        if (cancel) return;
+        const bundle = data?.settings;
+        settingsSyncRef.current.pulled = true;
+        settingsSyncRef.current.lastSynced = bundle && typeof bundle === "object" ? JSON.stringify(bundle) : null;
+        if (!bundle || typeof bundle !== "object") return;
+        if (bundle.graphics && typeof bundle.graphics === "object") setGraphics({ ...GRAPHICS_DEFAULTS, ...bundle.graphics });
+        if (bundle.watchPreferences && typeof bundle.watchPreferences === "object") setWatchPreferences({ ...WATCH_DEFAULTS, ...bundle.watchPreferences });
+        if (typeof bundle.interfaceSounds === "boolean") setInterfaceSounds(bundle.interfaceSounds);
+        if (Number.isFinite(Number(bundle.interfaceVolume))) setInterfaceVolume(Math.max(0, Math.min(100, Number(bundle.interfaceVolume))));
+        if (typeof bundle.reducedMotion === "boolean") setReducedMotion(bundle.reducedMotion);
+        if (typeof bundle.language === "string" && bundle.language) setLanguage(bundle.language);
+        if (typeof bundle.christmas === "boolean") setChristmasOn(setChristmas(bundle.christmas));
+        if (bundle.xmasLights && typeof bundle.xmasLights === "object") setXmasLightsState(setLights(bundle.xmasLights));
+        if (typeof bundle.musicEnabled === "boolean") setMusicEnabled(bundle.musicEnabled);
+        if (Number.isFinite(Number(bundle.musicVolume))) setMusicVolume(Math.max(0, Math.min(100, Number(bundle.musicVolume))));
+      } catch {
+        // Signed out, offline, or the session expired: the local settings simply stay.
+      }
+    })();
+    return () => { cancel = true; };
+  }, []);
+  useEffect(() => {
+    const sync = settingsSyncRef.current;
+    if (!sync.pulled || !sync.csrf || sync.lastSynced === settingsBundleJson) return;
+    const timer = setTimeout(async () => {
+      try {
+        await apiJson("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": settingsSyncRef.current.csrf },
+          body: JSON.stringify({ settings: settingsBundle }),
+        });
+        settingsSyncRef.current.lastSynced = settingsBundleJson;
+      } catch {
+        // The local copy is already saved; the next change retries the account copy.
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [settingsBundleJson]);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("ct-motion-reduced", reducedMotion);
