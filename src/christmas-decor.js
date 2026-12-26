@@ -153,11 +153,24 @@ export function buildDecorItems(view, random = Math.random, scale = 1, lights = 
   const add = (kind, count, make) => {
     for (let i = 0; i < count; i += 1) items.push({ kind, ...make(i, count) });
   };
-  // More flakes than before, each with its own sway width, sway speed and phase, so the snow does not repeat a pattern.
-  add("flake", Math.round(mix.flakes * 1.8), () => ({ x: between(0, 100), size: between(3, 9), delay: between(-18, 0), dur: between(7, 22), c: "#ffffff", sway: between(6, 22), swayDur: between(2.5, 6.5), swayDelay: between(-6, 0) }));
-  add("sparkle", mix.sparkles, () => ({ x: between(0, 100), y: between(5, 95), size: between(3, 6), delay: between(0, 4), dur: between(1.5, 3), c: "#ffffff" }));
-  add("star", mix.stars, () => ({ x: between(0, 100), y: between(0, 100), size: between(10, 18), delay: between(0, 6), dur: between(2, 4), c: "#ffd27a" }));
-  add("bauble", mix.baubles, () => ({ x: between(0, 100), size: between(12, 20), delay: between(-20, 0), dur: between(14, 26), c: COLOURS[Math.floor(random() * 4)] }));
+  // Even coverage, every mount. Pure random x clumps badly at these counts (a few dozen
+  // flakes): dense patches here, empty stretches there, re-rolled on every page change —
+  // which reads as "all the snow lands on one side". One piece per equal band of the width,
+  // jittered inside its band, keeps the fall natural with no empty or doubled-up regions.
+  // Sway phases likewise start anywhere in their full cycle, not bunched near the start.
+  const spread = (n) => Array.from({ length: n }, (_, i) => round(((i + 0.2 + random() * 0.6) / n) * 100));
+  const flakeCount = Math.round(mix.flakes * 1.8);
+  const flakeXs = spread(flakeCount);
+  add("flake", flakeCount, (i) => {
+    const swayDur = between(2.5, 6.5);
+    return { x: flakeXs[i], size: between(3, 9), delay: between(-18, 0), dur: between(7, 22), c: "#ffffff", sway: between(6, 22), swayDur, swayDelay: -round(random() * 2 * swayDur) };
+  });
+  const sparkleXs = spread(mix.sparkles);
+  add("sparkle", mix.sparkles, (i) => ({ x: sparkleXs[i], y: between(5, 95), size: between(3, 6), delay: between(0, 4), dur: between(1.5, 3), c: "#ffffff" }));
+  const starXs = spread(mix.stars);
+  add("star", mix.stars, (i) => ({ x: starXs[i], y: between(0, 100), size: between(10, 18), delay: between(0, 6), dur: between(2, 4), c: "#ffd27a" }));
+  const baubleXs = spread(mix.baubles);
+  add("bauble", mix.baubles, (i) => ({ x: baubleXs[i], size: between(12, 20), delay: between(-20, 0), dur: between(14, 26), c: COLOURS[Math.floor(random() * 4)] }));
   // Bulbs: evenly spaced along the wire, each sitting on the curve, twinkling at its own pace.
   add("bulb", mix.bulbs, (i, n) => {
     const t = (i + 0.5) / n;
@@ -413,10 +426,11 @@ export function burstDecor(random = Math.random) {
     shimmer.style.setProperty("--delay", `${delay}ms`);
     nodes.push(shimmer);
   });
+  const burstXs = Array.from({ length: 32 }, (_, i) => round(((i + 0.2 + random() * 0.6) / 32) * 100));
   for (let i = 0; i < 32; i += 1) {
     const piece = document.createElement("span");
     piece.className = "xmas-piece";
-    piece.style.setProperty("--x", `${round(random() * 100)}`);
+    piece.style.setProperty("--x", `${burstXs[i]}`);
     piece.style.setProperty("--dur", `${round(1.6 + random() * 1.4)}s`);
     piece.style.setProperty("--delay", `${round(random() * 0.5)}s`);
     piece.style.setProperty("--spin", `${round(random() * 720 - 360)}deg`);
