@@ -42,6 +42,14 @@ export function normalizeListEntryForm(form = {}) {
   };
 }
 
+// The score box starts blank whenever there is no rating to show. A visible 0 reads as a
+// deliberate choice and used to sync silently; blank makes "not rated yet" obvious, and
+// completing an entry with a blank score redirects to the box instead of registering one.
+export function scoreForForm(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : "";
+}
+
 export function listEntryChanges(entry, form) {
   const next = normalizeListEntryForm(form);
   if (!entry) return { ...next };
@@ -152,6 +160,7 @@ export default function ListEditor({
   const scoreSource = useRef(localEntry?.scoreSource || "");
   const repeatSource = useRef(localEntry?.repeatSource || "");
   const noteRef = useRef(null);
+  const scoreInputRef = useRef(null);
   const [editingNote, setEditingNote] = useState(false);
   // A public profile does not expose every field. Never send guessed defaults to a provider.
   const unknownFields = useRef(unknownTrackingFields(localEntry));
@@ -172,6 +181,7 @@ export default function ListEditor({
   const [form, setForm] = useState(() => {
     const next = normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt));
     if (hasLocalTracking(localEntry) && localEntry.status) next.status = localEntry.status;
+    next.score = scoreForForm(next.score);
     return next;
   });
   const [localSaved, setLocalSaved] = useState(hasLocalTracking(localEntry));
@@ -202,6 +212,15 @@ export default function ListEditor({
     ? account?.listError && !account?.listUpdated
     : account?.listError || session.error || malSession.error || remoteEntries.anilist.error || remoteEntries.mal.error);
   const maxProgress = episodes > 0 ? episodes : 100_000;
+  // Completing an entry asks for a rating first: blank score + Completed redirects to the
+  // score box (focus + scroll, no red error) instead of registering a silent 0.
+  const needsRatingRedirect = () => form.status === "COMPLETED" && (form.score === "" || form.score == null || String(form.score).trim() === "");
+  const focusScoreBox = () => {
+    const el = scoreInputRef.current;
+    if (!el) return;
+    el.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    el.focus?.({ preventScroll: true });
+  };
 
   closeRef.current = onClose;
 
@@ -247,6 +266,7 @@ export default function ListEditor({
     const stored = normalizeListEntryForm(localEntry || DEFAULT_FORM);
     const next = normalizeListEntryForm(trackingWithHistory(localEntry, historyEpisode, anime?.episodes, historyUpdatedAt));
     if (hasLocalTracking(localEntry) && localEntry.status) next.status = localEntry.status;
+    next.score = scoreForForm(next.score);
     if (touchedFields.current.size) return;
     statusSource.current = localEntry?.statusSource || "";
     progressSource.current = localEntry?.progressSource || "";
@@ -280,7 +300,7 @@ export default function ListEditor({
       if (useProfileScore(localEntry, profileEntry) && !touchedFields.current.has("score")) {
         scoreSource.current = "profile";
         unknownFields.current.delete("score");
-        setForm((current) => ({ ...current, score: Number(profileEntry.score) }));
+        setForm((current) => ({ ...current, score: scoreForForm(profileEntry.score) }));
       }
       if (profileProvider === "anilist" && useProfileRepeat(localEntry, profileEntry) && !touchedFields.current.has("repeat")) {
         repeatSource.current = "profile";
@@ -304,7 +324,9 @@ export default function ListEditor({
       for (const key of Object.keys(DEFAULT_FORM)) {
         if (!touchedFields.current.has(key)) next[key] = Object.hasOwn(fields, key) ? fields[key] : DEFAULT_FORM[key];
       }
-      return normalizeListEntryForm(next);
+      const out = normalizeListEntryForm(next);
+      out.score = scoreForForm(out.score);
+      return out;
     });
     remoteSeeded.current = true;
   }, [profileEntry, profileProvider, profileLoading, localEntry]);
@@ -352,7 +374,7 @@ export default function ListEditor({
           useProfileScore(localEntry, source.entry) && !touchedFields.current.has("score")) {
         scoreSource.current = "profile";
         unknownFields.current.delete("score");
-        setForm((current) => ({ ...current, score: Number(source.entry.score) }));
+        setForm((current) => ({ ...current, score: scoreForForm(source.entry.score) }));
       }
       if (!remoteSeeded.current && !profileEntryRef.current) {
         if (source?.entry) {
@@ -361,6 +383,7 @@ export default function ListEditor({
           if (!touchedFields.current.has("score")) scoreSource.current = "profile";
           if (!touchedFields.current.has("repeat")) repeatSource.current = "profile";
           const fields = normalizeListEntryForm(source.entry);
+          fields.score = scoreForForm(fields.score);
           for (const key of Object.keys(fields)) if (!touchedFields.current.has(key)) unknownFields.current.delete(key);
           setForm((current) => {
             const next = { ...current };
@@ -390,6 +413,7 @@ export default function ListEditor({
     }
     if (!hasLocalTracking(localEntry) && source && !remoteSeeded.current) {
       const fields = normalizeListEntryForm(source);
+      fields.score = scoreForForm(fields.score);
       for (const key of Object.keys(fields)) if (!touchedFields.current.has(key)) unknownFields.current.delete(key);
       if (!touchedFields.current.has("status")) statusSource.current = "profile";
       if (!touchedFields.current.has("progress")) progressSource.current = "profile";
@@ -478,6 +502,7 @@ export default function ListEditor({
   const saveLocally = (event) => {
     event?.preventDefault?.();
     if (busyProvider || prefillLoading || !validLocalForm) return;
+    if (needsRatingRedirect()) { focusScoreBox(); return; }
     rememberLocalForm();
     noteRef.current?.blur();
     setEditingNote(false);
@@ -547,6 +572,7 @@ export default function ListEditor({
         : titleDataLoading ? "Still finding this title on AniList. Try again in a moment." : "This title has no matching AniList ID.");
       return;
     }
+    if (needsRatingRedirect()) { focusScoreBox(); return; }
     if (!validListEntryForm(form, episodes, isMal)) {
       setError(isMal
         ? "MyAnimeList accepts whole-number scores only; check the score and other fields before syncing."
@@ -719,6 +745,7 @@ export default function ListEditor({
                     <label className="title-sync-field">
                       Score
                       <input
+                        ref={scoreInputRef}
                         type="text"
                         value={form.score}
                         onChange={(event) => change("score", event.target.value)}
