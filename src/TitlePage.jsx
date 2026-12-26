@@ -539,8 +539,10 @@ export default function TitlePage({
             <section className={`title-age-rating title-age-rating--${ageRating.tone}`} aria-label={`Age rating ${ageRating.badge}`}>
               <h2><ShieldCheck size={13} aria-hidden="true" /> Age rating</h2>
               <div className="title-age-rating-badge" aria-hidden="true">{ageRating.badge}</div>
-              <p className="title-age-rating-label">{ageRating.label}</p>
-              <p className="title-age-rating-text">{ageRating.text}</p>
+              <div className="title-age-rating-copy">
+                <p className="title-age-rating-label">{ageRating.label}</p>
+                <p className="title-age-rating-text">{ageRating.text}</p>
+              </div>
             </section>
           )}
         </aside>
