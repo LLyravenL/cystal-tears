@@ -5,6 +5,7 @@ import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { anipmUrl, ANIPM_ALLOW, messageData } from "./anipm-sync.js";
 import { PAGANI_RETRY_MS, paganiPlan, paganiSignal } from "./pagani-subs.js";
 import React, { Suspense, useEffect, useRef, useState, useMemo, Component } from "react";
+import { Analytics } from '@vercel/analytics/react';
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
   ChevronRight, ChevronLeft, X, Sun, ArrowUpRight,
@@ -241,6 +242,7 @@ export default function App() {
         <AeroApp musicEnabled={musicEnabled} setMusicEnabled={setMusicEnabled} musicVolume={musicVolume} setMusicVolume={setMusicVolume} />
         <HolidayPopup />
       </AccessGate>
+      <Analytics />
     </Boundary>
   );
 }
