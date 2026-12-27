@@ -1,187 +1,104 @@
-# Crystal Tears — Aero v5
+# Crystal Tears
 
-Complete standalone React/Vite frontend + Node backend. Previous Aero ZIPs are rollback copies; extract this into a **new folder**.
+Crystal Tears is a personal anime streaming and tracking hub — one cozy home page for discovering, watching, and keeping your lists in sync. A React/Vite frontend talks to a small Node/Express backend that handles the entrance password, AniList/MyAnimeList sign-in and list sync, account settings sync, watch rooms, and a few community features.
 
-## Start locally
+Live site: https://crystal-tears.vercel.app (a shared entrance password is required — see *Running locally*).
 
-Requires Node.js 20+ (Node 22 recommended).
+## Features
 
-1. Copy `.env.example` to `.env` next to `package.json`.
-2. Set `SITE_PASSWORD` to your shared entrance password. The password from the conversation is configured in the hosted workspace preview, but secrets are **not included in this ZIP**.
-3. Run:
+### Watching
 
-```sh
-npm install
-npm run dev
-```
+- Embedded multi-server player (sub & dub) — switch servers mid-episode; your preferred server is remembered across episodes and deploys.
+- Resume that works on **every** server: the exact playback second is saved per episode, with closed-loop seeking that retries until the player is actually ready.
+- Auto-next-episode based on a "seconds remaining" threshold you pick (e.g. roll into the next episode when 3 seconds are left).
+- Theatre mode: lights-out ambience focused on the player, including a seasonal strand of lights around it.
+- Single-episode downloads where a source offers them.
+- Watch rooms with friends: shared episode selection, chat, and host-synced playback on providers that report their position (follow the host's play/pause/seek with one click).
 
-Open **http://localhost:5173**. Both Vite and the Node backend run together. On Windows, `START-WINDOWS.bat` automatically uses the correct project folder. On first run it opens `.env` in Notepad so you can set the password; save and close Notepad to continue.
+### Discovering
 
-The site password is separate from AniList login. News, Schedule and rooms do not require AniList credentials, but they do require passing the site entrance.
+- Home shelves for Trending, Popular, This Season and Upcoming — under parental limits these fill with allowed titles instead of going sparse.
+- Discover page with genre/tag filters and full-text search.
+- **For You** recommendations, built from your list's tags, genres, studios and format.
+- Airing Schedule and anime News feeds.
+- Title pages with synopsis, facts, episode artwork, related titles and recommendations — plus a compact age-rating chip (see below).
 
-## Host on Netlify
+### Your library & tracking
 
-Read **[NETLIFY-SETUP.md](NETLIFY-SETUP.md)**. The chosen architecture is Netlify frontend + Render backend. This version includes Netlify build/proxy configuration, Render port support and cookie-independent realtime tickets. It has not been deployed to your cloud accounts.
+- **My List**: favourites and high scores (7–10) kept close, backed by full local tracking on this device (status, progress, score, rewatches, notes).
+- **Editor / sync modal**: edit an entry locally, then sync it to AniList and/or MyAnimeList. One sign-in covers both, and it persists — the editor never re-asks for OAuth. The rating box starts blank (a visible `0` reads as a deliberate choice and used to register silently), and trying to mark an entry Completed without a rating focuses the score box instead of failing.
+- Import your public AniList/MyAnimeList list as a starting point; profiles are linked to your signed-in account where they match.
+- Continue Watching shelf and a Statistics page summarising your tracking.
 
-## v5 changes
+### Families: age ratings & parental controls
 
-- Simpler reference-led anime page: poster, synopsis/Read more, facts, compact controls and Overview / Related / Recommendations tabs. No character cards or episode-picture gallery.
-- Plain AniList/MyAnimeList links, without decorative badges/arrows.
-- Thin ribbon strands tied into a small bow beside minimal shelf arrows. No large arrow-panel boxes.
-- More visible bubbles traveling diagonally from upper-right toward lower-left; reduced motion hides them. They remain absent over actual player/room screens.
-- Phone/tablet spotlight uses the complete image above the copy instead of cropping a desktop background into a narrow viewport.
-- Small **watch with friends** control below the player instead of the oversized panel.
-- Each featured keepsake hangs halfway over the artwork’s bottom edge. In stacked wide banners only (above 760px and below 1101px), WataMote’s phone and With You and the Rain’s umbrella sit on the left; the other three remain on the right. Phone posters and the desktop grid keep all five on the right. Stacked wide banners use larger keepsakes (up to 160×100px rather than 100×40px), with 36px of extra space below the full artwork to clear the buttons without cropping faces. Phone-poster and desktop-grid sizes are unchanged. Inline poster actions reserve clearance inside the artwork slot, including fractional mobile widths. AIR uses the complete user-supplied sketch-sheet image without cropping or redrawing, Tomoko’s phone uses the original anime artwork from a supplied ending-sequence screenshot, and [Chiyo’s father is cut from an anime still](METADATA-LICENSE.md#featured-spotlight-wordmarks-and-keepsakes). The heading retains its text if the wordmark fails. `npm run test:spotlight` checks the layout.
-- AniList banner artwork is softly hazed through the player surround. The remote provider still controls its own iframe contents.
-- Episode images use a protected same-origin backend delivery route, with a direct-image fallback, explicit failed-image state and Retry images control. Missing metadata remains a numbered placeholder, never a repeated series cover or fabricated still.
-- Password entrance with server-side verification, CSRF, rate-limited attempts and session-based API/room protection. Password is not bundled in frontend assets.
-- Supplied AIR image used as the local brand icon/favicon; new My biography sidebar page with the supplied biography.
-- Top search is removed on discovery/category pages, replaced with the clickable brand.
+- Every title shows its MyAnimeList age rating (G, PG, PG-13, R, R+, Rx) via the Jikan API — a small chip on mobile/inline, a fuller card on large landscape screens. Titles without a MAL rating show no badge.
+- **Parental controls** cap the highest rating shown anywhere on the site. Home shelves automatically fill with allowed titles rating-by-rating, so nothing goes empty.
+- Turning controls off, loosening the cap, resetting settings, or importing settings while protected requires a **6-digit parental PIN** (entered on a numpad; only a salted hash is stored, synced with your account settings). Controls are off by default and stay as you set them.
 
-## Retained features and honest limits
+### Settings that stick
 
-Light-only; exact five spotlight titles and 11-second rotation; Home-only Continue Watching/For You; local My List; discovery and search; news/RSS attribution; airing schedule; mobile drawer; episode range selection; server folder; tribute; AniList OAuth with optional read-only imports; real rooms/chat and host migration.
+- Graphics presets, reduced motion, music and interface volumes, interface language, seasonal theme, and watch preferences (default audio track, default player server, auto-next).
+- Saved instantly on this device, and — when you're signed in — synced to your account on the server, so they survive across browsers, devices and deploys. (Sign-in happens on the production origin; guests and preview origins stay device-local.)
 
-The Music room is honest about its sources. **LIVE** is a live stream: everyone hears the same song at the same second, the rim shows the station's own progress, and nothing can be scrubbed or skipped — that is the DJ's job. **MY TAPE** plays a public YouTube playlist through the official IFrame player, so it needs YouTube to be reachable and it cannot report every track's title without a YouTube Data API key (thumbnails and the current title come from the player). Artwork for live tracks is an AniList search on the anime the station tags; when that finds nothing, the sleeve shows a plain placeholder rather than someone else's art.
+### More corners of the site
 
-YouTube, AniLink/McLaren, AniEmbed/Porsche and Pagani have room synchronization. McLaren hosts publish their live playback position; guests catch up with one click. Porsche and Pagani guests follow the host's play, pause and seek commands. Other anime embeds share the selection but play independently. Autoplay restrictions, provider loading and network delay can still cause drift. See PLAYER-INTEGRATION.md.
+- **Music room**: a live anime radio station (**LIVE** — everyone hears the same song at the same second) and your own shuffled YouTube playlist (**MY TAPE**), both keep playing while you browse.
+- **Novels & Visual Novels**: shelves, walkthroughs, and a monthly-request queue where visitors can ask for titles (five new titles per month for the whole site).
+- **Community wishes** inbox, part of the seasonal theme.
+- A toggleable seasonal (Christmas) theme: even snowfall, decorations, and string lights around the player in theatre/ambience mode. The popup returns every few hours after closing; sound is on by default with a mute.
 
-Continue Watching records selected episode/audio, not actual completion or timestamps. AniList data, news and providers can fail or rate-limit. Episode pictures are only available where metadata sources supply them. The app uses AniList plus conservatively matched TVmaze metadata; see METADATA-LICENSE.md.
+## Tech stack
 
-The password gate is application-level, protecting APIs and room connections—not whole-site edge authentication. Static assets and code remain public on Netlify. A shared password does not identify individual friends and is not DRM.
+- **Frontend**: React 19 + Vite, Lucide icons, Vercel Analytics.
+- **Backend**: Express 5 + Socket.IO (rooms/chat), cookie sessions with CSRF-protected mutations, rate limiting.
+- **Data**: AniList GraphQL, MyAnimeList OAuth, Jikan (age ratings), TMDB/TVmaze artwork metadata, RSS for news.
+- **Storage**: `localStorage` for on-device state; on the server, Redis when `REDIS_URL` is set (sessions, wishes, synced account settings) with JSON-file fallbacks.
 
-## Files and setup
+## Running locally
 
-- `src/App.jsx`, `src/App.css`, `src/v5.css`: main UI and current styling
-- `src/TitlePage.jsx`, `src/Biography.jsx`, `src/AccessGate.jsx`: simplified title page, biography and entrance
-- `src/Community.jsx`, `src/community.css`, `src/AniLinkRoom.jsx`: account, feeds, schedule and rooms
-- `src/EpisodeMedia.jsx`, `server/episode-art.mjs`, `server/episode-images.mjs`: metadata, attribution and protected image delivery
-- `src/network.js`, `server/access.mjs`: entrance-aware requests and room tickets
-- `src/MusicPage.jsx`, `src/music.css`: the music room. A jewel case on a pale desk: a spinning CD whose rim is the seek bar, the cover art standing behind it, an obi strip with the anime's name, and a glass transport panel. Two sources share the case — **LIVE** (the R/a/dio anime station, full-length tracks mixed by a human, real queue and DJ art) and **MY TAPE** (your own YouTube playlist, shuffled and looping)
-- `server/music.mjs`: the station's now-playing answer, its DJ artwork and the AniList cover lookup. Cached hard (12 s for the station, a week for art); the audio stream is never proxied, so the browser talks to the station directly. `MUSIC_DEMO=1` serves a canned answer for previews on a machine with no network — off by default and labelled "DEMO" on the page
-- `src/youtube.js`, `src/radio.js`: the two players, created once and mounted outside the page views, so music keeps playing while you browse
-- `src/forYou.js`: builds a rarity-weighted taste model from every list title (specific non-spoiler tags, genres, studios and format), compares candidate features against the full list, and only keeps confident matches. Recommendation links/votes add evidence; explicit dislikes subtract matches. Metadata and edge requests are bounded and cached.
-- `src/gifs.js`: GIF search for Watch2Gether chat over KLIPY (Tenor's API was shut down in June 2026). The key comes from `VITE_KLIPY_API_KEY` or is pasted into the panel once per browser; a GIF is sent as its URL and only KLIPY's media hosts are ever rendered
-- `src/xhr.js`: XMLHttpRequest wrapper used for Tenrai, TMDB and title-page recommendations, so older Android WebViews do not depend on `fetch`
-- `server/index.mjs`: Node API, AniList OAuth and Socket.IO
-- `netlify.toml`, `render.yaml`, `scripts/netlify-build.mjs`: split-host deployment configuration
-- `SETUP.md`: local and AniList setup
-- `NETLIFY-SETUP.md`: step-by-step cloud hosting guide
-- `TESTING.md`: live vs mocked coverage and limitations
+Requires Node.js 20+ (22 recommended).
 
-## Tribute originals
+1. Copy `.env.example` to `.env` next to `package.json` and set `SITE_PASSWORD` — the shared entrance password for the API and rooms. Everything else is optional.
+2. Install and start:
 
-The original user-local images/audio were not uploaded. Copy them to `public/` to restore the original assets; existing fallback/error handling remains.
+   ```sh
+   npm install
+   npm run dev
+   ```
 
-Desktop: `Air-Cover.png`, `Clannad-Cover.jpg`, `Kanon-Cover.jpg`, `Angel Beats!-Cover.webp`, `Little Busters!-Cover.webp`.
+3. Open **http://localhost:5173** — Vite and the API run together (Vite binds `0.0.0.0:5173`; the API uses `API_PORT`, 3001 in the example).
 
-Mobile: `Air-Mobile.jpg`, `Clannad-Mobile.jpg`, `Kanon-Mobile.jpg`, `Angel Beats!-Mobile.jpg`, `Little Busters!-Mobile.jpg`.
+Without AniList/MyAnimeList keys the site still runs fully; sign-in and write-sync just stay disabled. In production set `PUBLIC_ORIGIN` to your public origin (OAuth callbacks are derived from it) and give `SESSION_SECRET` an explicit value (otherwise the server generates one and persists it in its session store). `REDIS_URL` is recommended for durable sessions, wishes and settings on hosts that wipe their disk.
 
-Audio: `Air (TV), Kanon (2006), Clannad After Story - Key anime piano medley.mp3`.
+## Scripts
 
-## Editor’s choice
+- `npm run dev` — frontend + backend together for development.
+- `npm run build` — production frontend build.
+- `npm run start` — serve the built app and API.
+- `npm test` — the fixture/check suite in `checks/` (some checks need network access or a browser).
 
-The title-page badge represents scores of 8–10 on the **public AniList anime list** of the
-site curator (`Leloill1`), not a visitor’s own scores. Visitors see the same choices without
-signing in or providing a username. To publish a new choice, save or sync the score to that
-AniList account and keep the list public; a local-only Crystal Tears rating is not shared.
-The browser and server each cache the list for three minutes, so updates normally appear
-within a few minutes (up to roughly six); an open title refreshes while visible and when
-returning to its tab. During an AniList outage the last successful list is retained.
+## Deployment
 
-## "Request to add"
+The frontend is a static Vite build (Netlify/Vercel configs are included, e.g. `netlify.toml`); the backend runs as a Node service (`render.yaml` targets Render, and the session store / health endpoint report whether Redis or files are in use). Configure the environment variables above on the backend host.
 
-The Visual Novels sheet keeps a public wish list of archive titles people want a walkthrough for.
+## Project layout
 
-The six curated VN title pages display the original series wordmarks, with accessible text and a text fallback if an image fails. Gallery names remain text.
+- `src/` — the React app: pages, player, list editor, settings, rooms, themes.
+- `server/` — the Express API: auth, list/settings sync, wishes, news filtering, rooms.
+- `checks/` — regression checks, one per feature area (`node checks/<name>.mjs`).
+- `scripts/` — dev, start and build helpers.
 
-VN photos use two activations: tap once to select and circle a print, then tap the same print again to open its title page. Selecting another print starts over; hover or keyboard focus alone does not count as the first activation.
-**Everyone can open it** — the bell in the sheet bar shows the queue and how many of the month's
-five are used — and the only limit is time, not people: **five new titles per calendar month for
-the whole site**, five per person, five altogether. Asking for something already on the list is
-free and says so; the sixth new title in a month is refused with "All five requests for this month
-are taken." and the title page says *Five this month* instead of offering the button again.
+## Honest limits
 
-Clearing an entry is the owner's, so the list cannot be wiped by someone browsing it. Owner = any
-AniList name/id in `OWNER_ANILIST_NAME` / `OWNER_ANILIST_IDS`, otherwise the site's curator (the
-account `editors-choice.js` already reads ratings from, `Leloill1`). A device that browses with
-only the site password can claim the same right: open the site once with `?vnowner=1` and the bell
-panel offers a site-password field, which mints a device key the server keeps only a hash of.
+- Playback is embedded from third-party providers — the site hosts no video. Availability and quality vary by title and server, and embeds can go down without warning.
+- Resume uses progress reported by the provider; a few legacy entries saved as bare fractions show their progress bar but restart at 0.
+- Catalogue policy: donghua and hentai are excluded from browsing surfaces (your own library is never filtered); ecchi titles remain.
+- The entrance password is an application-level gate for the API and rooms — static assets stay public, and it is not DRM or per-user identity.
+- AniList, MyAnimeList, Jikan and TMDB endpoints can rate-limit or fail; the app caches responses and degrades gracefully.
+- Account settings sync needs a signed-in session on the production origin (OAuth always returns there).
+- The parental PIN protects settings changes on devices that share the synced account; a forgotten PIN can be reset after signing in with AniList/MAL.
 
-Requests are stored in `data/vn-requests.json` (the month's tally is stored beside them, so
-clearing an entry does not hand the slot back), capped at 200, and logged to the server output.
+## License
 
-`src/vn-requests.js` keeps one poller for the whole site (started by `App.jsx`, 45 s, plus an
-immediate poll when the tab regains focus). When the count goes up everyone is told three ways:
-the site's toast, a strip beside the bell in the Visual Novels bar, and — if allowed from the
-bell's "Alert me outside the tab" — a desktop notification. Nothing is pushed while the site is
-closed; the count is remembered in `localStorage`, so requests that arrived in the meantime are
-announced on the next visit.
-
-## VNDB pictures on old phones
-
-Covers and screenshots live on `t.vndb.org` / `s.vndb.org`. Handing those addresses straight to an
-Android 6 WebView showed every title and no artwork, so every VNDB picture is rewritten to
-`/api/vndb/img?u=…` (`picture()` in `src/vndb.js`, route in `server/vndb-gateway.mjs`). The route
-is an allow-list — two hosts, https, image paths only, 8 MB cap, seven-day cache — and the phone
-then loads the picture over the connection it is already using.
-
-`src/visual-novels.css` also ends with an `@supports` block for the same phones: `inset`,
-`aspect-ratio`, `place-items`, `min()`/`clamp()` sizes and flex `gap` are all restated in longhand,
-because that browser drops those declarations silently — which is how six prints came out as six
-blank cards with a red number on each.
-
-## Single-server production alternative
-
-Set `PUBLIC_ORIGIN`, `SITE_PASSWORD`, `SESSION_SECRET`, then run `npm run build` and `npm start`. Unless `SERVE_FRONTEND=false`, the Node process serves the built frontend too. For Netlify, use the separate instructions; a normal Vite build alone does not generate its required API rewrite.
-
-Rooms and realtime tickets are in memory and single-instance. Sessions use a local file by default, which may be ephemeral on hosted platforms. A private, authenticated, persistent Redis/Valkey service configured with `REDIS_URL` can keep sessions across backend replacements; see SETUP.md. Scaling rooms still needs further infrastructure. No complete security, accessibility or physical-device performance audit is claimed.
-
-VN Story Notes and Similar use right-side overlay drawers at every supported viewport size. They do not resize or translate the desk; only background text is blurred, not the cover or screenshot prints. Escape, outside tap and close buttons dismiss the drawer, and keyboard focus stays inside while open.
-
-For You analyses all Beloved story profiles before publishing results, reusing complete stored story metadata and fetching missing profiles. Ranking combines specific shared themes, tag strengths, studio overlap and recurring interests across the collection, with explanations rather than popularity filler. Canonical IDs, saved keys and alternate titles exclude already-Beloved entries. If a saved profile cannot be analysed, Retry is shown instead of a partial profile’s results.
-
-Optional real-browser VN overlay checks: `CHROMIUM_PATH=/path/to/chromium node checks/vn-drawers.mjs`.
-
-VN discovery reuses successful archive pools for five minutes in a bounded in-memory cache shared by For You and Similar. Overlapping tag/studio requests share in-flight work when they have the same cancellation owner; errors and aborted requests are not cached. Studio and tag searches run together with bounded concurrency. Similar can display already-matched local stories while archive results load. All-profile ranking and Beloved exclusions still apply to For You.
-
-The VN title-page Back button and Escape return immediately. The outgoing soundtrack stays alive independently for its five-second fade and is cleaned up afterward; GO retains its existing 2.5-second audio handoff.
-
-### Refreshing an in-app page
-
-Browser history entries retain the active screen, selected anime, episode/audio/provider, discovery filters and search text. Refresh restores that entry instead of resetting to Home. VN entries also retain the current section and selected novel, so a refreshed title page is not an empty shell. This is per-entry browser history, not a global “last page” setting: a fresh visit still opens Home, and explicit room, sign-in and shared-anime links take priority. Back/Forward continues to use the same entries without adding a duplicate on reload.
-
-Checks: `node checks/navigation-state.mjs`; with a dev server running, `CHROMIUM_PATH=/path/to/chromium node checks/navigation-refresh.mjs` exercises actual browser reload and Back/Forward with offline API fixtures.
-
-### Compact VN title pages
-
-Short landscape viewports (520px high or less) use a quieter title-page layout: a smaller series logo with its red underline, cover and screenshot prints, and the original overlapping synopsis card with only its preview shortened to two lines. Its natural print-stack flow, paper styling, negative-margin overlap and original stamp are retained—no bottom-pinned replacement. The card remains fixed with the artwork while information scrolls; tapping it or Story Notes opens the full synopsis. The information column scrolls independently while GO/Request, Watch2Gether and Similar stay in a separate visible row with 44px-high touch targets. Taller tablet/desktop layouts retain their existing presentation, and the notes drawers still slide over the unchanged artwork. `checks/vn-drawers.mjs` verifies all six curated titles plus a long archive entry at nine short-height phone and wide-screen sizes, as well as the existing drawer checks. The action row follows the information naturally when it fits, rather than being pushed to the bottom by empty space; only overflowing information shrinks into a scroller.
-
-### Hourglass of Summer walkthrough parts
-
-The screening room includes all seven numbered Hourglass of Summer videos from [the source playlist](https://www.youtube.com/playlist?list=PL7qRFNN9zl_68LTnD-GOmF8DFrK7EQjS2), verified on 2026-11-18. The curated IDs, titles and durations live in `src/visual-novels.js`; playback remains an official YouTube embed (no video downloads). A right-side, independently scrolling Parts shelf switches the active video and highlights it with `aria-current`. Each part saves/resumes its own timestamp; the existing part-one bookmark remains compatible. Explicit video embeds prevent native playlist navigation from desynchronizing the selected part. In the themed screening room, the shelf stays beside the video and scrolls internally. Other novels keep their existing single-video or native-playlist player. Component checks cover all seven switches, stale player messages and bookmark isolation; `checks/vn-drawers.mjs` checks the right-side shelf at five landscape sizes with remote embeds blocked.
-
-Hourglass alone uses a summer-blue treatment sampled from its existing cover: pale sky blue, sea-glass white and deeper blue controls. Original cover artwork is confined to the header, with the existing title logo retained. No generated artwork or added animation. The parts shelf has no added creator credit or outbound playlist link; attribution stays inside the official YouTube embed. Switching stays inside the embedded player (YouTube's own embedded branding is controlled by YouTube).
-
-Hourglass and Corpse Party fit their screening rooms into the dynamic viewport (`100dvh`), with a stable grid row for labelled Save/Resume controls on the left, the video, and (for Hourglass) a matching-height parts panel. Controls never drop below the video; only the parts list scrolls, not the whole room. The video area adapts to the available viewport and YouTube maintains the video's internal aspect ratio. A reserved feedback line prevents save/resume messages from shifting playback. Header text and diagonally clipped original artwork use separate tracks. An hourglass icon identifies the part/time caption; small static blood marks identify Corpse Party's cover seam, away from gameplay and controls. Browser checks cover both themes at six landscape sizes, including 1024×488, left-side labels, viewport containment, diagonal artwork, decorations, equal video/parts height and stable playback geometry.
-
-Corpse Party's screening room uses the same restrained original-art approach, with a separate charcoal/navy palette, muted blood-red rules, pale text, its original wordmark and PSP cover artwork confined to the header. Save/Resume use the responsive labelled controls described above without taking width from the video. Its existing single-video walkthrough remains unchanged: no invented parts, outbound links, generated art, flicker or gameplay overlays. Browser checks cover theme isolation, original art loading, the existing video ID and stationary-player toolbar geometry at six landscape sizes.
-
-### Higurashi screening room
-
-Higurashi uses the replacement [203-video Hou/07th-mod playlist](https://www.youtube.com/playlist?list=PLOxBDkucq83n_EfBEXF4vCD6DdX-wocH-), starting at `ESyo1VOCIJ8`, not the previous standalone video. The green/red screening-room theme reuses the viewport-bound Hourglass layout, original Higurashi logo/cover art, left-side Save/Resume controls and a scrollable right-side episode list. Bookmarks are namespaced separately from the removed video.
-
-`/api/vn/walkthrough/higurashi` retrieves all playlist metadata pages through the existing public metadata front-ends. Only complete, contiguous metadata with a duration for every video produces a total; repeated/partial pages never become an approximate full runtime. The title page rounds the sum to hours and keeps the precise duration and part count in the tooltip. A successful response is cached server-side for six hours and in the browser for a day. If metadata is unavailable, the official playlist embed still works, but no invented runtime is displayed. The numeric live total has not been independently verified in the development sandbox; tests cover the complete calculation with a 203-part fixture, not a claimed real-world duration.
-
-Checks: `node checks/vn-walkthrough.mjs` and `node checks/vn-sections.mjs`.
-
-### CLANNAD route screening room
-
-CLANNAD now uses the supplied 18 route playlists, with a compact Routes/Episodes
-browser, spring-blue/cherry-blossom theme, diagonal artwork, dango completion
-marks, and route-aware bookmarks. **The mixed Tomoyo playlist is restricted to
-its first 34 original-game videos**; the separate Tomoyo After VN is excluded.
-The three supplied After Story lists, Sunohara and Jet Saito are included. See
-[playlist audit and metadata behaviour](docs/clannad-playlists.md).
-`node checks/clannad-walkthrough.mjs` checks metadata validation, parsing,
-fallback, sequel exclusion and unique-video runtime calculation offline.
+Personal project © LLyravenL. The source is public for reference; no license is granted for reuse.
