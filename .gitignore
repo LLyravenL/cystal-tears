@@ -23,6 +23,5 @@ data/vn-owner-keys.json
 .cache/
 
 # Agent scratch space (local renders, throwaway harnesses)
-.arena/
 .wishes.jsonl
 .wish-photos/
