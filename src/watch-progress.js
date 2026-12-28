@@ -98,18 +98,6 @@ function vidriftDetail(message) {
   return detailFromState({ time: message.currentTime, duration: message.duration });
 }
 
-// AniKino's embed posts `{source:"anikino-embed", event, currentTime, duration}` beats while it
-// plays (timeupdate at most every 5 seconds, plus play/pause/ended). The envelope plus its own
-// origin identify it; both are checked in progressDetailFromMessage below.
-const ANIKINO_HOSTS = ["https://anikino.net", "https://www.anikino.net"];
-const ANIKINO_EVENTS = new Set(["play", "pause", "ended", "timeupdate"]);
-
-function anikinoDetail(message) {
-  if (!message || typeof message !== "object" || message.source !== "anikino-embed") return null;
-  if (!ANIKINO_EVENTS.has(message.event)) return null;
-  return detailFromState({ time: message.currentTime, duration: message.duration });
-}
-
 // Autoplay moves to the next episode once a player reports this share of the current one as watched.
 // Set near the very end (98%) so it fires once the episode is essentially finished, not during the credits.
 export const AUTO_NEXT_AT = 0.98;
@@ -168,10 +156,6 @@ export function progressDetailFromMessage(event, frame, origin, protocol = "anie
   } else if (protocol === "vidrift") {
     // The Ferrari player posts its own progress messages from one origin; the origin is what identifies it.
     if (String(event.origin || "").toLowerCase() !== "https://embed.vidrift.net") return null;
-  } else if (protocol === "anikino") {
-    // AniKino's player posts from its own origin (sent with targetOrigin "*", so the origin is the
-    // sender's real one); the origin plus the documented envelope identify it.
-    if (!ANIKINO_HOSTS.includes(String(event.origin || "").toLowerCase())) return null;
   } else if (protocol === "anipm") {
     // Pagani's player lives in a frame of its own choosing and can redirect to another host, and
     // its messages name their own namespace, so the origin list plus that namespace identify it.
@@ -185,7 +169,6 @@ export function progressDetailFromMessage(event, frame, origin, protocol = "anie
   if (protocol === "anixo") return anixoDetail(message);
   if (protocol === "anilink") return anilinkDetail(message);
   if (protocol === "vidrift") return vidriftDetail(message);
-  if (protocol === "anikino") return anikinoDetail(message);
   if (protocol === "vidstuck") return vidstuckDetail(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
       (message.version !== undefined && message.version !== 1) ||
