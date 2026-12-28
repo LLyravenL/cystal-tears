@@ -1,6 +1,6 @@
 import { historyForAnime, inMyList, removeLocalTracking, toggleMyListEntry, saveProfileTracking, matchesTrackingIdentity } from "./local-tracking.js";
 import BilibiliFrame from "./BilibiliFrame.jsx";
-import AniLinkRoom from "./AniLinkRoom.jsx";
+import AniKinoRoom from "./AniKinoRoom.jsx";
 import AniEmbedRoom from "./AniEmbedRoom.jsx";
 import { anipmUrl, ANIPM_ALLOW, messageData } from "./anipm-sync.js";
 import { PAGANI_RETRY_MS, paganiPlan, paganiSignal } from "./pagani-subs.js";
@@ -118,7 +118,16 @@ const SIDEBAR_NAV_GROUPS = [
 const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcoming", CalendarDays]];
 
 const PROVIDERS = {
-  mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v === "dub" ? "dub" : "sub"}&autoplay=1&autonext=false`, variant: true, progress: "anilink" },
+  // McLaren frames AniKino's anime embed (AA backend) by AniList id. Its documented
+  // postMessage timeupdate beats feed the progress bars, and resume rides its documented
+  // `startAt=` second. Rooms use AniKinoRoom's manual catch-up: the player publishes events
+  // but accepts no commands. Season note: AniList entries here are per-season, and AniKino
+  // translates the AniList id to its TMDB season internally — if a Season 2 entry ever plays
+  // S1E1, the season must be derived from the entry instead of fixed at 1. To restore AniLink,
+  // point url back at `https://anilink.cc/watch/${id}/${ep}?variant=${v === "dub" ? "dub" : "sub"}&autoplay=1&autonext=false`,
+  // restore progress: "anilink" and the `&start=` resume branch, and swap AniKinoRoom back to
+  // AniLinkRoom (kept in src/AniLinkRoom.jsx) in RoomAnimePlayer.
+  mclaren: { label: "McLaren", url: (id, ep, v) => `https://anikino.net/embed/anime/anilist-${id}/${ep}?season=1&audio=${v === "dub" ? "dub" : "sub"}&server=aa&autoplay=1&autonext=0`, variant: true, progress: "anikino" },
   // Koenigsegg frames the VidCloud embed (AniList-ID route), which serves the same player as the
   // previous source, so the anixo progress protocol applies unchanged and feeds the episode bars.
   // No sandbox field: this player family refuses sandboxed frames outright ("please remove
@@ -2110,7 +2119,7 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   else if (p.bugatti) return <BugattiFrame title={selection.title || String(id)} episode={episode} iframeTitle={`${selection.title} — independent room player`} />;
   else src = p.url(id, episode, variant);
   if (!special && provider === "mclaren")
-    return <AniLinkRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+    return <AniKinoRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   if (!special && provider === "porsche")
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
@@ -2785,7 +2794,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
   else if (p.bugatti) src = "";
   else if (!p.aniPM && !p.ferrari) {
     src = p.url(playerId, episode, variant);
-    if (resumeAt > 0 && provider === "mclaren") src += `&start=${resumeAt}`;
+    if (resumeAt > 0 && provider === "mclaren") src += `&startAt=${resumeAt}`;
     else if (resumeAt > 0 && provider === "astonmartin") src += `&t=${resumeAt}`;
     else if (resumeAt > 0 && provider === "koenigsegg") src += `&start=${resumeAt}`;
     else if (resumeAt > 0 && provider === "hennessey") src += `&startAt=${resumeAt}`;
