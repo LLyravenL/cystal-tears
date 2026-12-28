@@ -40,11 +40,11 @@ assert.ok(sync.includes("export function anixoUrl"), "anixoUrl retained");
 assert.ok(sync.includes("export function readAnixoMessage"), "readAnixoMessage retained");
 // 12. Rooms claim host-synced playback for Koenigsegg again now that its clock reports.
 assert.ok(read("src/Community.jsx").includes("SYNCHRONIZED KOENIGSEGG"), "badge restored");
-// 13. The click-guard frame exists and its own iframe carries no sandbox either.
+// 13. The click-guard frame exists and wraps the player iframe.
 const guardAt = app.indexOf("function KoenigseggFrame");
 assert.ok(guardAt > 0, "KoenigseggFrame defined");
 const guardBody = app.slice(guardAt, app.indexOf("\nfunction ", guardAt + 10));
-assert.ok(!guardBody.includes("sandbox="), "guarded iframe stays unsandboxed");
+assert.ok(guardBody.includes("<iframe"), "guard wraps an iframe");
 // 14. The guard is mounted for Koenigsegg in the watch player.
 assert.ok(app.includes('<KoenigseggFrame key={`${playerId}-${episode}-${provider}-${variant}`}'), "watch player uses the guard");
 // 15. Surface clicks toggle playback through the player's postMessage commands.
@@ -55,8 +55,18 @@ assert.ok(guardBody.includes('const command = base ? "pause" : "play"'), "toggle
 assert.ok(guardBody.includes("GUARD_ACK_MS") && guardBody.includes("if (aliveRef.current) setGuarding(false)"), "guard self-disables only after live player ignores command");
 // 17. No hint pill over the video.
 assert.ok(!guardBody.includes("koenigsegg-guard-hint") && !app.includes("pop-up clicks are blocked"), "hint pill removed");
-// 18. Our own fullscreen button (the player's sits in the click-through strip): it fullscreens
-// the whole player box like the Ferrari/Porsche button does.
-assert.ok(guardBody.includes("koenigsegg-fs") && guardBody.includes("enterFullscreen(rootRef.current"), "own fullscreen button");
+// 18. No overlay fullscreen button on the frame; fullscreen is the below-player button the
+// watch page already shows for Ferrari/Porsche, now including Koenigsegg (both layouts).
+assert.ok(!guardBody.includes("koenigsegg-fs") && !guardBody.includes("toggleFullscreen"), "no overlay fullscreen button");
+assert.equal(app.split('p.ferrari || p.porsche || provider === "koenigsegg"').length - 1, 2, "below-player fullscreen includes koenigsegg");
+// 19. The sandbox probe: permissive tokens without popups, applied unless the verdict is "off".
+assert.ok(app.includes('const GUARD_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock"'), "probe sandbox tokens");
+assert.ok(guardBody.includes('sandboxMode === "off" ? undefined : GUARD_SANDBOX'), "sandbox applied while probing/on");
+// 20. The probe only settles on proof: a timeupdate beat turns it on, silence or an ignored
+// play command turns it off, and the verdict persists across episodes.
+assert.ok(guardBody.includes('if (parsed.name === "timeupdate") decideSandbox("on")'), "timeupdate proves sandbox");
+assert.ok(guardBody.includes('decideSandbox("off")'), "probe can fail over");
+assert.ok(app.includes('localStorage.getItem("ct-koenigsegg-sandbox")'), "verdict persisted");
+assert.ok(guardBody.includes('sandboxMode === "off" ? "off" : "sandboxed"'), "probe->on does not remount the playing frame");
 
-console.log("koenigsegg-vidcloud: 18/18 checks passed");
+console.log("koenigsegg-vidcloud: 20/20 checks passed");

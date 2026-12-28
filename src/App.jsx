@@ -1701,31 +1701,75 @@ function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
   return <TmdbEmbedFrame label="Bugatti" resolveUrl={(title, episode) => fetchBugattiUrl(title, episode, startAt)} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
-// Koenigsegg's player refuses to run sandboxed, which rules out the usual popup fix (a sandbox
-// without `allow-popups`): the frame shows a "please remove sandbox" overlay instead of playing.
+// Koenigsegg's player family is documented to refuse sandboxed frames (a "please remove sandbox"
+// overlay), which would rule out the usual popup fix (a sandbox without `allow-popups`) — so the
+// guard below is the baseline, and the sandbox is only kept if the probe further down proves
+// this player actually tolerates it.
 // So a transparent guard covers the video surface — everything except the player's own bottom
 // control strip — and clicks that land on it never reach the frame's popunder scripts.
 // Play/pause is forwarded with the player's documented postMessage commands, and the guard
 // watches for the answering beat: if the player never responds, the guard removes itself for
 // that mount and clicks reach the frame again. A working player beats a silent surface.
+//
+// The sandbox probe runs once per browser. The frame mounts sandboxed (no `allow-popups`, so
+// even clicks on the player's own control strip cannot open popunders) and only a real
+// `timeupdate` beat — actual playback — proves the player tolerates that. If the player never
+// beats, or answers but ignores a play command, the verdict is remembered and the frame
+// remounts unsandboxed with just the guard, for good. A slow first load can earn a false "off"
+// verdict; that only costs the sandbox, never playback.
 const GUARD_ORIGINS = [...ANIXO_ORIGINS, "https://vidcloud.sbs"];
 const GUARD_ACK_MS = 3000;
+const GUARD_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock";
+const GUARD_PROBE_MS = 6000;
+const GUARD_CLICK_MS = 5000;
+let sandboxVerdict = null;
+function readSandboxVerdict() {
+  if (sandboxVerdict) return sandboxVerdict;
+  try { sandboxVerdict = window.localStorage.getItem("ct-koenigsegg-sandbox") || null; } catch { sandboxVerdict = null; }
+  return sandboxVerdict;
+}
+function writeSandboxVerdict(value) {
+  sandboxVerdict = value;
+  try { window.localStorage.setItem("ct-koenigsegg-sandbox", value); } catch { /* storage is optional */ }
+}
 
 function KoenigseggFrame({ src, title }) {
   const frameRef = useRef(null);
-  const rootRef = useRef(null);
   const playingRef = useRef(null);
   const lastOriginRef = useRef("");
   const pendingRef = useRef(null);
   const ackTimerRef = useRef(null);
   const [guarding, setGuarding] = useState(true);
+  const [sandboxMode, setSandboxMode] = useState(() => readSandboxVerdict() || "probe");
+  const modeRef = useRef(sandboxMode);
+  const probeTimersRef = useRef([]);
   const aliveRef = useRef(false);
+
+  const decideSandbox = (value) => {
+    // Only the probe decides; a settled verdict never flips mid-episode.
+    if (modeRef.current !== "probe") return;
+    modeRef.current = value;
+    writeSandboxVerdict(value);
+    for (const t of probeTimersRef.current) clearTimeout(t);
+    probeTimersRef.current = [];
+    setSandboxMode(value);
+  };
+
+  // Probe deadline: a sandboxed player that produces no beat at all (the refused-sandbox
+  // overlay path) fails over to the unsandboxed frame.
+  useEffect(() => {
+    if (modeRef.current !== "probe") return undefined;
+    const t = setTimeout(() => { if (!aliveRef.current) decideSandbox("off"); }, GUARD_PROBE_MS);
+    probeTimersRef.current.push(t);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const onMessage = (event) => {
       const parsed = readAnixoMessage(event, frameRef.current, GUARD_ORIGINS);
       if (!parsed) return;
       aliveRef.current = true;
+      if (parsed.name === "timeupdate") decideSandbox("on");
       if (event.origin) lastOriginRef.current = event.origin;
       if (parsed.name === "play" || parsed.name === "timeupdate") playingRef.current = true;
       else if (parsed.name === "pause" || parsed.name === "ended") playingRef.current = false;
@@ -1743,6 +1787,8 @@ function KoenigseggFrame({ src, title }) {
     return () => {
       window.removeEventListener("message", onMessage);
       if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
+      for (const t of probeTimersRef.current) clearTimeout(t);
+      probeTimersRef.current = [];
     };
   }, []);
 
@@ -1768,22 +1814,20 @@ function KoenigseggFrame({ src, title }) {
       // during the load must not strip the guard for the rest of the episode.
       if (aliveRef.current) setGuarding(false);
     }, GUARD_ACK_MS);
+    if (modeRef.current === "probe" && command === "play") {
+      const t = setTimeout(() => {
+        if (modeRef.current === "probe" && aliveRef.current && playingRef.current !== true) decideSandbox("off");
+      }, GUARD_CLICK_MS);
+      probeTimersRef.current.push(t);
+    }
   };
 
-  // The player's own fullscreen button sits in the click-through strip, where a click can
-  // also fire its pop-ups (and spend the user activation fullscreen needs). This one is ours:
-  // it fullscreens the whole player box, the way the Ferrari/Porsche button does.
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
-      return;
-    }
-    enterFullscreen(rootRef.current?.closest(".player-frame") || rootRef.current);
-  };
+  // Fullscreen lives below the player with the other servers' button (see the watch-page
+  // controls), not on the frame: the player's own button sits in the click-through strip.
 
   return (
-    <div ref={rootRef} className="player-frame-inner" style={{ position: "relative" }}>
-      <iframe ref={frameRef} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+    <div className="player-frame-inner" style={{ position: "relative" }}>
+      <iframe ref={frameRef} key={`${src}|${sandboxMode === "off" ? "off" : "sandboxed"}`} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={sandboxMode === "off" ? undefined : GUARD_SANDBOX} referrerPolicy="strict-origin-when-cross-origin" />
       {guarding && (
         <div
           className="koenigsegg-guard"
@@ -1793,11 +1837,6 @@ function KoenigseggFrame({ src, title }) {
           onClick={toggle}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}
         />
-      )}
-      {canFullscreen() && (
-        <button type="button" className="koenigsegg-fs" aria-label="Full screen" title="Full screen" onClick={toggleFullscreen}>
-          <Maximize size={16} />
-        </button>
       )}
     </div>
   );
@@ -2864,7 +2903,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               </>
             )}
             {autoNext && !progressFeed && <p className="watch-autonext-note">Autoplay can't follow this player, so use Next to change episodes.</p>}
-            {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+            {((!special && (p.ferrari || p.porsche || provider === "koenigsegg")) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
             {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
           </div>
           {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn xmas-theatre-portrait" aria-pressed={theatreOn} onClick={theatreClick}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
@@ -2982,7 +3021,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               </div>
             )}
             <div className="watch-control-extras">
-              {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+              {((!special && (p.ferrari || p.porsche || provider === "koenigsegg")) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
               {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
               {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn" aria-pressed={theatreOn} onClick={theatreClick}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
