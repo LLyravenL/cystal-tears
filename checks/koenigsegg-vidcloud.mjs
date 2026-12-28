@@ -50,7 +50,13 @@ assert.ok(app.includes('<KoenigseggFrame key={`${playerId}-${episode}-${provider
 // 15. Surface clicks toggle playback through the player's postMessage commands.
 assert.ok(guardBody.includes('.postMessage({ command }, origin)'), "play/pause commands posted");
 assert.ok(guardBody.includes('const command = base ? "pause" : "play"'), "toggle picks play/pause from player state");
-// 16. The guard gives the surface back when the player ignores a command (no answering beat).
-assert.ok(guardBody.includes("GUARD_ACK_MS") && guardBody.includes("setGuarding(false)"), "guard self-disables on no ack");
+// 16. The guard gives the surface back only when a player that has already proven it answers
+// beats ignores a command — a click during loading must not strip the guard for the episode.
+assert.ok(guardBody.includes("GUARD_ACK_MS") && guardBody.includes("if (aliveRef.current) setGuarding(false)"), "guard self-disables only after live player ignores command");
+// 17. No hint pill over the video.
+assert.ok(!guardBody.includes("koenigsegg-guard-hint") && !app.includes("pop-up clicks are blocked"), "hint pill removed");
+// 18. Our own fullscreen button (the player's sits in the click-through strip): it fullscreens
+// the whole player box like the Ferrari/Porsche button does.
+assert.ok(guardBody.includes("koenigsegg-fs") && guardBody.includes("enterFullscreen(rootRef.current"), "own fullscreen button");
 
-console.log("koenigsegg-vidcloud: 16/16 checks passed");
+console.log("koenigsegg-vidcloud: 18/18 checks passed");

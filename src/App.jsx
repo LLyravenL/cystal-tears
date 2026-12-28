@@ -1709,37 +1709,34 @@ function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
 // watches for the answering beat: if the player never responds, the guard removes itself for
 // that mount and clicks reach the frame again. A working player beats a silent surface.
 const GUARD_ORIGINS = [...ANIXO_ORIGINS, "https://vidcloud.sbs"];
-const GUARD_ACK_MS = 1500;
+const GUARD_ACK_MS = 3000;
 
 function KoenigseggFrame({ src, title }) {
   const frameRef = useRef(null);
+  const rootRef = useRef(null);
   const playingRef = useRef(null);
   const lastOriginRef = useRef("");
   const pendingRef = useRef(null);
   const ackTimerRef = useRef(null);
   const [guarding, setGuarding] = useState(true);
-  const [hint, setHint] = useState(true);
+  const aliveRef = useRef(false);
 
   useEffect(() => {
     const onMessage = (event) => {
       const parsed = readAnixoMessage(event, frameRef.current, GUARD_ORIGINS);
       if (!parsed) return;
+      aliveRef.current = true;
       if (event.origin) lastOriginRef.current = event.origin;
       if (parsed.name === "play" || parsed.name === "timeupdate") playingRef.current = true;
       else if (parsed.name === "pause" || parsed.name === "ended") playingRef.current = false;
       const pending = pendingRef.current;
-      if (!pending) {
-        // Playback started on its own (autoplay): the hint has nothing left to explain.
-        if (parsed.name === "play" || parsed.name === "timeupdate") setHint(false);
-        return;
-      }
+      if (!pending) return;
       const acked = pending === "play"
         ? parsed.name === "play" || parsed.name === "timeupdate"
         : parsed.name === "pause" || parsed.name === "ended";
       if (acked) {
         pendingRef.current = null;
         if (ackTimerRef.current) { clearTimeout(ackTimerRef.current); ackTimerRef.current = null; }
-        setHint(false);
       }
     };
     window.addEventListener("message", onMessage);
@@ -1764,15 +1761,28 @@ function KoenigseggFrame({ src, title }) {
     pendingRef.current = command;
     if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
     ackTimerRef.current = setTimeout(() => {
-      // No answering beat: the player did not take the command. Give the surface back.
       pendingRef.current = null;
       ackTimerRef.current = null;
-      setGuarding(false);
+      // No answering beat from a player that has proven it can answer: give the surface back.
+      // A player that has not answered anything yet is still loading — a click that lands
+      // during the load must not strip the guard for the rest of the episode.
+      if (aliveRef.current) setGuarding(false);
     }, GUARD_ACK_MS);
   };
 
+  // The player's own fullscreen button sits in the click-through strip, where a click can
+  // also fire its pop-ups (and spend the user activation fullscreen needs). This one is ours:
+  // it fullscreens the whole player box, the way the Ferrari/Porsche button does.
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+      return;
+    }
+    enterFullscreen(rootRef.current?.closest(".player-frame") || rootRef.current);
+  };
+
   return (
-    <div className="player-frame-inner" style={{ position: "relative" }}>
+    <div ref={rootRef} className="player-frame-inner" style={{ position: "relative" }}>
       <iframe ref={frameRef} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
       {guarding && (
         <div
@@ -1782,9 +1792,12 @@ function KoenigseggFrame({ src, title }) {
           aria-label="Play or pause"
           onClick={toggle}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}
-        >
-          {hint && <span className="koenigsegg-guard-hint">Click the video to play / pause — pop-up clicks are blocked</span>}
-        </div>
+        />
+      )}
+      {canFullscreen() && (
+        <button type="button" className="koenigsegg-fs" aria-label="Full screen" title="Full screen" onClick={toggleFullscreen}>
+          <Maximize size={16} />
+        </button>
       )}
     </div>
   );
