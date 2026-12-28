@@ -1295,6 +1295,34 @@ svg {
   border-radius: 0;
   background: #000 !important;
 }
+/* Koenigsegg click guard: covers the video surface but leaves the player's own bottom
+   control strip (seek, settings, fullscreen) clickable. See KoenigseggFrame in App.jsx. */
+.koenigsegg-guard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: clamp(52px, 12%, 88px);
+  cursor: pointer;
+  touch-action: manipulation;
+  outline: none;
+}
+.koenigsegg-guard:focus-visible {
+  box-shadow: inset 0 0 0 2px #ffffff90;
+}
+.koenigsegg-guard-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  max-width: 80%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.3;
+  pointer-events: none;
+}
 .player-error {
   position: absolute;
   inset: 0;

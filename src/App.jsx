@@ -68,6 +68,7 @@ import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
+import { readAnixoMessage, ANIXO_ORIGINS } from "./anixo-sync.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai, fetchRatedShelf } from "./catalogue.js";
@@ -118,11 +119,13 @@ const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcomin
 
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v === "dub" ? "dub" : "sub"}&autoplay=1&autonext=false`, variant: true, progress: "anilink" },
-  // Koenigsegg frames the VidCloud embed (AniList-ID route). No sandbox field: VidCloud's
-  // anti-leech blocks sandboxed playback, and the player ships without third-party redirects.
-  // Resume uses its documented `start=` second (see the src builder below). To restore the
-  // previous source, point url back at anixoUrl from ./anixo-sync.js.
-  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://vidcloud.sbs/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&autoSkip=1&autoNext=0&autoPlay=1`, variant: true },
+  // Koenigsegg frames the VidCloud embed (AniList-ID route), which serves the same player as the
+  // previous source, so the anixo progress protocol applies unchanged and feeds the episode bars.
+  // No sandbox field: this player family refuses sandboxed frames outright ("please remove
+  // sandbox"), so its click pop-ups are handled by KoenigseggFrame's click guard instead.
+  // Resume rides the route's documented `start=` second plus the anixo seek command. To restore
+  // the previous source, point url back at anixoUrl from ./anixo-sync.js.
+  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://vidcloud.sbs/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&autoSkip=1&autoNext=0&autoPlay=1`, variant: true, progress: "anixo" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
   // treat it as an optional start offset, and a host that ignores it simply starts at the top.
@@ -1698,6 +1701,95 @@ function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
   return <TmdbEmbedFrame label="Bugatti" resolveUrl={(title, episode) => fetchBugattiUrl(title, episode, startAt)} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
+// Koenigsegg's player refuses to run sandboxed, which rules out the usual popup fix (a sandbox
+// without `allow-popups`): the frame shows a "please remove sandbox" overlay instead of playing.
+// So a transparent guard covers the video surface — everything except the player's own bottom
+// control strip — and clicks that land on it never reach the frame's popunder scripts.
+// Play/pause is forwarded with the player's documented postMessage commands, and the guard
+// watches for the answering beat: if the player never responds, the guard removes itself for
+// that mount and clicks reach the frame again. A working player beats a silent surface.
+const GUARD_ORIGINS = [...ANIXO_ORIGINS, "https://vidcloud.sbs"];
+const GUARD_ACK_MS = 1500;
+
+function KoenigseggFrame({ src, title }) {
+  const frameRef = useRef(null);
+  const playingRef = useRef(null);
+  const lastOriginRef = useRef("");
+  const pendingRef = useRef(null);
+  const ackTimerRef = useRef(null);
+  const [guarding, setGuarding] = useState(true);
+  const [hint, setHint] = useState(true);
+
+  useEffect(() => {
+    const onMessage = (event) => {
+      const parsed = readAnixoMessage(event, frameRef.current, GUARD_ORIGINS);
+      if (!parsed) return;
+      if (event.origin) lastOriginRef.current = event.origin;
+      if (parsed.name === "play" || parsed.name === "timeupdate") playingRef.current = true;
+      else if (parsed.name === "pause" || parsed.name === "ended") playingRef.current = false;
+      const pending = pendingRef.current;
+      if (!pending) {
+        // Playback started on its own (autoplay): the hint has nothing left to explain.
+        if (parsed.name === "play" || parsed.name === "timeupdate") setHint(false);
+        return;
+      }
+      const acked = pending === "play"
+        ? parsed.name === "play" || parsed.name === "timeupdate"
+        : parsed.name === "pause" || parsed.name === "ended";
+      if (acked) {
+        pendingRef.current = null;
+        if (ackTimerRef.current) { clearTimeout(ackTimerRef.current); ackTimerRef.current = null; }
+        setHint(false);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
+    };
+  }, []);
+
+  const toggle = () => {
+    const frame = frameRef.current;
+    if (!frame?.contentWindow) return;
+    const base = pendingRef.current ? pendingRef.current === "play" : playingRef.current === true;
+    const command = base ? "pause" : "play";
+    // The route redirects to the player's own host, so the frame's origin is the one it last
+    // answered from; until it answers at all, try every origin it is known by (a wrong
+    // targetOrigin is silently dropped by the browser).
+    const targets = lastOriginRef.current ? [lastOriginRef.current] : GUARD_ORIGINS;
+    for (const origin of targets) {
+      try { frame.contentWindow.postMessage({ command }, origin); } catch { /* try the next origin */ }
+    }
+    pendingRef.current = command;
+    if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
+    ackTimerRef.current = setTimeout(() => {
+      // No answering beat: the player did not take the command. Give the surface back.
+      pendingRef.current = null;
+      ackTimerRef.current = null;
+      setGuarding(false);
+    }, GUARD_ACK_MS);
+  };
+
+  return (
+    <div className="player-frame-inner" style={{ position: "relative" }}>
+      <iframe ref={frameRef} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+      {guarding && (
+        <div
+          className="koenigsegg-guard"
+          role="button"
+          tabIndex={0}
+          aria-label="Play or pause"
+          onClick={toggle}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}
+        >
+          {hint && <span className="koenigsegg-guard-hint">Click the video to play / pause — pop-up clicks are blocked</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // A title that plays as several YouTube parts per episode. The parts play in order, each one starting
 // itself, and the last part's end stops the episode: nothing runs on into the next episode, which is a
 // press the viewer makes. Their position inside the episode is remembered per title and episode, so
@@ -1971,9 +2063,13 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
     <>
-      <div className="player-frame-inner">
-        <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
-      </div>
+      {provider === "koenigsegg" && !special ? (
+        <KoenigseggFrame key={`${id}-${episode}-${variant}-${provider}`} title={`${selection.title} — independent room player`} src={src} />
+      ) : (
+        <div className="player-frame-inner">
+          <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+        </div>
+      )}
     </>
   );
 }
@@ -2622,7 +2718,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
 
   // Resume where this episode was left off on this device. Read once per episode and server, so the
   // player URL stays still while the episode plays: a start offset in the URL for the players that
-  // take one (McLaren, Aston Martin, Hennessey, Pagani, Bugatti), and a seek command for the
+  // take one (McLaren, Aston Martin, Hennessey, Pagani, Bugatti; Koenigsegg takes both the start offset and the seek), and a seek command for the
   // players that accept one (Porsche, Koenigsegg, Ferrari).
   const resumeAt = useMemo(() => resumeSecondsFor(playerId, episode), [playerId, episode, provider]);
   usePlayerResume({ protocol: special?.progress || p.progress, seconds: resumeAt, frameRef, enabled: !special, mountKey: `${playerId}-${episode}-${provider}-${variant}` });
@@ -2738,6 +2834,8 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
             ) : !special && p.bugatti ? (
               <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
+            ) : provider === "koenigsegg" && !special ? (
+              <KoenigseggFrame key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} />
             ) : (
               <div className="player-frame-inner">
                 <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
@@ -2854,6 +2952,8 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               <FerrariFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
             ) : !special && p.bugatti ? (
               <BugattiFrame key={`${provider}-${anime.id}`} title={titleOf(anime)} episode={episode} iframeTitle={`${titleOf(anime)} player`} startAt={resumeAt} />
+            ) : provider === "koenigsegg" && !special ? (
+              <KoenigseggFrame key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} />
             ) : (
               <div className="player-frame-inner">
                 <iframe key={`${playerId}-${episode}-${provider}-${variant}`} title={`${titleOf(anime)} player`} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />

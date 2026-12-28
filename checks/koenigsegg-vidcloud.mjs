@@ -1,7 +1,11 @@
 // Koenigsegg frames the VidCloud embed (vidcloud.sbs): AniList-ID route with
 // track + AniSkip, app-owned auto-next (autoNext=0), resume via the documented
-// start= second. No sandbox attribute: VidCloud's anti-leech blocks sandboxed
-// playback and the player ships without third-party redirects. The previous
+// start= second plus the anixo seek command. The route serves the same player
+// as the previous source, so the anixo progress protocol feeds the episode
+// bars again. No sandbox attribute: this player family refuses sandboxed
+// frames outright, so click pop-ups are handled by KoenigseggFrame's
+// surface click guard (play/pause forwarded by postMessage, self-disabling
+// if the player ignores commands) instead of a sandbox. The previous
 // source's builder remains in src/anixo-sync.js for a one-line revert.
 import { readFileSync, existsSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -18,21 +22,35 @@ assert.ok(entry.includes("track="), "track param present");
 assert.ok(entry.includes("autoSkip=1"), "autoSkip=1");
 // 4. Provider auto-next off — the app owns episode advancement.
 assert.ok(entry.includes("autoNext=0"), "autoNext=0");
-// 5. No sandbox field (provider anti-leech blocks sandboxed playback).
+// 5. No sandbox field (this player family refuses sandboxed frames).
 assert.ok(!entry.includes("sandbox:"), "no sandbox on koenigsegg entry");
-// 6. Previous source fully out of the entry.
+// 6. Previous source's host fully out of the entry URL.
 assert.ok(!entry.includes("anixo.buzz"), "no anixo.buzz in koenigsegg entry");
-// 7. Anixo progress protocol removed from the entry.
-assert.ok(!entry.includes('progress: "anixo"'), "anixo progress protocol removed");
+// 7. The anixo progress protocol feeds the episode bars again (same player underneath).
+assert.ok(entry.includes('progress: "anixo"'), "anixo progress protocol restored");
 // 8. Resume rides the documented start= second like the other start-param servers.
 assert.ok(app.includes('provider === "koenigsegg") src += `&start=${resumeAt}`'), "koenigsegg start= resume branch");
 // 9. The straight2u experiment is fully removed (no resolver file left behind).
 assert.equal(existsSync(new URL("../server/straight2u.mjs", import.meta.url)), false, "straight2u.mjs removed");
 // 10. No straight2u route registration remains in the server.
 assert.ok(!read("server/index.mjs").includes("installStraight2u"), "no straight2u registration");
-// 11. Revert path intact: the previous builder still exists and is exported.
-assert.ok(read("src/anixo-sync.js").includes("export function anixoUrl"), "anixoUrl retained");
-// 12. Rooms no longer claim host-synced playback for Koenigsegg in this swap.
-assert.ok(!read("src/Community.jsx").includes("SYNCHRONIZED KOENIGSEGG"), "badge corrected");
+// 11. The protocol helpers the guard and the progress feed rely on are exported.
+const sync = read("src/anixo-sync.js");
+assert.ok(sync.includes("export function anixoUrl"), "anixoUrl retained");
+assert.ok(sync.includes("export function readAnixoMessage"), "readAnixoMessage retained");
+// 12. Rooms claim host-synced playback for Koenigsegg again now that its clock reports.
+assert.ok(read("src/Community.jsx").includes("SYNCHRONIZED KOENIGSEGG"), "badge restored");
+// 13. The click-guard frame exists and its own iframe carries no sandbox either.
+const guardAt = app.indexOf("function KoenigseggFrame");
+assert.ok(guardAt > 0, "KoenigseggFrame defined");
+const guardBody = app.slice(guardAt, app.indexOf("\nfunction ", guardAt + 10));
+assert.ok(!guardBody.includes("sandbox="), "guarded iframe stays unsandboxed");
+// 14. The guard is mounted for Koenigsegg in the watch player.
+assert.ok(app.includes('<KoenigseggFrame key={`${playerId}-${episode}-${provider}-${variant}`}'), "watch player uses the guard");
+// 15. Surface clicks toggle playback through the player's postMessage commands.
+assert.ok(guardBody.includes('.postMessage({ command }, origin)'), "play/pause commands posted");
+assert.ok(guardBody.includes('const command = base ? "pause" : "play"'), "toggle picks play/pause from player state");
+// 16. The guard gives the surface back when the player ignores a command (no answering beat).
+assert.ok(guardBody.includes("GUARD_ACK_MS") && guardBody.includes("setGuarding(false)"), "guard self-disables on no ack");
 
-console.log("koenigsegg-vidcloud: 12/12 checks passed");
+console.log("koenigsegg-vidcloud: 16/16 checks passed");
