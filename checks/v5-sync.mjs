@@ -7,24 +7,24 @@ const context = await browser.newContext({ viewport: { width: 1300, height: 900 
 const errors = [];
 context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
 
-// AniLink fixture: posts anilink-player events to parent.
-await context.route('https://anilink.cc/watch/**', route => route.fulfill({
+// AniKino fixture: posts anikino-embed events to parent.
+await context.route('https://anikino.net/embed/**', route => route.fulfill({
   contentType: 'text/html',
   body: `<!doctype html><html><body style="background:#174859;color:white">
     <script>
       const state = { position: 0, playing: false };
-      window.__anilinkState = state;
-      function emit(type, payload = {}) {
-        parent.postMessage({ type, payload }, '*');
+      window.__anikinoState = state;
+      function emit(event, currentTime = state.position, duration = 200) {
+        parent.postMessage({ source: 'anikino-embed', event, currentTime, duration }, '*');
       }
-      window.__anilinkEmit = (type, payload) => {
-        if (typeof payload?.position === 'number') state.position = payload.position;
-        if (type === 'anilink-player:play') state.playing = true;
-        if (type === 'anilink-player:pause' || type === 'anilink-player:ended') state.playing = false;
-        emit(type, payload);
+      window.__anikinoEmit = (event, currentTime, duration) => {
+        if (typeof currentTime === 'number') state.position = currentTime;
+        if (event === 'play') state.playing = true;
+        if (event === 'pause' || event === 'ended') state.playing = false;
+        emit(event, currentTime, duration);
       };
-      // No command listener needed: AniLink accepts only ready/analyticsconsent/selectserver from host.
-      setTimeout(() => emit('anilink-player:ready', {}), 30);
+      // No command listener needed: AniKino accepts no commands from the host page.
+      setTimeout(() => emit('ready', 0, 200), 30);
     </script>
   </body></html>`,
 }));
@@ -49,7 +49,7 @@ await context.addInitScript(() => {
   } };
 });
 
-const playerFrame = page => page.frames().find(frame => frame.url().startsWith('https://anilink.cc/watch/'));
+const playerFrame = page => page.frames().find(frame => frame.url().startsWith('https://anikino.net/embed/'));
 try {
   const host = await context.newPage();
   await host.goto('http://localhost:5173');
@@ -61,7 +61,7 @@ try {
   await host.getByPlaceholder('What should we call you?').fill('Alice');
   await host.getByRole('button', { name: 'Create a room', exact: true }).click();
   await host.locator('.anilink-screen iframe').waitFor();
-  assert((await host.locator('.anilink-screen iframe').getAttribute('src')).startsWith('https://anilink.cc/watch/'));
+  assert((await host.locator('.anilink-screen iframe').getAttribute('src')).startsWith('https://anikino.net/embed/anime/anilist-'));
 
   const invite = await host.getByLabel('Room invite link').inputValue();
   const guest = await context.newPage();
@@ -73,25 +73,25 @@ try {
   await guest.waitForFunction(() => document.querySelector('.anilink-progress-panel')?.textContent.includes('HOST POSITION'));
 
   const hostPlayer = playerFrame(host), guestPlayer = playerFrame(guest);
-  assert.ok(hostPlayer && guestPlayer, 'both room members have the AniLink iframe');
+  assert.ok(hostPlayer && guestPlayer, 'both room members have the AniKino iframe');
 
   // Spoofed message from parent window (wrong source) must be rejected.
-  await host.evaluate(() => window.postMessage({ type: 'anilink-player:progress', payload: { position: 999, duration: 1000 } }, '*'));
+  await host.evaluate(() => window.postMessage({ source: 'anikino-embed', event: 'timeupdate', currentTime: 999, duration: 1000 }, '*'));
   await guest.waitForTimeout(250);
   // Host emits progress → publishes telemetry → guest sees host position.
-  await hostPlayer.evaluate(() => window.__anilinkEmit('anilink-player:progress', { position: 70, duration: 200 }));
+  await hostPlayer.evaluate(() => window.__anikinoEmit('timeupdate', 70, 200));
   await guest.waitForFunction(() => document.querySelector('.anilink-progress-panel')?.textContent.includes('0:10') || document.querySelector('.anilink-progress-panel strong')?.textContent.includes('70'));
   // Host pause → telemetry reflects paused state.
-  await hostPlayer.evaluate(() => window.__anilinkEmit('anilink-player:pause', { position: 92, duration: 200 }));
+  await hostPlayer.evaluate(() => window.__anikinoEmit('pause', 92, 200));
   await guest.waitForFunction(() => document.querySelector('.anilink-progress-panel')?.textContent.includes('Paused'));
 
-  // Guest catch-up: button reloads iframe with start= parameter.
+  // Guest catch-up: button reloads iframe with startAt= parameter.
   const beforeSrc = await guest.locator('.anilink-screen iframe').getAttribute('src');
   await guest.getByRole('button', { name: /Catch up/ }).click();
   await guest.waitForTimeout(400);
   const afterSrc = await guest.locator('.anilink-screen iframe').getAttribute('src');
   assert.notEqual(beforeSrc, afterSrc, 'catch-up reloads the iframe');
-  assert.match(afterSrc, /start=/, 'catch-up passes start parameter');
+  assert.match(afterSrc, /startAt=/, 'catch-up passes start parameter');
 
   // YouTube part sync still works.
   await host.getByLabel('YouTube video link').fill('dQw4w9WgXcQ');
@@ -115,7 +115,7 @@ try {
   await host.getByRole('button', { name: 'Leave', exact: true }).click();
   await guest.locator('.host-controls').waitFor();
   assert.deepEqual(errors, []);
-  console.log('PASS room regression: AniLink host telemetry, guest catch-up, YouTube sync, and automatic host migration.');
+  console.log('PASS room regression: AniKino host telemetry, guest catch-up, YouTube sync, and automatic host migration.');
 } finally {
   await browser.close();
 }
