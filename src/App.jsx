@@ -118,7 +118,11 @@ const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcomin
 
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v === "dub" ? "dub" : "sub"}&autoplay=1&autonext=false`, variant: true, progress: "anilink" },
-  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://anixo.buzz/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&server=3`, variant: true, progress: "anixo" },
+  // Koenigsegg frames the VidCloud embed (AniList-ID route). No sandbox field: VidCloud's
+  // anti-leech blocks sandboxed playback, and the player ships without third-party redirects.
+  // Resume uses its documented `start=` second (see the src builder below). To restore the
+  // previous source, point url back at anixoUrl from ./anixo-sync.js.
+  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://vidcloud.sbs/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&autoSkip=1&autoNext=0&autoPlay=1`, variant: true },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
   // treat it as an optional start offset, and a host that ignores it simply starts at the top.
@@ -2635,6 +2639,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
     src = p.url(playerId, episode, variant);
     if (resumeAt > 0 && provider === "mclaren") src += `&start=${resumeAt}`;
     else if (resumeAt > 0 && provider === "astonmartin") src += `&t=${resumeAt}`;
+    else if (resumeAt > 0 && provider === "koenigsegg") src += `&start=${resumeAt}`;
     else if (resumeAt > 0 && provider === "hennessey") src += `&startAt=${resumeAt}`;
   }
   const episodeEnabled = specialEpisodesSelectable(special);
