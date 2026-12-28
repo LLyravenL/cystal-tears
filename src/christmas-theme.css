@@ -347,12 +347,10 @@ html[data-site-theme="christmas"] .xmas-halo {
   will-change: opacity;
 }
 
-/* Ambience mode: a soft dim over the anime player. Light enough that the buttons stay readable. */
+/* Ambience mode: no dim over the page any more — the light pools do the work on their own.
+   The element stays in the layer (the menu-open rule pauses it with the pools) but paints nothing. */
 html[data-site-theme="christmas"] .xmas-ambience {
-  position: absolute;
-  inset: 0;
-  background: rgba(6, 8, 22, 0.25);
-  pointer-events: none;
+  background: transparent;
 }
 
 /* In Christmas mode the mobile menu opens without the dark tint over the page. The scrim stays, so a tap outside still closes the menu. */
