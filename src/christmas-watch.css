@@ -282,7 +282,7 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
   height: 11px;
   margin: -2px 0 0 -2px; /* keeps the bulb centred on the wire */
   border-radius: 50%;
-  /* a pale hot spot in the middle, so each bulb reads as lit through the ambience dim */
+  /* a pale hot spot in the middle, so each bulb reads as lit */
   background: radial-gradient(circle, #fffdf2 0 18%, var(--c) 62%);
   /* bloom: a tight halo and a wider soft glow in the bulb's own colour */
   box-shadow: 0 0 7px 3px var(--c), 0 0 19px 8px var(--c), 0 0 34px 15px rgba(255, 226, 170, 0.52);
@@ -325,6 +325,16 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
 .xmas-theatre-btn {
   display: none;
 }
+/* Theatre mode: only the player's own string of lights stays. The page-wide string along the bottom
+   edge and the bunting dots along the top come off, so two light systems never sit stacked around
+   the player twinkling against each other. Any orientation: a phone whose rotation lock fails is
+   still in theatre mode. (The striped ribbon itself stays; only its dot lights go.) */
+html[data-site-theme="christmas"].xmas-theatre #xmas-strand {
+  display: none !important;
+}
+html[data-site-theme="christmas"].xmas-theatre .aero-app::after {
+  display: none;
+}
 @media (orientation: landscape) {
   html[data-site-theme="christmas"] .xmas-theatre-btn {
     display: inline-flex;
@@ -333,15 +343,6 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
      top ribbon lights and the bottom string of lights. It is fixed on the page; a placeholder keeps the layout in place. */
   html[data-site-theme="christmas"] .watch-layout.is-theatre .episode-panel {
     display: none;
-  }
-  /* No dim over the picture in theatre mode; the dim returns when theatre mode is off. */
-  html[data-site-theme="christmas"].xmas-theatre .xmas-ambience {
-    opacity: 0;
-  }
-  /* Theatre mode: the page-wide string of lights along the bottom edge comes off, so it never sits
-     under the subtitles. The string of lights around the player itself (ambience mode) stays. */
-  html[data-site-theme="christmas"].xmas-theatre #xmas-strand {
-    display: none !important;
   }
   html[data-site-theme="christmas"] .watch-layout.is-theatre .player-frame {
     position: fixed;
