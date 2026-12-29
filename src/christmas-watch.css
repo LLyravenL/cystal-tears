@@ -325,15 +325,16 @@ html[data-site-theme="christmas"] .xmas-pf-bulb {
 .xmas-theatre-btn {
   display: none;
 }
-/* Theatre mode: only the player's own string of lights stays. The page-wide string along the bottom
-   edge and the bunting dots along the top come off, so two light systems never sit stacked around
-   the player twinkling against each other. Any orientation: a phone whose rotation lock fails is
-   still in theatre mode. (The striped ribbon itself stays; only its dot lights go.) */
-html[data-site-theme="christmas"].xmas-theatre #xmas-strand {
+/* Theatre mode: only the player's own string of lights stays. Every page-wide light system
+   comes off — the bottom string, the top ribbon and its dot lights, the decor layer (sparkles
+   and stars) and the rising snow/baubles — so nothing else twinkles alongside the player's
+   string. Any orientation: a phone whose rotation lock fails is still in theatre mode. */
+html[data-site-theme="christmas"].xmas-theatre #xmas-strand,
+html[data-site-theme="christmas"].xmas-theatre .aero-app::before,
+html[data-site-theme="christmas"].xmas-theatre .aero-app::after,
+html[data-site-theme="christmas"].xmas-theatre .xmas-decor,
+html[data-site-theme="christmas"].xmas-theatre .xmas-rise {
   display: none !important;
-}
-html[data-site-theme="christmas"].xmas-theatre .aero-app::after {
-  display: none;
 }
 @media (orientation: landscape) {
   html[data-site-theme="christmas"] .xmas-theatre-btn {
