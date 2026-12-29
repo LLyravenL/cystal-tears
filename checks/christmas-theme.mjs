@@ -198,6 +198,12 @@ const cases = [
     assert.match(main, /applyChristmas\(readChristmas\(\)\);\s*\n\s*createRoot/);
     assert.match(main, /import "\.\/xmas-toggle\.css";/);
   }],
+  ["no holiday greeting popup interrupts watching", () => {
+    assert.equal(existsSync(new URL("../src/HolidayPopup.jsx", import.meta.url)), false, "greeting component removed");
+    assert.equal(existsSync(new URL("../src/holiday-popup.css", import.meta.url)), false, "greeting styles removed");
+    assert.doesNotMatch(app, /HolidayPopup/, "the greeting is not mounted");
+    assert.doesNotMatch(readFileSync(new URL("../src/i18n.js", import.meta.url), "utf8"), /Grab something warm/, "greeting text gone from translations");
+  }],
 ];
 
 let failed = 0;

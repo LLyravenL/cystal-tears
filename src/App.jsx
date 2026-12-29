@@ -17,7 +17,6 @@ import "./App.css";
 import { stepShelf } from "./shelf-scroll.js";
 import AccessGate, { lockSite } from "./AccessGate.jsx";
 import { createPortal } from "react-dom";
-import HolidayPopup from "./HolidayPopup.jsx";
 import BaselineTribute from "./BaselineTribute.jsx";
 import Discover from "./Discover.jsx";
 import BackgroundMusic, { announceScene } from "./BackgroundMusic.jsx";
@@ -247,7 +246,6 @@ export default function App() {
       <BackgroundMusic enabled={musicEnabled} volume={musicVolume} />
       <AccessGate>
         <AeroApp musicEnabled={musicEnabled} setMusicEnabled={setMusicEnabled} musicVolume={musicVolume} setMusicVolume={setMusicVolume} />
-        <HolidayPopup />
       </AccessGate>
       <Analytics />
     </Boundary>
