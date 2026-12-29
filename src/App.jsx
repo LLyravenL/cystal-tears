@@ -1713,24 +1713,38 @@ function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
 //
 // The sandbox probe runs once per browser. The frame mounts sandboxed (no `allow-popups`, so
 // even clicks on the player's own control strip cannot open popunders) and only a real
-// `timeupdate` beat — actual playback — proves the player tolerates that. If the player never
-// beats, or answers but ignores a play command, the verdict is remembered and the frame
-// remounts unsandboxed with just the guard, for good. A slow first load can earn a false "off"
-// verdict; that only costs the sandbox, never playback.
+// `timeupdate` beat — actual playback — proves the player tolerates that. The probe is patient:
+// while the player answers beats it keeps watching instead of failing on a timer, and a play
+// command gets a generous window to start playback. An "off" verdict expires after a day, so a
+// slow first load that earned one unfairly re-probes on a later visit instead of losing the
+// sandbox forever. While the frame is unsandboxed (verdict "off"), the guard covers the whole
+// surface including the player's control strip — those clicks are where the popunders come
+// from — and seeking stays available through the guard (double-click a side, or arrow keys).
 const GUARD_ORIGINS = [...ANIXO_ORIGINS, "https://vidcloud.sbs"];
 const GUARD_ACK_MS = 3000;
 const GUARD_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock";
-const GUARD_PROBE_MS = 6000;
-const GUARD_CLICK_MS = 5000;
+const GUARD_PROBE_MS = 8000;
+const GUARD_CLICK_MS = 10000;
+// An "off" verdict is not forever: a slow first load can earn one unfairly, so it expires
+// after a day and the next visit probes again. An "on" verdict (actual playback seen) is kept.
+const GUARD_OFF_TTL_MS = 24 * 60 * 60 * 1000;
 let sandboxVerdict = null;
 function readSandboxVerdict() {
   if (sandboxVerdict) return sandboxVerdict;
-  try { sandboxVerdict = window.localStorage.getItem("ct-koenigsegg-sandbox") || null; } catch { sandboxVerdict = null; }
+  try {
+    const raw = window.localStorage.getItem("ct-koenigsegg-sandbox") || "";
+    if (raw === "on") sandboxVerdict = "on";
+    else if (raw.startsWith("off:")) {
+      const at = Number(raw.slice(4));
+      if (Number.isFinite(at) && Date.now() - at < GUARD_OFF_TTL_MS) sandboxVerdict = "off";
+    }
+    // A legacy plain "off" (no timestamp) or an expired one falls through and re-probes.
+  } catch { sandboxVerdict = null; }
   return sandboxVerdict;
 }
 function writeSandboxVerdict(value) {
   sandboxVerdict = value;
-  try { window.localStorage.setItem("ct-koenigsegg-sandbox", value); } catch { /* storage is optional */ }
+  try { window.localStorage.setItem("ct-koenigsegg-sandbox", value === "on" ? "on" : `off:${Date.now()}`); } catch { /* storage is optional */ }
 }
 
 function KoenigseggFrame({ src, title }) {
@@ -1739,6 +1753,8 @@ function KoenigseggFrame({ src, title }) {
   const lastOriginRef = useRef("");
   const pendingRef = useRef(null);
   const ackTimerRef = useRef(null);
+  const timeRef = useRef(null);
+  const durationRef = useRef(null);
   const [guarding, setGuarding] = useState(true);
   const [sandboxMode, setSandboxMode] = useState(() => readSandboxVerdict() || "probe");
   const modeRef = useRef(sandboxMode);
@@ -1746,8 +1762,17 @@ function KoenigseggFrame({ src, title }) {
   const aliveRef = useRef(false);
 
   const decideSandbox = (value) => {
-    // Only the probe decides; a settled verdict never flips mid-episode.
+    // Only the probe decides; a settled verdict never flips mid-episode. If another frame
+    // settled it first (module-level verdict), adopt that instead of overriding it.
     if (modeRef.current !== "probe") return;
+    const settled = sandboxVerdict;
+    if (settled && settled !== value) {
+      modeRef.current = settled;
+      for (const t of probeTimersRef.current) clearTimeout(t);
+      probeTimersRef.current = [];
+      setSandboxMode(settled);
+      return;
+    }
     modeRef.current = value;
     writeSandboxVerdict(value);
     for (const t of probeTimersRef.current) clearTimeout(t);
@@ -1759,9 +1784,20 @@ function KoenigseggFrame({ src, title }) {
   // overlay path) fails over to the unsandboxed frame.
   useEffect(() => {
     if (modeRef.current !== "probe") return undefined;
-    const t = setTimeout(() => { if (!aliveRef.current) decideSandbox("off"); }, GUARD_PROBE_MS);
-    probeTimersRef.current.push(t);
-    return () => clearTimeout(t);
+    let stopped = false;
+    const arm = () => {
+      const t = setTimeout(() => {
+        if (stopped || modeRef.current !== "probe") return;
+        // No beat at all: the player refused the sandbox (or never loaded) — fail over. A
+        // player that answers but has not played yet keeps the sandbox and the probe keeps
+        // watching for the timeupdate proof; the click test below bounds that wait.
+        if (!aliveRef.current) decideSandbox("off");
+        else arm();
+      }, GUARD_PROBE_MS);
+      probeTimersRef.current.push(t);
+    };
+    arm();
+    return () => { stopped = true; };
   }, []);
 
   useEffect(() => {
@@ -1769,6 +1805,8 @@ function KoenigseggFrame({ src, title }) {
       const parsed = readAnixoMessage(event, frameRef.current, GUARD_ORIGINS);
       if (!parsed) return;
       aliveRef.current = true;
+      if (parsed.time !== null) timeRef.current = parsed.time;
+      if (parsed.duration !== null) durationRef.current = parsed.duration;
       if (parsed.name === "timeupdate") decideSandbox("on");
       if (event.origin) lastOriginRef.current = event.origin;
       if (parsed.name === "play" || parsed.name === "timeupdate") playingRef.current = true;
@@ -1791,6 +1829,20 @@ function KoenigseggFrame({ src, title }) {
       probeTimersRef.current = [];
     };
   }, []);
+
+  // Seeking through the guard: while unsandboxed the guard covers the player's own strip,
+  // so its seek bar is unreachable — the player's documented seek command, clamped to the
+  // last reported position and duration, keeps seeking one click-free gesture away.
+  const seekBy = (delta) => {
+    const frame = frameRef.current;
+    if (!frame?.contentWindow || timeRef.current === null) return;
+    const next = Math.max(0, timeRef.current + delta);
+    const target = durationRef.current !== null ? Math.min(next, durationRef.current) : next;
+    const targets = lastOriginRef.current ? [lastOriginRef.current] : GUARD_ORIGINS;
+    for (const origin of targets) {
+      try { frame.contentWindow.postMessage({ command: "seek", time: target }, origin); } catch { /* try the next origin */ }
+    }
+  };
 
   const toggle = () => {
     const frame = frameRef.current;
@@ -1830,12 +1882,20 @@ function KoenigseggFrame({ src, title }) {
       <iframe ref={frameRef} key={`${src}|${sandboxMode === "off" ? "off" : "sandboxed"}`} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={sandboxMode === "off" ? undefined : GUARD_SANDBOX} referrerPolicy="strict-origin-when-cross-origin" />
       {guarding && (
         <div
-          className="koenigsegg-guard"
+          className={sandboxMode === "off" ? "koenigsegg-guard koenigsegg-guard-full" : "koenigsegg-guard"}
           role="button"
           tabIndex={0}
           aria-label="Play or pause"
           onClick={toggle}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}
+          onDoubleClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            seekBy(e.clientX < r.left + r.width / 2 ? -10 : 10);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+            else if (e.key === "ArrowLeft") { e.preventDefault(); seekBy(-10); }
+            else if (e.key === "ArrowRight") { e.preventDefault(); seekBy(10); }
+          }}
         />
       )}
     </div>

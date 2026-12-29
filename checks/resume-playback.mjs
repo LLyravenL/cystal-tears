@@ -69,15 +69,18 @@ const cases = [
     assert.equal(bugattiEmbedUrl(42671, 1, 1), "https://vidstuck.cc/embed/tv/42671/1/1?branding=CrystalTears&loading=2&back=true");
     assert.equal(bugattiEmbedUrl(42671, 1, 1, 615), "https://vidstuck.cc/embed/tv/42671/1/1?branding=CrystalTears&loading=2&back=true&progress=615");
   }],
-  ["theatre mode takes the page-wide bottom string of lights off", () => {
+  ["theatre mode keeps only the player's own string of lights", () => {
     const css = readFileSync(new URL("../src/christmas-watch.css", import.meta.url), "utf8");
-    assert.match(css, /\.xmas-theatre #xmas-strand \{\s*\n\s*display: none !important;/);
-    // Theatre keeps only the player's own string: the bunting dot lights along the top come
-    // off too, so two light systems never sit stacked around the player behaving differently.
-    assert.match(css, /\.xmas-theatre \.aero-app::after \{\s*\n\s*display: none;/);
-    // The strand rule sits outside the landscape-only block, so theatre on a phone whose
-    // rotation lock failed (still portrait) hides the bottom string as well.
-    assert.ok(css.indexOf(".xmas-theatre #xmas-strand") < css.indexOf("@media (orientation: landscape)"), "strand rule applies in any orientation");
+    // Theatre takes every page-wide light system off — bottom string, top ribbon and its
+    // dot lights, the decor layer and the rising snow — so only the player's own string
+    // around the frame stays and nothing twinkles against it.
+    for (const sel of ["#xmas-strand", ".aero-app::before", ".aero-app::after", ".xmas-decor", ".xmas-rise"]) {
+      assert.ok(css.includes(`.xmas-theatre ${sel}`), `${sel} hidden in theatre`);
+    }
+    assert.match(css, /\.xmas-rise \{\s*\n\s*display: none !important;/);
+    // The theatre rules sit outside the landscape-only block, so theatre on a phone whose
+    // rotation lock failed (still portrait) hides the page lights as well.
+    assert.ok(css.indexOf(".xmas-theatre #xmas-strand") < css.indexOf("@media (orientation: landscape)"), "theatre rules apply in any orientation");
     // Ambience mode no longer dims the screen at all; the light pools stay.
     const theme = readFileSync(new URL("../src/christmas-theme.css", import.meta.url), "utf8");
     assert.ok(!theme.includes("rgba(6, 8, 22, 0.25)"), "ambience dim removed");

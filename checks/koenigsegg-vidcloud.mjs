@@ -2,10 +2,11 @@
 // track + AniSkip, app-owned auto-next (autoNext=0), resume via the documented
 // start= second plus the anixo seek command. The route serves the same player
 // as the previous source, so the anixo progress protocol feeds the episode
-// bars again. No sandbox attribute: this player family refuses sandboxed
-// frames outright, so click pop-ups are handled by KoenigseggFrame's
-// surface click guard (play/pause forwarded by postMessage, self-disabling
-// if the player ignores commands) instead of a sandbox. The previous
+// bars again. This player family is documented to refuse sandboxed frames,
+// so the frame mounts sandboxed only under a probe (kept only if a real
+// timeupdate beat proves playback works that way) over KoenigseggFrame's
+// click guard (play/pause forwarded by postMessage, self-disabling if the
+// player ignores commands; full-surface while unsandboxed). The previous
 // source's builder remains in src/anixo-sync.js for a one-line revert.
 import { readFileSync, existsSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -69,4 +70,22 @@ assert.ok(guardBody.includes('decideSandbox("off")'), "probe can fail over");
 assert.ok(app.includes('localStorage.getItem("ct-koenigsegg-sandbox")'), "verdict persisted");
 assert.ok(guardBody.includes('sandboxMode === "off" ? "off" : "sandboxed"'), "probe->on does not remount the playing frame");
 
-console.log("koenigsegg-vidcloud: 20/20 checks passed");
+// 21. An "off" verdict expires after a day (a slow first load can earn one unfairly) and the
+// first frame to settle the probe wins for the page instead of racing instances overwriting it.
+assert.ok(app.includes("GUARD_OFF_TTL_MS") && app.includes('raw.startsWith("off:")'), "off verdict expires and re-probes");
+assert.ok(app.includes("off:${Date.now()}"), "off verdict stored with timestamp");
+assert.ok(guardBody.includes("const settled = sandboxVerdict"), "first settled verdict wins across frames");
+// 22. The probe is patient: it re-arms while the player answers beats instead of failing the
+// mount on one timer, and a play command gets a generous window to start playback.
+assert.ok(guardBody.includes("else arm()"), "probe re-arms while the player answers");
+assert.ok(app.includes("const GUARD_CLICK_MS = 10000"), "play-command test window is generous");
+// 23. While unsandboxed, the guard covers the player's control strip too — those clicks are
+// the remaining pop-under source — instead of leaving the strip exposed.
+assert.ok(guardBody.includes("koenigsegg-guard-full"), "unsandboxed guard covers the strip too");
+assert.ok(read("src/App.css").includes(".koenigsegg-guard-full"), "full guard CSS present");
+// 24. Seeking stays available through the full guard: documented seek commands from
+// double-clicks on either side and the arrow keys, clamped to the reported position.
+assert.ok(guardBody.includes('{ command: "seek", time: target }'), "guard forwards seek commands");
+assert.ok(guardBody.includes("seekBy(e.clientX"), "double-click seeks from the guard");
+
+console.log("koenigsegg-vidcloud: 24/24 checks passed");

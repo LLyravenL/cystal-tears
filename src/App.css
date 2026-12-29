@@ -1296,7 +1296,10 @@ svg {
   background: #000 !important;
 }
 /* Koenigsegg click guard: covers the video surface but leaves the player's own bottom
-   control strip (seek, settings, fullscreen) clickable. See KoenigseggFrame in App.jsx. */
+   control strip (seek, settings, fullscreen) clickable while the sandbox is what stops the
+   pop-ups. Unsandboxed (probe verdict "off") the guard covers the strip too — those clicks
+   are the pop-under source — and seeking moves to the guard itself (double-click sides or
+   arrow keys; see KoenigseggFrame in App.jsx). */
 .koenigsegg-guard {
   position: absolute;
   left: 0;
@@ -1306,6 +1309,9 @@ svg {
   cursor: pointer;
   touch-action: manipulation;
   outline: none;
+}
+.koenigsegg-guard-full {
+  bottom: 0;
 }
 .koenigsegg-guard:focus-visible {
   box-shadow: inset 0 0 0 2px #ffffff90;
