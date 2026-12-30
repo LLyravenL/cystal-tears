@@ -93,12 +93,12 @@ const cases = [
     const failing = await tvmazePoster(["Sample"], 0, async () => { throw new Error("down"); });
     assert.equal(failing, null);
   }],
-  ["Bugatti mounts sandboxed under a probe; Ferrari keeps its static sandbox", () => {
+  ["Bugatti stays unsandboxed (VidStuck breaks sandboxed); Ferrari keeps its static sandbox", () => {
     const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-    assert.ok(app.includes('const BUGATTI_SANDBOX = "allow-scripts allow-same-origin allow-presentation allow-fullscreen"'), "bugatti probe tokens match Ferrari's");
-    assert.ok(app.includes("allowEncryptedMedia sandboxProbe"), "BugattiFrame opts into the probe");
-    assert.ok(app.includes('localStorage.getItem("ct-bugatti-sandbox")'), "bugatti verdict persisted separately");
-    assert.ok(app.includes('progressDetailFromMessage(event, frame, "", "vidstuck")'), "progress beat is the sandbox proof");
+    assert.ok(!app.includes("BUGATTI_SANDBOX"), "no bugatti sandbox tokens left");
+    assert.ok(!app.includes("sandboxProbe"), "bugatti probe removed");
+    assert.ok(!app.includes("ct-bugatti-sandbox"), "bugatti verdict storage removed");
+    assert.ok(app.includes("allowEncryptedMedia />"), "BugattiFrame passes no sandbox");
     assert.ok(app.includes('sandbox="allow-scripts allow-same-origin allow-presentation allow-fullscreen"'), "Ferrari sandbox unchanged");
   }],
 ];
