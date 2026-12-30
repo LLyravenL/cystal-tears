@@ -66,7 +66,7 @@ import "./watch-performance.css";
 import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
-import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
+import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, progressDetailFromMessage, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
 import { readAnixoMessage, ANIXO_ORIGINS } from "./anixo-sync.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
@@ -1662,10 +1662,49 @@ function enterFullscreen(el) {
 const canFullscreen = () =>
   typeof document !== "undefined" && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 
+// Bugatti (VidStuck) shares this frame component with Ferrari but was never given Ferrari's
+// sandbox, so its pop-up redirections sail straight through. Nothing on record says whether
+// VidStuck tolerates a sandbox (Ferrari's player does), so Bugatti mounts sandboxed under a
+// probe modelled on KoenigseggFrame's: only a real vidstuck progress beat — actual playback —
+// keeps it. Silence fails over to today's unsandboxed frame, and an "off" verdict expires
+// after a day so a slow first load re-probes on a later visit instead of losing the sandbox.
+const BUGATTI_SANDBOX = "allow-scripts allow-same-origin allow-presentation allow-fullscreen";
+const BUGATTI_PROBE_MS = 8000;
+const BUGATTI_OFF_TTL_MS = 24 * 60 * 60 * 1000;
+let bugattiSandboxVerdict = null;
+function readBugattiSandboxVerdict() {
+  if (bugattiSandboxVerdict) return bugattiSandboxVerdict;
+  try {
+    const raw = window.localStorage.getItem("ct-bugatti-sandbox") || "";
+    if (raw === "on") bugattiSandboxVerdict = "on";
+    else if (raw.startsWith("off:")) {
+      const at = Number(raw.slice(4));
+      if (Number.isFinite(at) && Date.now() - at < BUGATTI_OFF_TTL_MS) bugattiSandboxVerdict = "off";
+    }
+  } catch { bugattiSandboxVerdict = null; }
+  return bugattiSandboxVerdict;
+}
+function writeBugattiSandboxVerdict(value) {
+  bugattiSandboxVerdict = value;
+  try { window.localStorage.setItem("ct-bugatti-sandbox", value === "on" ? "on" : `off:${Date.now()}`); } catch { /* storage is optional */ }
+}
+
 // TMDB-keyed embed frames: resolve the TMDB TV match and season numbering first.
-function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowEncryptedMedia = false, sandbox }) {
+function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowEncryptedMedia = false, sandbox, sandboxProbe = false }) {
   const [result, setResult] = useState({ key: "", url: "" });
   const key = label + "|" + title + "|" + episode;
+  const frameRef = useRef(null);
+  const [probeMode, setProbeMode] = useState(() => (sandboxProbe ? readBugattiSandboxVerdict() || "probe" : null));
+  const probeModeRef = useRef(probeMode);
+  const frameAliveRef = useRef(false);
+  const probeTimerRef = useRef(null);
+  const decideProbe = (value) => {
+    if (!sandboxProbe || probeModeRef.current !== "probe") return;
+    probeModeRef.current = value;
+    writeBugattiSandboxVerdict(value);
+    if (probeTimerRef.current) { clearTimeout(probeTimerRef.current); probeTimerRef.current = null; }
+    setProbeMode(value);
+  };
   useEffect(() => {
     let cancel = false;
     resolveUrl(title, episode)
@@ -1673,16 +1712,47 @@ function TmdbEmbedFrame({ label, resolveUrl, title, episode, iframeTitle, allowE
       .catch(() => { if (!cancel) setResult({ key, url: "" }); });
     return () => { cancel = true; };
   }, [key]);
+  // Probe proof: a real vidstuck progress beat from this frame means playback works sandboxed.
+  useEffect(() => {
+    if (!sandboxProbe) return undefined;
+    const onMessage = (event) => {
+      const frame = frameRef.current;
+      if (!frame || event.source !== frame.contentWindow) return;
+      frameAliveRef.current = true;
+      if (progressDetailFromMessage(event, frame, "", "vidstuck")) decideProbe("on");
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  // Probe deadline, in windows: a silent frame gets three windows for a slow load, then fails
+  // over; a frame that answers but never plays keeps watching, up to twelve windows.
+  useEffect(() => {
+    if (!sandboxProbe || probeModeRef.current !== "probe") return undefined;
+    let stopped = false;
+    let windows = 0;
+    const arm = () => {
+      probeTimerRef.current = setTimeout(() => {
+        if (stopped || probeModeRef.current !== "probe") return;
+        windows += 1;
+        if ((!frameAliveRef.current && windows >= 3) || windows >= 12) decideProbe("off");
+        else arm();
+      }, BUGATTI_PROBE_MS);
+    };
+    arm();
+    return () => { stopped = true; if (probeTimerRef.current) clearTimeout(probeTimerRef.current); };
+  }, []);
   if (result.key !== key) return <p className="player-error">Loading {label}…</p>;
   if (!result.url) return <p className="player-error">{label} has no match for this anime. Try another server.</p>;
+  const frameSandbox = sandboxProbe ? (probeMode === "off" ? undefined : BUGATTI_SANDBOX) : sandbox;
   return (
     <iframe
-      key={key}
+      ref={frameRef}
+      key={sandboxProbe ? `${key}|${probeMode === "off" ? "off" : "sandboxed"}` : key}
       title={iframeTitle}
       src={result.url}
       allow={allowEncryptedMedia ? "autoplay; fullscreen; encrypted-media; picture-in-picture" : "autoplay; fullscreen; picture-in-picture"}
       allowFullScreen
-      sandbox={sandbox}
+      sandbox={frameSandbox}
       referrerPolicy="strict-origin-when-cross-origin"
     />
   );
@@ -1696,7 +1766,9 @@ function FerrariFrame({ title, episode, iframeTitle, startAt = 0 }) {
 
 function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
   // VidStuck takes the resume position as its `progress` start parameter, resolved into the URL.
-  return <TmdbEmbedFrame label="Bugatti" resolveUrl={(title, episode) => fetchBugattiUrl(title, episode, startAt)} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
+  // Sandboxed under a probe (Ferrari's tokens): kept only if VidStuck's progress beats prove
+  // playback tolerates it, otherwise the frame fails over unsandboxed — see TmdbEmbedFrame.
+  return <TmdbEmbedFrame label="Bugatti" resolveUrl={(title, episode) => fetchBugattiUrl(title, episode, startAt)} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia sandboxProbe />;
 }
 
 // Koenigsegg's player family is documented to refuse sandboxed frames (a "please remove sandbox"
