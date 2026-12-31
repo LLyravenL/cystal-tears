@@ -141,6 +141,32 @@ const cases = [
     const partial = buildProfileStats([...malEntries, entry(22, "CURRENT", 7, 3)]);
     assert.equal(partial.summary.hoursWatched, null);
   }],
+  ["statuses with no known bucket still add up to the title total", () => {
+    const odd = buildProfileStats([entry(30, "CUSTOM", 8, 1), entry(31, null, 8, 1), entry(32, "CURRENT", 8, 1)]);
+    assert.equal(odd.total, 3);
+    assert.equal(odd.statuses.reduce((a, r) => a + r.count, 0), 3, "donut rows sum to the title total");
+    assert.deepEqual(odd.statuses.at(-1), { label: "Other", count: 2 });
+  }],
+  ["release decades include 1950 and earlier titles", () => {
+    const old = buildProfileStats([
+      entry(33, "COMPLETED", 8, 1, { media: { seasonYear: 1947 } }),
+      entry(34, "COMPLETED", 8, 1, { media: { seasonYear: 1950 } }),
+      entry(35, "COMPLETED", 8, 1, { media: { seasonYear: 1959 } }),
+    ]);
+    assert.deepEqual(old.decades, [{ label: "1940s", count: 1 }, { label: "1950s", count: 2 }]);
+  }],
+  ["a zero-progress title without a runtime does not blank hours watched", () => {
+    const mixed = buildProfileStats([
+      entry(36, "PLANNING", 0, 0, { media: { duration: null } }),
+      entry(37, "COMPLETED", 8, 12),
+    ]);
+    assert.equal(mixed.summary.hoursWatched, 5, "12 episodes at 24 minutes is 4.8 hours, shown as 5");
+    assert.equal(mixed.summary.hoursWatchedApproximate, false);
+  }],
+  ["finished per year includes a title being rewatched", () => {
+    const rew = buildProfileStats([entry(38, "REPEATING", 8, 3, { completedAt: { year: 2020 } })]);
+    assert.deepEqual(rew.finishedByYear, [{ label: "2020", count: 1 }]);
+  }],
   ["no entries gives empty stats without NaN", () => {
     const e = buildProfileStats([]);
     assert.equal(e.hasData, false);
