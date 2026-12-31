@@ -141,7 +141,7 @@ const PROVIDERS = {
   ferrari: { label: "Ferrari", ferrari: true, variant: false, progress: "vidrift" },
 };
 
-// Every server stays selectable in Watch2Gether; McLaren, Porsche and Pagani implement synchronized playback.
+// Every server stays selectable in Watch2Gether; McLaren, Porsche, Pagani and Koenigsegg implement synchronized playback.
 const ROOM_PROVIDERS = PROVIDERS;
 
 // Titles are localised by the language in effect: English and Russian keep the
@@ -2888,7 +2888,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               </>
             )}
             {autoNext && !progressFeed && <p className="watch-autonext-note">Autoplay can't follow this player, so use Next to change episodes.</p>}
-            {((!special && (p.ferrari || p.porsche || provider === "koenigsegg")) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+            {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
             {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
           </div>
           {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn xmas-theatre-portrait" aria-pressed={theatreOn} onClick={theatreClick}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
@@ -3006,7 +3006,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
               </div>
             )}
             <div className="watch-control-extras">
-              {((!special && (p.ferrari || p.porsche || provider === "koenigsegg")) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
+              {((!special && (p.ferrari || p.porsche)) || isYouTubeSpecial(special)) && canFullscreen() && <button className="soft-button" onClick={() => enterFullscreen(frameRef.current)}><Maximize size={15} />{t("Full screen")}</button>}
               {((!special && p.variant) || special?.type === "megaplay") && <select aria-label="Audio language" value={variant} onChange={(e) => onVariant(e.target.value)}><option value="sub">{t("Subtitled")}</option><option value="dub">{t("Dubbed")}</option></select>}
               {!special && <ServerFolder provider={provider} onProvider={onProvider} />}
               {ambienceOn && <button type="button" className="soft-button xmas-theatre-btn" aria-pressed={theatreOn} onClick={theatreClick}><Maximize size={15} />{theatreOn ? "Exit theatre mode" : "Theatre mode"}</button>}
