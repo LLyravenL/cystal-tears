@@ -1,3 +1,5 @@
+import { getAniListId, getMalId } from './id-mapper.js';
+
 const PROFILE_STATUSES = new Set(['CURRENT', 'PAUSED', 'COMPLETED', 'PLANNING', 'DROPPED', 'REPEATING']);
 
 // Earlier editor saves often captured the default Planning without recording whether it was
@@ -101,4 +103,46 @@ export function profileEntryFields(entry, provider) {
   if (!entry) return {};
   const fields = ['status', 'progress', 'score', ...(provider === 'anilist' ? ['repeat'] : [])];
   return Object.fromEntries(fields.filter((key) => entry[key] != null).map((key) => [key, entry[key]]));
+}
+
+// Continue Watching is only for titles still in progress. When the synced profile (or an
+// explicit local edit) says a title is Completed, Dropped, Paused or Planning, its card
+// leaves the shelf; Watching/Rewatching — and titles with no synced entry at all — stay.
+// The history record itself is kept, so setting the title back to Watching brings it back.
+const CONTINUE_WATCHING_VISIBLE_STATUSES = new Set(['CURRENT', 'REPEATING']);
+
+function syncedEntryIds(entry, provider) {
+  const media = entry?.media || {};
+  let mal = Number(media.idMal) || 0;
+  let ani = Number(media.idAniList) || 0;
+  if (!ani && provider === 'anilist') ani = Number(media.id) || 0;
+  if (!mal && provider === 'mal') mal = Number(media.id) || 0;
+  if (!mal && ani) mal = getMalId(ani) || 0;
+  if (!ani && mal) ani = getAniListId(mal) || 0;
+  return { mal, ani };
+}
+
+function historyItemIds(item) {
+  const aniKnown = Number(item?.idAniList) || 0;
+  let mal = Number(item?.idMal) || 0;
+  if (!mal && !aniKnown) mal = Number(item?.id) || 0;
+  let ani = aniKnown;
+  if (!ani && mal) ani = getAniListId(mal) || 0;
+  if (!mal && ani) mal = getMalId(ani) || 0;
+  return { mal, ani };
+}
+
+export function continueWatchingItems(history, syncedEntries, provider = 'anilist') {
+  const statusByKey = new Map();
+  for (const entry of syncedEntries || []) {
+    if (!PROFILE_STATUSES.has(entry?.status)) continue;
+    const { mal, ani } = syncedEntryIds(entry, provider);
+    if (mal && !statusByKey.has(`mal:${mal}`)) statusByKey.set(`mal:${mal}`, entry.status);
+    if (ani && !statusByKey.has(`ani:${ani}`)) statusByKey.set(`ani:${ani}`, entry.status);
+  }
+  return (history || []).filter((item) => {
+    const { mal, ani } = historyItemIds(item);
+    const status = (mal ? statusByKey.get(`mal:${mal}`) : null) || (ani ? statusByKey.get(`ani:${ani}`) : null) || null;
+    return !status || CONTINUE_WATCHING_VISIBLE_STATUSES.has(status);
+  });
 }
