@@ -2,6 +2,7 @@
 // total in both scopes, Entire list falls back to the account watch-time when a watched
 // title's runtime is missing locally, and pre-1950s releases appear in Release decade.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import React, { act } from 'react';
 import { createServer } from 'vite';
@@ -42,7 +43,23 @@ try {
   const text = document.querySelector('#root').textContent;
   assert.match(text, /1940s/, '1947 release appears in Release decade');
   assert.match(text, /1950s/, '1950 release appears in Release decade');
-  console.log('stats-panel: donut/Other bucket, hours fallback and pre-1950s decades passed');
+  // Donut palette: seven distinct shades, neighbours (cyclically) far enough apart to tell
+  // apart at a glance, none so pale it disappears on the light panel — while every shade
+  // stays in the site's blue-green family (blue/green dominant, red never the lead channel).
+  const shades = [...readFileSync(new URL('../src/StatsPanel.jsx', import.meta.url), 'utf8').match(/const SHADES = \[([^\]]+)\]/)[1].matchAll(/#([0-9a-f]{6})/gi)].map((m) => m[1].toLowerCase());
+  assert.equal(shades.length, 7, 'seven donut shades for up to seven status rows');
+  assert.equal(new Set(shades).size, 7, 'donut shades are all distinct');
+  const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const dist = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+  for (let i = 0; i < shades.length; i++) {
+    const a = shades[i], b = shades[(i + 1) % shades.length];
+    assert.ok(dist(a, b) >= 60, `neighbouring shades ${a}/${b} are distinguishable`);
+  }
+  for (const h of shades) {
+    const [r, g, b] = rgb(h);
+    assert.ok(b >= r && g >= r && Math.max(r, g, b) <= 210, `#${h} stays in the blue-green family and is not a pale tint`);
+  }
+  console.log('stats-panel: donut/Other bucket, hours fallback, pre-1950s decades and distinguishable donut palette passed');
 } finally {
   if (root) await act(async () => root.unmount());
   await vite.close(); dom.window.close();
