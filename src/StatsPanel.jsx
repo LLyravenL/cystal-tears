@@ -4,7 +4,10 @@ import { accountProviderName } from "./account-provider.js";
 import "./stats.css";
 import ForYouAnalytics from "./ForYouAnalytics.jsx";
 
-const SHADES = ["#00aaca", "#164858", "#5fc8dc", "#2b7f93", "#9be3ee", "#3c6e7a", "#c9f1f7"];
+// Status donut palette: neighbouring slices are separated by lightness and a shift within
+// the blue-green family (bright cyan, deep teal, sky, green-teal, slate, mint, grey-blue),
+// with no pale tints that vanish against the light panels. Legend swatches use the same order.
+const SHADES = ["#0aa6c2", "#0d4f63", "#3f9ec4", "#2e9e7b", "#5f7f95", "#35b5a3", "#7496a8"];
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
