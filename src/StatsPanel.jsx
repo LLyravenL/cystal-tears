@@ -122,7 +122,10 @@ export function StatsPanel({ entries = [], loading, listError, profileName, prov
   }
   const sum = { ...s.summary };
   const accountMinutes = accountUser?.statistics?.anime?.minutesWatched;
-  if (scope === "watched" && accountMinutes != null && Number.isFinite(Number(accountMinutes))) {
+  // The watched scope uses the provider's own watch-time total. The entire list keeps its
+  // locally computed hours, falling back to that same total only when local runtimes are
+  // incomplete (otherwise Entire list would show "unavailable" for a total Profile shows).
+  if ((scope === "watched" || sum.hoursWatched === null) && accountMinutes != null && Number.isFinite(Number(accountMinutes))) {
     sum.hoursWatched = Math.round(Number(accountMinutes) / 60);
     sum.hoursWatchedApproximate = Boolean(accountUser.statistics.anime.minutesWatchedApproximate);
   }

@@ -46,6 +46,10 @@ export function buildProfileStats(entries, { provider = "anilist" } = {}) {
   const statusCounts = new Map();
   for (const e of titles) statusCounts.set(e.status, (statusCounts.get(e.status) || 0) + 1);
   const statuses = STATUS_ORDER.map(([key, label]) => ({ label, count: statusCounts.get(key) || 0 })).filter((r) => r.count > 0);
+  // Entries can carry no status (or a provider-specific one) when they only sit on a custom
+  // list. Bucket them as Other so the donut still adds up to the title total.
+  const knownStatusCount = STATUS_ORDER.reduce((sum, [key]) => sum + (statusCounts.get(key) || 0), 0);
+  if (knownStatusCount < total) statuses.push({ label: "Other", count: total - knownStatusCount });
 
   const rated = titles.filter((e) => e.score > 0);
   const scores = rated.map((e) => e.score);
@@ -86,7 +90,7 @@ export function buildProfileStats(entries, { provider = "anilist" } = {}) {
   const decadeMap = new Map();
   for (const e of titles) {
     const y = e.media.seasonYear;
-    if (Number.isFinite(y) && y > 1950) decadeMap.set(Math.floor(y / 10) * 10, (decadeMap.get(Math.floor(y / 10) * 10) || 0) + 1);
+    if (Number.isFinite(y) && y >= 1900) decadeMap.set(Math.floor(y / 10) * 10, (decadeMap.get(Math.floor(y / 10) * 10) || 0) + 1);
   }
   const decades = [...decadeMap.keys()].sort((a, b) => a - b).map((d) => ({ label: `${d}s`, count: decadeMap.get(d) }));
 
@@ -94,17 +98,20 @@ export function buildProfileStats(entries, { provider = "anilist" } = {}) {
   for (const e of titles) if (SEASONS.includes(e.media.season)) seasonMap.set(e.media.season, (seasonMap.get(e.media.season) || 0) + 1);
   const seasons = SEASONS.map((s) => ({ label: s[0] + s.slice(1).toLowerCase(), count: seasonMap.get(s) || 0 }));
 
-  // Titles finished per year, from the provider's completion dates.
+  // Titles finished per year, from the provider's completion dates. A title being rewatched
+  // was finished once already, so its last completion year counts too.
   const yearMap = new Map();
   for (const e of titles) {
     const y = e.completedAt?.year;
-    if (e.status === "COMPLETED" && Number.isFinite(y)) yearMap.set(y, (yearMap.get(y) || 0) + 1);
+    if ((e.status === "COMPLETED" || e.status === "REPEATING") && Number.isFinite(y)) yearMap.set(y, (yearMap.get(y) || 0) + 1);
   }
   const finishedByYear = [...yearMap.keys()].sort((a, b) => a - b).map((y) => ({ label: String(y), count: yearMap.get(y) }));
 
   const episodesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0), 0);
   const minutesWatched = titles.reduce((sum, e) => sum + (Number(e.progress) || 0) * (Number(e.media.duration) || 0), 0);
-  const runtimesKnown = titles.length > 0 && titles.every((e) => Number(e.media.duration) > 0);
+  // Only titles with progress contribute minutes, so only their runtimes can make the
+  // total unknown; a planning title with no runtime must not blank the hours KPI.
+  const runtimesKnown = titles.filter((e) => Number(e.progress) > 0).every((e) => Number(e.media.duration) > 0);
   const episodesWithUnknownRuntime = titles.reduce((sum, e) => sum + (Number(e.media.duration) > 0 ? 0 : Number(e.progress) || 0), 0);
   // MAL list rows do not include runtimes. When requested for MAL, estimate only
   // the unknown portion at 24 minutes per episode and mark the total approximate.
