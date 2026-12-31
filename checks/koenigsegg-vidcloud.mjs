@@ -1,10 +1,10 @@
 // Koenigsegg frames NovusCloud's embed (hd-3 server) by AniList id: sub/dub are path
 // segments, k=1 marks the embed, and its TIME_UPDATE bridge beats feed the episode bars
 // through the "novus" progress protocol. The player refuses sandboxed iframes (its docs
-// say so), so there is no sandbox and no probe: KoenigseggFrame's full-surface click
-// guard forwards play/pause/seek with the documented JSON {cmd} bridge commands (the
-// legacy anixo object shape rides along for the revert path) and self-disables only when
-// a live player ignores them. Rooms are manual catch-up synced (KoenigseggRoom): the
+// say so), so there is no sandbox, no probe and no overlay on top of the frame: the
+// player's own seek bar, settings and fullscreen controls stay reachable. (A full-surface
+// click guard used to cover it; it flashed blue on tap and blocked those controls, so it
+// was removed.) Rooms are manual catch-up synced (KoenigseggRoom): the
 // host publishes TIME_UPDATE telemetry and guests reload at the host's second via time=.
 // The previous source's builder remains in src/anixo-sync.js for a one-line revert.
 import { readFileSync, existsSync } from "node:fs";
@@ -44,39 +44,37 @@ assert.ok(anixoSync.includes("export function anixoUrl"), "anixoUrl retained");
 assert.ok(anixoSync.includes("export function readAnixoMessage"), "readAnixoMessage retained");
 // 12. Rooms claim host-synced playback for Koenigsegg, and now actually sync (group 24).
 assert.ok(read("src/Community.jsx").includes("SYNCHRONIZED KOENIGSEGG"), "badge present");
-// 13. The guard frame exists and wraps the player iframe.
-const guardAt = app.indexOf("function KoenigseggFrame");
-assert.ok(guardAt > 0, "KoenigseggFrame defined");
-const guardBody = app.slice(guardAt, app.indexOf("\nfunction ", guardAt + 10));
-assert.ok(guardBody.includes("<iframe"), "guard wraps an iframe");
-// 14. The guard is mounted for Koenigsegg in the watch player.
-assert.ok(app.includes('<KoenigseggFrame key={`${playerId}-${episode}-${provider}-${variant}`}'), "watch player uses the guard");
-// 15. Surface clicks toggle playback through both command shapes: the legacy anixo object
-// and NovusCloud's documented JSON {cmd} string.
-assert.ok(guardBody.includes("[{ command }, novusCommandPayload(command)]"), "dual-format toggle commands");
-assert.ok(guardBody.includes('const command = base ? "pause" : "play"'), "toggle picks play/pause from player state");
-// 16. The guard gives the surface back only when a player that has already proven it answers
-// beats ignores a command (play acked by ticks, pause acked by ticks stopping) — a click
-// during loading must not strip the guard for the episode.
-assert.ok(guardBody.includes("GUARD_ACK_MS") && guardBody.includes("aliveRef.current") && guardBody.includes("setGuarding(false)"), "guard self-disables only after live player ignores command");
+// 13. The frame component exists and wraps the player iframe.
+const frameAt = app.indexOf("function KoenigseggFrame");
+assert.ok(frameAt > 0, "KoenigseggFrame defined");
+const frameBody = app.slice(frameAt, app.indexOf("\nfunction ", frameAt + 10));
+assert.ok(frameBody.includes("<iframe"), "frame wraps an iframe");
+// 14. The frame is mounted for Koenigsegg in the watch player.
+assert.ok(app.includes('<KoenigseggFrame key={`${playerId}-${episode}-${provider}-${variant}`}'), "watch player uses KoenigseggFrame");
+// 15. No click-guard overlay: nothing sits on top of the player intercepting taps, so the
+// player's own seek bar, settings and fullscreen buttons receive their clicks, and there is
+// no focusable overlay left to flash blue on tap.
+assert.ok(!frameBody.includes("koenigsegg-guard") && !app.includes("koenigsegg-guard"), "no guard overlay markup");
+assert.ok(!frameBody.includes('role="button"') && !frameBody.includes("tabIndex") && !frameBody.includes("onClick") && !frameBody.includes("onDoubleClick") && !frameBody.includes("onKeyDown"), "no tap/key handlers on the frame");
+assert.ok(!frameBody.includes("postMessage") && !frameBody.includes("novusCommandPayload"), "no bridge commands sent through the frame");
+// 16. No guard state machine remains (no ack timers, no pending-command bookkeeping).
+assert.ok(!frameBody.includes("GUARD_ACK_MS") && !frameBody.includes("setGuarding") && !frameBody.includes("pendingRef") && !frameBody.includes("aliveRef"), "guard state fully removed");
 // 17. No hint pill over the video.
-assert.ok(!guardBody.includes("koenigsegg-guard-hint") && !app.includes("pop-up clicks are blocked"), "hint pill removed");
-// 18. No overlay fullscreen button on the frame; fullscreen is the below-player button the
-// watch page already shows for Ferrari/Porsche, now including Koenigsegg (both layouts).
-assert.ok(!guardBody.includes("koenigsegg-fs") && !guardBody.includes("toggleFullscreen"), "no overlay fullscreen button");
+assert.ok(!frameBody.includes("koenigsegg-guard-hint") && !app.includes("pop-up clicks are blocked"), "hint pill removed");
+// 18. No overlay fullscreen button of ours on the frame; fullscreen is the player's own button
+// plus the below-player button the watch page already shows for Ferrari/Porsche (both layouts).
+assert.ok(!frameBody.includes("koenigsegg-fs") && !frameBody.includes("toggleFullscreen"), "no overlay fullscreen button");
 assert.equal(app.split('p.ferrari || p.porsche || provider === "koenigsegg"').length - 1, 2, "below-player fullscreen includes koenigsegg");
-// 19. No sandbox and no probe: the player refuses sandboxed iframes, so the frame mounts
-// plain and the guard is the whole popup defence.
+// 19. No sandbox and no probe: the player refuses sandboxed iframes, so the frame mounts plain
+// and exposes the player's native fullscreen.
 assert.ok(!app.includes("GUARD_SANDBOX") && !app.includes("ct-koenigsegg-sandbox"), "sandbox probe fully removed");
-assert.ok(!guardBody.includes("sandbox="), "frame carries no sandbox attribute");
-// 20. The guard always covers the control strip too — those clicks are the pop-under source.
-assert.ok(guardBody.includes("koenigsegg-guard-full"), "guard covers the strip");
-assert.ok(read("src/App.css").includes(".koenigsegg-guard-full"), "full guard CSS present");
-// 21. The clock is NovusCloud's TIME_UPDATE beats, read through the novus-sync reader.
-assert.ok(guardBody.includes("TIME_UPDATE") && guardBody.includes("readNovusMessage(event, frameRef.current, GUARD_ORIGINS)"), "TIME_UPDATE clock");
-// 22. Seeking stays available through the full guard in both command shapes.
-assert.ok(guardBody.includes('{ command: "seek", time: target }'), "legacy seek command sent");
-assert.ok(guardBody.includes('novusCommandPayload("seek", { time: target })'), "novus seek command sent");
+assert.ok(!frameBody.includes("sandbox=") && frameBody.includes("allowFullScreen"), "plain frame with native fullscreen");
+// 20. The guard's CSS is gone with the guard.
+assert.ok(!read("src/App.css").includes("koenigsegg-guard"), "guard CSS removed");
+// 21. The room clock is still NovusCloud's TIME_UPDATE beats, read through the novus-sync reader.
+assert.ok(frameBody.includes("TIME_UPDATE") && frameBody.includes("readNovusMessage(event, frameRef.current, NOVUS_ORIGINS)"), "TIME_UPDATE clock");
+// 22. Seeking is the player's own again: no wrapper seek gestures or commands.
+assert.ok(!frameBody.includes("seekBy") && !frameBody.includes('{ command: "seek"'), "no wrapper seeking");
 // 23. The progress reader recognises the novus envelope from its own origin.
 const wp = read("src/watch-progress.js");
 assert.ok(wp.includes("NOVUS_HOSTS") && wp.includes('"TIME_UPDATE"'), "novus envelope + origins");
@@ -87,6 +85,6 @@ assert.match(read("src/Community.jsx"), /const isSynced =[^\n]*isKoenigsegg/, "c
 assert.ok(read("server/index.mjs").includes('"pagani", "koenigsegg"'), "server lets koenigsegg publish telemetry");
 // 25. Catch-up reloads at the host's second via time=, and the frame publishes host telemetry.
 assert.ok(app.includes("`&time=${resume.at}`"), "catch-up reloads with time=");
-assert.ok(guardBody.includes("roomSelection") && guardBody.includes("publishTelemetry"), "host telemetry published from frame beats");
+assert.ok(frameBody.includes("roomSelection") && frameBody.includes("publishTelemetry"), "host telemetry published from frame beats");
 
 console.log("koenigsegg-vidcloud: 25/25 checks passed");

@@ -67,8 +67,7 @@ import "./room-synced.css";
 import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
-import { readAnixoMessage, ANIXO_ORIGINS } from "./anixo-sync.js";
-import { readNovusMessage, novusCommandPayload, novusUrl, NOVUS_ORIGINS } from "./novus-sync.js";
+import { readNovusMessage, novusUrl, NOVUS_ORIGINS } from "./novus-sync.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai, fetchRatedShelf } from "./catalogue.js";
@@ -122,11 +121,10 @@ const PROVIDERS = {
   // Koenigsegg frames NovusCloud's embed (hd-3 server) by AniList id: sub/dub are path segments,
   // and its TIME_UPDATE bridge beats feed the progress bars (the "novus" progress protocol).
   // The player refuses sandboxed iframes (its docs say so), so there is no sandbox field and
-  // KoenigseggFrame's full-surface click guard is the pop-up defence; resume rides the
-  // documented `time=` second. To restore VidCloud, point url back at
+  // no overlay sits on the frame either: NovusCloud's own seek bar, settings and fullscreen
+  // stay reachable. Resume rides the documented `time=` second. To restore VidCloud, point url back at
   // `https://vidcloud.sbs/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&autoSkip=1&autoNext=0&autoPlay=1`,
-  // restore progress: "anixo" and the `&start=` resume branch (the frame still sends the legacy
-  // anixo command shape alongside NovusCloud's).
+  // restore progress: "anixo" and the `&start=` resume branch.
   koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => novusUrl(id, ep, v), variant: true, progress: "novus" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
@@ -1705,40 +1703,35 @@ function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
 }
 
 // Koenigsegg's player is NovusCloud's hd-3 embed. Its docs are explicit that the player refuses
-// sandboxed iframes, so there is no sandbox here and none is probed for: a transparent guard
-// covers the whole surface (control strip included — those clicks are where the pop-under
-// scripts fire) and play/pause plus seeking are forwarded with the player's bridge commands
-// (JSON {cmd} strings; the legacy anixo object shape is sent alongside for the revert path).
-// The clock is the player's TIME_UPDATE beats, which also ack the guard's commands: a play
-// must produce ticks, a pause must stop them, and a live player that ignores both gets its
-// surface back. In rooms the same beats publish host telemetry for manual catch-up.
-const GUARD_ORIGINS = [...ANIXO_ORIGINS, "https://vidcloud.sbs", ...NOVUS_ORIGINS];
-const GUARD_ACK_MS = 3000;
+// sandboxed iframes, so the frame is plain. There is deliberately no overlay on top of it any
+// more: the previous full-surface click guard flashed blue on tap and swallowed clicks meant
+// for the player's own seek bar, settings and fullscreen buttons. The wrapper's only remaining
+// job is room telemetry — in a Watch2Gether room it listens for TIME_UPDATE beats and publishes
+// the host position (with a pause detector, since the beats stop while paused) for guests'
+// manual catch-up. Solo progress/resume are read from the same beats by the watch-progress
+// hooks, independent of this component.
 
 function KoenigseggFrame({ src, title, onTelemetry, roomSelection }) {
   const frameRef = useRef(null);
   const playingRef = useRef(null);
-  const lastOriginRef = useRef("");
-  const pendingRef = useRef(null);
-  const ackTimerRef = useRef(null);
   const timeRef = useRef(null);
-  const durationRef = useRef(null);
   const tickAtRef = useRef(0);
   const sentRef = useRef(0);
   const callback = useRef(onTelemetry);
   callback.current = onTelemetry;
-  const [guarding, setGuarding] = useState(true);
-  const aliveRef = useRef(false);
+  const selectionRef = useRef(roomSelection);
+  selectionRef.current = roomSelection;
 
   const publishTelemetry = (playing, force = false) => {
-    if (!roomSelection || !callback.current || timeRef.current === null) return;
+    const selection = selectionRef.current;
+    if (!selection || !callback.current || timeRef.current === null) return;
     const now = performance.now();
     if (!force && playing && now - sentRef.current < 1200) return;
     sentRef.current = now;
     callback.current({
-      animeId: roomSelection.animeId,
-      episode: roomSelection.episode,
-      variant: roomSelection.variant,
+      animeId: selection.animeId,
+      episode: selection.episode,
+      variant: selection.variant,
       time: timeRef.current,
       playing,
     });
@@ -1746,118 +1739,37 @@ function KoenigseggFrame({ src, title, onTelemetry, roomSelection }) {
 
   useEffect(() => {
     const onMessage = (event) => {
-      const parsed = readNovusMessage(event, frameRef.current, GUARD_ORIGINS);
+      const parsed = readNovusMessage(event, frameRef.current, NOVUS_ORIGINS);
       if (!parsed) return;
-      aliveRef.current = true;
-      if (event.origin) lastOriginRef.current = event.origin;
       if (parsed.time !== null) timeRef.current = parsed.time;
-      if (parsed.duration !== null) durationRef.current = parsed.duration;
       if (parsed.name === "TIME_UPDATE") {
         playingRef.current = true;
         tickAtRef.current = performance.now();
         publishTelemetry(true);
-        if (pendingRef.current === "play") {
-          pendingRef.current = null;
-          if (ackTimerRef.current) { clearTimeout(ackTimerRef.current); ackTimerRef.current = null; }
-        }
       } else if (parsed.name === "NEXT_EPISODE") {
         playingRef.current = false;
         publishTelemetry(false, true);
       }
     };
     window.addEventListener("message", onMessage);
-    return () => {
-      window.removeEventListener("message", onMessage);
-      if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
-    };
+    return () => window.removeEventListener("message", onMessage);
   }, []);
 
   // While paused the ticks stop; say so once, or guests would extrapolate the host forward.
   useEffect(() => {
-    if (!roomSelection) return undefined;
     const timer = setInterval(() => {
+      if (!selectionRef.current) return;
       if (playingRef.current === true && tickAtRef.current && performance.now() - tickAtRef.current > 2500) {
         playingRef.current = false;
         publishTelemetry(false, true);
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [roomSelection]);
-
-  // The route's origin is the one it last answered from; until it answers at all, every origin
-  // it is known by is tried (a wrong targetOrigin is silently dropped by the browser). Both
-  // command shapes ride along: NovusCloud's JSON {cmd} string and the legacy anixo object.
-  const sendToPlayer = (payloads) => {
-    const frame = frameRef.current;
-    if (!frame?.contentWindow) return;
-    const targets = lastOriginRef.current ? [lastOriginRef.current] : GUARD_ORIGINS;
-    for (const origin of targets) {
-      for (const payload of payloads) {
-        try { frame.contentWindow.postMessage(payload, origin); } catch { /* try the next origin */ }
-      }
-    }
-  };
-
-  // Seeking through the guard: it covers the player's own strip, so its seek bar is unreachable
-  // — the bridge seek command, clamped to the last reported position and duration, keeps
-  // seeking one click-free gesture away.
-  const seekBy = (delta) => {
-    if (timeRef.current === null) return;
-    const next = Math.max(0, timeRef.current + delta);
-    const target = durationRef.current !== null ? Math.min(next, durationRef.current) : next;
-    sendToPlayer([{ command: "seek", time: target }, novusCommandPayload("seek", { time: target })]);
-  };
-
-  const toggle = () => {
-    const frame = frameRef.current;
-    if (!frame?.contentWindow) return;
-    const base = pendingRef.current ? pendingRef.current === "play" : playingRef.current === true;
-    const command = base ? "pause" : "play";
-    sendToPlayer([{ command }, novusCommandPayload(command)]);
-    pendingRef.current = command;
-    const cmdAt = performance.now();
-    if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
-    ackTimerRef.current = setTimeout(() => {
-      pendingRef.current = null;
-      ackTimerRef.current = null;
-      // No answering beat from a player that has proven it can answer: give the surface back.
-      // A player that has not answered anything yet is still loading — a click that lands
-      // during the load must not strip the guard for the rest of the episode.
-      if (!aliveRef.current) return;
-      // Play is acked by the next TIME_UPDATE tick; pause is acked by the ticks stopping.
-      const acked = command === "play"
-        ? tickAtRef.current > cmdAt
-        : performance.now() - tickAtRef.current > 1500;
-      if (acked) {
-        if (command === "pause") { playingRef.current = false; publishTelemetry(false, true); }
-      } else setGuarding(false);
-    }, GUARD_ACK_MS);
-  };
-
-  // Fullscreen lives below the player with the other servers' button (see the watch-page
-  // controls), not on the frame: the guard covers the player's own strip.
+  }, []);
 
   return (
-    <div className="player-frame-inner" style={{ position: "relative" }}>
+    <div className="player-frame-inner">
       <iframe ref={frameRef} key={src} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-      {guarding && (
-        <div
-          className="koenigsegg-guard koenigsegg-guard-full"
-          role="button"
-          tabIndex={0}
-          aria-label="Play or pause"
-          onClick={toggle}
-          onDoubleClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            seekBy(e.clientX < r.left + r.width / 2 ? -10 : 10);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
-            else if (e.key === "ArrowLeft") { e.preventDefault(); seekBy(-10); }
-            else if (e.key === "ArrowRight") { e.preventDefault(); seekBy(10); }
-          }}
-        />
-      )}
     </div>
   );
 }
