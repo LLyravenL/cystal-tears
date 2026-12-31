@@ -56,6 +56,7 @@ import {
   useAnimeAccount, AccountPage, SchedulePage, NewsPage, WatchTogetherPage,
 } from "./Community.jsx";
 import { accountProviderName, readSavedAccount, saveSavedAccount } from "./account-provider.js";
+import { mergeProfileEntries, continueWatchingItems } from "./profile-local.js";
 import "./v5.css";
 import "./v6.css";
 import "./v7.css";
@@ -638,6 +639,15 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
     }
     return index;
   }, [manualList]);
+
+  // Continue Watching follows the synced list status: once a title is marked Completed,
+  // Dropped, Paused or Planning — on the provider or by an explicit local edit — its card
+  // leaves the shelf. Watching/Rewatching and unsynced titles stay.
+  const continueWatching = useMemo(() => continueWatchingItems(
+    history,
+    mergeProfileEntries(account.entries, allSaved.filter((item) => item.status), accountProviderKey),
+    accountProviderKey,
+  ), [history, account.entries, allSaved, accountProviderKey]);
 
   useEffect(() => write("watchlist", allEntries), [allEntries]);
   useEffect(() => write("ct-aero-history", history), [history]);
@@ -1326,7 +1336,7 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
               {catalogError && <ErrorNotice text={catalogError} retry={() => setReload((x) => x + 1)} />}
               {christmas && <ChristmasTree onOpen={openTitle} />}
               <div className="home-shelves">
-                <HistoryShelf items={history} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
+                <HistoryShelf items={continueWatching} onWatch={watch} onRemove={(id) => setHistory((previous) => previous.filter((a) => a.id !== id))} onExplore={() => nav("discover")} />
                 <section className="home-for-you" aria-label="For You">
                   {recommendations.length || recLoading ? (
                     <Shelf ornaments={["bauble.png", "gingerbread.png", "bow.png"]} title="For You" subtitle={recLoading ? "Finding recommendations for your profile…" : "A little something for you"} items={recommendations} loading={recLoading} saved={savedIndex} onSave={toggleSave} onWatch={openTitle} />
