@@ -61,10 +61,12 @@ assert.ok(!frameBody.includes("postMessage") && !frameBody.includes("novusComman
 assert.ok(!frameBody.includes("GUARD_ACK_MS") && !frameBody.includes("setGuarding") && !frameBody.includes("pendingRef") && !frameBody.includes("aliveRef"), "guard state fully removed");
 // 17. No hint pill over the video.
 assert.ok(!frameBody.includes("koenigsegg-guard-hint") && !app.includes("pop-up clicks are blocked"), "hint pill removed");
-// 18. No overlay fullscreen button of ours on the frame; fullscreen is the player's own button
-// plus the below-player button the watch page already shows for Ferrari/Porsche (both layouts).
+// 18. No overlay fullscreen button of ours on the frame, and no below-player Full screen
+// button for Koenigsegg either (the player's own fullscreen button stays reachable); the
+// below-player button remains for Ferrari/Porsche in both layouts.
 assert.ok(!frameBody.includes("koenigsegg-fs") && !frameBody.includes("toggleFullscreen"), "no overlay fullscreen button");
-assert.equal(app.split('p.ferrari || p.porsche || provider === "koenigsegg"').length - 1, 2, "below-player fullscreen includes koenigsegg");
+assert.equal(app.split('p.ferrari || p.porsche || provider === "koenigsegg"').length - 1, 0, "below-player fullscreen excludes koenigsegg");
+assert.equal(app.split("(p.ferrari || p.porsche)").length - 1, 2, "below-player fullscreen kept for ferrari/porsche");
 // 19. No sandbox and no probe: the player refuses sandboxed iframes, so the frame mounts plain
 // and exposes the player's native fullscreen.
 assert.ok(!app.includes("GUARD_SANDBOX") && !app.includes("ct-koenigsegg-sandbox"), "sandbox probe fully removed");
@@ -83,6 +85,8 @@ assert.ok(wp.includes('if (protocol === "novus") return novusDetail(message);'),
 assert.ok(app.includes("<KoenigseggRoom"), "room player mounts KoenigseggRoom");
 assert.match(read("src/Community.jsx"), /const isSynced =[^\n]*isKoenigsegg/, "community counts koenigsegg synced");
 assert.ok(read("server/index.mjs").includes('"pagani", "koenigsegg"'), "server lets koenigsegg publish telemetry");
+assert.ok(read("src/Community.jsx").includes("McLaren, Porsche, Pagani or Koenigsegg · synchronized"), "watch2gether explainer names koenigsegg synced");
+assert.match(read("src/Community.jsx"), /On McLaren and Koenigsegg the host/, "explainer groups koenigsegg with mclaren catch-up");
 // 25. Catch-up reloads at the host's second via time=, and the frame publishes host telemetry.
 assert.ok(app.includes("`&time=${resume.at}`"), "catch-up reloads with time=");
 assert.ok(frameBody.includes("roomSelection") && frameBody.includes("publishTelemetry"), "host telemetry published from frame beats");

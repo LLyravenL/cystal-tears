@@ -1684,7 +1684,7 @@ export function WatchTogetherPage({ user, currentAnime, currentEpisode, initialS
             <span className="eyebrow">WATCH TOGETHER, HONESTLY</span>
             <h2>One room.<br />Three ways to watch.</h2>
             <div><Video size={22} /><span><h3>YouTube · synchronized</h3><p>The host controls play, pause and seeking. Guests follow with periodic drift correction. Each browser may require a click to start playback.</p></span></div>
-            <div><Play size={22} /><span><h3>McLaren, Porsche or Pagani · synchronized</h3><p>On McLaren the host’s playback position is shared live and guests can catch up with one click. On Porsche and Pagani the host’s player drives the room directly: guests follow play, pause and seeking. Other anime servers share the selection, but each person’s play and pause stay their own.</p></span></div>
+            <div><Play size={22} /><span><h3>McLaren, Porsche, Pagani or Koenigsegg · synchronized</h3><p>On McLaren and Koenigsegg the host’s playback position is shared live and guests can catch up with one click. On Porsche and Pagani the host’s player drives the room directly: guests follow play, pause and seeking. Other anime servers share the selection, but each person’s play and pause stay their own.</p></span></div>
             <div><ShieldCheck size={22} /><span><h3>Small, temporary rooms</h3><p>Up to 12 people. Anyone with the link can join. Rooms and chat are held in server memory, expire after 12 hours, and disappear on restart. Leaving this page leaves the room.</p></span></div>
           </section>
         </div>
