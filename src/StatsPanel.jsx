@@ -4,10 +4,11 @@ import { accountProviderName } from "./account-provider.js";
 import "./stats.css";
 import ForYouAnalytics from "./ForYouAnalytics.jsx";
 
-// Status donut palette: neighbouring slices are separated by lightness and a shift within
-// the blue-green family (bright cyan, deep teal, sky, green-teal, slate, mint, grey-blue),
-// with no pale tints that vanish against the light panels. Legend swatches use the same order.
-const SHADES = ["#0aa6c2", "#0d4f63", "#3f9ec4", "#2e9e7b", "#5f7f95", "#35b5a3", "#7496a8"];
+// Status donut palette: muted jewel tones (soft sapphire, ocean teal, emerald, deep petrol,
+// sapphire blue, slate sapphire, muted teal). Neighbouring slices are separated by lightness
+// and hue within the cool blue-green range, with no pale tints that vanish against the light
+// panels. Legend swatches use the same order.
+const SHADES = ["#6a8eae", "#14707e", "#43aa8b", "#124f5e", "#3a7ca5", "#355070", "#2a9d8f"];
 const fmt = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString());
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
