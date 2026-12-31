@@ -98,6 +98,16 @@ function vidriftDetail(message) {
   return detailFromState({ time: message.currentTime, duration: message.duration });
 }
 
+// NovusCloud's player (Koenigsegg, hd-3) posts {type:"TIME_UPDATE", currentTime, duration} beats
+// while it plays, as an object or a JSON string. The envelope plus its own origin identify it;
+// both are checked in progressDetailFromMessage below.
+const NOVUS_HOSTS = ["https://novuscloud.buzz", "https://www.novuscloud.buzz"];
+
+function novusDetail(message) {
+  if (!message || typeof message !== "object" || message.type !== "TIME_UPDATE") return null;
+  return detailFromState({ time: message.currentTime, duration: message.duration });
+}
+
 // Autoplay moves to the next episode once a player reports this share of the current one as watched.
 // Set near the very end (98%) so it fires once the episode is essentially finished, not during the credits.
 export const AUTO_NEXT_AT = 0.98;
@@ -156,6 +166,10 @@ export function progressDetailFromMessage(event, frame, origin, protocol = "anie
   } else if (protocol === "vidrift") {
     // The Ferrari player posts its own progress messages from one origin; the origin is what identifies it.
     if (String(event.origin || "").toLowerCase() !== "https://embed.vidrift.net") return null;
+  } else if (protocol === "novus") {
+    // NovusCloud's player posts from its own origin; the origin plus the TIME_UPDATE envelope
+    // identify it.
+    if (!NOVUS_HOSTS.includes(String(event.origin || "").toLowerCase())) return null;
   } else if (protocol === "anipm") {
     // Pagani's player lives in a frame of its own choosing and can redirect to another host, and
     // its messages name their own namespace, so the origin list plus that namespace identify it.
@@ -169,6 +183,7 @@ export function progressDetailFromMessage(event, frame, origin, protocol = "anie
   if (protocol === "anixo") return anixoDetail(message);
   if (protocol === "anilink") return anilinkDetail(message);
   if (protocol === "vidrift") return vidriftDetail(message);
+  if (protocol === "novus") return novusDetail(message);
   if (protocol === "vidstuck") return vidstuckDetail(message);
   if (protocol !== "aniembed" || !message || message.source !== "aniembed" ||
       (message.version !== undefined && message.version !== 1) ||

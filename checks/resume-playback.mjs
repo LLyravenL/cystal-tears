@@ -23,6 +23,12 @@ const cases = [
     assert.deepEqual(progressDetailFromMessage(anilink, frame, "https://anilink.cc", "anilink"), { fraction: 0.5, time: 615, duration: 1230 })],
   ["the fraction reader still returns just the fraction", () =>
     assert.equal(progressFromMessage(anilink, frame, "https://anilink.cc", "anilink"), 0.5)],
+  ["the NovusCloud beat carries its seconds too, as object or JSON text", () =>
+    {
+      const base = { origin: "https://novuscloud.buzz", source: frame.contentWindow };
+      assert.deepEqual(progressDetailFromMessage({ ...base, data: { type: "TIME_UPDATE", currentTime: 615, duration: 1230 } }, frame, "https://novuscloud.buzz", "novus"), { fraction: 0.5, time: 615, duration: 1230 });
+      assert.deepEqual(progressDetailFromMessage({ ...base, data: JSON.stringify({ type: "TIME_UPDATE", currentTime: 300, duration: 1200 }) }, frame, "https://novuscloud.buzz", "novus"), { fraction: 0.25, time: 300, duration: 1200 });
+    }],
   ["the AniEmbed beat carries its seconds too", () =>
     assert.deepEqual(
       progressDetailFromMessage({ origin: "https://plyr.animex.one", source: frame.contentWindow, data: { source: "aniembed", version: 1, name: "progress", data: { state: { currentTime: 300, duration: 1200 } } } }, frame, "https://plyr.animex.one", "aniembed"),

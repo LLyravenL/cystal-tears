@@ -9,7 +9,7 @@ import { Analytics } from '@vercel/analytics/react';
 import {
   Home, Compass, Play, Heart, Search, Clock3, CalendarDays, Flame, BarChart3,
   ChevronRight, ChevronLeft, X, Sun, ArrowUpRight,
-  RefreshCw, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
+  RefreshCw, Radio, Sparkles, Leaf, Menu, Check, SlidersHorizontal, BookOpen,
   ExternalLink, Folder, FolderOpen, ChevronDown, Pause, Newspaper,
   Users, LogIn, Music, Trash2, Maximize, Snowflake,
 } from "lucide-react";
@@ -68,6 +68,7 @@ import AnipmRoom from "./AnipmRoom.jsx";
 import "./watch-redesign.css";
 import { useEpisodeProgress, usePlayerResume, resumeSecondsFor, announceEpisodeProgress, crossedAutoNext, crossedAutoNextSeconds, autoNextThreshold } from "./watch-progress.js";
 import { readAnixoMessage, ANIXO_ORIGINS } from "./anixo-sync.js";
+import { readNovusMessage, novusCommandPayload, novusUrl, NOVUS_ORIGINS } from "./novus-sync.js";
 import { loadYouTubeApi } from "./youtube-api.js";
 import featured from "./featured.json";
 import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner, fetchTMDbPoster, fetchFerrariUrl, fetchBugattiUrl, excludeDonghuaAndHentai, fetchRatedShelf } from "./catalogue.js";
@@ -118,13 +119,15 @@ const QUICK_EXPLORE_ITEMS = [["Popular", Flame], ["This Season", Sun], ["Upcomin
 
 const PROVIDERS = {
   mclaren: { label: "McLaren", url: (id, ep, v) => `https://anilink.cc/watch/${id}/${ep}?variant=${v === "dub" ? "dub" : "sub"}&autoplay=1&autonext=false`, variant: true, progress: "anilink" },
-  // Koenigsegg frames the VidCloud embed (AniList-ID route), which serves the same player as the
-  // previous source, so the anixo progress protocol applies unchanged and feeds the episode bars.
-  // No sandbox field: this player family refuses sandboxed frames outright ("please remove
-  // sandbox"), so its click pop-ups are handled by KoenigseggFrame's click guard instead.
-  // Resume rides the route's documented `start=` second plus the anixo seek command. To restore
-  // the previous source, point url back at anixoUrl from ./anixo-sync.js.
-  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => `https://vidcloud.sbs/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&autoSkip=1&autoNext=0&autoPlay=1`, variant: true, progress: "anixo" },
+  // Koenigsegg frames NovusCloud's embed (hd-3 server) by AniList id: sub/dub are path segments,
+  // and its TIME_UPDATE bridge beats feed the progress bars (the "novus" progress protocol).
+  // The player refuses sandboxed iframes (its docs say so), so there is no sandbox field and
+  // KoenigseggFrame's full-surface click guard is the pop-up defence; resume rides the
+  // documented `time=` second. To restore VidCloud, point url back at
+  // `https://vidcloud.sbs/embed/ani/${id}/${ep}?track=${v === "dub" ? "dub" : "sub"}&autoSkip=1&autoNext=0&autoPlay=1`,
+  // restore progress: "anixo" and the `&start=` resume branch (the frame still sends the legacy
+  // anixo command shape alongside NovusCloud's).
+  koenigsegg: { label: "Koenigsegg", url: (id, ep, v) => novusUrl(id, ep, v), variant: true, progress: "novus" },
   bugatti: { label: "Bugatti", bugatti: true, variant: false, progress: "vidstuck" },
   // AniGato's own embed. It posts `time` beats; `t=` is passed because the docs for this host family
   // treat it as an optional start offset, and a host that ignores it simply starts at the top.
@@ -1701,53 +1704,18 @@ function BugattiFrame({ title, episode, iframeTitle, startAt = 0 }) {
   return <TmdbEmbedFrame label="Bugatti" resolveUrl={(title, episode) => fetchBugattiUrl(title, episode, startAt)} title={title} episode={episode} iframeTitle={iframeTitle} allowEncryptedMedia />;
 }
 
-// Koenigsegg's player family is documented to refuse sandboxed frames (a "please remove sandbox"
-// overlay), which would rule out the usual popup fix (a sandbox without `allow-popups`) — so the
-// guard below is the baseline, and the sandbox is only kept if the probe further down proves
-// this player actually tolerates it.
-// So a transparent guard covers the video surface — everything except the player's own bottom
-// control strip — and clicks that land on it never reach the frame's popunder scripts.
-// Play/pause is forwarded with the player's documented postMessage commands, and the guard
-// watches for the answering beat: if the player never responds, the guard removes itself for
-// that mount and clicks reach the frame again. A working player beats a silent surface.
-//
-// The sandbox probe runs once per browser. The frame mounts sandboxed (no `allow-popups`, so
-// even clicks on the player's own control strip cannot open popunders) and only a real
-// `timeupdate` beat — actual playback — proves the player tolerates that. The probe is patient:
-// while the player answers beats it keeps watching instead of failing on a timer, and a play
-// command gets a generous window to start playback. An "off" verdict expires after a day, so a
-// slow first load that earned one unfairly re-probes on a later visit instead of losing the
-// sandbox forever. While the frame is unsandboxed (verdict "off"), the guard covers the whole
-// surface including the player's control strip — those clicks are where the popunders come
-// from — and seeking stays available through the guard (double-click a side, or arrow keys).
-const GUARD_ORIGINS = [...ANIXO_ORIGINS, "https://vidcloud.sbs"];
+// Koenigsegg's player is NovusCloud's hd-3 embed. Its docs are explicit that the player refuses
+// sandboxed iframes, so there is no sandbox here and none is probed for: a transparent guard
+// covers the whole surface (control strip included — those clicks are where the pop-under
+// scripts fire) and play/pause plus seeking are forwarded with the player's bridge commands
+// (JSON {cmd} strings; the legacy anixo object shape is sent alongside for the revert path).
+// The clock is the player's TIME_UPDATE beats, which also ack the guard's commands: a play
+// must produce ticks, a pause must stop them, and a live player that ignores both gets its
+// surface back. In rooms the same beats publish host telemetry for manual catch-up.
+const GUARD_ORIGINS = [...ANIXO_ORIGINS, "https://vidcloud.sbs", ...NOVUS_ORIGINS];
 const GUARD_ACK_MS = 3000;
-const GUARD_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock";
-const GUARD_PROBE_MS = 8000;
-const GUARD_CLICK_MS = 10000;
-// An "off" verdict is not forever: a slow first load can earn one unfairly, so it expires
-// after a day and the next visit probes again. An "on" verdict (actual playback seen) is kept.
-const GUARD_OFF_TTL_MS = 24 * 60 * 60 * 1000;
-let sandboxVerdict = null;
-function readSandboxVerdict() {
-  if (sandboxVerdict) return sandboxVerdict;
-  try {
-    const raw = window.localStorage.getItem("ct-koenigsegg-sandbox") || "";
-    if (raw === "on") sandboxVerdict = "on";
-    else if (raw.startsWith("off:")) {
-      const at = Number(raw.slice(4));
-      if (Number.isFinite(at) && Date.now() - at < GUARD_OFF_TTL_MS) sandboxVerdict = "off";
-    }
-    // A legacy plain "off" (no timestamp) or an expired one falls through and re-probes.
-  } catch { sandboxVerdict = null; }
-  return sandboxVerdict;
-}
-function writeSandboxVerdict(value) {
-  sandboxVerdict = value;
-  try { window.localStorage.setItem("ct-koenigsegg-sandbox", value === "on" ? "on" : `off:${Date.now()}`); } catch { /* storage is optional */ }
-}
 
-function KoenigseggFrame({ src, title }) {
+function KoenigseggFrame({ src, title, onTelemetry, roomSelection }) {
   const frameRef = useRef(null);
   const playingRef = useRef(null);
   const lastOriginRef = useRef("");
@@ -1755,93 +1723,89 @@ function KoenigseggFrame({ src, title }) {
   const ackTimerRef = useRef(null);
   const timeRef = useRef(null);
   const durationRef = useRef(null);
+  const tickAtRef = useRef(0);
+  const sentRef = useRef(0);
+  const callback = useRef(onTelemetry);
+  callback.current = onTelemetry;
   const [guarding, setGuarding] = useState(true);
-  const [sandboxMode, setSandboxMode] = useState(() => readSandboxVerdict() || "probe");
-  const modeRef = useRef(sandboxMode);
-  const probeTimersRef = useRef([]);
   const aliveRef = useRef(false);
 
-  const decideSandbox = (value) => {
-    // Only the probe decides; a settled verdict never flips mid-episode. If another frame
-    // settled it first (module-level verdict), adopt that instead of overriding it.
-    if (modeRef.current !== "probe") return;
-    const settled = sandboxVerdict;
-    if (settled && settled !== value) {
-      modeRef.current = settled;
-      for (const t of probeTimersRef.current) clearTimeout(t);
-      probeTimersRef.current = [];
-      setSandboxMode(settled);
-      return;
-    }
-    modeRef.current = value;
-    writeSandboxVerdict(value);
-    for (const t of probeTimersRef.current) clearTimeout(t);
-    probeTimersRef.current = [];
-    setSandboxMode(value);
+  const publishTelemetry = (playing, force = false) => {
+    if (!roomSelection || !callback.current || timeRef.current === null) return;
+    const now = performance.now();
+    if (!force && playing && now - sentRef.current < 1200) return;
+    sentRef.current = now;
+    callback.current({
+      animeId: roomSelection.animeId,
+      episode: roomSelection.episode,
+      variant: roomSelection.variant,
+      time: timeRef.current,
+      playing,
+    });
   };
-
-  // Probe deadline: a sandboxed player that produces no beat at all (the refused-sandbox
-  // overlay path) fails over to the unsandboxed frame.
-  useEffect(() => {
-    if (modeRef.current !== "probe") return undefined;
-    let stopped = false;
-    const arm = () => {
-      const t = setTimeout(() => {
-        if (stopped || modeRef.current !== "probe") return;
-        // No beat at all: the player refused the sandbox (or never loaded) — fail over. A
-        // player that answers but has not played yet keeps the sandbox and the probe keeps
-        // watching for the timeupdate proof; the click test below bounds that wait.
-        if (!aliveRef.current) decideSandbox("off");
-        else arm();
-      }, GUARD_PROBE_MS);
-      probeTimersRef.current.push(t);
-    };
-    arm();
-    return () => { stopped = true; };
-  }, []);
 
   useEffect(() => {
     const onMessage = (event) => {
-      const parsed = readAnixoMessage(event, frameRef.current, GUARD_ORIGINS);
+      const parsed = readNovusMessage(event, frameRef.current, GUARD_ORIGINS);
       if (!parsed) return;
       aliveRef.current = true;
+      if (event.origin) lastOriginRef.current = event.origin;
       if (parsed.time !== null) timeRef.current = parsed.time;
       if (parsed.duration !== null) durationRef.current = parsed.duration;
-      if (parsed.name === "timeupdate") decideSandbox("on");
-      if (event.origin) lastOriginRef.current = event.origin;
-      if (parsed.name === "play" || parsed.name === "timeupdate") playingRef.current = true;
-      else if (parsed.name === "pause" || parsed.name === "ended") playingRef.current = false;
-      const pending = pendingRef.current;
-      if (!pending) return;
-      const acked = pending === "play"
-        ? parsed.name === "play" || parsed.name === "timeupdate"
-        : parsed.name === "pause" || parsed.name === "ended";
-      if (acked) {
-        pendingRef.current = null;
-        if (ackTimerRef.current) { clearTimeout(ackTimerRef.current); ackTimerRef.current = null; }
+      if (parsed.name === "TIME_UPDATE") {
+        playingRef.current = true;
+        tickAtRef.current = performance.now();
+        publishTelemetry(true);
+        if (pendingRef.current === "play") {
+          pendingRef.current = null;
+          if (ackTimerRef.current) { clearTimeout(ackTimerRef.current); ackTimerRef.current = null; }
+        }
+      } else if (parsed.name === "NEXT_EPISODE") {
+        playingRef.current = false;
+        publishTelemetry(false, true);
       }
     };
     window.addEventListener("message", onMessage);
     return () => {
       window.removeEventListener("message", onMessage);
       if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
-      for (const t of probeTimersRef.current) clearTimeout(t);
-      probeTimersRef.current = [];
     };
   }, []);
 
-  // Seeking through the guard: while unsandboxed the guard covers the player's own strip,
-  // so its seek bar is unreachable — the player's documented seek command, clamped to the
-  // last reported position and duration, keeps seeking one click-free gesture away.
-  const seekBy = (delta) => {
+  // While paused the ticks stop; say so once, or guests would extrapolate the host forward.
+  useEffect(() => {
+    if (!roomSelection) return undefined;
+    const timer = setInterval(() => {
+      if (playingRef.current === true && tickAtRef.current && performance.now() - tickAtRef.current > 2500) {
+        playingRef.current = false;
+        publishTelemetry(false, true);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [roomSelection]);
+
+  // The route's origin is the one it last answered from; until it answers at all, every origin
+  // it is known by is tried (a wrong targetOrigin is silently dropped by the browser). Both
+  // command shapes ride along: NovusCloud's JSON {cmd} string and the legacy anixo object.
+  const sendToPlayer = (payloads) => {
     const frame = frameRef.current;
-    if (!frame?.contentWindow || timeRef.current === null) return;
-    const next = Math.max(0, timeRef.current + delta);
-    const target = durationRef.current !== null ? Math.min(next, durationRef.current) : next;
+    if (!frame?.contentWindow) return;
     const targets = lastOriginRef.current ? [lastOriginRef.current] : GUARD_ORIGINS;
     for (const origin of targets) {
-      try { frame.contentWindow.postMessage({ command: "seek", time: target }, origin); } catch { /* try the next origin */ }
+      for (const payload of payloads) {
+        try { frame.contentWindow.postMessage(payload, origin); } catch { /* try the next origin */ }
+      }
     }
+  };
+
+  // Seeking through the guard: it covers the player's own strip, so its seek bar is unreachable
+  // — the bridge seek command, clamped to the last reported position and duration, keeps
+  // seeking one click-free gesture away.
+  const seekBy = (delta) => {
+    if (timeRef.current === null) return;
+    const next = Math.max(0, timeRef.current + delta);
+    const target = durationRef.current !== null ? Math.min(next, durationRef.current) : next;
+    sendToPlayer([{ command: "seek", time: target }, novusCommandPayload("seek", { time: target })]);
   };
 
   const toggle = () => {
@@ -1849,14 +1813,9 @@ function KoenigseggFrame({ src, title }) {
     if (!frame?.contentWindow) return;
     const base = pendingRef.current ? pendingRef.current === "play" : playingRef.current === true;
     const command = base ? "pause" : "play";
-    // The route redirects to the player's own host, so the frame's origin is the one it last
-    // answered from; until it answers at all, try every origin it is known by (a wrong
-    // targetOrigin is silently dropped by the browser).
-    const targets = lastOriginRef.current ? [lastOriginRef.current] : GUARD_ORIGINS;
-    for (const origin of targets) {
-      try { frame.contentWindow.postMessage({ command }, origin); } catch { /* try the next origin */ }
-    }
+    sendToPlayer([{ command }, novusCommandPayload(command)]);
     pendingRef.current = command;
+    const cmdAt = performance.now();
     if (ackTimerRef.current) clearTimeout(ackTimerRef.current);
     ackTimerRef.current = setTimeout(() => {
       pendingRef.current = null;
@@ -1864,25 +1823,26 @@ function KoenigseggFrame({ src, title }) {
       // No answering beat from a player that has proven it can answer: give the surface back.
       // A player that has not answered anything yet is still loading — a click that lands
       // during the load must not strip the guard for the rest of the episode.
-      if (aliveRef.current) setGuarding(false);
+      if (!aliveRef.current) return;
+      // Play is acked by the next TIME_UPDATE tick; pause is acked by the ticks stopping.
+      const acked = command === "play"
+        ? tickAtRef.current > cmdAt
+        : performance.now() - tickAtRef.current > 1500;
+      if (acked) {
+        if (command === "pause") { playingRef.current = false; publishTelemetry(false, true); }
+      } else setGuarding(false);
     }, GUARD_ACK_MS);
-    if (modeRef.current === "probe" && command === "play") {
-      const t = setTimeout(() => {
-        if (modeRef.current === "probe" && aliveRef.current && playingRef.current !== true) decideSandbox("off");
-      }, GUARD_CLICK_MS);
-      probeTimersRef.current.push(t);
-    }
   };
 
   // Fullscreen lives below the player with the other servers' button (see the watch-page
-  // controls), not on the frame: the player's own button sits in the click-through strip.
+  // controls), not on the frame: the guard covers the player's own strip.
 
   return (
     <div className="player-frame-inner" style={{ position: "relative" }}>
-      <iframe ref={frameRef} key={`${src}|${sandboxMode === "off" ? "off" : "sandboxed"}`} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={sandboxMode === "off" ? undefined : GUARD_SANDBOX} referrerPolicy="strict-origin-when-cross-origin" />
+      <iframe ref={frameRef} key={src} title={title} src={src} frameBorder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
       {guarding && (
         <div
-          className={sandboxMode === "off" ? "koenigsegg-guard koenigsegg-guard-full" : "koenigsegg-guard"}
+          className="koenigsegg-guard koenigsegg-guard-full"
           role="button"
           tabIndex={0}
           aria-label="Play or pause"
@@ -2134,6 +2094,65 @@ function YouTubeParts({ animeId, episode, ids, title, room = null }) {
   );
 }
 
+function KoenigseggRoom({ selection, isHost, telemetry, onTelemetry }) {
+  const [resume, setResume] = useState({ at: null, key: 0 });
+  const [active, setActive] = useState(false);
+  const received = useRef(performance.now());
+  useEffect(() => { received.current = performance.now(); }, [telemetry?.updatedAt, telemetry?.serverTime]);
+  const publish = (t) => { setActive(true); onTelemetry?.(t); };
+  const src = `${novusUrl(selection.animeId, selection.episode, selection.variant)}${resume.at !== null ? `&time=${resume.at}` : ""}`;
+  const age = telemetry
+    ? Math.max(0, (telemetry.serverTime - telemetry.updatedAt) / 1000) + (performance.now() - received.current) / 1000
+    : Infinity;
+  const fresh = telemetry && age < 20;
+  const position = telemetry
+    ? telemetry.time + (telemetry.playing === true ? Math.min(age, 20) : 0)
+    : 0;
+  const shown = `${Math.floor(position / 60)}:${String(Math.floor(position % 60)).padStart(2, "0")}`;
+  return (
+    <div className="anilink-room">
+      <div className="anilink-screen">
+        <KoenigseggFrame key={resume.key} src={src} title={`${selection.title} — room player`} onTelemetry={publish} roomSelection={selection} />
+      </div>
+      <div className="anilink-progress-panel">
+        <div>
+          <span className="telemetry-label">
+            <Radio size={14} />
+            HOST POSITION · MANUAL CATCH-UP
+          </span>
+          <strong>
+            {telemetry
+              ? `${shown} · ${!fresh ? "No recent update" : telemetry.playing === true ? "Playing" : telemetry.playing === false ? "Paused / ended" : "Playback state unknown"}`
+              : isHost
+                ? active
+                  ? "Sharing your position…"
+                  : "Waiting for player progress…"
+                : "Waiting for host progress…"}
+          </strong>
+        </div>
+        {!isHost && (
+          <button
+            className="soft-button"
+            disabled={!fresh}
+            onClick={() => {
+              setResume((p) => ({
+                key: p.key + 1,
+                at: Math.max(0.01, Math.floor(position)),
+              }));
+            }}
+          >
+            <RefreshCw size={15} />
+            Catch up to host
+          </button>
+        )}
+        <p>
+          Not automatic sync. Catch-up reloads your player at the host's reported position; play and pause remain manual. Loading and network delay can cause drift.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
   const { animeId: id, episode, variant, provider } = selection;
   const independentFrame = useRef(null);
@@ -2144,8 +2163,6 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
     return <AnipmRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   // Aston Martin stays an independent player: its frame accepts no commands, and its host ignores
   // every start offset tried, so a follow attempt only ever restarted the episode for guests.
-  // Koenigsegg is an independent player as well: it reports its clock, and that is all it does
-  // reliably, so it feeds the progress bar and nothing else.
   // A part-based title has no frame of its own to share; its player is ours, so it is mounted here
   // before any of the frame branches can claim the selection (an earlier `src = ""` branch used to
   // take it and leave the room with an empty frame that played nothing).
@@ -2173,16 +2190,12 @@ export function RoomAnimePlayer({ selection, isHost, telemetry, onTelemetry }) {
     return <AniLinkRoom selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   if (!special && provider === "porsche")
     return <AniEmbedRoom src={src} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
+  if (!special && provider === "koenigsegg")
+    return <KoenigseggRoom key={`${id}-${episode}-${variant}-${provider}`} selection={selection} isHost={isHost} telemetry={telemetry} onTelemetry={onTelemetry} />;
   return (
-    <>
-      {provider === "koenigsegg" && !special ? (
-        <KoenigseggFrame key={`${id}-${episode}-${variant}-${provider}`} title={`${selection.title} — independent room player`} src={src} />
-      ) : (
-        <div className="player-frame-inner">
-          <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
-        </div>
-      )}
-    </>
+    <div className="player-frame-inner">
+      <iframe ref={independentFrame} key={`${id}-${episode}-${variant}-${provider}`} src={src} scrolling="no" title={`${selection.title} — independent room player`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen sandbox={special?.type === "megaplay" ? undefined : p.sandbox} referrerPolicy={p.referrerPolicy || "strict-origin-when-cross-origin"} />
+    </div>
   );
 }
 
@@ -2847,7 +2860,7 @@ export function WatchPage({ anime, christmasOn = false, lightsSettings, autoNext
     src = p.url(playerId, episode, variant);
     if (resumeAt > 0 && provider === "mclaren") src += `&start=${resumeAt}`;
     else if (resumeAt > 0 && provider === "astonmartin") src += `&t=${resumeAt}`;
-    else if (resumeAt > 0 && provider === "koenigsegg") src += `&start=${resumeAt}`;
+    else if (resumeAt > 0 && provider === "koenigsegg") src += `&time=${resumeAt}`;
     else if (resumeAt > 0 && provider === "hennessey") src += `&startAt=${resumeAt}`;
   }
   const episodeEnabled = specialEpisodesSelectable(special);

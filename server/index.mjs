@@ -669,7 +669,7 @@ siteAccess.attach(io);
 // Mehari: providers whose room player can be driven by the host. Pagani and McLaren speak to their
 // frames directly; a part-based title is a YouTube player we own, so it reports a part and a clock the
 // host can hand to every guest.
-const SYNCED_PROVIDERS = new Set(["mclaren", "porsche", "pagani"]);
+const SYNCED_PROVIDERS = new Set(["mclaren", "porsche", "pagani", "koenigsegg"]);
 // A part-based title has no provider of its own, so the selection names it. Both shapes are accepted.
 const PART_PROVIDERS = new Set(["pagani"]);
 const rooms = new Map();
