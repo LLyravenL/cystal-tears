@@ -106,10 +106,10 @@ try {
   assert.equal(document.querySelector('.simple-title-logo'), null, 'a missing logo adds no empty title treatment');
   assert.equal(heading().textContent, 'No logo');
 
-  await render(item(101, 'Air'));
-  assert.equal(document.querySelector('.simple-title-logo-desktop')?.getAttribute('src'), '/featured/logos/101.webp', 'the title page shares curated watch logos');
-  assert.equal(document.querySelector('.simple-title-logo-mobile')?.getAttribute('src'), '/featured/logos/101.webp');
-  assert(!requests.some(url => /\/tv\/101\/images/.test(url)), 'curated logos do not request a replacement');
+  await render(item(477, 'Aria the Animation'));
+  assert.equal(document.querySelector('.simple-title-logo-desktop')?.getAttribute('src'), '/featured/logos/477.webp', 'the title page shares curated watch logos');
+  assert.equal(document.querySelector('.simple-title-logo-mobile')?.getAttribute('src'), '/featured/logos/477.webp');
+  assert(!requests.some(url => /\/tv\/477\/images/.test(url)), 'curated logos do not request a replacement');
   await act(async () => document.querySelector('.simple-title-logo-desktop').dispatchEvent(new dom.window.Event('load')));
   await act(async () => document.querySelector('.simple-title-logo-mobile').dispatchEvent(new dom.window.Event('load')));
   assert.equal(heading().querySelectorAll('.simple-title-name').length, 1, 'the accessible text title is not duplicated');

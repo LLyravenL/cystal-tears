@@ -74,16 +74,16 @@ try {
   assert.doesNotMatch(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /old\.jpg/, 'late artwork responses cannot replace the header layer');
 
   // Match a wordmark by MAL identity, even when the selected record has a different AniList id.
-  const air = { ...base, id: 101, idMal: 101, idAniList: 101, title: { english: 'Air' }, titlePageBackdrop: '/custom-air.jpg' };
-  await render(air);
-  assert.equal(document.querySelector('.watch-title-logo')?.getAttribute('src'), '/featured/logos/101.webp');
-  assert.match(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /custom-air\.jpg/, 'curated titles use their selected banner in the taskbar');
+  const aria = { ...base, id: 477, idMal: 477, idAniList: 477, title: { english: 'Aria the Animation' }, titlePageBackdrop: '/custom-aria.jpg' };
+  await render(aria);
+  assert.equal(document.querySelector('.watch-title-logo')?.getAttribute('src'), '/featured/logos/477.webp');
+  assert.match(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /custom-aria\.jpg/, 'curated titles use their selected banner in the taskbar');
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('load')));
   assert.ok(document.querySelector('.watch-title-logo').classList.contains('is-loaded'));
   await act(async () => document.querySelector('.watch-title-logo').dispatchEvent(new dom.window.Event('error')));
   assert.equal(document.querySelector('.watch-title-logo'), null, 'failed logos leave the taskbar slot empty');
-  await render({ ...base, id: 59619, idMal: 59619, idAniList: 180425, titlePageBackdrop: '/rain.jpg' });
-  assert.equal(document.querySelector('.watch-title-logo')?.getAttribute('src'), '/featured/logos/180425.webp', 'different MAL and AniList ids resolve to the correct wordmark');
+  await render({ ...base, id: 999512, idMal: 512, idAniList: 512, titlePageBackdrop: '/kiki.jpg' });
+  assert.equal(document.querySelector('.watch-title-logo')?.getAttribute('src'), '/featured/logos/512.webp', 'the wordmark resolves through MAL/AniList identity, not the record id');
   await render({ ...base, id: 5004, idMal: 5004, idAniList: 5004, titlePageBackdrop: '/other.jpg' });
   assert.equal(document.querySelector('.watch-title-logo'), null, 'logo from a previous title is not reused');
   assert.match(document.querySelector('.watch-player-header').style.getPropertyValue('--watch-header-art'), /other\.jpg/, 'artwork follows the current title');

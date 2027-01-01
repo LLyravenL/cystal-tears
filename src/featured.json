@@ -1,34 +1,36 @@
 [
   {
-    "id": 101,
-    "idMal": 101,
+    "id": 477,
+    "idMal": 477,
     "title": {
-      "english": "Air",
-      "romaji": "AIR"
+      "english": "Aria the Animation",
+      "romaji": "ARIA The ANIMATION"
     },
     "coverImage": {
-      "large": "/featured/crisp/101-cover.webp",
-      "medium": "/featured/crisp/101-cover.webp"
+      "large": "/featured/crisp/477-cover.webp",
+      "medium": "/featured/crisp/477-cover.webp"
     },
-    "bannerImage": "/featured/crisp/101-banner.webp",
-    "spotlight": {"logo": "/featured/logos/101.webp", "keepsake": "/featured/keepsakes/air-sketch-sheet.webp", "keepsakeName": "Sketch sheet"},
-    "description": "Yukito Kunisaki is on a journey in search of the Winged Maiden who was bound to the sky centuries ago, after hearing an old childhood tale from his mother. As Yukito shows his puppet show to people in an attempt to make some money, he finds himself in a small town in which he did not expect to stay very long. However, when he meets an unusual girl named Misuzu, things take a drastic turn as he is invited to stay with her.<br><br>\nBy staying in the quaint town, Yukito soon becomes friends with the locals. As he gets to know them better, he learns of their problems and decides to help, putting his search for the Winged Maiden on hold. With his search on hold, and his growing attachment to Misuzu and the small town, will Yukito ever find the Winged Maiden, or is she closer than he thought?\n<br><br>\n(Source: MAL Rewrite)<br><br>\n<i>Note: Includes episode 13, Soushuuhen (Summary).</i>",
+    "bannerImage": "/featured/crisp/477-banner.webp",
+    "spotlight": {"logo": "/featured/logos/477.webp", "keepsake": "/featured/keepsakes/gondola.webp", "keepsakeName": "Gondola"},
+    "description": "On a planet once known as Mars, humanity has transformed an inhospitable world into Aqua — a planet covered in oceans and filled with cities inspired by old Earth. Fifteen-year-old Akari Mizunashi has travelled to Neo-Venezia, a water-bound city modelled after Venice, to become an undine: a gondolier who guides tourists through the canals. Training under the legendary undine Alicia Florence of the Aria Company, Akari learns her new trade one gentle day at a time.<br><br>(Source: MAL Rewrite)",
     "episodes": 13,
     "duration": 24,
     "format": "TV",
     "seasonYear": 2005,
-    "averageScore": 69,
+    "averageScore": 77,
     "genres": [
+      "Adventure",
+      "Comedy",
       "Drama",
-      "Romance",
-      "Slice of Life",
-      "Supernatural"
+      "Fantasy",
+      "Sci-Fi",
+      "Slice of Life"
     ],
     "status": "FINISHED",
     "studios": {
       "nodes": [
         {
-          "name": "Kyoto Animation"
+          "name": "Hal Film Maker"
         }
       ]
     },
@@ -36,34 +38,74 @@
     "bannerNativeWidth": 1900
   },
   {
-    "id": 5680,
-    "idMal": 5680,
+    "id": 512,
+    "idMal": 512,
     "title": {
-      "english": "K-ON!",
-      "romaji": "K-ON!"
+      "english": "Kiki's Delivery Service",
+      "romaji": "Majo no Takkyuubin"
     },
     "coverImage": {
-      "large": "/featured/crisp/5680-cover.webp",
-      "medium": "/featured/crisp/5680-cover.webp"
+      "large": "/featured/crisp/512-cover.webp",
+      "medium": "/featured/crisp/512-cover.webp"
     },
-    "bannerImage": "/featured/crisp/5680-banner.webp",
-    "spotlight": {"logo": "/featured/logos/5680.webp", "keepsake": "/featured/keepsakes/giita.webp", "keepsakeName": "Giita"},
-    "description": "Hirasawa Yui, a young, carefree girl entering high school, has her imagination instantly captured when she sees a poster advertising the ‘Light Music Club’. Being the carefree girl that she is, she quickly signs up. However, Yui has a problem, she is unable to play an instrument.<br><br>\nWhen Yui goes to the clubroom to explain, she's greeted by the other members: Ritsu, Mio and Tsumugi. Although disheartened at Yui’s lack of musical know-how, they still try to convince her to stay to prevent the club’s disbandment. After playing Yui a short piece which re-ignites her imagination, they succeed in keeping their new member and guitarist.<br><br>\nAlong with the tasks of school and homework, Yui begins to learn the guitar with the help of the other band members, experiencing many mishaps along the way. However, with the school-festival drawing near and Yui getting stuck with her practice, will the Light Music Club be ready in time for their debut?<br><br>\n(Source: MAL Rewrite)",
-    "episodes": 13,
+    "bannerImage": "/featured/crisp/512-banner.webp",
+    "spotlight": {"logo": "/featured/logos/512.webp", "keepsake": "/featured/keepsakes/broom.webp", "keepsakeName": "Her broom"},
+    "description": "Young witch Kiki leaves home to begin her customary year of independence in the seaside city of Koriko, taking her cat Jiji and her broom with her. There she starts a delivery service from a bakery rooftop, flying bread to customers across the city — and discovers what it takes to find her own place in the world.<br><br>(Source: MAL Rewrite)",
+    "episodes": 1,
+    "duration": 105,
+    "format": "MOVIE",
+    "seasonYear": 1989,
+    "averageScore": 82,
+    "genres": [
+      "Adventure",
+      "Comedy",
+      "Drama",
+      "Fantasy",
+      "Magic",
+      "Romance"
+    ],
+    "status": "FINISHED",
+    "studios": {
+      "nodes": [
+        {
+          "name": "Studio Ghibli"
+        }
+      ]
+    },
+    "coverNativeWidth": 460,
+    "bannerNativeWidth": 1900
+  },
+  {
+    "id": 223,
+    "idMal": 223,
+    "title": {
+      "english": "Dragon Ball",
+      "romaji": "Dragon Ball"
+    },
+    "coverImage": {
+      "large": "/featured/crisp/223-cover.webp",
+      "medium": "/featured/crisp/223-cover.webp"
+    },
+    "bannerImage": "/featured/crisp/223-banner.webp",
+    "spotlight": {"logo": "/featured/logos/223.webp", "keepsake": "/featured/keepsakes/four-star-ball.webp", "keepsakeName": "Four-Star Ball"},
+    "description": "Bulma, a brilliant teenager, sets out on a journey to find the seven Dragon Balls — legendary orbs said to grant any wish. Along the way she meets Goku, a strange boy with a tail and an innocent heart, and together they cross mountains and deserts in search of the balls, facing bandits, demons and martial-arts masters alike.<br><br>(Source: MAL Rewrite)",
+    "episodes": 153,
     "duration": 24,
     "format": "TV",
-    "seasonYear": 2009,
-    "averageScore": 78,
+    "seasonYear": 1986,
+    "averageScore": 81,
     "genres": [
+      "Adventure",
       "Comedy",
-      "Music",
-      "Slice of Life"
+      "Fantasy",
+      "Martial Arts",
+      "Super Power"
     ],
     "status": "FINISHED",
     "studios": {
       "nodes": [
         {
-          "name": "Kyoto Animation"
+          "name": "Toei Animation"
         }
       ]
     },
@@ -71,34 +113,35 @@
     "bannerNativeWidth": 1900
   },
   {
-    "id": 66,
-    "idMal": 66,
+    "id": 431,
+    "idMal": 431,
     "title": {
-      "english": "Azumanga Daioh",
-      "romaji": "Azumanga Daiou THE ANIMATION",
-      "native": "あずまんが大王 THE ANIMATION"
+      "english": "Howl's Moving Castle",
+      "romaji": "Howl no Ugoku Shiro"
     },
     "coverImage": {
-      "large": "/featured/crisp/66-cover.webp",
-      "medium": "/featured/crisp/66-cover.webp"
+      "large": "/featured/crisp/431-cover.webp",
+      "medium": "/featured/crisp/431-cover.webp"
     },
-    "bannerImage": "/featured/crisp/66-banner.webp",
-    "spotlight": {"logo": "/featured/logos/66.webp", "keepsake": "/featured/keepsakes/chiyo-chichi-anime.webp", "keepsakeName": "Chiyo-chichi"},
-    "description": "Ten year old child prodigy, Chiyo Mihama, is finding it tough fitting in at high school with the girls five years her elder: Osaka (dimwitted with a weird take on the world), Tomo (a powder keg that goes off at a moment’s notice), Kagura (the competitive athlete of the bunch), Yomi (the hothead), and Sakaki (timid and obsessed with a love of animals that isn’t reciprocated). Together with their teacher, they navigate the rough waters and fun times of high school.<br>\n<br>\n(Source: Sentai Filmworks)",
-    "episodes": 26,
-    "duration": 24,
-    "format": "TV",
-    "seasonYear": 2002,
-    "averageScore": 79,
+    "bannerImage": "/featured/crisp/431-banner.webp",
+    "spotlight": {"logo": "/featured/logos/431.webp", "keepsake": "/featured/keepsakes/moving-castle.webp", "keepsakeName": "The moving castle"},
+    "description": "Cursed by the Witch of the Waste, young hatmaker Sophie is transformed into an old woman and seeks shelter in the moving castle of the wizard Howl — a man rumoured to devour the hearts of young girls. Living among Howl, the fire demon Calcifer and apprentice Markl, Sophie may be the only one who can unravel the secrets of the castle, and of Howl's own past.<br><br>(Source: MAL Rewrite)",
+    "episodes": 1,
+    "duration": 117,
+    "format": "MOVIE",
+    "seasonYear": 2004,
+    "averageScore": 82,
     "genres": [
-      "Comedy",
-      "Slice of Life"
+      "Adventure",
+      "Drama",
+      "Fantasy",
+      "Romance"
     ],
     "status": "FINISHED",
     "studios": {
       "nodes": [
         {
-          "name": "J.C.STAFF"
+          "name": "Studio Ghibli"
         }
       ]
     },
@@ -106,67 +149,37 @@
     "bannerNativeWidth": 1900
   },
   {
-    "id": 180425,
-    "idMal": 59619,
+    "id": 1943,
+    "idMal": 1943,
     "title": {
-      "english": "With You and the Rain",
-      "romaji": "Ame to Kimi to"
+      "english": "Paprika",
+      "romaji": "Paprika"
     },
     "coverImage": {
-      "large": "/featured/crisp/180425-cover.webp",
-      "medium": "/featured/crisp/180425-cover.webp"
+      "large": "/featured/crisp/1943-cover.webp",
+      "medium": "/featured/crisp/1943-cover.webp"
     },
-    "bannerImage": "/featured/crisp/180425-banner.webp",
-    "spotlight": {"logo": "/featured/logos/180425.webp", "keepsake": "/featured/keepsakes/umbrella.webp", "keepsakeName": "One clear umbrella"},
-    "description": "On a rainy day, Fuji meets a cute critter posing as a dog and offering an umbrella and a cue card that says, “Please take me home” and she can’t resist. With this dog-poster’s quirky charm and mysterious ways, life together becomes a heartwarming adventure of friendship and shared seasons.\n<br><br>\n(Source: Crunchyroll)",
-    "episodes": 12,
-    "duration": 23,
-    "format": "TV",
-    "seasonYear": 2025,
-    "averageScore": 74,
+    "bannerImage": "/featured/crisp/1943-banner.webp",
+    "spotlight": {"logo": "/featured/logos/1943.webp", "keepsake": "/featured/keepsakes/parade-refrigerator.webp", "keepsakeName": "Parade refrigerator"},
+    "description": "In the near future, the DC Mini lets therapists enter their patients' dreams. When a prototype device is stolen, dream detective Paprika dives into the dreamscape to stop a phantom thief from erasing the border between dreams and waking life — before the great dream parade swallows the city whole.<br><br>(Source: MAL Rewrite)",
+    "episodes": 1,
+    "duration": 90,
+    "format": "MOVIE",
+    "seasonYear": 2006,
+    "averageScore": 80,
     "genres": [
-      "Comedy",
-      "Slice of Life"
+      "Fantasy",
+      "Horror",
+      "Mystery",
+      "Psychological",
+      "Sci-Fi",
+      "Thriller"
     ],
     "status": "FINISHED",
     "studios": {
       "nodes": [
         {
-          "name": "Lesprit"
-        }
-      ]
-    },
-    "coverNativeWidth": 460,
-    "bannerNativeWidth": 1900
-  },
-  {
-    "id": 16742,
-    "idMal": 16742,
-    "title": {
-      "english": "WataMote: No Matter How I Look At It, It's You Guys' Fault I'm Not Popular!",
-      "romaji": "Watashi ga Motenai no wa Dou Kangaetemo Omaera ga Warui!"
-    },
-    "coverImage": {
-      "large": "/featured/crisp/16742-cover.webp",
-      "medium": "/featured/crisp/16742-cover.webp"
-    },
-    "bannerImage": "/featured/crisp/16742-banner.webp",
-    "spotlight": {"logo": "/featured/logos/16742.webp", "keepsake": "/featured/keepsakes/tomoko-phone-anime.webp", "keepsakeName": "Her phone"},
-    "description": "At the tender age of 15, Tomoko Kuroki has already dated hundreds of boys — or at least in dating games she has. The sad truth is that she gets tongue-tied just talking to people, which makes her entrance into the social pressure cooker of high school especially odious and riddled with anxiety. Can Tomoko overcome her crippling social anxiety and finally have the popular high school life she’s always dreamed of? Or will she merely get caught in the downward spiral that is her awkward life?<br>\n<br>\n(Source: HIDIVE)",
-    "episodes": 12,
-    "duration": 24,
-    "format": "TV",
-    "seasonYear": 2013,
-    "averageScore": 67,
-    "genres": [
-      "Comedy",
-      "Slice of Life"
-    ],
-    "status": "FINISHED",
-    "studios": {
-      "nodes": [
-        {
-          "name": "SILVER LINK."
+          "name": "Madhouse"
         }
       ]
     },

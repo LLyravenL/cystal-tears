@@ -64,9 +64,9 @@ try {
   await respond(903, []);
   assert.equal(document.querySelector('.watch-title-logo'), null, 'missing logos leave the slot empty');
   assert.equal(document.querySelector('.watch-title-current').getAttribute('aria-label'), 'No logo');
-  await render(item(101, 'Air'));
-  assert.equal(document.querySelector('.watch-title-logo').getAttribute('src'), '/featured/logos/101.webp', 'local curated logo remains first choice');
-  assert.ok(!requests.some(url => /\/tv\/101\/images/.test(url)), 'known logos do not request a replacement');
+  await render(item(477, 'Aria the Animation'));
+  assert.equal(document.querySelector('.watch-title-logo').getAttribute('src'), '/featured/logos/477.webp', 'local curated logo remains first choice');
+  assert.ok(!requests.some(url => /\/tv\/477\/images/.test(url)), 'known logos do not request a replacement');
   await act(async () => root.unmount());
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   root = createRoot(document.getElementById('root'));
