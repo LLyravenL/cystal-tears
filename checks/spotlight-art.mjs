@@ -21,6 +21,7 @@ assert.match(css, /\.spotlight-ornament \.ornament-object \{[\s\S]*?drop-shadow/
 
 // ── data and assets ───────────────────────────────────────────────────────────
 assert.equal(featured.length, 5, "the featured set still has five series");
+assert.equal(featured[0].id, 477, "Aria leads the spotlight");
 for (const anime of featured) {
   const s = anime.spotlight;
   assert.ok(s, `${anime.id} has spotlight artwork configured`);
@@ -32,8 +33,11 @@ for (const anime of featured) {
     assert.ok(statSync(file).size > 1000, `${url} is not an empty placeholder`);
     assert.match(url, /\.webp$/, `${url} is the optimised raster copy`);
   }
-  if (anime.id === 101) assert.equal(s.keepsake, "/featured/keepsakes/air-sketch-sheet.webp", "AIR uses the complete user-supplied sheet instead of the dinosaur illustration");
-  if (anime.id === 16742) assert.equal(s.keepsake, "/featured/keepsakes/tomoko-phone-anime.webp", "WataMote uses the original anime phone, not illustrated or photographed headphones");
+  if (anime.id === 477) assert.equal(s.keepsake, "/featured/keepsakes/gondola.webp", "Aria uses the gondola");
+  if (anime.id === 512) assert.equal(s.keepsake, "/featured/keepsakes/broom.webp", "Kiki uses her broom");
+  if (anime.id === 223) assert.equal(s.keepsake, "/featured/keepsakes/four-star-ball.webp", "Dragon Ball uses the Four-Star Ball");
+  if (anime.id === 431) assert.equal(s.keepsake, "/featured/keepsakes/moving-castle.webp", "Howl uses the walking castle");
+  if (anime.id === 1943) assert.equal(s.keepsake, "/featured/keepsakes/parade-refrigerator.webp", "Paprika uses the dream-parade refrigerator");
   assert.ok(s.keepsakeName && s.keepsakeName.length < 40, `${anime.id} still names its keepsake in the data`);
 }
 
@@ -140,7 +144,7 @@ if (!process.env.CT_SKIP_BROWSER) {
         }
         assert.ok(Math.abs(object.width - object.height * intrinsicRatio) < 1, `${slide}: the cutout isn't stretched`);
         assert.ok(Math.abs(object.top + object.height / 2 - art.bottom) < 1, `${slide}: half the keepsake hangs below the artwork`);
-        const onLeft = width > 760 && width < 1101 && [16742, 180425].includes(anime.id);
+        const onLeft = width > 760 && width < 1101 && [431, 1943].includes(anime.id);
         const inset = onLeft ? object.left - art.left : art.right - object.right;
         assert.ok(inset >= 0 && inset <= 24, `${slide}: keepsake is on the ${onLeft ? "left" : "right"}`);
         if (onLeft) {
@@ -207,7 +211,7 @@ if (!process.env.CT_SKIP_BROWSER) {
           const object = el.querySelector('.ornament-object').getBoundingClientRect();
           return { left: object.left - art.left, right: art.right - object.right };
         });
-        const onLeft = width > 760 && [16742, 180425].includes(anime.id);
+        const onLeft = width > 760 && [431, 1943].includes(anime.id);
         assert.ok(Math.abs(position[onLeft ? 'left' : 'right'] - 12) < 1,
           `${width}px, ${anime.id}: correct side at fractional banner boundaries`);
         const save = hero.locator('.hero-save');
