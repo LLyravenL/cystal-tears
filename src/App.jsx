@@ -158,7 +158,7 @@ const coverOf = (a) => a?.coverImage?.large || a?.images?.jpg?.large_image_url |
 const logoOf = (a) => a?.spotlight?.logo || "";
 const keepsakeOf = (a) => a?.spotlight?.keepsake || "";
 // A stable class name for each series' artwork styles.
-const spotlightSizeClass = (a) => ({ 477: "aria", 512: "kiki", 223: "dragonball", 431: "howl", 1943: "paprika" })[a?.id] || "featured";
+const spotlightSizeClass = (a) => ({ 477: "aria", 512: "kiki", 49: "megami", 431: "howl", 1943: "paprika" })[a?.id] || "featured";
 const clean = (s) => (s || "").replace(/<br\s*\/?\s*>/gi, " ").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&mdash;/g, "—").replace(/&nbsp;/g, " ");
 
 function read(key, fallback) { try { const x = JSON.parse(localStorage.getItem(key)); return x ?? fallback; } catch { return fallback; } }
