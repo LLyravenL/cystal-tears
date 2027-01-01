@@ -75,7 +75,7 @@ import { fetchJikan, mapJikanAnime, fetchTMDbBannerCached, fetchTMDbTitleBanner,
 import { curatedTitleLogo, TitleLogo, useTitleLogo } from "./title-logo.jsx";
 import { fetchFillerEpisodes } from "./filler-episodes.js";
 import { loadVisitedEpisodes, markVisitedEpisode } from "./visited-episodes.js";
-import { apiJson, wakeBackend } from "./network.js";
+import { apiJson } from "./network.js";
 import { mapSproutRecommendations, sproutListFingerprint } from "./sprout.js";
 import {
   canonicalSavedList, createRecCache, dailyRandom, dayNumber, forYouBatchQuery, forYouSeeds,
@@ -489,10 +489,6 @@ function AeroApp({ musicEnabled, setMusicEnabled, musicVolume, setMusicVolume })
   const account = useAnimeAccount();
   const accountProviderKey = account.auth.user?.provider || "anilist";
   const accountProvider = accountProviderName(accountProviderKey);
-  // The API server sleeps on Render's free tier when idle, and the site proxy
-  // times out long before a cold start finishes — ping it direct on load so the
-  // boot happens in the background instead of failing the first calls.
-  useEffect(() => { wakeBackend(); }, []);
   // One sign-in everywhere. The OAuth sessions (Settings buttons, the list editor) and the
   // device profile (Profile screen) used to be separate systems, so signing in on one side
   // still showed "not connected" on the other and the editor asked all over again. On load,
