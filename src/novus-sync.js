@@ -13,7 +13,8 @@ export const NOVUS_EVENTS = new Set(["TIME_UPDATE", "NEXT_EPISODE", "w2g:resync"
 
 export function novusUrl(id, episode, variant) {
   const type = variant === "dub" ? "dub" : "sub";
-  return `https://novuscloud.buzz/embed/hd-3/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}/${type}?k=1&autoplay=1&skipIntro=1&skipOutro=1`;
+  // Intro/outro auto-skip stays off: episodes play their opening and ending as aired.
+  return `https://novuscloud.buzz/embed/hd-3/ani/${encodeURIComponent(id)}/${encodeURIComponent(episode)}/${type}?k=1&autoplay=1&skipIntro=0&skipOutro=0`;
 }
 
 export function readNovusMessage(event, frame, origins = []) {

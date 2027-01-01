@@ -23,8 +23,9 @@ assert.ok(sync.includes('variant === "dub" ? "dub" : "sub"'), "sub/dub path segm
 assert.ok(!entry.includes("track="), "no track param on novuscloud route");
 // 3. Embed marker and autoplay are on.
 assert.ok(sync.includes("k=1") && sync.includes("autoplay=1"), "k=1 embed marker and autoplay");
-// 4. Intro/outro skipping on (the documented replacements for autoSkip).
-assert.ok(sync.includes("skipIntro=1") && sync.includes("skipOutro=1"), "skipIntro/skipOutro on");
+// 4. Intro/outro auto-skip off (episodes play their opening and ending).
+assert.ok(sync.includes("skipIntro=0") && sync.includes("skipOutro=0"), "skipIntro/skipOutro off");
+assert.ok(!sync.includes("skipIntro=1") && !sync.includes("skipOutro=1"), "no intro/outro auto-skip");
 // 5. No sandbox field (the player refuses sandboxed iframes).
 assert.ok(!entry.includes("sandbox:"), "no sandbox on koenigsegg entry");
 // 6. The old backend is out of the entry URL itself (it survives only in the revert comment).
