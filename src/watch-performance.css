@@ -50,14 +50,14 @@
   filter: drop-shadow(0 6px 12px #0a49581f);
 }
 .spotlight.is-aria .hero-logo { max-height: 38px; }
-.spotlight.is-kiki .hero-logo { max-height: 54px; }
+.spotlight.is-kiki .hero-logo { max-height: 68px; }
 .spotlight.is-megami .hero-logo { max-height: 40px; }
 .spotlight.is-howl .hero-logo { max-height: 36px; }
 .spotlight.is-paprika .hero-logo { max-height: 44px; }
 /* Down the stacked layouts every wordmark steps down together, so none
    of them towers over the title text on tablet or phone. */
-@media (max-width: 1100px) { .spotlight .hero-logo { max-height: 34px !important; } }
-@media (max-width: 760px) { .spotlight .hero-logo { max-height: 30px !important; } }
+@media (max-width: 1100px) { .spotlight .hero-logo { max-height: 34px !important; } .spotlight.is-kiki .hero-logo { max-height: 44px !important; } }
+@media (max-width: 760px) { .spotlight .hero-logo { max-height: 30px !important; } .spotlight.is-kiki .hero-logo { max-height: 38px !important; } }
 
 /* One out-of-flow anchor for all shows. Translate the actual cutout, not its sizing box,
    so the poster edge bisects both tall keepsakes and wide ones. */

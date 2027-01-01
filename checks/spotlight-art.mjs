@@ -37,7 +37,7 @@ for (const anime of featured) {
   if (anime.id === 512) assert.equal(s.keepsake, "/featured/keepsakes/broom.webp", "Kiki uses her broom");
   if (anime.id === 49) assert.equal(s.keepsake, "/featured/keepsakes/goddess-wings.webp", "Ah! My Goddess uses the goddess wings");
   if (anime.id === 431) assert.equal(s.keepsake, "/featured/keepsakes/moving-castle.webp", "Howl uses the walking castle");
-  if (anime.id === 1943) assert.equal(s.keepsake, "/featured/keepsakes/dreamcatcher.webp", "Paprika uses a dreamcatcher");
+  if (anime.id === 1943) assert.equal(s.keepsake, "/featured/keepsakes/dc-mini.webp", "Paprika uses the DC Mini");
   assert.ok(s.keepsakeName && s.keepsakeName.length < 40, `${anime.id} still names its keepsake in the data`);
 }
 
