@@ -49,9 +49,9 @@
   max-height: 56px;
   filter: drop-shadow(0 6px 12px #0a49581f);
 }
-.spotlight.is-aria .hero-logo { max-height: 54px; }
+.spotlight.is-aria .hero-logo { max-height: 40px; }
 .spotlight.is-kiki .hero-logo { max-height: 50px; }
-.spotlight.is-dragonball .hero-logo { max-height: 52px; }
+.spotlight.is-megami .hero-logo { max-height: 44px; }
 .spotlight.is-howl .hero-logo { max-height: 48px; }
 .spotlight.is-paprika .hero-logo { max-height: 52px; }
 

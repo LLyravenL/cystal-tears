@@ -11,7 +11,11 @@
       "medium": "/featured/crisp/477-cover.webp"
     },
     "bannerImage": "/featured/crisp/477-banner.webp",
-    "spotlight": {"logo": "/featured/logos/477.webp", "keepsake": "/featured/keepsakes/gondola.webp", "keepsakeName": "Gondola"},
+    "spotlight": {
+      "logo": "/featured/logos/477.webp",
+      "keepsake": "/featured/keepsakes/gondola.webp",
+      "keepsakeName": "Gondola"
+    },
     "description": "On a planet once known as Mars, humanity has transformed an inhospitable world into Aqua — a planet covered in oceans and filled with cities inspired by old Earth. Fifteen-year-old Akari Mizunashi has travelled to Neo-Venezia, a water-bound city modelled after Venice, to become an undine: a gondolier who guides tourists through the canals. Training under the legendary undine Alicia Florence of the Aria Company, Akari learns her new trade one gentle day at a time.<br><br>(Source: MAL Rewrite)",
     "episodes": 13,
     "duration": 24,
@@ -34,7 +38,7 @@
         }
       ]
     },
-    "coverNativeWidth": 460,
+    "coverNativeWidth": 720,
     "bannerNativeWidth": 1900
   },
   {
@@ -49,7 +53,11 @@
       "medium": "/featured/crisp/512-cover.webp"
     },
     "bannerImage": "/featured/crisp/512-banner.webp",
-    "spotlight": {"logo": "/featured/logos/512.webp", "keepsake": "/featured/keepsakes/broom.webp", "keepsakeName": "Her broom"},
+    "spotlight": {
+      "logo": "/featured/logos/512.webp",
+      "keepsake": "/featured/keepsakes/broom.webp",
+      "keepsakeName": "Her broom"
+    },
     "description": "Young witch Kiki leaves home to begin her customary year of independence in the seaside city of Koriko, taking her cat Jiji and her broom with her. There she starts a delivery service from a bakery rooftop, flying bread to customers across the city — and discovers what it takes to find her own place in the world.<br><br>(Source: MAL Rewrite)",
     "episodes": 1,
     "duration": 105,
@@ -72,44 +80,48 @@
         }
       ]
     },
-    "coverNativeWidth": 460,
+    "coverNativeWidth": 720,
     "bannerNativeWidth": 1900
   },
   {
-    "id": 223,
-    "idMal": 223,
+    "id": 49,
+    "idMal": 49,
     "title": {
-      "english": "Dragon Ball",
-      "romaji": "Dragon Ball"
+      "english": "Ah! My Goddess",
+      "romaji": "Aa! Megami-sama!"
     },
     "coverImage": {
-      "large": "/featured/crisp/223-cover.webp",
-      "medium": "/featured/crisp/223-cover.webp"
+      "large": "/featured/crisp/49-cover.webp",
+      "medium": "/featured/crisp/49-cover.webp"
     },
-    "bannerImage": "/featured/crisp/223-banner.webp",
-    "spotlight": {"logo": "/featured/logos/223.webp", "keepsake": "/featured/keepsakes/four-star-ball.webp", "keepsakeName": "Four-Star Ball"},
-    "description": "Bulma, a brilliant teenager, sets out on a journey to find the seven Dragon Balls — legendary orbs said to grant any wish. Along the way she meets Goku, a strange boy with a tail and an innocent heart, and together they cross mountains and deserts in search of the balls, facing bandits, demons and martial-arts masters alike.<br><br>(Source: MAL Rewrite)",
-    "episodes": 153,
-    "duration": 24,
-    "format": "TV",
-    "seasonYear": 1986,
-    "averageScore": 81,
+    "bannerImage": "/featured/crisp/49-banner.webp",
+    "spotlight": {
+      "logo": "/featured/logos/49.webp",
+      "keepsake": "/featured/keepsakes/belldandy.webp",
+      "keepsakeName": "Belldandy"
+    },
+    "description": "College student Keiichi Morisato dials the wrong number while ordering food at his dormitory and accidentally reaches the Goddess Helpline. A beautiful goddess named Belldandy appears out of his mirror, and when his joking wish — that she stay with him forever — is granted, the two move into an old shrine together. Soon Belldandy's sisters Urd and Skuld move in too, and Keiichi's quiet life becomes anything but.<br><br>(Source: MAL Rewrite)",
+    "episodes": 5,
+    "duration": 30,
+    "format": "OVA",
+    "seasonYear": 1993,
+    "averageScore": 73,
     "genres": [
-      "Adventure",
       "Comedy",
+      "Drama",
       "Fantasy",
-      "Martial Arts",
-      "Super Power"
+      "Romance",
+      "Supernatural"
     ],
     "status": "FINISHED",
     "studios": {
       "nodes": [
         {
-          "name": "Toei Animation"
+          "name": "AIC"
         }
       ]
     },
-    "coverNativeWidth": 460,
+    "coverNativeWidth": 720,
     "bannerNativeWidth": 1900
   },
   {
@@ -124,7 +136,11 @@
       "medium": "/featured/crisp/431-cover.webp"
     },
     "bannerImage": "/featured/crisp/431-banner.webp",
-    "spotlight": {"logo": "/featured/logos/431.webp", "keepsake": "/featured/keepsakes/moving-castle.webp", "keepsakeName": "The moving castle"},
+    "spotlight": {
+      "logo": "/featured/logos/431.webp",
+      "keepsake": "/featured/keepsakes/moving-castle.webp",
+      "keepsakeName": "The moving castle"
+    },
     "description": "Cursed by the Witch of the Waste, young hatmaker Sophie is transformed into an old woman and seeks shelter in the moving castle of the wizard Howl — a man rumoured to devour the hearts of young girls. Living among Howl, the fire demon Calcifer and apprentice Markl, Sophie may be the only one who can unravel the secrets of the castle, and of Howl's own past.<br><br>(Source: MAL Rewrite)",
     "episodes": 1,
     "duration": 117,
@@ -145,7 +161,7 @@
         }
       ]
     },
-    "coverNativeWidth": 460,
+    "coverNativeWidth": 720,
     "bannerNativeWidth": 1900
   },
   {
@@ -160,7 +176,11 @@
       "medium": "/featured/crisp/1943-cover.webp"
     },
     "bannerImage": "/featured/crisp/1943-banner.webp",
-    "spotlight": {"logo": "/featured/logos/1943.webp", "keepsake": "/featured/keepsakes/parade-refrigerator.webp", "keepsakeName": "Parade refrigerator"},
+    "spotlight": {
+      "logo": "/featured/logos/1943.webp",
+      "keepsake": "/featured/keepsakes/paprika.webp",
+      "keepsakeName": "Paprika"
+    },
     "description": "In the near future, the DC Mini lets therapists enter their patients' dreams. When a prototype device is stolen, dream detective Paprika dives into the dreamscape to stop a phantom thief from erasing the border between dreams and waking life — before the great dream parade swallows the city whole.<br><br>(Source: MAL Rewrite)",
     "episodes": 1,
     "duration": 90,
@@ -183,7 +203,7 @@
         }
       ]
     },
-    "coverNativeWidth": 460,
+    "coverNativeWidth": 720,
     "bannerNativeWidth": 1900
   }
 ]
