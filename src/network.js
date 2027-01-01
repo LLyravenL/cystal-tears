@@ -1,36 +1,47 @@
 import { xhrRequest } from "./xhr.js";
 
-// The API server runs on Render's free tier, which spins the instance down after
-// ~15 idle minutes; booting back up takes about a minute. The server pings itself
-// every 10 minutes (see server/index.mjs) and a scheduled workflow backs that up,
-// so sleep should be rare — but a cold start can still happen after a deploy or a
-// crash. Calls through the site proxy then fail, because the proxy gives up long
-// before the boot finishes. Two defences live here: wakeBackend() pings the server
-// direct from the browser on load (the browser waits out the boot, no proxy in
-// between), and GET requests retry across the wake-up window instead of failing
-// at once. Writes are never retried automatically.
+// The API server runs on Render's free tier, which spins the instance down when
+// idle; booting back up takes about a minute. There are deliberately no
+// keep-alive pings — the server sleeps until someone actually needs it. Calls
+// through the site proxy can't wake it, because the proxy gives up long before
+// the boot finishes. wakeBackend() instead calls the server direct from the
+// browser and waits for it to answer (the entrance gate's Retry button uses
+// it), and GET requests retry across a wake-up window instead of failing at
+// once. Writes are never retried automatically.
 export const BACKEND_ORIGIN = (
   (import.meta.env && import.meta.env.VITE_REALTIME_URL) || "https://cystal-tears-1.onrender.com"
 ).replace(/\/+$/, "");
-
-export function wakeBackend() {
-  try {
-    fetch(`${BACKEND_ORIGIN}/api/health`, { mode: "no-cors", cache: "no-store" }).catch(() => {});
-  } catch (e) {
-    // A wake ping is best-effort; the GET retries below cover a missed one.
-  }
-}
 
 const WAKE_RETRY_DELAYS = [3000, 8000, 15000, 25000];
 const WAKE_RETRY_STATUSES = new Set([502, 503, 504]);
 const wakeSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const isWakeRetry = (method, attempt) => method === "GET" && attempt < WAKE_RETRY_DELAYS.length;
 
+// Call the server directly (no proxy in between) and wait until it answers its
+// health route — i.e. until a cold start has finished. Resolves true when the
+// server is awake, false after about 90 seconds. Each attempt itself nudges
+// the boot along, so a sleeping server starts waking on the first call.
+export async function wakeBackend() {
+  const url = `${BACKEND_ORIGIN}/api/health`;
+  const deadline = Date.now() + 90000;
+  for (;;) {
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (r.ok) return true;
+    } catch (e) {
+      // Still booting, or the answer is not readable cross-origin — either way
+      // the request reached the server and keeps the wake-up moving.
+    }
+    if (Date.now() >= deadline) return false;
+    await wakeSleep(4000);
+  }
+}
+
 /**
  * JSON request to this app's own /api routes, sent through the XMLHttpRequest wrapper.
  * Resolves with the parsed body. Rejects with an Error (status, code) for failed responses.
  * A SITE_LOCKED response triggers the same entrance-expired event as apiFetch.
- * GETs retry a few times on proxy/network failures so a sleeping server can wake.
+ * GETs retry a few times on proxy/network failures so a waking server can answer.
  */
 export function apiJson(url, options) {
   const method = (((options && options.method) || "GET") + "").toUpperCase();

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, LockKeyhole, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { announceScene } from "./BackgroundMusic.jsx";
+import { wakeBackend } from "./network.js";
 export async function lockSite() {
   const a = await fetch("/api/access").then((r) => r.json());
   const r = await fetch("/api/access/lock", {
@@ -14,7 +15,8 @@ export default function AccessGate({ children }) {
     [password, setPassword] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [show, setShow] = useState(false);
+    [show, setShow] = useState(false),
+    [waking, setWaking] = useState(false);
   useEffect(() => { if (!access?.allowed) announceScene("entrance"); }, [access?.allowed]);
   async function check() {
     setError("");
@@ -29,6 +31,20 @@ export default function AccessGate({ children }) {
       setAccess({ allowed: false });
       setError(e.message);
     }
+  }
+  // The entrance server sleeps on Render's free tier when idle, and the site
+  // proxy times out long before a cold start finishes — so retrying through
+  // the proxy never wakes it. Call the server direct, wait for it to answer,
+  // then check access the normal way.
+  async function restart() {
+    setWaking(true);
+    setError("");
+    try {
+      await wakeBackend();
+    } finally {
+      setWaking(false);
+    }
+    check();
   }
   useEffect(() => {
     check();
@@ -121,7 +137,7 @@ export default function AccessGate({ children }) {
           </div>
           <button
             className="entrance-submit"
-            disabled={!access || busy || !password.trim()}
+            disabled={!access || busy || waking || !password.trim()}
           >
             {!access
               ? "Connecting…"
@@ -134,9 +150,9 @@ export default function AccessGate({ children }) {
         {error && (
           <div className="entrance-error" role="alert">
             <p>{error}</p>
-            <button type="button" onClick={check}>
-              <RefreshCw size={13} />
-              Retry connection
+            <button type="button" onClick={restart} disabled={waking}>
+              <RefreshCw size={13} className={waking ? "entrance-waking" : undefined} />
+              {waking ? "Waking the entrance server…" : "Retry connection"}
             </button>
           </div>
         )}

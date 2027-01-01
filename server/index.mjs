@@ -1123,20 +1123,6 @@ app.use((error, req, res, _next) => {
   });
 });
 
-// Keep-alive: Render's free tier spins idle services down after ~15 minutes and
-// booting takes about a minute, which reads as "the site is broken" until the
-// service URL is opened directly. Ping our own public health route every 10
-// minutes so the instance stays ahead of the idle timer. Render injects
-// RENDER_EXTERNAL_URL automatically; KEEP_ALIVE_URL overrides it elsewhere.
-const keepAliveUrl = (process.env.KEEP_ALIVE_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
-if (keepAliveUrl) {
-  const pingSelf = () => {
-    fetch(`${keepAliveUrl}/api/health`, { signal: AbortSignal.timeout(45000) }).catch(() => {});
-  };
-  const keepAliveTimer = setInterval(pingSelf, 10 * 60 * 1000);
-  keepAliveTimer.unref?.();
-}
-
 const port = Number(process.env.PORT || process.env.API_PORT || 3001);
 http.listen(
   port,

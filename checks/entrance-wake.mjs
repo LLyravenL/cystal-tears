@@ -1,28 +1,32 @@
-// Render free-tier sleep: the server pings itself every 10 minutes, a scheduled
-// workflow backs that up, the browser sends a direct wake ping on load, and GET
-// api calls retry across the ~1 minute cold-start window (writes never retry).
+// The Render backend sleeps when idle (no keep-alive pings anywhere). The
+// entrance gate's Retry button wakes it by calling the server directly and
+// waiting for the answer, then re-checking access. In-app GETs also retry
+// across a wake-up window; writes never retry.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const exists = (p) => existsSync(new URL(`../${p}`, import.meta.url));
 
-const server = read('server/index.mjs');
-assert.match(server, /KEEP_ALIVE_URL/, 'server keep-alive can be pointed at its public URL');
-assert.match(server, /RENDER_EXTERNAL_URL/, 'server keep-alive falls back to the URL Render injects');
-assert.match(server, /10 \* 60 \* 1000/, 'server pings itself every 10 minutes, ahead of the 15-minute spin-down');
-assert.match(server, /\/api\/health/, 'server keep-alive pings the health route');
+// No 24/7 wake anywhere: no server self-ping, no env knob, no scheduled workflow.
+assert.doesNotMatch(read('server/index.mjs'), /KEEP_ALIVE_URL|pingSelf|keepAliveTimer/, 'server does not ping itself on a timer');
+assert.doesNotMatch(read('render.yaml'), /KEEP_ALIVE_URL/, 'no keep-alive env in the Render blueprint');
+assert.equal(exists('.github/workflows/keep-alive.yml'), false, 'no scheduled ping workflow');
 
-const workflow = read('.github/workflows/keep-alive.yml');
-assert.match(workflow, /cron: "\*\/10 \* \* \* \*"/, 'workflow pings on a 10-minute schedule');
-assert.match(workflow, /cystal-tears-1\.onrender\.com\/api\/health/, 'workflow pings the Render health endpoint');
+// The entrance gate's retry wakes the server direct, then re-checks access.
+const gate = read('src/AccessGate.jsx');
+assert.match(gate, /import \{ wakeBackend \} from "\.\/network\.js"/, 'gate imports the direct wake call');
+assert.match(gate, /await wakeBackend\(\)/, 'retry waits for the server to answer');
+assert.match(gate, /onClick=\{restart\}/, 'retry button runs the wake-then-check flow');
 
 const network = read('src/network.js');
-assert.match(network, /export function wakeBackend/, 'browser wake ping is exported');
-assert.match(network, /mode: "no-cors"/, 'wake ping is a fire-and-forget simple request');
+assert.match(network, /export async function wakeBackend/, 'wakeBackend waits for the answer');
+assert.match(network, /BACKEND_ORIGIN\}\/api\/health/, 'wakeBackend calls the server health route directly');
+assert.doesNotMatch(network, /setInterval\(/, 'wake is on-demand only, never a timer');
 assert.match(network, /new Set\(\[502, 503, 504\]\)/, 'only gateway/waking statuses retry');
 
 const app = read('src/App.jsx');
-assert.match(app, /wakeBackend\(\);\s*\}, \[\]\)/, 'the app sends the wake ping on load');
+assert.doesNotMatch(app, /wakeBackend/, 'no wake ping on plain page load — only the entrance retry calls the server');
 
 // Behavioural: a GET that meets a waking server (504) or a dropped connection
 // retries and resolves; a POST never retries; a plain 404 never retries.
@@ -64,4 +68,4 @@ queue.push({ status: 404, text: '{"error":"nope"}' });
 await assert.rejects(apiJson('/api/health'), (e) => e.status === 404);
 assert.equal(sent.length, 6, 'a real 404 is not retried');
 
-console.log('server-keepalive: self-ping + scheduled ping + browser wake ping wired, GETs retry through cold starts, writes untouched');
+console.log('entrance-wake: no timers anywhere, gate retry wakes Render direct and waits, GETs retry through cold starts, writes untouched');
